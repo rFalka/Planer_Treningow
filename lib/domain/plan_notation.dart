@@ -1,0 +1,77 @@
+import 'errors.dart';
+
+// Odczyt pól w takim zapisie, jaki stoi w planach PDF. Dzięki temu wartości
+// można przepisywać do kreatora dosłownie albo je wklejać.
+
+/// Czyta czas: „3 min”, „90 s”, „1 min 30 s”, „1.5 minutes”, „1:30”.
+///
+/// Sama liczba jest błędem, bo nie wiadomo, czy to minuty, czy sekundy.
+Duration parseDuration(String text) {
+  final normalized = text.trim().toLowerCase().replaceAll(',', '.');
+  final clock = _clock.firstMatch(normalized);
+  if (clock != null) {
+    return Duration(
+      minutes: int.parse(clock.group(1)!),
+      seconds: int.parse(clock.group(2)!),
+    );
+  }
+  final match = _duration.firstMatch(normalized);
+  final minutes = match?.group(1);
+  final seconds = match?.group(2);
+  if (minutes == null && seconds == null) {
+    throw ValidationException(
+      'Nie rozumiem czasu „$text”. Wpisz np. 3 min albo 90 s.',
+    );
+  }
+  return Duration(
+    seconds:
+        (double.parse(minutes ?? '0') * 60).round() + int.parse(seconds ?? '0'),
+  );
+}
+
+final _clock = RegExp(r'^(\d{1,3}):([0-5]\d)$');
+final _duration = RegExp(
+  r'^(?:(\d{1,3}(?:\.\d+)?)\s*(?:minutes?|minut[ay]?|min\.?|m))?\s*'
+  r'(?:(\d{1,4})\s*(?:seconds?|sekund[ay]?|sek\.?|sec\.?|s))?$',
+);
+
+/// Czyta RIR/SIR: „2-2-1” (osobno dla każdej serii), „2” (dla wszystkich)
+/// albo pusty tekst (brak celu).
+List<int> parseReserve(String text) {
+  final normalized = text.replaceAll('~', '').trim();
+  if (normalized.isEmpty || normalized == '-') return const [];
+  return [
+    for (final part in normalized.split(RegExp(r'\s*[-–,/\s]\s*')))
+      int.tryParse(part) ??
+          (throw ValidationException(
+            'Nie rozumiem RIR/SIR „$text”. Wpisz np. 2-2-1 albo 2.',
+          )),
+  ];
+}
+
+/// Dzieli uwagi na osobne punkty.
+///
+/// Tekst wklejony z PDF ma wiersze złamane w środku zdania, a nowy punkt
+/// zaczyna się od myślnika. Wiersz bez myślnika jest wtedy dalszym ciągiem
+/// poprzedniego. Gdy myślników nie ma wcale, każdy wiersz to osobny punkt.
+List<String> parseNotes(String text) {
+  final lines = [
+    for (final line in text.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+  final hasBullets = lines.any(_bullet.hasMatch);
+  final notes = <String>[];
+  for (final line in lines) {
+    if (hasBullets && !_bullet.hasMatch(line) && notes.isNotEmpty) {
+      notes.last = '${notes.last} $line';
+    } else {
+      notes.add(line.replaceFirst(_bullet, ''));
+    }
+  }
+  return [
+    for (final note in notes)
+      if (note.isNotEmpty) note,
+  ];
+}
+
+final _bullet = RegExp(r'^[-–•]\s*');
