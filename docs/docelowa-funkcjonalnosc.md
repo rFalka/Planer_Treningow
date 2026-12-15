@@ -73,6 +73,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | Wersja | Zakres |
 |---|---|
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
-| **v0.2.0** | kreator treningów, serie rozgrzewkowe z wyliczaniem ciężaru, superserie i ćwiczenia jednostronne |
-| **v1.0.0** | interwały, udostępnianie kodem, wykresy postępów |
-| po v1.0.0 | publikacja w sklepach |
+| **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów |
+| **v1.0.0** | wykresy postępów, interwały, udostępnianie kodem |
+| później | osobny zapis stron, prowadzenie superserii, bloki i tygodnie, publikacja w sklepach |

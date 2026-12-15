@@ -8,18 +8,30 @@ ma też platformę iOS, ale ta wersja nie była jeszcze budowana.
 Wersja końcowa jest opisana w
 [docs/docelowa-funkcjonalnosc.md](docs/docelowa-funkcjonalnosc.md).
 
-## Co działa w v0.1.0
+## Co potrafi aplikacja
 
-- cztery przykładowe treningi w dwóch planach, przepisane z prawdziwych planów,
+**Trening**
+
 - przebieg treningu: ćwiczenia przesuwane w bok, od rozgrzewki do końca,
 - odliczanie ćwiczeń na czas i przerw między seriami,
+- serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
 - zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
 - historia ukończonych treningów zapisana na urządzeniu.
 
-Jeszcze nie ma: kreatora treningów, wyliczania serii rozgrzewkowych (są opisane
-w uwagach do ćwiczenia), interwałów, udostępniania kodem i wykresów. Serie
-ćwiczeń jednostronnych zapisuje się raz dla obu stron.
+**Kreator**
+
+- własne plany, treningi i ćwiczenia: dodawanie, zmiana, kolejność, powielanie,
+  usuwanie z możliwością cofnięcia,
+- zapis taki jak w planach PDF: `8-10`, `20x1`, `2-2-1`, `3 min`,
+  `10 bar, 6 @ 60%, 3 @ 80%`,
+- wklejanie z PDF całej tabeli rozgrzewki, serii rozgrzewkowych i uwag,
+- podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
+- dwa przykładowe plany, które można skopiować i zmienić.
+
+Jeszcze nie ma: wykresów postępów, interwałów i udostępniania kodem. Serie
+ćwiczeń jednostronnych zapisuje się raz dla obu stron. Superserię wykonuje się,
+przesuwając ćwiczenia na zmianę: wyniki i trwająca przerwa zostają.
 
 ## Uruchomienie gotowej paczki
 
@@ -58,8 +70,8 @@ flutter build apk             # aplikacja na Androida
 Wydanie nowej wersji:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 Numer wersji w nazwie paczki i w aplikacji pochodzi z tagu.
@@ -69,8 +81,9 @@ Numer wersji w nazwie paczki i w aplikacji pochodzi z tagu.
 | Katalog | Zawartość |
 |---|---|
 | `lib/domain/` | zasady treningu w czystym Darcie, bez zależności od Fluttera |
-| `lib/data/` | odczyt planów z JSON i zapis historii na dysku |
+| `lib/data/` | odczyt i zapis planów oraz historii w plikach JSON |
 | `lib/ui/` | ekrany i widżety |
+| `lib/ui/editor/` | kreator planów |
 | `assets/plans/` | przykładowe plany |
 | `test/` | testy w takim samym układzie katalogów |
 
@@ -81,14 +94,18 @@ classDiagram
     direction TB
 
     class TrainingPlan {
+        +String id
         +String name
         +List~Workout~ workouts
+        +copyWith() TrainingPlan
     }
     class Workout {
         +String name
         +List~WorkoutStep~ steps
         +int workingSets
-        +exercisesIn(phase)
+        +bool canStart
+        +exercisesIn(phase) List~Exercise~
+        +withExercises(phase, exercises) Workout
     }
     class WorkoutStep {
         +WorkoutPhase phase
@@ -96,7 +113,7 @@ classDiagram
         +bool recordsResults
     }
     class Exercise {
-        <<abstract>>
+        <<sealed>>
         +String name
         +int sets
         +Duration rest
@@ -106,6 +123,7 @@ classDiagram
         +int suggestedValue*
         +String pace
         +Duration countdown
+        +RampUp rampUp
         +String target
         +reserveForSet(index) int
         +checkResult(result)
@@ -121,11 +139,37 @@ classDiagram
         +IntRange lengths
         +int lengthMeters
     }
+    class RampUp {
+        +List~RampSet~ sets
+        +double barKg
+        +parse(text)$ RampUp
+        +weightsFor(targetKg) List~double~
+    }
+    class RampSet {
+        +int reps
+        +RampLoad load
+    }
+    class RampLoad {
+        <<sealed>>
+        +String label*
+        +weightFor(targetKg, barKg)* double
+    }
+    class ExerciseLibrary {
+        -Map byName
+        +search(query) List~Exercise~
+    }
+    class ExerciseList {
+        +List~Exercise~ exercises
+        +List~String~ skippedLines
+        +parse(text)$ ExerciseList
+    }
     class WorkoutSession {
         -List results
+        -Map targetWeights
         -bool isFinished
         +logSet(stepIndex, result)
         +undoLastSet(stepIndex) SetResult
+        +setTargetWeight(stepIndex, kilograms)
         +finish(finishedAt) CompletedWorkout
     }
     class CompletedWorkout {
@@ -160,6 +204,17 @@ classDiagram
         <<interface>>
         +loadAll() List~TrainingPlan~
     }
+    class EditablePlanRepository {
+        <<interface>>
+        +save(plan)
+        +delete(plan)
+    }
+    class JsonFileStore {
+        -Future last
+        +readAll(decode) List
+        +write(name, json)
+        +delete(name)
+    }
     class HistoryRepository {
         <<interface>>
         +loadAll() List~CompletedWorkout~
@@ -170,14 +225,22 @@ classDiagram
         +String message
     }
 
-    TrainingPlan *-- "1..*" Workout
-    Workout *-- "1..*" WorkoutStep
+    TrainingPlan *-- "0..*" Workout
+    Workout *-- "0..*" WorkoutStep
     WorkoutStep *-- Exercise
     Exercise <|-- StrengthExercise
     Exercise <|-- TimedExercise
     Exercise <|-- DistanceExercise
     StrengthExercise *-- IntRange
     StrengthExercise *-- Tempo
+    StrengthExercise *-- "0..1" RampUp
+    RampUp *-- "1..*" RampSet
+    RampSet *-- RampLoad
+    RampLoad <|-- BarLoad
+    RampLoad <|-- BodyweightLoad
+    RampLoad <|-- PercentLoad
+    ExerciseLibrary o-- Exercise
+    ExerciseList *-- Exercise
     DistanceExercise *-- IntRange
     WorkoutSession --> Workout
     WorkoutSession *-- "0..*" SetResult
@@ -186,7 +249,11 @@ classDiagram
     ExerciseLog *-- "1..*" SetResult
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
+    PlanRepository <|-- EditablePlanRepository
+    EditablePlanRepository <|.. FilePlanRepository
     HistoryRepository <|.. FileHistoryRepository
+    FilePlanRepository *-- JsonFileStore
+    FileHistoryRepository *-- JsonFileStore
     PlanRepository ..> TrainingPlan
     HistoryRepository ..> CompletedWorkout
     AppException <|-- ValidationException
@@ -198,17 +265,16 @@ classDiagram
 
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
-| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Na zewnątrz wychodzą listy tylko do odczytu. |
-| **Abstrakcja** | `PlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)) | Ekrany nie wiedzą, skąd są dane. Testy podstawiają historię w pamięci, a kreator i pobieranie planu kodem będą kolejnymi implementacjami. |
-| **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. |
-| **Polimorfizm** | `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Strona ćwiczenia działa na typie `Exercise`. Sama dobiera pola formularza i tarczę odliczania, bez sprawdzania klasy, więc nowy rodzaj ćwiczenia nie wymaga zmian w ekranach. |
-| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. |
-| **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Nieudany zapis nie powoduje utraty wyników. |
+| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
+| **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)) | Ekrany nie wiedzą, skąd są dane. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
+| **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
+| **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
+| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), oba repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany i historia. |
+| **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. |
 
 ## Rejestr użycia LLM
 
-Kod wersji v0.1.0 wygenerował Claude na podstawie wymagań i planów treningowych
-autora. Wpisy podają, jak sprawdzono działanie. Własne zmiany i przegląd kodu
+Kod wygenerował Claude na podstawie wymagań i planów treningowych autora. Wpisy podają, jak sprawdzono działanie. Własne zmiany i przegląd kodu
 autor dopisuje na bieżąco.
 
 | Plik / fragment | Narzędzie | Do czego użyto i jak zweryfikowano |
@@ -216,6 +282,7 @@ autor dopisuje na bieżąco.
 | `lib/domain/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami jednostkowymi z `test/domain/`, w tym przypadkami brzegowymi i błędnymi danymi. |
 | `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. |
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
+| `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. |
