@@ -1,0 +1,122 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/data/history_repository.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/set_result.dart';
+
+CompletedWorkout _workout(String name, DateTime startedAt) => CompletedWorkout(
+  workoutName: name,
+  startedAt: startedAt,
+  finishedAt: startedAt.add(const Duration(minutes: 50)),
+  logs: [
+    ExerciseLog(
+      exerciseName: 'Squat',
+      results: [
+        SetResult(measure: Measure.reps, value: 8, weightKg: 62.5, reserve: 2),
+        SetResult(measure: Measure.reps, value: 7, weightKg: 60),
+      ],
+    ),
+    ExerciseLog(
+      exerciseName: 'Plank',
+      results: [SetResult(measure: Measure.seconds, value: 20)],
+    ),
+  ],
+);
+
+void main() {
+  late Directory directory;
+  late HistoryRepository repository;
+
+  setUp(() {
+    final temporary = Directory.systemTemp.createTempSync('historia_');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    // Podkatalog jeszcze nie istnieje, tak jak przy pierwszym uruchomieniu.
+    directory = Directory('${temporary.path}/historia');
+    repository = FileHistoryRepository(() async => directory);
+  });
+
+  test('przy pierwszym uruchomieniu historia jest pusta', () async {
+    expect(await repository.loadAll(), isEmpty);
+  });
+
+  test('odczytuje dokładnie to, co zapisano', () async {
+    final start = DateTime(2026, 12, 15, 18, 30);
+    await repository.add(_workout('A', start));
+
+    final loaded = (await repository.loadAll()).single;
+    expect(loaded.workoutName, 'A');
+    expect(loaded.startedAt, start);
+    expect(loaded.duration, const Duration(minutes: 50));
+    expect(loaded.logs.map((log) => log.exerciseName), ['Squat', 'Plank']);
+    expect(loaded.logs.first.results.map((result) => result.summary), [
+      '8 powt. × 62,5 kg · RIR 2',
+      '7 powt. × 60 kg',
+    ]);
+  });
+
+  test('układa treningi od najnowszego', () async {
+    await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
+    await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));
+    await repository.add(_workout('środkowy', DateTime(2026, 12, 4)));
+
+    final names = (await repository.loadAll()).map((w) => w.workoutName);
+    expect(names, ['nowszy', 'środkowy', 'starszy']);
+  });
+
+  test('pomija pliki tymczasowe po przerwanym zapisie', () async {
+    await repository.add(_workout('A', DateTime(2026, 12, 1)));
+    File('${directory.path}/trening-1.json.tmp').writeAsStringSync('{"wor');
+    expect(await repository.loadAll(), hasLength(1));
+  });
+
+  test('zgłasza uszkodzony plik i podaje jego nazwę', () async {
+    directory.createSync();
+    final contents = [
+      '{"workoutName":',
+      '{"workoutName": "A"}',
+      jsonEncode({
+        'workoutName': 'A',
+        'startedAt': 'wczoraj',
+        'finishedAt': 'dzisiaj',
+      }),
+      jsonEncode({
+        'workoutName': 'A',
+        'startedAt': '2026-12-15T18:00:00Z',
+        'finishedAt': '2026-12-15T19:00:00Z',
+        'logs': [
+          {
+            'exerciseName': 'Squat',
+            'results': [
+              {'measure': 'kalorie', 'value': 5},
+            ],
+          },
+        ],
+      }),
+    ];
+    for (final content in contents) {
+      File('${directory.path}/trening-1.json').writeAsStringSync(content);
+      await expectLater(
+        repository.loadAll(),
+        throwsA(
+          isA<StorageException>().having(
+            (error) => error.message,
+            'message',
+            contains('trening-1.json'),
+          ),
+        ),
+      );
+    }
+  });
+
+  test('zgłasza błąd, gdy nie da się zapisać', () async {
+    // W miejscu katalogu stoi zwykły plik.
+    File(directory.path).writeAsStringSync('');
+    await expectLater(
+      repository.add(_workout('A', DateTime(2026, 12, 1))),
+      throwsA(isA<StorageException>()),
+    );
+  });
+}
