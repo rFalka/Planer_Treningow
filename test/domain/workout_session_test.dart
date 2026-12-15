@@ -1,0 +1,171 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/workout_session.dart';
+
+const _warmUp = 0;
+const _squat = 1;
+const _plank = 2;
+
+final _start = DateTime(2026, 12, 15, 18);
+
+WorkoutSession _session() => WorkoutSession(
+  startedAt: _start,
+  workout: Workout(
+    name: 'A',
+    warmUp: [
+      TimedExercise(name: 'Arm Circles', duration: const Duration(seconds: 30)),
+    ],
+    mainExercises: [
+      StrengthExercise(
+        name: 'Squat',
+        reps: IntRange(6, 8),
+        sets: 2,
+        tracksWeight: true,
+      ),
+      TimedExercise(name: 'Plank', duration: const Duration(seconds: 20)),
+    ],
+  ),
+);
+
+SetResult _reps(int value) => SetResult(measure: Measure.reps, value: value);
+
+SetResult _seconds(int value) =>
+    SetResult(measure: Measure.seconds, value: value);
+
+Matcher get _throwsState => throwsA(isA<SessionStateException>());
+
+void main() {
+  test('zapisuje serie w kolejności i liczy postęp', () {
+    final session = _session()
+      ..logSet(_squat, _reps(8))
+      ..logSet(_squat, _reps(7));
+
+    expect(session.resultsFor(_squat).map((result) => result.value), [8, 7]);
+    expect(session.completedSets, 2);
+    expect(session.isStepComplete(_squat), isTrue);
+    expect(session.isStepComplete(_plank), isFalse);
+  });
+
+  test('nie przyjmuje serii ponad plan', () {
+    final session = _session()
+      ..logSet(_squat, _reps(8))
+      ..logSet(_squat, _reps(7));
+    expect(() => session.logSet(_squat, _reps(6)), _throwsState);
+  });
+
+  test('nie zapisuje wyników rozgrzewki', () {
+    final session = _session();
+    expect(
+      () => session.logSet(
+        _warmUp,
+        SetResult(measure: Measure.seconds, value: 30),
+      ),
+      _throwsState,
+    );
+    expect(session.isStepComplete(_warmUp), isFalse);
+  });
+
+  test('odrzucony wynik niczego nie zmienia', () {
+    final session = _session();
+    expect(
+      () => session.logSet(_plank, _reps(5)),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(session.completedSets, 0);
+  });
+
+  test('cofa ostatnią serię i pozwala zapisać ją ponownie', () {
+    final session = _session()..logSet(_plank, _seconds(15));
+    expect(session.undoLastSet(_plank).value, 15);
+    session.logSet(_plank, _seconds(20));
+    expect(session.resultsFor(_plank).single.value, 20);
+  });
+
+  test('nie ma czego cofać, gdy brak serii', () {
+    expect(() => _session().undoLastSet(_squat), _throwsState);
+  });
+
+  test('lista wyników jest tylko do odczytu', () {
+    final session = _session();
+    expect(
+      () => session.resultsFor(_squat).add(_reps(8)),
+      throwsUnsupportedError,
+    );
+  });
+
+  test('odrzuca numer ćwiczenia spoza treningu', () {
+    expect(() => _session().resultsFor(-1), _throwsState);
+    expect(() => _session().logSet(3, _reps(8)), _throwsState);
+  });
+
+  group('zakończenie', () {
+    final end = _start.add(const Duration(minutes: 50));
+
+    test('tworzy wpis bez pominiętych ćwiczeń', () {
+      final session = _session()..logSet(_squat, _reps(8));
+      final completed = session.finish(end);
+
+      expect(session.isFinished, isTrue);
+      expect(completed.workoutName, 'A');
+      expect(completed.duration, const Duration(minutes: 50));
+      expect(completed.totalSets, 1);
+      expect(completed.logs.single.exerciseName, 'Squat');
+    });
+
+    test('wymaga co najmniej jednej serii', () {
+      final session = _session();
+      expect(() => session.finish(end), _throwsState);
+      expect(session.isFinished, isFalse);
+    });
+
+    test('blokuje dalsze zmiany', () {
+      final session = _session()
+        ..logSet(_squat, _reps(8))
+        ..finish(end);
+      expect(() => session.logSet(_squat, _reps(8)), _throwsState);
+      expect(() => session.undoLastSet(_squat), _throwsState);
+      expect(() => session.finish(end), _throwsState);
+    });
+
+    test('z błędną datą nie zamyka treningu', () {
+      final session = _session()..logSet(_squat, _reps(8));
+      expect(
+        () => session.finish(_start.subtract(const Duration(minutes: 1))),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(session.isFinished, isFalse);
+    });
+  });
+
+  group('wpis w historii odrzuca', () {
+    final log = ExerciseLog(exerciseName: 'Squat', results: [_reps(8)]);
+
+    test('ćwiczenie bez nazwy lub bez serii', () {
+      expect(
+        () => ExerciseLog(exerciseName: '', results: [_reps(8)]),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(
+        () => ExerciseLog(exerciseName: 'Squat', results: const []),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('trening bez nazwy lub bez wyników', () {
+      CompletedWorkout build(String name, List<ExerciseLog> logs) =>
+          CompletedWorkout(
+            workoutName: name,
+            startedAt: _start,
+            finishedAt: _start,
+            logs: logs,
+          );
+      expect(() => build(' ', [log]), throwsA(isA<ValidationException>()));
+      expect(() => build('A', []), throwsA(isA<ValidationException>()));
+    });
+  });
+}
