@@ -1,0 +1,64 @@
+import 'package:planer_treningow/data/history_repository.dart';
+import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/tempo.dart';
+import 'package:planer_treningow/domain/workout.dart';
+
+class FakePlanRepository implements PlanRepository {
+  FakePlanRepository(this.plans);
+
+  final List<TrainingPlan> plans;
+
+  @override
+  Future<List<TrainingPlan>> loadAll() async => plans;
+}
+
+/// Historia w pamięci, która na życzenie zgłasza błędy zapisu.
+class FakeHistoryRepository implements HistoryRepository {
+  final List<CompletedWorkout> saved = [];
+  int failuresLeft = 0;
+
+  @override
+  Future<List<CompletedWorkout>> loadAll() async => List.of(saved.reversed);
+
+  @override
+  Future<void> add(CompletedWorkout workout) async {
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw const StorageException('Brak miejsca na dysku.');
+    }
+    saved.add(workout);
+  }
+}
+
+/// Krótki trening: 1 ćwiczenie rozgrzewki na czas i 2 ćwiczenia główne.
+final shortWorkout = Workout(
+  name: 'Krótki trening',
+  warmUp: [
+    TimedExercise(name: 'Arm Circles', duration: const Duration(seconds: 30)),
+  ],
+  mainExercises: [
+    StrengthExercise(
+      name: 'Squat',
+      reps: IntRange(6, 8),
+      tempo: Tempo.parse('30x1'),
+      sets: 2,
+      rest: const Duration(minutes: 3),
+      tracksWeight: true,
+      reserveTargets: const [2, 1],
+      notes: const ['Whole foot on the floor'],
+    ),
+    DistanceExercise(
+      name: 'Farmers Carry',
+      lengths: IntRange(3, 4),
+      lengthMeters: 10,
+      rest: const Duration(seconds: 90),
+      tracksWeight: true,
+    ),
+  ],
+);
+
+final shortPlan = TrainingPlan(name: 'Plan testowy', workouts: [shortWorkout]);

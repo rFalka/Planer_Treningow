@@ -1,17 +1,23 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'data/history_repository.dart';
+import 'data/plan_repository.dart';
+import 'ui/app.dart';
 
 void main() {
-  runApp(const PlannerApp());
+  runApp(
+    PlannerApp(
+      plans: AssetPlanRepository(rootBundle),
+      history: const FileHistoryRepository(_historyDirectory),
+    ),
+  );
 }
 
-class PlannerApp extends StatelessWidget {
-  const PlannerApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'Planer Treningów',
-      home: Scaffold(body: Center(child: Text('Planer Treningów'))),
-    );
-  }
+Future<Directory> _historyDirectory() async {
+  final support = await getApplicationSupportDirectory();
+  return Directory('${support.path}/historia');
 }
