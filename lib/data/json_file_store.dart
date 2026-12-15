@@ -1,0 +1,83 @@
+import 'dart:convert';
+import 'dart:io';
+
+import '../domain/errors.dart';
+
+/// Katalog z plikami JSON, po jednym na zapisany obiekt.
+///
+/// Osobne pliki sprawiają, że zapis jednego obiektu nie dotyka pozostałych,
+/// więc przerwany zapis nie może ich uszkodzić.
+class JsonFileStore {
+  JsonFileStore(this._openDirectory);
+
+  /// Katalog podaje się jako funkcję, bo system udostępnia go asynchronicznie.
+  final Future<Directory> Function() _openDirectory;
+
+  /// Ostatnia operacja. Następne czekają na jej koniec, żeby dwa szybkie
+  /// zapisy tego samego pliku nie weszły sobie w drogę.
+  Future<void> _last = Future.value();
+
+  static const _extension = '.json';
+
+  /// Czyta wszystkie pliki. [decode] zamienia JSON na obiekt.
+  Future<List<T>> readAll<T>(T Function(Object? json) decode) =>
+      _enqueue('Nie udało się odczytać zapisanych danych.', () async {
+        final directory = await _openDirectory();
+        if (!directory.existsSync()) return [];
+        final files = await directory
+            .list()
+            .where((entry) => entry is File && entry.path.endsWith(_extension))
+            .cast<File>()
+            .toList();
+        return Future.wait(files.map((file) => _read(file, decode)));
+      });
+
+  Future<void> write(String name, Object? json) =>
+      _enqueue('Nie udało się zapisać danych.', () async {
+        final directory = await _openDirectory();
+        await directory.create(recursive: true);
+        final path = '${directory.path}/$name$_extension';
+        // Najpierw plik tymczasowy, potem zmiana nazwy: w katalogu nigdy nie
+        // pojawi się plik zapisany do połowy.
+        final temporary = File('$path.tmp');
+        await temporary.writeAsString(jsonEncode(json), flush: true);
+        await temporary.rename(path);
+      });
+
+  /// Usuwa plik. Brak pliku nie jest błędem, bo cel i tak jest osiągnięty.
+  Future<void> delete(String name) =>
+      _enqueue('Nie udało się usunąć danych.', () async {
+        final directory = await _openDirectory();
+        final file = File('${directory.path}/$name$_extension');
+        if (file.existsSync()) await file.delete();
+      });
+
+  Future<T> _enqueue<T>(String failureMessage, Future<T> Function() action) {
+    final result = _last.then((_) async {
+      try {
+        return await action();
+      } on FileSystemException catch (error) {
+        throw StorageException(failureMessage, cause: error);
+      }
+    });
+    // Nieudana operacja nie może zablokować następnych.
+    _last = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<T> _read<T>(File file, T Function(Object? json) decode) async {
+    try {
+      return decode(jsonDecode(await file.readAsString()));
+    } on FormatException catch (error) {
+      throw StorageException(
+        'Plik jest uszkodzony: ${file.path}',
+        cause: error,
+      );
+    } on AppException catch (error) {
+      throw StorageException(
+        'Plik ${file.path}: ${error.message}',
+        cause: error,
+      );
+    }
+  }
+}

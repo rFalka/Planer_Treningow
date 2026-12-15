@@ -1,10 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
-
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/set_result.dart';
 import 'json_fields.dart';
+import 'json_file_store.dart';
 
 /// Historia ukończonych treningów.
 abstract interface class HistoryRepository {
@@ -14,70 +12,23 @@ abstract interface class HistoryRepository {
   Future<void> add(CompletedWorkout workout);
 }
 
-/// Historia na dysku urządzenia, jeden plik JSON na trening.
-///
-/// Osobne pliki sprawiają, że zapis nowego treningu nie dotyka starszych,
-/// więc przerwany zapis nie może ich uszkodzić.
+/// Historia na dysku urządzenia.
 class FileHistoryRepository implements HistoryRepository {
-  const FileHistoryRepository(this._openDirectory);
+  const FileHistoryRepository(this._store);
 
-  /// Katalog podaje się jako funkcję, bo system udostępnia go asynchronicznie.
-  final Future<Directory> Function() _openDirectory;
-
-  static const _extension = '.json';
+  final JsonFileStore _store;
 
   @override
   Future<List<CompletedWorkout>> loadAll() async {
-    try {
-      final directory = await _openDirectory();
-      if (!directory.existsSync()) return [];
-      final files = await directory
-          .list()
-          .where((entry) => entry is File && entry.path.endsWith(_extension))
-          .cast<File>()
-          .toList();
-      final workouts = await Future.wait(files.map(_read));
-      return workouts..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    } on FileSystemException catch (error) {
-      throw StorageException('Nie udało się odczytać historii.', cause: error);
-    }
+    final workouts = await _store.readAll(completedWorkoutFromJson);
+    return workouts..sort((a, b) => b.startedAt.compareTo(a.startedAt));
   }
 
   @override
-  Future<void> add(CompletedWorkout workout) async {
-    try {
-      final directory = await _openDirectory();
-      await directory.create(recursive: true);
-      final id = workout.startedAt.millisecondsSinceEpoch;
-      final path = '${directory.path}/trening-$id$_extension';
-      // Najpierw plik tymczasowy, potem zmiana nazwy: w historii nigdy nie
-      // pojawi się plik zapisany do połowy.
-      final temporary = File('$path.tmp');
-      await temporary.writeAsString(
-        jsonEncode(completedWorkoutToJson(workout)),
-        flush: true,
-      );
-      await temporary.rename(path);
-    } on FileSystemException catch (error) {
-      throw StorageException('Nie udało się zapisać treningu.', cause: error);
-    }
-  }
-
-  Future<CompletedWorkout> _read(File file) async {
-    try {
-      return completedWorkoutFromJson(jsonDecode(await file.readAsString()));
-    } on FormatException catch (error) {
-      throw StorageException(
-        'Plik historii jest uszkodzony: ${file.path}',
-        cause: error,
-      );
-    } on AppException catch (error) {
-      throw StorageException(
-        'Plik historii ${file.path}: ${error.message}',
-        cause: error,
-      );
-    }
-  }
+  Future<void> add(CompletedWorkout workout) => _store.write(
+    'trening-${workout.startedAt.millisecondsSinceEpoch}',
+    completedWorkoutToJson(workout),
+  );
 }
 
 Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {

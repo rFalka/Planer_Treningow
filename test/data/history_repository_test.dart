@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/history_repository.dart';
+import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/set_result.dart';
@@ -35,7 +36,7 @@ void main() {
     addTearDown(() => temporary.deleteSync(recursive: true));
     // Podkatalog jeszcze nie istnieje, tak jak przy pierwszym uruchomieniu.
     directory = Directory('${temporary.path}/historia');
-    repository = FileHistoryRepository(() async => directory);
+    repository = FileHistoryRepository(JsonFileStore(() async => directory));
   });
 
   test('przy pierwszym uruchomieniu historia jest pusta', () async {
