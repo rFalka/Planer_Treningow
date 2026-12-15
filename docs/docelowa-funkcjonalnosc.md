@@ -1,0 +1,78 @@
+# Docelowa funkcjonalność aplikacji
+
+Planer Treningów prowadzi podopiecznego przez trening rozpisany przez trenera
+i zapisuje wyniki. Trener układa plany w aplikacji i udostępnia je kodem.
+
+Ten dokument opisuje wersję końcową. To, co działa w bieżącym wydaniu, jest
+opisane w [README](../README.md).
+
+## 1. Prowadzenie przez trening
+
+1. Użytkownik wybiera zapisaną jednostkę treningową.
+2. Aplikacja pokazuje pierwsze ćwiczenie rozgrzewki. Do następnego przechodzi
+   się przesunięciem w bok.
+3. Jeśli ćwiczenie ma określony czas trwania, po kliknięciu rusza odliczanie.
+4. Po rozgrzewce ten sam cykl powtarza się dla ćwiczeń głównych. Widoczne są:
+   liczba serii, liczba powtórzeń, RIR/SIR i tempo.
+5. Opis ćwiczenia i uwagi trenera otwierają się po kliknięciu ikony.
+6. Przycisk uruchamia odliczanie przerwy.
+7. Po każdej serii można zapisać liczbę powtórzeń, ciężar albo czas (jeśli
+   dotyczą) oraz opcjonalnie RIR lub SIR.
+
+### Serie rozgrzewkowe
+
+Część ćwiczeń ma serie wstępne podane jako procent ciężaru docelowego, np.
+„10 powt. sama sztanga, 6 powt. @ 60%, 3 powt. @ 80%”.
+
+- Użytkownik wpisuje ciężar docelowy, aplikacja wylicza ciężary serii
+  rozgrzewkowych.
+- Serie rozgrzewkowe wyglądają jak serie robocze, ale aplikacja nie prosi
+  o wpisanie wyników i nie pokazuje RIR.
+
+## 2. Trening wytrzymałościowy
+
+- Aplikacja pokazuje tempo lub strefę (np. Z2, tempo docelowe) i odmierza czas
+  kolejnych odcinków: rozgrzewki, interwałów, przerw i schłodzenia.
+- Protokół może się zmieniać z tygodnia na tydzień, np. 6 × 120 s w tygodniu 1
+  i 4 × 240 s w tygodniu 8.
+
+## 3. Kreator treningów
+
+Użytkownik przepisuje do aplikacji plan przygotowany w PDF: nazwę ćwiczenia,
+serie, powtórzenia lub czas, tempo, RIR/SIR, przerwy i uwagi.
+
+## 4. Udostępnianie kodem
+
+1. Trener pisze plan w PDF i przenosi go ręcznie do aplikacji.
+2. Zapisuje trening, a aplikacja generuje dla niego kod.
+3. Podopieczny wpisuje kod u siebie i dostaje dostęp do treningu.
+
+## 5. Historia i postępy
+
+Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce
+(wykresy dla wybranego ćwiczenia).
+
+## 6. Publikacja
+
+Docelowo aplikacja ma być dostępna w Google Play i App Store.
+
+## Przypadki z prawdziwych planów, które trzeba obsłużyć
+
+| Przypadek | Przykład |
+|---|---|
+| Superserie | dwa ćwiczenia na zmianę, przerwa między ćwiczeniami |
+| Ćwiczenia jednostronne | różna liczba serii na stronę (P: 3, L: 2), osobna przerwa między stronami |
+| Liczba serii zależna od tygodnia | 2 serie w tygodniach 1–2, 3 serie w tygodniach 3–8 |
+| RIR podany osobno dla każdej serii | 2-2-2-1-1 |
+| Serie ekscentryczne i izometryczne | 3 × 4–6 s w jednej serii |
+| Dystans zamiast powtórzeń | 2–3 długości toru 10 m |
+| Bloki i mezocykle | akumulacja, deload, intensyfikacja, szczyt, test |
+
+## Podział na wersje
+
+| Wersja | Zakres |
+|---|---|
+| **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
+| **v0.2.0** | kreator treningów, serie rozgrzewkowe z wyliczaniem ciężaru, superserie i ćwiczenia jednostronne |
+| **v1.0.0** | interwały, udostępnianie kodem, wykresy postępów |
+| po v1.0.0 | publikacja w sklepach |
