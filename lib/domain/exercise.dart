@@ -10,8 +10,9 @@ import 'tempo.dart';
 /// Klasa bazowa przechowuje to, co wspólne (serie, przerwa, uwagi), a klasy
 /// pochodne decydują, co jest celem serii i co się w niej mierzy. Interfejs
 /// korzysta wyłącznie z tego typu, więc nowy rodzaj ćwiczenia nie wymaga
-/// zmian w ekranach.
-abstract class Exercise {
+/// zmian w ekranie treningu. `sealed` sprawia, że o nowym rodzaju kompilator
+/// przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze.
+sealed class Exercise {
   Exercise({
     required this.name,
     this.sets = 1,

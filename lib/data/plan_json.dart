@@ -1,0 +1,139 @@
+import '../domain/errors.dart';
+import '../domain/exercise.dart';
+import '../domain/int_range.dart';
+import '../domain/ramp_up.dart';
+import '../domain/tempo.dart';
+import '../domain/workout.dart';
+import 'json_fields.dart';
+
+Map<String, Object?> planToJson(TrainingPlan plan) => {
+  'id': plan.id,
+  'name': plan.name,
+  if (plan.description.isNotEmpty) 'description': plan.description,
+  'workouts': [for (final workout in plan.workouts) _workoutToJson(workout)],
+};
+
+Map<String, Object?> _workoutToJson(Workout workout) => {
+  'name': workout.name,
+  if (workout.description.isNotEmpty) 'description': workout.description,
+  'warmUp': [
+    for (final exercise in workout.exercisesIn(WorkoutPhase.warmUp))
+      _exerciseToJson(exercise),
+  ],
+  'main': [
+    for (final exercise in workout.exercisesIn(WorkoutPhase.main))
+      _exerciseToJson(exercise),
+  ],
+};
+
+/// Zapisuje tylko to, co plan podaje. Pominięte pola mają przy odczycie
+/// wartości domyślne.
+Map<String, Object?> _exerciseToJson(Exercise exercise) => {
+  ...switch (exercise) {
+    StrengthExercise(:final reps, :final tempo, :final rampUp) => {
+      'type': 'strength',
+      'reps': _rangeToText(reps),
+      'tempo': ?tempo?.toString(),
+      'rampUp': ?rampUp?.toString(),
+      'barKg': ?rampUp?.barKg,
+    },
+    TimedExercise(:final duration) => {
+      'type': 'timed',
+      'seconds': duration.inSeconds,
+    },
+    DistanceExercise(:final lengths, :final lengthMeters, :final movement) => {
+      'type': 'distance',
+      'lengths': _rangeToText(lengths),
+      'lengthMeters': lengthMeters,
+      'movement': ?movement,
+    },
+  },
+  'name': exercise.name,
+  'sets': exercise.sets,
+  if (exercise.hasRest) 'restSeconds': exercise.rest.inSeconds,
+  if (exercise.perSide) 'perSide': true,
+  if (exercise.tracksWeight) 'weight': true,
+  if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
+  'group': ?exercise.group,
+  if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
+};
+
+String _rangeToText(IntRange range) =>
+    range.min == range.max ? '${range.min}' : '${range.min}-${range.max}';
+
+TrainingPlan planFromJson(Object? json) {
+  final fields = JsonFields.of(json);
+  return TrainingPlan(
+    id: fields.text('id'),
+    name: fields.text('name'),
+    description: fields.optionalText('description') ?? '',
+    workouts: fields.objects('workouts').map(_workoutFrom).toList(),
+  );
+}
+
+Workout _workoutFrom(JsonFields fields) => Workout(
+  name: fields.text('name'),
+  description: fields.optionalText('description') ?? '',
+  warmUp: fields.objects('warmUp').map(_exerciseFrom).toList(),
+  mainExercises: fields.objects('main').map(_exerciseFrom).toList(),
+);
+
+Exercise _exerciseFrom(JsonFields fields) {
+  final name = fields.text('name');
+  final sets = fields.optionalNumber('sets') ?? 1;
+  final rest = Duration(seconds: fields.optionalNumber('restSeconds') ?? 0);
+  final perSide = fields.flag('perSide');
+  final tracksWeight = fields.flag('weight');
+  final reserveTargets = fields.list<int>('reserve');
+  final group = fields.optionalText('group');
+  final notes = fields.list<String>('notes');
+
+  switch (fields.text('type')) {
+    case 'strength':
+      final tempo = fields.optionalText('tempo');
+      final rampUp = fields.optionalText('rampUp');
+      return StrengthExercise(
+        name: name,
+        reps: IntRange.parse(fields.text('reps')),
+        tempo: tempo == null ? null : Tempo.parse(tempo),
+        rampUp: rampUp == null
+            ? null
+            : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
+        sets: sets,
+        rest: rest,
+        perSide: perSide,
+        tracksWeight: tracksWeight,
+        reserveTargets: reserveTargets,
+        group: group,
+        notes: notes,
+      );
+    case 'timed':
+      return TimedExercise(
+        name: name,
+        duration: Duration(seconds: fields.number('seconds')),
+        sets: sets,
+        rest: rest,
+        perSide: perSide,
+        tracksWeight: tracksWeight,
+        reserveTargets: reserveTargets,
+        group: group,
+        notes: notes,
+      );
+    case 'distance':
+      return DistanceExercise(
+        name: name,
+        lengths: IntRange.parse(fields.text('lengths')),
+        lengthMeters: fields.number('lengthMeters'),
+        movement: fields.optionalText('movement'),
+        sets: sets,
+        rest: rest,
+        perSide: perSide,
+        tracksWeight: tracksWeight,
+        reserveTargets: reserveTargets,
+        group: group,
+        notes: notes,
+      );
+    case final type:
+      throw StorageException('$name: nieznany typ ćwiczenia „$type”.');
+  }
+}

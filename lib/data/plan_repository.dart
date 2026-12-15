@@ -3,17 +3,14 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../domain/errors.dart';
-import '../domain/exercise.dart';
-import '../domain/int_range.dart';
-import '../domain/ramp_up.dart';
-import '../domain/tempo.dart';
 import '../domain/workout.dart';
-import 'json_fields.dart';
+import 'json_file_store.dart';
+import 'plan_json.dart';
 
 /// Źródło planów treningowych.
 ///
-/// Teraz plany są wbudowane w aplikację. Kreator i pobieranie planu kodem
-/// dodadzą kolejne implementacje bez zmian w ekranach.
+/// Ma dwie implementacje: przykładowe plany wbudowane w aplikację i plany
+/// z kreatora. Pobieranie planu kodem będzie kolejną.
 abstract interface class PlanRepository {
   Future<List<TrainingPlan>> loadAll();
 }
@@ -44,78 +41,31 @@ class AssetPlanRepository implements PlanRepository {
   }
 }
 
-TrainingPlan planFromJson(Object? json) {
-  final fields = JsonFields.of(json);
-  return TrainingPlan(
-    name: fields.text('name'),
-    description: fields.optionalText('description'),
-    workouts: fields.objects('workouts').map(_workoutFrom).toList(),
-  );
+/// Plany, które użytkownik może zmieniać.
+abstract interface class EditablePlanRepository implements PlanRepository {
+  /// Zapisuje nowy plan albo zastępuje plan o tym samym identyfikatorze.
+  Future<void> save(TrainingPlan plan);
+
+  Future<void> delete(TrainingPlan plan);
 }
 
-Workout _workoutFrom(JsonFields fields) => Workout(
-  name: fields.text('name'),
-  description: fields.optionalText('description'),
-  warmUp: fields.objects('warmUp').map(_exerciseFrom).toList(),
-  mainExercises: fields.objects('main').map(_exerciseFrom).toList(),
-);
+/// Własne plany użytkownika na dysku urządzenia, ułożone według nazwy.
+class FilePlanRepository implements EditablePlanRepository {
+  const FilePlanRepository(this._store);
 
-Exercise _exerciseFrom(JsonFields fields) {
-  final name = fields.text('name');
-  final sets = fields.optionalNumber('sets') ?? 1;
-  final rest = Duration(seconds: fields.optionalNumber('restSeconds') ?? 0);
-  final perSide = fields.flag('perSide');
-  final tracksWeight = fields.flag('weight');
-  final reserveTargets = fields.list<int>('reserve');
-  final group = fields.optionalText('group');
-  final notes = fields.list<String>('notes');
+  final JsonFileStore _store;
 
-  switch (fields.text('type')) {
-    case 'strength':
-      final tempo = fields.optionalText('tempo');
-      final rampUp = fields.optionalText('rampUp');
-      return StrengthExercise(
-        name: name,
-        reps: IntRange.parse(fields.text('reps')),
-        tempo: tempo == null ? null : Tempo.parse(tempo),
-        rampUp: rampUp == null
-            ? null
-            : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
-        sets: sets,
-        rest: rest,
-        perSide: perSide,
-        tracksWeight: tracksWeight,
-        reserveTargets: reserveTargets,
-        group: group,
-        notes: notes,
-      );
-    case 'timed':
-      return TimedExercise(
-        name: name,
-        duration: Duration(seconds: fields.number('seconds')),
-        sets: sets,
-        rest: rest,
-        perSide: perSide,
-        tracksWeight: tracksWeight,
-        reserveTargets: reserveTargets,
-        group: group,
-        notes: notes,
-      );
-    case 'distance':
-      return DistanceExercise(
-        name: name,
-        lengths: IntRange.parse(fields.text('lengths')),
-        lengthMeters: fields.number('lengthMeters'),
-        movement: fields.optionalText('movement'),
-        sets: sets,
-        rest: rest,
-        perSide: perSide,
-        tracksWeight: tracksWeight,
-        reserveTargets: reserveTargets,
-        group: group,
-        notes: notes,
-      );
-    case final type:
-      throw StorageException('$name: nieznany typ ćwiczenia „$type”.');
+  @override
+  Future<List<TrainingPlan>> loadAll() async {
+    final plans = await _store.readAll(planFromJson);
+    return plans
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
+
+  @override
+  Future<void> save(TrainingPlan plan) =>
+      _store.write(plan.id, planToJson(plan));
+
+  @override
+  Future<void> delete(TrainingPlan plan) => _store.delete(plan.id);
 }

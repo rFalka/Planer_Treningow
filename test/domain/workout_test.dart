@@ -40,19 +40,36 @@ void main() {
       expect(workout.steps.clear, throwsUnsupportedError);
     });
 
-    test('odrzuca pustą nazwę i brak ćwiczeń głównych', () {
-      expect(
-        () => Workout(name: ' ', mainExercises: [_exercise('Squat')]),
-        throwsA(isA<ValidationException>()),
-      );
-      expect(
-        () => Workout(
-          name: 'A',
-          warmUp: [_exercise('Air Squat')],
-          mainExercises: const [],
-        ),
-        throwsA(isA<ValidationException>()),
-      );
+    test('odrzuca pustą nazwę', () {
+      expect(() => Workout(name: ' '), throwsA(isA<ValidationException>()));
+    });
+
+    test('w budowie może być pusty, ale nie da się go rozpocząć', () {
+      final onlyWarmUp = Workout(name: 'A', warmUp: [_exercise('Air Squat')]);
+      expect(Workout(name: 'A').canStart, isFalse);
+      expect(onlyWarmUp.canStart, isFalse);
+      expect(workout.canStart, isTrue);
+    });
+
+    test('zmiana nazwy nie rusza ćwiczeń', () {
+      final renamed = workout.copyWith(name: 'B', description: 'Opis');
+      expect(renamed.name, 'B');
+      expect(renamed.description, 'Opis');
+      expect(renamed.steps, hasLength(3));
+      expect(workout.name, 'A');
+    });
+
+    test('zmiana jednej części nie rusza drugiej', () {
+      final changed = workout.withExercises(WorkoutPhase.warmUp, const []);
+      expect(changed.exercisesIn(WorkoutPhase.warmUp), isEmpty);
+      expect(changed.exercisesIn(WorkoutPhase.main), hasLength(2));
+      final other = workout.withExercises(WorkoutPhase.main, [
+        _exercise('Deadlift'),
+      ]);
+      expect(other.steps.map((step) => step.exercise.name), [
+        'Air Squat',
+        'Deadlift',
+      ]);
     });
   });
 
@@ -61,20 +78,33 @@ void main() {
 
     test('późniejsza zmiana przekazanej listy nie zmienia planu', () {
       final workouts = [workout];
-      final plan = TrainingPlan(name: 'Plan', workouts: workouts);
+      final plan = TrainingPlan(id: 'a', name: 'Plan', workouts: workouts);
       workouts.clear();
       expect(plan.workouts, hasLength(1));
     });
 
-    test('odrzuca pustą nazwę i brak treningów', () {
+    test('odrzuca pustą nazwę', () {
       expect(
-        () => TrainingPlan(name: '', workouts: [workout]),
+        () => TrainingPlan(id: 'a', name: ''),
         throwsA(isA<ValidationException>()),
       );
-      expect(
-        () => TrainingPlan(name: 'Plan', workouts: const []),
-        throwsA(isA<ValidationException>()),
-      );
+    });
+
+    test('identyfikator nadaje się na nazwę pliku', () {
+      for (final id in ['', '../plan', 'a b', 'ą', 'a' * 65]) {
+        expect(
+          () => TrainingPlan(id: id, name: 'Plan'),
+          throwsA(isA<ValidationException>()),
+        );
+      }
+    });
+
+    test('kopia z nowym identyfikatorem jest osobnym planem', () {
+      final plan = TrainingPlan(id: 'a', name: 'Plan', workouts: [workout]);
+      final copy = plan.copyWith(id: 'b', name: 'Plan (kopia)');
+      expect((copy.id, copy.name), ('b', 'Plan (kopia)'));
+      expect(copy.workouts, plan.workouts);
+      expect(plan.copyWith(workouts: const []).id, 'a');
     });
   });
 }

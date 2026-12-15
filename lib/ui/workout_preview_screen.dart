@@ -56,9 +56,13 @@ class WorkoutPreviewScreen extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(16),
         child: FilledButton.icon(
-          onPressed: () => _start(context),
+          onPressed: workout.canStart ? () => _start(context) : null,
           icon: const Icon(Icons.play_arrow),
-          label: const Text('Rozpocznij trening'),
+          label: Text(
+            workout.canStart
+                ? 'Rozpocznij trening'
+                : 'Najpierw dodaj ćwiczenia główne',
+          ),
         ),
       ),
     );

@@ -105,6 +105,16 @@ void main() {
     expect(() => _session().logSet(3, _reps(8)), _throwsState);
   });
 
+  test('nie da się rozpocząć treningu bez ćwiczeń głównych', () {
+    expect(
+      () => WorkoutSession(
+        workout: Workout(name: 'A'),
+        startedAt: _start,
+      ),
+      _throwsState,
+    );
+  });
+
   group('serie rozgrzewkowe', () {
     test('ciężar docelowy można ustawić, zmienić i usunąć', () {
       final session = _session();

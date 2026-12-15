@@ -63,4 +63,8 @@ final shortWorkout = Workout(
   ],
 );
 
-final shortPlan = TrainingPlan(name: 'Plan testowy', workouts: [shortWorkout]);
+final shortPlan = TrainingPlan(
+  id: 'testowy',
+  name: 'Plan testowy',
+  workouts: [shortWorkout],
+);

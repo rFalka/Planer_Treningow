@@ -1,13 +1,17 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/data/json_file_store.dart';
+import 'package:planer_treningow/data/plan_json.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 Map<String, Object?> _planWith(Map<String, Object?> exercise) => {
+  'id': 'plan',
   'name': 'Plan',
   'workouts': [
     {
@@ -136,6 +140,63 @@ void main() {
           ),
         );
       }
+    });
+  });
+
+  group('własne plany', () {
+    late EditablePlanRepository repository;
+
+    setUp(() {
+      final directory = Directory.systemTemp.createTempSync('plany_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      repository = FilePlanRepository(JsonFileStore(() async => directory));
+    });
+
+    test('zapisany plan odczytuje się bez żadnej zmiany', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // Wbudowane plany mają wszystkie rodzaje ćwiczeń i parametrów.
+      for (final plan in await AssetPlanRepository(rootBundle).loadAll()) {
+        await repository.save(plan);
+        final loaded = (await repository.loadAll()).single;
+        expect(planToJson(loaded), planToJson(plan));
+        await repository.delete(plan);
+      }
+    });
+
+    test('plan w budowie też da się zapisać', () async {
+      await repository.save(
+        TrainingPlan(
+          id: 'a',
+          name: 'Plan',
+          workouts: [Workout(name: 'A')],
+        ),
+      );
+      final loaded = (await repository.loadAll()).single;
+      expect(loaded.workouts.single.canStart, isFalse);
+    });
+
+    test('ponowny zapis zastępuje plan zamiast dodawać drugi', () async {
+      final plan = TrainingPlan(id: 'a', name: 'Plan');
+      await repository.save(plan);
+      await repository.save(plan.copyWith(name: 'Nowa nazwa'));
+      expect((await repository.loadAll()).single.name, 'Nowa nazwa');
+    });
+
+    test('plany są ułożone według nazwy', () async {
+      for (final (id, name) in [('1', 'b'), ('2', 'C'), ('3', 'A')]) {
+        await repository.save(TrainingPlan(id: id, name: name));
+      }
+      final names = (await repository.loadAll()).map((plan) => plan.name);
+      expect(names, ['A', 'b', 'C']);
+    });
+
+    test('usunięcie dotyczy jednego planu i można je powtórzyć', () async {
+      final first = TrainingPlan(id: '1', name: 'A');
+      await repository.save(first);
+      await repository.save(TrainingPlan(id: '2', name: 'B'));
+      await repository.delete(first);
+      await repository.delete(first);
+      expect((await repository.loadAll()).single.name, 'B');
     });
   });
 

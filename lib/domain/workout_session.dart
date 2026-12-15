@@ -11,7 +11,13 @@ import 'workout.dart';
 /// zmian po zakończeniu.
 class WorkoutSession {
   WorkoutSession({required this.workout, required this.startedAt})
-    : _results = [for (final _ in workout.steps) <SetResult>[]];
+    : _results = [for (final _ in workout.steps) <SetResult>[]] {
+    if (!workout.canStart) {
+      throw SessionStateException(
+        '${workout.name}: dodaj co najmniej 1 ćwiczenie główne.',
+      );
+    }
+  }
 
   final Workout workout;
   final DateTime startedAt;

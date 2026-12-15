@@ -29,9 +29,9 @@ class WorkoutsTab extends StatelessWidget {
         children: [
           for (final plan in plans) ...[
             Text(plan.name, style: theme.textTheme.titleLarge),
-            if (plan.description case final description?)
+            if (plan.description.isNotEmpty)
               Text(
-                description,
+                plan.description,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -72,7 +72,7 @@ class _WorkoutCard extends StatelessWidget {
         title: Text(workout.name),
         subtitle: Text(
           [
-            ?workout.description,
+            if (workout.description.isNotEmpty) workout.description,
             'Ćwiczenia: $exercises',
             'Serie: ${workout.workingSets}',
           ].join(' · '),

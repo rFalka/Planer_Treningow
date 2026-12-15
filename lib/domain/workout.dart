@@ -22,12 +22,15 @@ class WorkoutStep {
 }
 
 /// Jednostka treningowa złożona z rozgrzewki i ćwiczeń głównych.
+///
+/// Trening w budowie może nie mieć jeszcze ćwiczeń. Da się go zapisać, ale
+/// nie rozpocząć: patrz [canStart].
 class Workout {
   Workout({
     required this.name,
-    required List<Exercise> mainExercises,
+    this.description = '',
     List<Exercise> warmUp = const [],
-    this.description,
+    List<Exercise> mainExercises = const [],
   }) : steps = List.unmodifiable([
          for (final exercise in warmUp)
            WorkoutStep(WorkoutPhase.warmUp, exercise),
@@ -37,44 +40,82 @@ class Workout {
     if (name.trim().isEmpty) {
       throw const ValidationException('Trening musi mieć nazwę.');
     }
-    if (mainExercises.isEmpty) {
-      throw ValidationException(
-        '$name: potrzebne jest co najmniej 1 ćwiczenie główne.',
-      );
-    }
   }
 
   final String name;
-  final String? description;
+  final String description;
 
   /// Wszystkie ćwiczenia w kolejności wykonywania, od rozgrzewki.
   final List<WorkoutStep> steps;
 
-  Iterable<Exercise> exercisesIn(WorkoutPhase phase) =>
-      steps.where((step) => step.phase == phase).map((step) => step.exercise);
+  List<Exercise> exercisesIn(WorkoutPhase phase) => [
+    for (final step in steps)
+      if (step.phase == phase) step.exercise,
+  ];
 
   /// Liczba serii roboczych, czyli tych z zapisem wyniku.
   int get workingSets =>
       exercisesIn(WorkoutPhase.main)
           .fold(0, (sum, exercise) => sum + exercise.sets);
+
+  /// Bez ćwiczeń głównych nie byłoby czego zapisać w historii.
+  bool get canStart => steps.any((step) => step.recordsResults);
+
+  Workout copyWith({String? name, String? description}) => Workout(
+    name: name ?? this.name,
+    description: description ?? this.description,
+    warmUp: exercisesIn(WorkoutPhase.warmUp),
+    mainExercises: exercisesIn(WorkoutPhase.main),
+  );
+
+  /// Ten sam trening z inną listą ćwiczeń w jednej części.
+  Workout withExercises(WorkoutPhase phase, List<Exercise> exercises) =>
+      Workout(
+        name: name,
+        description: description,
+        warmUp: phase == WorkoutPhase.warmUp
+            ? exercises
+            : exercisesIn(WorkoutPhase.warmUp),
+        mainExercises: phase == WorkoutPhase.main
+            ? exercises
+            : exercisesIn(WorkoutPhase.main),
+      );
 }
 
 /// Plan treningowy, czyli zestaw jednostek dla jednej osoby lub celu.
 class TrainingPlan {
   TrainingPlan({
+    required this.id,
     required this.name,
-    required List<Workout> workouts,
-    this.description,
+    this.description = '',
+    List<Workout> workouts = const [],
   }) : workouts = List.unmodifiable(workouts) {
+    if (!_idPattern.hasMatch(id)) {
+      throw ValidationException('Nieprawidłowy identyfikator planu „$id”.');
+    }
     if (name.trim().isEmpty) {
       throw const ValidationException('Plan musi mieć nazwę.');
     }
-    if (workouts.isEmpty) {
-      throw ValidationException('$name: plan nie ma żadnego treningu.');
-    }
   }
 
+  /// Identyfikator jest też nazwą pliku, stąd ograniczony zestaw znaków.
+  static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+  final String id;
   final String name;
-  final String? description;
+  final String description;
   final List<Workout> workouts;
+
+  /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan.
+  TrainingPlan copyWith({
+    String? id,
+    String? name,
+    String? description,
+    List<Workout>? workouts,
+  }) => TrainingPlan(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    workouts: workouts ?? this.workouts,
+  );
 }
