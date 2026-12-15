@@ -27,6 +27,8 @@ class NumberField extends StatelessWidget {
   final String? hint;
   final bool decimal;
 
+  static const _inputWidth = 88.0;
+
   void _change(double by) {
     final current = parseNumber(controller.text);
     final next = current == null ? startValue : current + by;
@@ -35,42 +37,38 @@ class NumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 4,
+    return Row(
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => _change(-step),
-              tooltip: '$label: mniej',
-              icon: const Icon(Icons.remove),
-            ),
-            Expanded(
-              child: Semantics(
-                label: label,
-                child: TextField(
-                  controller: controller,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.numberWithOptions(
-                    decimal: decimal,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      decimal ? RegExp('[0-9.,]') : RegExp('[0-9]'),
-                    ),
-                  ],
-                  decoration: InputDecoration(hintText: hint),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+        ),
+        IconButton(
+          onPressed: () => _change(-step),
+          tooltip: '$label: mniej',
+          icon: const Icon(Icons.remove),
+        ),
+        // Stała szerokość: na wąskim telefonie ma się zmieścić np. „102,5”.
+        SizedBox(
+          width: _inputWidth,
+          child: Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(
+                  decimal ? RegExp('[0-9.,]') : RegExp('[0-9]'),
                 ),
-              ),
+              ],
+              decoration: InputDecoration(hintText: hint),
             ),
-            IconButton(
-              onPressed: () => _change(step),
-              tooltip: '$label: więcej',
-              icon: const Icon(Icons.add),
-            ),
-          ],
+          ),
+        ),
+        IconButton(
+          onPressed: () => _change(step),
+          tooltip: '$label: więcej',
+          icon: const Icon(Icons.add),
         ),
       ],
     );

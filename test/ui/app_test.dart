@@ -17,6 +17,18 @@ Finder _field(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
+/// Ustawia rozmiar ekranu; domyślny w testach to poziome 800 × 600.
+void _useScreen(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+const _typicalPhone = Size(412, 892);
+
+/// Szerokość najmniejszego iPhone'a.
+const _smallPhone = Size(320, 568);
+
 void main() {
   late FakeHistoryRepository history;
 
@@ -30,7 +42,11 @@ void main() {
   }
 
   /// Przechodzi od listy treningów do pierwszego ćwiczenia.
-  Future<void> startWorkout(WidgetTester tester) async {
+  Future<void> startWorkout(
+    WidgetTester tester, {
+    Size screen = _typicalPhone,
+  }) async {
+    _useScreen(tester, screen);
     await tester.pumpWidget(
       PlannerApp(plans: FakePlanRepository([shortPlan]), history: history),
     );
@@ -203,12 +219,23 @@ void main() {
     expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
   });
 
+  testWidgets('na wąskim ekranie w polu mieści się ciężar z ułamkiem', (
+    tester,
+  ) async {
+    await startWorkout(tester, screen: _smallPhone);
+    await swipeToNext(tester);
+
+    // Pole samo przewija zbyt długi tekst, więc nie zgłosi przepełnienia.
+    expect(
+      tester.getSize(_field('Ciężar (kg)')).width,
+      greaterThanOrEqualTo(88),
+    );
+  });
+
   testWidgets('wbudowane plany mieszczą się na małym ekranie', (tester) async {
-    // Szerokość najmniejszego iPhone'a. Czcionka testowa jest dużo szersza
-    // od prawdziwej, więc test obejmuje też powiększony tekst.
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    // Czcionka testowa jest dużo szersza od prawdziwej, więc test obejmuje
+    // też powiększony tekst.
+    _useScreen(tester, _smallPhone);
 
     final plans = await tester.runAsync(
       AssetPlanRepository(rootBundle).loadAll,

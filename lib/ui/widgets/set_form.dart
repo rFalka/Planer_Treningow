@@ -85,57 +85,35 @@ class _SetFormState extends State<SetForm> {
     final target = _targetReserve;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 8,
       children: [
-        Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: NumberField(
-                label: exercise.measure.label,
-                controller: _value,
-                step: exercise.measure == Measure.seconds ? 5 : 1,
-                startValue: exercise.suggestedValue.toDouble(),
-              ),
-            ),
-            if (exercise.tracksWeight)
-              Expanded(
-                child: NumberField(
-                  label: 'Ciężar (kg)',
-                  controller: _weight,
-                  step: 2.5,
-                  startValue: 20,
-                  decimal: true,
-                ),
-              ),
-          ],
+        NumberField(
+          label: exercise.measure.label,
+          controller: _value,
+          step: exercise.measure == Measure.seconds ? 5 : 1,
+          startValue: exercise.suggestedValue.toDouble(),
         ),
-        Row(
-          spacing: 12,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (target != null)
-              Expanded(
-                child: NumberField(
-                  label: exercise.measure.reserveLabel,
-                  controller: _reserve,
-                  startValue: target.toDouble(),
-                  hint: 'cel $target',
-                ),
-              ),
-            Expanded(
-              child: FilledButton(
-                onPressed: _save,
-                child: const Text('Zapisz serię'),
-              ),
-            ),
-          ],
-        ),
+        if (exercise.tracksWeight)
+          NumberField(
+            label: 'Ciężar (kg)',
+            controller: _weight,
+            step: 2.5,
+            startValue: 20,
+            decimal: true,
+          ),
+        if (target != null)
+          NumberField(
+            label: exercise.measure.reserveLabel,
+            controller: _reserve,
+            startValue: target.toDouble(),
+            hint: 'cel $target',
+          ),
         if (_error case final error?)
           Text(
             error,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+        FilledButton(onPressed: _save, child: const Text('Zapisz serię')),
       ],
     );
   }
