@@ -1,0 +1,17 @@
+/// Czas opisowo: „45 s”, „6 min”, „1 min 30 s”.
+String formatDuration(Duration duration) {
+  final minutes = duration.inMinutes;
+  final seconds = duration.inSeconds % 60;
+  return [
+    if (minutes > 0) '$minutes min',
+    if (seconds > 0 || minutes == 0) '$seconds s',
+  ].join(' ');
+}
+
+/// Ciężar z polskim przecinkiem i bez zbędnego zera: „60”, „62,5”.
+String formatWeight(double kilograms) {
+  final text = kilograms == kilograms.roundToDouble()
+      ? kilograms.toStringAsFixed(0)
+      : kilograms.toString();
+  return text.replaceFirst('.', ',');
+}
