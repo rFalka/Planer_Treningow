@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/history_repository.dart';
 import '../domain/workout_session.dart';
 import 'summary_screen.dart';
+import 'widgets/confirm_dialog.dart';
 import 'widgets/exercise_page.dart';
 import 'widgets/rest_bar.dart';
 
@@ -47,10 +48,12 @@ class _SessionScreenState extends State<SessionScreen> {
     final planned = _session.workout.workingSets;
     if (done == 0) return _abandon();
     if (done < planned) {
-      final confirmed = await _confirm(
+      final confirmed = await confirm(
+        context,
         title: 'Zakończyć trening?',
         message: 'Zapisane serie: $done z $planned.',
         action: 'Zakończ',
+        cancel: 'Wróć do treningu',
       );
       if (!confirmed) return;
     }
@@ -67,39 +70,16 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Wyjście bez zapisu. Pyta tylko wtedy, gdy jest co stracić.
   Future<void> _abandon() async {
     if (_session.completedSets > 0) {
-      final confirmed = await _confirm(
+      final confirmed = await confirm(
+        context,
         title: 'Porzucić trening?',
         message: 'Zapisane serie przepadną.',
         action: 'Porzuć',
+        cancel: 'Wróć do treningu',
       );
       if (!confirmed) return;
     }
     if (mounted) Navigator.of(context).pop();
-  }
-
-  Future<bool> _confirm({
-    required String title,
-    required String message,
-    required String action,
-  }) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Wróć do treningu'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
   }
 
   @override
