@@ -1,0 +1,532 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/errors.dart';
+import '../../domain/exercise.dart';
+import '../../domain/exercise_library.dart';
+import '../../domain/formatting.dart';
+import '../../domain/int_range.dart';
+import '../../domain/plan_notation.dart';
+import '../../domain/ramp_up.dart';
+import '../../domain/tempo.dart';
+import '../../domain/workout.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/number_field.dart';
+
+/// Wynik formularza: gotowe ćwiczenie i to, czy od razu dodać następne.
+typedef ExerciseFormResult = ({Exercise exercise, bool addAnother});
+
+enum _Kind {
+  strength('Powtórzenia', 'Powtórzenia', 'np. 8-10'),
+  timed('Czas', 'Czas serii', 'np. 30 s'),
+  distance('Dystans', 'Długości toru', 'np. 2-3');
+
+  const _Kind(this.label, this.amountLabel, this.amountHint);
+
+  factory _Kind.of(Exercise exercise) => switch (exercise) {
+    StrengthExercise() => strength,
+    TimedExercise() => timed,
+    DistanceExercise() => distance,
+  };
+
+  final String label;
+
+  /// Nazwa i podpowiedź pola z celem serii.
+  final String amountLabel;
+  final String amountHint;
+}
+
+/// Dodawanie lub zmiana jednego ćwiczenia.
+///
+/// Pola odpowiadają kolumnom tabeli w planie PDF i przyjmują ten sam zapis.
+class ExerciseFormScreen extends StatefulWidget {
+  const ExerciseFormScreen({
+    super.key,
+    required this.phase,
+    required this.library,
+    this.initial,
+  });
+
+  final WorkoutPhase phase;
+  final ExerciseLibrary library;
+
+  /// Zmieniane ćwiczenie; `null` przy dodawaniu nowego.
+  final Exercise? initial;
+
+  @override
+  State<ExerciseFormScreen> createState() => _ExerciseFormScreenState();
+}
+
+class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
+  final _form = GlobalKey<FormState>();
+  final _nameFocus = FocusNode();
+  final _name = TextEditingController();
+  final _sets = TextEditingController();
+  final _amount = TextEditingController();
+  final _lengthMeters = TextEditingController(text: '10');
+  final _pace = TextEditingController();
+  final _reserve = TextEditingController();
+  final _rest = TextEditingController();
+  final _group = TextEditingController();
+  final _rampUp = TextEditingController();
+  final _bar = TextEditingController();
+  final _notes = TextEditingController();
+
+  _Kind _kind = _Kind.strength;
+  bool _perSide = false;
+  late bool _tracksWeight = _isMain;
+
+  /// Błąd, którego nie da się przypisać do jednego pola.
+  String? _error;
+
+  /// Stan formularza po otwarciu, żeby wykryć niezapisane zmiany.
+  late final String _untouched;
+
+  bool get _isMain => widget.phase == WorkoutPhase.main;
+  bool get _isNew => widget.initial == null;
+  bool get _hasRampUp => _isMain && _kind == _Kind.strength && _tracksWeight;
+
+  List<TextEditingController> get _controllers => [
+    _name,
+    _sets,
+    _amount,
+    _lengthMeters,
+    _pace,
+    _reserve,
+    _rest,
+    _group,
+    _rampUp,
+    _bar,
+    _notes,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _sets.text = _isMain ? '3' : '1';
+    if (widget.initial case final exercise?) _fill(exercise);
+    _untouched = _snapshot();
+    _rampUp.addListener(_suggestBar);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers) {
+      controller.dispose();
+    }
+    _nameFocus.dispose();
+    super.dispose();
+  }
+
+  String _snapshot() => [
+    for (final controller in _controllers) controller.text,
+    _kind,
+    _perSide,
+    _tracksWeight,
+  ].join('\u0000');
+
+  void _fill(Exercise exercise) {
+    _kind = _Kind.of(exercise);
+    _name.text = exercise.name;
+    _sets.text = '${exercise.sets}';
+    _reserve.text = exercise.reserveTargets.join('-');
+    _rest.text = exercise.hasRest ? formatDuration(exercise.rest) : '';
+    _group.text = exercise.group ?? '';
+    _notes.text = exercise.notes.map((note) => '- $note').join('\n');
+    _pace.text = exercise.pace ?? '';
+    _perSide = exercise.perSide;
+    _tracksWeight = exercise.tracksWeight;
+    _rampUp.text = exercise.rampUp?.toString() ?? '';
+    _bar.text = switch (exercise.rampUp?.barKg) {
+      final bar? => formatWeight(bar),
+      null => '',
+    };
+    switch (exercise) {
+      case StrengthExercise(:final reps):
+        _amount.text = reps.toString();
+      case TimedExercise(:final duration):
+        _amount.text = formatDuration(duration);
+      case DistanceExercise(:final lengths, :final lengthMeters):
+        _amount.text = lengths.toString();
+        _lengthMeters.text = '$lengthMeters';
+    }
+  }
+
+  /// Podpowiada zwykłą sztangę, gdy plan zaczyna od serii z samą sztangą.
+  void _suggestBar() {
+    if (_bar.text.isEmpty && RegExp('bar|sztang').hasMatch(_rampUp.text)) {
+      _bar.text = '20';
+    }
+    // Pole z ciężarem sztangi pojawia się i znika razem z seriami.
+    setState(() {});
+  }
+
+  void _changeKind(_Kind kind) => setState(() {
+    _kind = kind;
+    _amount.clear();
+    _pace.clear();
+  });
+
+  Exercise _build() {
+    final name = _name.text.trim();
+    final sets = _parseCount(_sets.text);
+    final rest = _rest.text.trim().isEmpty
+        ? Duration.zero
+        : parseDuration(_rest.text);
+    final reserve = parseReserve(_reserve.text);
+    final group = _group.text.trim().isEmpty ? null : _group.text.trim();
+    final notes = parseNotes(_notes.text);
+    final pace = _pace.text.trim();
+    return switch (_kind) {
+      _Kind.strength => StrengthExercise(
+        name: name,
+        reps: IntRange.parse(_amount.text),
+        tempo: pace.isEmpty || pace == '-' ? null : Tempo.parse(pace),
+        rampUp: _hasRampUp && _rampUp.text.trim().isNotEmpty
+            ? RampUp.parse(_rampUp.text, barKg: _parseBar(_bar.text))
+            : null,
+        sets: sets,
+        rest: rest,
+        perSide: _perSide,
+        tracksWeight: _tracksWeight,
+        reserveTargets: reserve,
+        group: group,
+        notes: notes,
+      ),
+      _Kind.timed => TimedExercise(
+        name: name,
+        duration: parseDuration(_amount.text),
+        sets: sets,
+        rest: rest,
+        perSide: _perSide,
+        tracksWeight: _tracksWeight,
+        reserveTargets: reserve,
+        group: group,
+        notes: notes,
+      ),
+      _Kind.distance => DistanceExercise(
+        name: name,
+        lengths: IntRange.parse(_amount.text),
+        lengthMeters: _parseCount(_lengthMeters.text),
+        movement: pace.isEmpty ? null : pace,
+        sets: sets,
+        rest: rest,
+        perSide: _perSide,
+        tracksWeight: _tracksWeight,
+        reserveTargets: reserve,
+        group: group,
+        notes: notes,
+      ),
+    };
+  }
+
+  void _save({required bool addAnother}) {
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      Scrollable.ensureVisible(invalid.first.context, alignment: 0.1);
+      return;
+    }
+    try {
+      final exercise = _build();
+      Navigator.of(context).pop((exercise: exercise, addAnother: addAnother));
+    } on AppException catch (error) {
+      setState(() => _error = error.message);
+    }
+  }
+
+  Future<void> _leave() async {
+    if (_snapshot() != _untouched) {
+      final confirmed = await confirm(
+        context,
+        title: 'Odrzucić zmiany?',
+        message: 'To ćwiczenie nie zostało jeszcze zapisane.',
+        action: 'Odrzuć',
+        cancel: 'Wróć do edycji',
+      );
+      if (!confirmed) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            onPressed: _leave,
+            tooltip: 'Zamknij bez zapisu',
+            icon: const Icon(Icons.close),
+          ),
+          title: Text(_isNew ? 'Nowe ćwiczenie' : 'Ćwiczenie'),
+        ),
+        // Zwykła kolumna zamiast listy: lista nie tworzy pól poza ekranem,
+        // więc formularz by ich nie sprawdził.
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                _nameField(),
+                SegmentedButton<_Kind>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final kind in _Kind.values)
+                      ButtonSegment(value: kind, label: Text(kind.label)),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (kinds) => _changeKind(kinds.single),
+                ),
+                _pair(
+                  _field(_sets, 'Serie', check: _parseCount, number: true),
+                  _field(
+                    _amount,
+                    _kind.amountLabel,
+                    hint: _kind.amountHint,
+                    check: _kind == _Kind.timed
+                        ? parseDuration
+                        : IntRange.parse,
+                  ),
+                ),
+                if (_kind == _Kind.distance)
+                  _field(
+                    _lengthMeters,
+                    'Długość toru (m)',
+                    check: _parseCount,
+                    number: true,
+                  ),
+                if (_isMain) ...[
+                  _pair(
+                    _field(
+                      _reserve,
+                      _kind == _Kind.timed ? 'SIR' : 'RIR',
+                      hint: 'np. 2-2-1',
+                      check: _checkReserve,
+                    ),
+                    _field(
+                      _rest,
+                      'Przerwa',
+                      hint: 'np. 3 min',
+                      check: _optional(parseDuration),
+                    ),
+                  ),
+                  if (_kind == _Kind.strength)
+                    _field(
+                      _pace,
+                      'Tempo',
+                      hint: 'np. 20x1',
+                      check: _optional(Tempo.parse),
+                    ),
+                  if (_kind == _Kind.distance)
+                    _field(_pace, 'Sposób ruchu', hint: 'np. Normal walk pace'),
+                ],
+                Column(
+                  children: [
+                    if (_isMain)
+                      _toggle(
+                        'Zapisuj ciężar',
+                        _tracksWeight,
+                        (value) => _tracksWeight = value,
+                      ),
+                    _toggle(
+                      'Osobno na każdą stronę',
+                      _perSide,
+                      (value) => _perSide = value,
+                    ),
+                  ],
+                ),
+                if (_hasRampUp) ...[
+                  _field(
+                    _rampUp,
+                    'Serie rozgrzewkowe (opcjonalnie)',
+                    hint: 'np. 10 bar, 6 @ 60%, 3 @ 80%',
+                    helper:
+                        'bar = sama sztanga, BW = masa ciała, '
+                        '% = część ciężaru docelowego',
+                    check: _optional(_checkRampUp),
+                    lines: 2,
+                  ),
+                  if (_rampUp.text.trim().isNotEmpty)
+                    _field(
+                      _bar,
+                      'Ciężar sztangi (kg)',
+                      helper: 'Zostaw puste, gdy ćwiczenie jest bez sztangi',
+                      check: _checkBar,
+                      number: true,
+                    ),
+                ],
+                _field(
+                  _group,
+                  'Blok lub superseria (opcjonalnie)',
+                  hint: 'np. Upper Superset',
+                ),
+                _field(
+                  _notes,
+                  'Opis i uwagi (opcjonalnie)',
+                  helper:
+                      'Każda uwaga od myślnika. Tekst z PDF możesz wkleić '
+                      'bez poprawiania złamanych wierszy.',
+                  lines: 4,
+                ),
+                if (_error case final error?)
+                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.all(12),
+          child: Row(
+            spacing: 12,
+            children: [
+              if (_isNew)
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _save(addAnother: true),
+                    child: const Text(
+                      'Zapisz i dodaj następne',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => _save(addAnother: false),
+                  child: const Text('Zapisz'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Nazwa z podpowiedziami. Wybranie podpowiedzi wypełnia cały formularz,
+  /// dlatego pojawiają się tylko przy dodawaniu nowego ćwiczenia.
+  Widget _nameField() => Autocomplete<Exercise>(
+    textEditingController: _name,
+    focusNode: _nameFocus,
+    displayStringForOption: (exercise) => exercise.name,
+    optionsBuilder: (value) =>
+        _isNew ? widget.library.search(value.text) : const [],
+    onSelected: (exercise) => setState(() => _fill(exercise)),
+    fieldViewBuilder: (_, controller, focusNode, _) => TextFormField(
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: _isNew,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(
+        labelText: 'Nazwa ćwiczenia',
+        helperText: _isNew ? 'Podpowiada ćwiczenia z Twoich planów' : null,
+      ),
+      validator: (text) =>
+          (text ?? '').trim().isEmpty ? 'Wpisz nazwę ćwiczenia.' : null,
+    ),
+  );
+
+  Widget _pair(Widget left, Widget right) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      Expanded(child: left),
+      Expanded(child: right),
+    ],
+  );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    String? helper,
+    void Function(String text)? check,
+    bool number = false,
+    int lines = 1,
+  }) => TextFormField(
+    controller: controller,
+    minLines: lines,
+    maxLines: lines == 1 ? 1 : lines * 3,
+    keyboardType: number
+        ? const TextInputType.numberWithOptions(decimal: true)
+        : lines == 1
+        ? TextInputType.text
+        : TextInputType.multiline,
+    autovalidateMode: AutovalidateMode.onUnfocus,
+    decoration: InputDecoration(
+      labelText: label,
+      // Podpowiedź zapisu ma być widoczna, zanim ktoś kliknie pole.
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 3,
+      errorMaxLines: 3,
+      alignLabelWithHint: true,
+    ),
+    validator: check == null ? null : (text) => _messageFrom(check, text ?? ''),
+  );
+
+  Widget _toggle(String label, bool value, void Function(bool) assign) =>
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: value,
+        onChanged: (value) => setState(() => assign(value)),
+      );
+
+  /// Uruchamia regułę z warstwy domenowej i zwraca jej komunikat o błędzie.
+  static String? _messageFrom(void Function(String text) check, String text) {
+    try {
+      check(text);
+      return null;
+    } on ValidationException catch (error) {
+      return error.message;
+    }
+  }
+
+  static void Function(String text) _optional(
+    void Function(String text) check,
+  ) => (text) {
+    if (text.trim().isNotEmpty && text.trim() != '-') check(text);
+  };
+
+  static int _parseCount(String text) {
+    final count = int.tryParse(text.trim());
+    if (count == null || count < 1 || count > 99) {
+      throw const ValidationException('Podaj liczbę od 1 do 99.');
+    }
+    return count;
+  }
+
+  static double? _parseBar(String text) {
+    if (text.trim().isEmpty) return null;
+    return parseNumber(text) ??
+        (throw const ValidationException('Ciężar sztangi: wpisz liczbę.'));
+  }
+
+  void _checkReserve(String text) {
+    final count = parseReserve(text).length;
+    final sets = int.tryParse(_sets.text.trim());
+    if (count > 1 && sets != null && count != sets) {
+      throw ValidationException(
+        'Podaj 1 wartość albo $sets, po jednej na serię.',
+      );
+    }
+  }
+
+  /// Sprawdza sam zapis serii. Ciężar sztangi sprawdza osobne pole.
+  void _checkRampUp(String text) => RampUp.parse(text, barKg: 20);
+
+  void _checkBar(String text) {
+    final bar = _parseBar(text);
+    if (_messageFrom(_checkRampUp, _rampUp.text) == null) {
+      RampUp.parse(_rampUp.text, barKg: bar);
+    }
+  }
+}
