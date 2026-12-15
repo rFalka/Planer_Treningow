@@ -1,0 +1,185 @@
+import 'errors.dart';
+
+/// Obciążenie serii rozgrzewkowej.
+///
+/// Plany podają je na trzy sposoby: sama sztanga, masa ciała albo procent
+/// ciężaru docelowego. Każdy z nich inaczej wylicza ciężar.
+sealed class RampLoad {
+  const RampLoad();
+
+  /// Opis dla użytkownika, zanim poda ciężar docelowy.
+  String get label;
+
+  /// Zapis używany w planach.
+  String get notation;
+
+  /// Sugerowany ciężar w kg; `null` oznacza serię bez obciążenia.
+  double? weightFor(double targetKg, {required double? barKg});
+}
+
+class BarLoad extends RampLoad {
+  const BarLoad();
+
+  @override
+  String get label => 'sama sztanga';
+
+  @override
+  String get notation => 'bar';
+
+  @override
+  double? weightFor(double targetKg, {required double? barKg}) => barKg;
+}
+
+class BodyweightLoad extends RampLoad {
+  const BodyweightLoad();
+
+  @override
+  String get label => 'masa ciała';
+
+  @override
+  String get notation => 'BW';
+
+  @override
+  double? weightFor(double targetKg, {required double? barKg}) => null;
+}
+
+class PercentLoad extends RampLoad {
+  PercentLoad(this.percent) {
+    if (percent < 1 || percent > 100) {
+      throw ValidationException(
+        'Seria rozgrzewkowa: $percent% jest poza zakresem 1–100%.',
+      );
+    }
+  }
+
+  /// Najmniejsza zmiana ciężaru: po jednym talerzu 1,25 kg na stronę.
+  static const _stepKg = 2.5;
+
+  final int percent;
+
+  @override
+  String get label => '$percent% ciężaru docelowego';
+
+  @override
+  String get notation => '@ $percent%';
+
+  /// Zaokrągla do ciężaru, który da się założyć. Przy sztandze liczy kroki od
+  /// jej masy, bo np. na sztandze 22 kg da się złożyć 27 kg, ale nie 27,5 kg.
+  @override
+  double weightFor(double targetKg, {required double? barKg}) {
+    final base = barKg ?? 0;
+    final steps = ((targetKg * percent / 100 - base) / _stepKg).round();
+    return steps <= 0 ? base : base + steps * _stepKg;
+  }
+}
+
+/// Jedna seria rozgrzewkowa: liczba powtórzeń i obciążenie.
+class RampSet {
+  RampSet(this.reps, this.load) {
+    if (reps < 1) {
+      throw const ValidationException(
+        'Seria rozgrzewkowa musi mieć co najmniej 1 powtórzenie.',
+      );
+    }
+  }
+
+  final int reps;
+  final RampLoad load;
+
+  @override
+  String toString() => '$reps ${load.notation}';
+}
+
+/// Serie rozgrzewkowe jednego ćwiczenia, które doprowadzają do ciężaru
+/// docelowego, np. „10 bar, 6 @ 60%, 3 @ 80%”.
+///
+/// To co innego niż rozgrzewka na początku treningu (`WorkoutPhase.warmUp`),
+/// stąd osobna nazwa.
+class RampUp {
+  RampUp(List<RampSet> sets, {this.barKg}) : sets = List.unmodifiable(sets) {
+    if (sets.isEmpty) {
+      throw const ValidationException(
+        'Podaj co najmniej 1 serię rozgrzewkową.',
+      );
+    }
+    final bar = barKg;
+    if (bar != null && !(bar > 0 && bar <= _maxBarKg)) {
+      throw const ValidationException('Ciężar sztangi: podaj od 1 do 100 kg.');
+    }
+    if (bar == null && usesBar) {
+      throw const ValidationException(
+        'Seria z samą sztangą wymaga podania ciężaru sztangi.',
+      );
+    }
+  }
+
+  /// Czyta zapis z planu. Rozumie skrót („10 bar, 6 @ 60%”) i pełną postać
+  /// skopiowaną z PDF („OHP: 10 reps bar, 6 reps @ ~60% target set weight”).
+  factory RampUp.parse(String text, {double? barKg}) {
+    final sets = text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceFirst(_exerciseName, '')
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .map(_parseSet)
+        .toList();
+    return RampUp(sets, barKg: barKg);
+  }
+
+  static const _maxBarKg = 100;
+
+  /// Nazwa ćwiczenia przed dwukropkiem, którą plany w PDF podają na początku.
+  static final _exerciseName = RegExp('^[^:]*:');
+
+  static final _setPattern = RegExp(
+    r'^(\d{1,2})\s*(?:x|reps?|powt\.?)?\s*(?:per side|na stronę)?\s*'
+    r'(?:(?:with the |sama )?(bar|sztanga)|(bw|masa ciała)|@?\s*~?\s*(\d{1,3})\s*%.*)$',
+    caseSensitive: false,
+  );
+
+  static RampSet _parseSet(String text) {
+    final match = _setPattern.firstMatch(text);
+    if (match == null) {
+      throw ValidationException(
+        'Nie rozumiem serii „$text”. Przykład: 10 bar, 4 BW, 6 @ 60%.',
+      );
+    }
+    final percent = match.group(4);
+    return RampSet(
+      int.parse(match.group(1)!),
+      percent != null
+          ? PercentLoad(int.parse(percent))
+          : match.group(2) != null
+          ? const BarLoad()
+          : const BodyweightLoad(),
+    );
+  }
+
+  final List<RampSet> sets;
+
+  /// Masa sztangi; `null`, gdy ćwiczenie wykonuje się bez niej.
+  final double? barKg;
+
+  bool get usesBar => sets.any((set) => set.load is BarLoad);
+
+  /// Sugerowane ciężary kolejnych serii; `null` to seria bez obciążenia.
+  List<double?> weightsFor(double targetKg) {
+    // Zapis z zaprzeczeniem odrzuca też NaN.
+    if (!(targetKg > 0 && targetKg <= 1000)) {
+      throw const ValidationException(
+        'Ciężar docelowy: podaj więcej niż 0 i najwyżej 1000 kg.',
+      );
+    }
+    if (targetKg < (barKg ?? 0)) {
+      throw const ValidationException(
+        'Ciężar docelowy jest mniejszy niż sama sztanga.',
+      );
+    }
+    return [for (final set in sets) set.load.weightFor(targetKg, barKg: barKg)];
+  }
+
+  /// Skrócony zapis, który [RampUp.parse] odczyta z powrotem.
+  @override
+  String toString() => sets.join(', ');
+}
