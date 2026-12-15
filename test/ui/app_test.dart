@@ -41,6 +41,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapTooltip(WidgetTester tester, String tooltip) async {
+    // Przewijanie bez potrzeby mogłoby przesunąć też stronę ćwiczenia.
+    if (find.byTooltip(tooltip).hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
   /// Przechodzi od listy treningów do pierwszego ćwiczenia.
   Future<void> startWorkout(
     WidgetTester tester, {
@@ -146,10 +156,10 @@ void main() {
   testWidgets('przyciski + i − zmieniają wartość', (tester) async {
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tester.tap(find.byTooltip('Powtórzenia: więcej'));
-    await tester.tap(find.byTooltip('Ciężar (kg): więcej'));
-    await tester.tap(find.byTooltip('Ciężar (kg): więcej'));
-    await tester.tap(find.byTooltip('RIR: więcej'));
+    await tapTooltip(tester, 'Powtórzenia: więcej');
+    await tapTooltip(tester, 'Ciężar (kg): więcej');
+    await tapTooltip(tester, 'Ciężar (kg): więcej');
+    await tapTooltip(tester, 'RIR: więcej');
     await tapText(tester, 'Zapisz serię');
     expect(find.text('7 powt. × 22,5 kg · RIR 2'), findsOneWidget);
   });
@@ -158,9 +168,47 @@ void main() {
     await startWorkout(tester);
     await swipeToNext(tester);
     await tapText(tester, 'Zapisz serię');
-    await tester.tap(find.byTooltip('Cofnij serię'));
-    await tester.pumpAndSettle();
+    await tapTooltip(tester, 'Cofnij serię');
     expect(find.byIcon(Icons.check_circle), findsNothing);
+  });
+
+  testWidgets('ciężar docelowy wylicza serie rozgrzewkowe', (tester) async {
+    await startWorkout(tester);
+    await swipeToNext(tester);
+    expect(find.text('6 powt. · 70% ciężaru docelowego'), findsOneWidget);
+
+    await tester.enterText(_field('Ciężar docelowy (kg)'), '60');
+    await tester.pump();
+    expect(find.text('8 powt. × 20 kg'), findsOneWidget);
+    expect(find.text('6 powt. × 42,5 kg'), findsOneWidget);
+
+    // Odhaczenie i ciężar zostają po przejściu do innego ćwiczenia.
+    await tapText(tester, '8 powt. × 20 kg');
+    await tapText(tester, 'Następne');
+    await tapText(tester, 'Poprzednie');
+    final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
+    expect(boxes.map((box) => box.value), [true, false]);
+
+    // Pierwsza seria robocza podpowiada ciężar docelowy.
+    await tapText(tester, 'Zapisz serię');
+    expect(find.text('6 powt. × 60 kg'), findsOneWidget);
+    expect(find.text('Serie rozgrzewkowe'), findsNothing);
+  });
+
+  testWidgets('za mały ciężar docelowy pokazuje komunikat', (tester) async {
+    await startWorkout(tester);
+    await swipeToNext(tester);
+    await tester.enterText(_field('Ciężar docelowy (kg)'), '15');
+    await tester.pump();
+    expect(
+      find.text('Ciężar docelowy jest mniejszy niż sama sztanga.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(_field('Ciężar docelowy (kg)'), '50');
+    await tester.pump();
+    expect(find.textContaining('mniejszy niż sama sztanga'), findsNothing);
+    expect(find.text('6 powt. × 35 kg'), findsOneWidget);
   });
 
   testWidgets('ikona otwiera uwagi i objaśnienie tempa', (tester) async {
@@ -168,8 +216,7 @@ void main() {
     expect(find.byTooltip('Opis ćwiczenia'), findsNothing);
 
     await swipeToNext(tester);
-    await tester.tap(find.byTooltip('Opis ćwiczenia'));
-    await tester.pumpAndSettle();
+    await tapTooltip(tester, 'Opis ćwiczenia');
     expect(find.text('Whole foot on the floor'), findsOneWidget);
     expect(find.textContaining('Faza ekscentryczna: 3 s'), findsOneWidget);
   });
@@ -181,13 +228,11 @@ void main() {
     await swipeToNext(tester);
     await tapText(tester, 'Zapisz serię');
 
-    await tester.tap(find.byTooltip('Porzuć trening'));
-    await tester.pumpAndSettle();
+    await tapTooltip(tester, 'Porzuć trening');
     await tapText(tester, 'Wróć do treningu');
     expect(find.text('Squat'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Porzuć trening'));
-    await tester.pumpAndSettle();
+    await tapTooltip(tester, 'Porzuć trening');
     await tapText(tester, 'Porzuć');
     expect(find.text('Plan testowy'), findsOneWidget);
     expect(history.saved, isEmpty);

@@ -16,14 +16,14 @@ class SetForm extends StatefulWidget {
     required this.exercise,
     required this.setIndex,
     required this.onSave,
-    this.previous,
+    this.suggestedWeight,
   });
 
   final Exercise exercise;
   final int setIndex;
 
-  /// Poprzednia seria; jej ciężar jest podpowiadany w tej.
-  final SetResult? previous;
+  /// Ciężar wpisany na start: z poprzedniej serii albo docelowy.
+  final double? suggestedWeight;
 
   /// Zapisuje wynik. Może zgłosić [AppException], który formularz pokaże.
   final void Function(SetResult result) onSave;
@@ -37,7 +37,7 @@ class _SetFormState extends State<SetForm> {
     text: '${widget.exercise.suggestedValue}',
   );
   late final _weight = TextEditingController(
-    text: switch (widget.previous?.weightKg) {
+    text: switch (widget.suggestedWeight) {
       final weight? => formatWeight(weight),
       null => '',
     },

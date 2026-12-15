@@ -4,6 +4,7 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
@@ -49,6 +50,7 @@ final shortWorkout = Workout(
       rest: const Duration(minutes: 3),
       tracksWeight: true,
       reserveTargets: const [2, 1],
+      rampUp: RampUp.parse('8 bar, 6 @ 70%', barKg: 20),
       notes: const ['Whole foot on the floor'],
     ),
     DistanceExercise(

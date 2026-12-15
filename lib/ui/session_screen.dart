@@ -2,7 +2,6 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
-import '../domain/set_result.dart';
 import '../domain/workout_session.dart';
 import 'summary_screen.dart';
 import 'widgets/exercise_page.dart';
@@ -42,16 +41,6 @@ class _SessionScreenState extends State<SessionScreen> {
     duration: const Duration(milliseconds: 250),
     curve: Curves.easeOut,
   );
-
-  void _saveSet(int stepIndex, SetResult result) {
-    _session.logSet(stepIndex, result);
-    setState(() {});
-  }
-
-  void _undoSet(int stepIndex) {
-    _session.undoLastSet(stepIndex);
-    setState(() {});
-  }
 
   Future<void> _finish() async {
     final done = _session.completedSets;
@@ -154,10 +143,9 @@ class _SessionScreenState extends State<SessionScreen> {
           onPageChanged: (index) => setState(() => _current = index),
           itemCount: steps.length,
           itemBuilder: (_, index) => ExercisePage(
-            step: steps[index],
-            results: _session.resultsFor(index),
-            onSaveSet: (result) => _saveSet(index, result),
-            onUndoSet: () => _undoSet(index),
+            session: _session,
+            stepIndex: index,
+            onChanged: () => setState(() {}),
           ),
         ),
         bottomNavigationBar: SafeArea(

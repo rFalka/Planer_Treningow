@@ -4,25 +4,51 @@ import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
+import '../../domain/workout_session.dart';
 import '../theme.dart';
 import 'countdown_dial.dart';
 import 'exercise_notes_sheet.dart';
+import 'ramp_up_card.dart';
 import 'set_form.dart';
 
 /// Strona jednego ćwiczenia w trakcie treningu.
 class ExercisePage extends StatelessWidget {
   const ExercisePage({
     super.key,
-    required this.step,
-    required this.results,
-    required this.onSaveSet,
-    required this.onUndoSet,
+    required this.session,
+    required this.stepIndex,
+    required this.onChanged,
   });
 
-  final WorkoutStep step;
-  final List<SetResult> results;
-  final void Function(SetResult result) onSaveSet;
-  final VoidCallback onUndoSet;
+  final WorkoutSession session;
+  final int stepIndex;
+
+  /// Wywoływane po każdej zmianie w [session], żeby ekran się odświeżył.
+  final VoidCallback onChanged;
+
+  WorkoutStep get step => session.workout.steps[stepIndex];
+
+  List<SetResult> get results => session.resultsFor(stepIndex);
+
+  void _saveSet(SetResult result) {
+    session.logSet(stepIndex, result);
+    onChanged();
+  }
+
+  void _undoSet() {
+    session.undoLastSet(stepIndex);
+    onChanged();
+  }
+
+  void _setTargetWeight(double? kilograms) {
+    session.setTargetWeight(stepIndex, kilograms);
+    onChanged();
+  }
+
+  void _toggleRampSet(int setIndex) {
+    session.toggleRampSet(stepIndex, setIndex);
+    onChanged();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +74,19 @@ class ExercisePage extends StatelessWidget {
           ),
         if (step.recordsResults) ...[
           const SizedBox(height: 24),
+          // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce.
+          if (exercise.rampUp case final rampUp? when results.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: RampUpCard(
+                rampUp: rampUp,
+                perSide: exercise.perSide,
+                targetWeight: session.targetWeightFor(stepIndex),
+                isDone: (index) => session.isRampSetDone(stepIndex, index),
+                onTargetChanged: _setTargetWeight,
+                onToggle: _toggleRampSet,
+              ),
+            ),
           for (var index = 0; index < exercise.sets; index++)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -72,7 +111,7 @@ class ExercisePage extends StatelessWidget {
           subtitle: Text(title),
           trailing: index == results.length - 1
               ? IconButton(
-                  onPressed: onUndoSet,
+                  onPressed: _undoSet,
                   tooltip: 'Cofnij serię',
                   icon: const Icon(Icons.undo),
                 )
@@ -81,6 +120,8 @@ class ExercisePage extends StatelessWidget {
       );
     }
     if (index == results.length) {
+      final suggestedWeight =
+          results.lastOrNull?.weightKg ?? session.targetWeightFor(stepIndex);
       return Card(
         color: theme.colorScheme.surfaceContainerHighest,
         child: Padding(
@@ -91,12 +132,13 @@ class ExercisePage extends StatelessWidget {
             children: [
               Text(title, style: theme.textTheme.titleMedium),
               SetForm(
-                // Nowa seria dostaje nowy, pusty formularz.
-                key: ValueKey(index),
+                // Nowa seria dostaje nowy formularz, a pierwsza odświeża się
+                // także po zmianie ciężaru docelowego.
+                key: ValueKey((index, suggestedWeight)),
                 exercise: exercise,
                 setIndex: index,
-                previous: results.lastOrNull,
-                onSave: onSaveSet,
+                suggestedWeight: suggestedWeight,
+                onSave: _saveSet,
               ),
             ],
           ),
