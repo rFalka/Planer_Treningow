@@ -1,0 +1,41 @@
+# Pipeline wydania: uruchamia się tylko dla tagów w formacie vX.Y.Z,
+# buduje paczki i publikuje je w GitHub Releases.
+name: Wydanie
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Projekt
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  publish:
+    name: Publikacja wydania
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: paczki
+          merge-multiple: true
+      - name: Utwórz wydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            **Windows:** pobierz i rozpakuj plik `.zip`, a potem uruchom `planer_treningow.exe`.
+            **Android:** pobierz plik `.apk` na telefon i otwórz go.
+        run: |
+          gh release create "$GITHUB_REF_NAME" paczki/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Planer Treningów $GITHUB_REF_NAME" \
+            --notes "$NOTES"

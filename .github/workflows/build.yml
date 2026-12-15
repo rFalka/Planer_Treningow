@@ -1,0 +1,90 @@
+# Wspólne kroki obu pipeline'ów: testy i zbudowanie paczek.
+#
+# Pipeline testowy i pipeline wydania wywołują ten sam plik, więc paczka
+# z wydania powstaje dokładnie tak, jak paczka sprawdzona wcześniej na main.
+name: Budowanie
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag wersji, np. v0.1.0
+        required: true
+        type: string
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  test:
+    name: Analiza i testy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  windows:
+    name: Paczka na Windows
+    needs: test
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Zbuduj program
+        shell: bash
+        run: |
+          flutter build windows --release \
+            --build-name="${TAG#v}" \
+            --dart-define=APP_VERSION="${TAG#v}"
+      - name: Spakuj do archiwum
+        shell: pwsh
+        run: |
+          $folder = "PlanerTreningow-${env:TAG}-windows-x64"
+          Copy-Item -Recurse build/windows/x64/runner/Release $folder
+          # Bez tych bibliotek program nie ruszy na komputerze, na którym
+          # nie ma pakietu Visual C++ Redistributable.
+          foreach ($name in 'msvcp140', 'vcruntime140', 'vcruntime140_1') {
+            Copy-Item "$env:SystemRoot/System32/$name.dll" $folder
+          }
+          Compress-Archive -Path $folder -DestinationPath "$folder.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: PlanerTreningow-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Paczka na Androida
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Zbuduj aplikację
+        run: |
+          flutter build apk --release \
+            --build-name="${TAG#v}" \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=APP_VERSION="${TAG#v}"
+          mv build/app/outputs/flutter-apk/app-release.apk \
+            "PlanerTreningow-$TAG-android.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: PlanerTreningow-*.apk
+          if-no-files-found: error
+          retention-days: 7

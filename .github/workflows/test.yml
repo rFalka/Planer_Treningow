@@ -1,0 +1,17 @@
+# Pipeline testowy: każdy push na main buduje projekt i uruchamia testy.
+name: Testy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Projekt
+    uses: ./.github/workflows/build.yml
+    with:
+      # Paczki z main służą tylko do sprawdzenia budowania, stąd wersja zerowa.
+      tag: v0.0.0
