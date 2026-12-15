@@ -215,7 +215,7 @@ autor dopisuje na bieżąco.
 |---|---|---|
 | `lib/domain/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami jednostkowymi z `test/domain/`, w tym przypadkami brzegowymi i błędnymi danymi. |
 | `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. |
-| `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. |
+| `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. |
