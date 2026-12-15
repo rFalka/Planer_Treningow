@@ -19,8 +19,9 @@ abstract class Exercise {
     this.tracksWeight = false,
     List<int> reserveTargets = const [],
     this.group,
-    this.notes,
-  }) : reserveTargets = List.unmodifiable(reserveTargets) {
+    List<String> notes = const [],
+  }) : reserveTargets = List.unmodifiable(reserveTargets),
+       notes = List.unmodifiable(notes) {
     if (name.trim().isEmpty) {
       throw const ValidationException('Ćwiczenie musi mieć nazwę.');
     }
@@ -60,8 +61,8 @@ abstract class Exercise {
   /// Nazwa bloku, np. superserii; `null` dla ćwiczenia samodzielnego.
   final String? group;
 
-  /// Uwagi trenera dotyczące techniki.
-  final String? notes;
+  /// Uwagi trenera dotyczące techniki, każda jako osobny punkt.
+  final List<String> notes;
 
   /// Co się mierzy w serii.
   Measure get measure;

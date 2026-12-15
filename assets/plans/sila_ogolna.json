@@ -1,0 +1,583 @@
+{
+  "name": "Siła ogólna 2× w tygodniu",
+  "description": "Dwa treningi całego ciała",
+  "workouts": [
+    {
+      "name": "Workout A",
+      "description": "Nacisk na przysiad",
+      "warmUp": [
+        {
+          "type": "distance",
+          "name": "Brisk Walking",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Marching with High Knees",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Low Skips",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Side Shuffle",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1",
+          "notes": [
+            "One length facing each way"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Jogging Backwards",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Easy Jog",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Brisk Walking",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Marching with High Knees",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Low Skips",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Side Shuffle",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)",
+          "notes": [
+            "One length facing each way"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Jogging Backwards",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Easy Jog",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "timed",
+          "name": "Plank",
+          "sets": 2,
+          "seconds": 20
+        },
+        {
+          "type": "strength",
+          "name": "Forward-Backward Leg Swings",
+          "sets": 1,
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "type": "strength",
+          "name": "Air Squat, 2s pause at the bottom",
+          "sets": 1,
+          "reps": "6"
+        },
+        {
+          "type": "strength",
+          "name": "Single-Leg Glute Bridge",
+          "sets": 1,
+          "reps": "6",
+          "perSide": true
+        },
+        {
+          "type": "timed",
+          "name": "Quadruped Wrist Stretch",
+          "sets": 1,
+          "seconds": 40
+        },
+        {
+          "type": "timed",
+          "name": "Front Rack Band Stretch",
+          "sets": 1,
+          "seconds": 20
+        },
+        {
+          "type": "strength",
+          "name": "Countermovement Jumps",
+          "sets": 2,
+          "reps": "6"
+        },
+        {
+          "type": "strength",
+          "name": "Wall Balls (3kg medicine ball)",
+          "sets": 2,
+          "reps": "6"
+        }
+      ],
+      "main": [
+        {
+          "type": "strength",
+          "name": "Barbell Front Squat / SSB Squat",
+          "sets": 3,
+          "reps": "6-8",
+          "weight": true,
+          "tempo": "30x1",
+          "reserve": [2, 2, 1],
+          "restSeconds": 180,
+          "notes": [
+            "Warm-up sets: 8 reps bar, 6 reps @ ~70% target set weight",
+            "Equipment: set the rack safety arms just below the bottom position of the squat",
+            "Front squat: bar resting on the front of the shoulders, elbows kept high throughout; switch to the cross-arm grip if the clean grip bothers the wrists",
+            "SSB squat: pull the handles down to keep the bar tight on the upper back; chest up, don't let the bar push the torso forward",
+            "Form: hip crease must reach at least knee level at the bottom, but only as deep as the lower back stays neutral; whole foot on the floor, knees tracking over the toes; drive up fast",
+            "End the set if the elbows drop or the upper back starts to round"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Barbell RDL",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "40x1",
+          "reserve": [3, 2],
+          "restSeconds": 120,
+          "notes": [
+            "Warm-up sets: 6 reps @ ~60% target set weight",
+            "Equipment: unrack the bar from hooks set at mid-thigh height",
+            "Form: overhand grip just outside the thighs, soft knees; push the hips back and slide the bar down the thighs, keeping it in contact with the legs",
+            "Form: lower only as far as the lower back stays neutral (usually just above the knee), neck in line with the spine; squeeze the glutes to stand tall at the top without leaning back",
+            "End the set if the lower back starts to round or the bar drifts away from the legs",
+            "Use lifting straps only if the grip gives out before reaching the prescribed RIR"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Machine Chest Press",
+          "sets": 3,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "20x1",
+          "reserve": [2, 2, 1],
+          "restSeconds": 60,
+          "group": "Upper Superset",
+          "notes": [
+            "Equipment: set the seat so the handles line up with mid-chest",
+            "Form: shoulder blades pulled back and down against the pad throughout, feet flat on the floor; hands must reach chest level at the bottom without bouncing; full elbow lockout at the top without the shoulders rolling forward"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Machine Lat Pulldown",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "31x0",
+          "reserve": [2, 1],
+          "restSeconds": 60,
+          "group": "Upper Superset",
+          "notes": [
+            "Equipment: adjust the thigh pad so the thighs are locked in place; grip the bar slightly wider than shoulder width",
+            "Form: bar must touch the upper chest post concentric, start each rep from full arm extension; drive the elbows down towards the hips, slight backward lean, no swinging"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Single-Arm Dumbbell Row",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": true,
+          "tempo": "20x1",
+          "reserve": [2, 2, 1],
+          "restSeconds": 60,
+          "group": "Accessory Superset",
+          "perSide": true,
+          "notes": [
+            "Rest: 30s between sides, 60s between exercises",
+            "Equipment: place the hand and knee of the non-working side on a flat bench, other foot on the floor",
+            "Form: back flat and roughly parallel to the floor, no twisting the torso to lift the weight; pull the dumbbell towards the hip with the elbow close to the body, squeeze at the top; full arm extension at the bottom",
+            "Start with the weaker side, then match the reps on the other side"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Lateral Step-up",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "30x1",
+          "reserve": [3, 2],
+          "restSeconds": 60,
+          "group": "Accessory Superset",
+          "perSide": true,
+          "notes": [
+            "Rest: 30s between sides, 60s between exercises",
+            "Equipment: start with a ~20-30 cm box, never higher than knee height; keep the same box height for the whole block",
+            "Hold a dumbbell or kettlebell vertically against the chest (goblet hold)",
+            "Stand side-on to the box and plant the whole foot of the near leg securely on the box",
+            "Drive through the heel of the leg on the box until you're standing on the fully extended leg, keep the other foot hovering next to the box for 1s",
+            "Slowly lower the other foot until it lightly taps the floor, pushing off it as little as possible",
+            "Form: knee tracking over the toes, pelvis kept level; end the set if the knee caves in or the hip drops",
+            "Start with the weaker side; repeat 8-10 times for a set, then swap legs",
+            "Once all sets reach the top of the rep range at the prescribed RIR, add weight instead of increasing the box height"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Suitcase Carry",
+          "sets": 2,
+          "lengths": "2-3",
+          "lengthMeters": 10,
+          "weight": true,
+          "reserve": [1],
+          "restSeconds": 60,
+          "perSide": true,
+          "movement": "Normal walk pace",
+          "notes": [
+            "Rest: 60s after both sides",
+            "Equipment: use the 10m Hyrox lane; start and finish each carry with the dumbbell on a box or bench at knee height",
+            "Hold one dumbbell at your side with the arm long and the shoulders level",
+            "Form: stand tall without leaning towards or away from the weight; free arm relaxed by your side (not out as a counterweight); normal steps, no hip hiking or waddling",
+            "Slow down before the end of the lane and turn with small steps (no pivoting); alternate between turning towards and away from the weight",
+            "Brace your midsection but keep breathing throughout",
+            "Carry for the set distance, then swap hands",
+            "Once both sets reach 3 lengths per side with good form, add weight and go back to 2 lengths"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Workout B",
+      "description": "Nacisk na martwy ciąg",
+      "warmUp": [
+        {
+          "type": "distance",
+          "name": "Brisk Walking",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Marching with High Knees",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Low Skips",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Side Shuffle",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1",
+          "notes": [
+            "One length facing each way"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Jogging Backwards",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Easy Jog",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 1"
+        },
+        {
+          "type": "distance",
+          "name": "Brisk Walking",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Marching with High Knees",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Low Skips",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Side Shuffle",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)",
+          "notes": [
+            "One length facing each way"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Jogging Backwards",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "distance",
+          "name": "Easy Jog",
+          "sets": 1,
+          "lengths": "2",
+          "lengthMeters": 10,
+          "group": "10m Hyrox Lane Exercises, runda 2 (szybciej)"
+        },
+        {
+          "type": "timed",
+          "name": "Plank",
+          "sets": 2,
+          "seconds": 20
+        },
+        {
+          "type": "strength",
+          "name": "Forward-Backward Leg Swings",
+          "sets": 1,
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "type": "strength",
+          "name": "Air Squat, 2s pause at the bottom",
+          "sets": 1,
+          "reps": "6"
+        },
+        {
+          "type": "strength",
+          "name": "Single-Leg Glute Bridge",
+          "sets": 1,
+          "reps": "6",
+          "perSide": true
+        },
+        {
+          "type": "timed",
+          "name": "Quadruped Wrist Stretch",
+          "sets": 1,
+          "seconds": 40
+        },
+        {
+          "type": "strength",
+          "name": "Wall Hip Hinge",
+          "sets": 1,
+          "reps": "6"
+        },
+        {
+          "type": "strength",
+          "name": "Countermovement Jumps",
+          "sets": 2,
+          "reps": "6"
+        },
+        {
+          "type": "strength",
+          "name": "Broad Jumps",
+          "sets": 2,
+          "reps": "4"
+        }
+      ],
+      "main": [
+        {
+          "type": "strength",
+          "name": "Barbell RDL",
+          "sets": 3,
+          "reps": "6-8",
+          "weight": true,
+          "tempo": "40x1",
+          "reserve": [2, 2, 1],
+          "restSeconds": 180,
+          "notes": [
+            "Warm-up sets: 8 reps bar, 6 reps @ ~70% target set weight",
+            "Equipment: unrack the bar from hooks set at mid-thigh height",
+            "Form: overhand grip just outside the thighs, soft knees; push the hips back and slide the bar down the thighs, keeping it in contact with the legs",
+            "Form: lower only as far as the lower back stays neutral (usually just above the knee), neck in line with the spine; squeeze the glutes to stand tall at the top without leaning back",
+            "End the set if the lower back starts to round or the bar drifts away from the legs",
+            "Use lifting straps only if the grip gives out before reaching the prescribed RIR"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Barbell Front Squat / SSB Squat",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "30x1",
+          "reserve": [3, 2],
+          "restSeconds": 120,
+          "notes": [
+            "Warm-up sets: 6 reps @ ~60% target set weight",
+            "Equipment: set the rack safety arms just below the bottom position of the squat",
+            "Front squat: bar resting on the front of the shoulders, elbows kept high throughout; switch to the cross-arm grip if the clean grip bothers the wrists",
+            "SSB squat: pull the handles down to keep the bar tight on the upper back; chest up, don't let the bar push the torso forward",
+            "Form: hip crease must reach at least knee level at the bottom, but only as deep as the lower back stays neutral; whole foot on the floor, knees tracking over the toes; drive up fast",
+            "End the set if the elbows drop or the upper back starts to round"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Machine Lat Pulldown",
+          "sets": 3,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "31x0",
+          "reserve": [2, 2, 1],
+          "restSeconds": 60,
+          "group": "Upper Superset",
+          "notes": [
+            "Equipment: adjust the thigh pad so the thighs are locked in place; grip the bar slightly wider than shoulder width",
+            "Form: bar must touch the upper chest post concentric, start each rep from full arm extension; drive the elbows down towards the hips, slight backward lean, no swinging"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Machine Chest Press",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "20x1",
+          "reserve": [2, 1],
+          "restSeconds": 60,
+          "group": "Upper Superset",
+          "notes": [
+            "Equipment: set the seat so the handles line up with mid-chest",
+            "Form: shoulder blades pulled back and down against the pad throughout, feet flat on the floor; hands must reach chest level at the bottom without bouncing; full elbow lockout at the top without the shoulders rolling forward"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Kneeling Single-Arm Landmine Press",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": true,
+          "tempo": "20x1",
+          "reserve": [2, 2, 1],
+          "restSeconds": 60,
+          "group": "Accessory Superset",
+          "perSide": true,
+          "notes": [
+            "Rest: 30s between sides, 60s between exercises",
+            "Equipment: set the bar in the landmine attachment, place a pad under the knee",
+            "Kneel on the knee on the same side as the pressing arm, other foot planted in front, both knees at ~90°",
+            "Hold the end of the bar in front of the shoulder",
+            "Form: squeeze the glute of the kneeling leg, ribs down, torso upright; press up and forward to full elbow lockout; no leaning or twisting",
+            "Start with the weaker side, then match the reps on the other side"
+          ]
+        },
+        {
+          "type": "strength",
+          "name": "Lateral Step-up",
+          "sets": 2,
+          "reps": "8-10",
+          "weight": true,
+          "tempo": "30x1",
+          "reserve": [3, 2],
+          "restSeconds": 60,
+          "group": "Accessory Superset",
+          "perSide": true,
+          "notes": [
+            "Rest: 30s between sides, 60s between exercises",
+            "Equipment: start with a ~20-30 cm box, never higher than knee height; keep the same box height for the whole block",
+            "Hold a dumbbell or kettlebell vertically against the chest (goblet hold)",
+            "Stand side-on to the box and plant the whole foot of the near leg securely on the box",
+            "Drive through the heel of the leg on the box until you're standing on the fully extended leg, keep the other foot hovering next to the box for 1s",
+            "Slowly lower the other foot until it lightly taps the floor, pushing off it as little as possible",
+            "Form: knee tracking over the toes, pelvis kept level; end the set if the knee caves in or the hip drops",
+            "Start with the weaker side; repeat 8-10 times for a set, then swap legs",
+            "Once all sets reach the top of the rep range at the prescribed RIR, add weight instead of increasing the box height"
+          ]
+        },
+        {
+          "type": "distance",
+          "name": "Farmers Carry",
+          "sets": 2,
+          "lengths": "3-4",
+          "lengthMeters": 10,
+          "weight": true,
+          "reserve": [1],
+          "restSeconds": 90,
+          "movement": "Normal walk pace",
+          "notes": [
+            "Equipment: use the 10m Hyrox lane",
+            "Pick the dumbbells up from the floor and set them down with a hip hinge, like a deadlift",
+            "Form: stand tall, shoulders down and back, arms long, no shrugging; short, quick steps without swaying; don't let the dumbbells swing",
+            "Slow down before the end of the lane and turn with small steps (no pivoting)",
+            "End the set if the grip starts slipping or the posture breaks",
+            "Once both sets reach 4 lengths with good form, add weight and go back to 3 lengths"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+import '../domain/errors.dart';
+
+/// Odczyt pól z obiektu JSON z kontrolą typów.
+///
+/// Zamienia niezrozumiałe błędy rzutowania na [StorageException], który
+/// mówi, którego pola brakuje.
+class JsonFields {
+  const JsonFields(this._json);
+
+  factory JsonFields.of(Object? json) => switch (json) {
+    final Map<String, Object?> map => JsonFields(map),
+    _ => throw const StorageException('Plik nie zawiera obiektu JSON.'),
+  };
+
+  final Map<String, Object?> _json;
+
+  String text(String key) => _required(key, optionalText(key));
+  int number(String key) => _required(key, optionalNumber(key));
+
+  String? optionalText(String key) => _typed<String>(key);
+  int? optionalNumber(String key) => _typed<int>(key);
+  bool flag(String key) => _typed<bool>(key) ?? false;
+
+  /// JSON zapisuje 60.0 jako 60, więc ciężar może przyjść jako int.
+  double? optionalDecimal(String key) => _typed<num>(key)?.toDouble();
+
+  /// Lista prostych wartości; brak pola oznacza pustą listę.
+  List<T> list<T extends Object>(String key) {
+    final values = _typed<List<Object?>>(key) ?? const [];
+    return [
+      for (final value in values)
+        if (value is T) value else throw _wrongType(key),
+    ];
+  }
+
+  /// Lista zagnieżdżonych obiektów; brak pola oznacza pustą listę.
+  List<JsonFields> objects(String key) => [
+    for (final map in list<Map<String, Object?>>(key)) JsonFields(map),
+  ];
+
+  T? _typed<T extends Object>(String key) {
+    final value = _json[key];
+    if (value == null || value is T) return value as T?;
+    throw _wrongType(key);
+  }
+
+  T _required<T extends Object>(String key, T? value) =>
+      value ?? (throw StorageException('Brakuje pola „$key”.'));
+
+  StorageException _wrongType(String key) =>
+      StorageException('Pole „$key” ma nieprawidłowy typ.');
+}
