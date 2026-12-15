@@ -1,0 +1,152 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/tempo.dart';
+
+void main() {
+  final press = StrengthExercise(
+    name: 'Overhead Press',
+    reps: IntRange.parse('8-10'),
+    tempo: Tempo.parse('20x1'),
+    sets: 3,
+    tracksWeight: true,
+    reserveTargets: const [2, 2, 1],
+  );
+  final plank = TimedExercise(
+    name: 'Plank',
+    duration: const Duration(seconds: 20),
+    sets: 2,
+  );
+  final carry = DistanceExercise(
+    name: 'Suitcase Carry',
+    lengths: IntRange(2, 3),
+    lengthMeters: 10,
+    movement: 'Normal walk pace',
+    perSide: true,
+    reserveTargets: const [1],
+  );
+
+  test('każdy rodzaj ćwiczenia sam opisuje cel serii', () {
+    final List<Exercise> exercises = [press, plank, carry];
+    expect(exercises.map((exercise) => exercise.target), [
+      '8–10 powt.',
+      '20 s',
+      '2–3 długości (20–30 m) na stronę',
+    ]);
+  });
+
+  test('każdy rodzaj ćwiczenia wybiera swój pomiar i wartość startową', () {
+    expect(press.measure, Measure.reps);
+    expect(press.suggestedValue, 8);
+    expect(plank.measure, Measure.seconds);
+    expect(plank.suggestedValue, 20);
+    expect(carry.measure, Measure.lengths);
+    expect(carry.suggestedValue, 2);
+  });
+
+  test('tylko ćwiczenie na czas ma odliczanie', () {
+    expect(plank.countdown, const Duration(seconds: 20));
+    expect(press.countdown, isNull);
+    expect(carry.countdown, isNull);
+  });
+
+  test('tempo siłowe ma objaśnienie, a sposób ruchu go nie potrzebuje', () {
+    expect(press.pace, '20x1');
+    expect(press.paceDescription, contains('Faza ekscentryczna: 2 s'));
+    expect(carry.pace, 'Normal walk pace');
+    expect(carry.paceDescription, isNull);
+    expect(plank.pace, isNull);
+  });
+
+  test('odmienia pojedynczą długość', () {
+    final walk = DistanceExercise(
+      name: 'Walk',
+      lengths: IntRange.exactly(1),
+      lengthMeters: 10,
+    );
+    expect(walk.target, '1 długość (10 m)');
+  });
+
+  group('docelowy RIR', () {
+    test('może być inny dla każdej serii', () {
+      expect([for (var i = 0; i < 3; i++) press.reserveForSet(i)], [2, 2, 1]);
+    });
+
+    test('poza zakresem serii nie ma wartości', () {
+      expect(press.reserveForSet(3), isNull);
+      expect(press.reserveForSet(-1), isNull);
+    });
+
+    test('jedna wartość obowiązuje we wszystkich seriach', () {
+      expect(carry.reserveForSet(0), 1);
+    });
+
+    test('brak wartości oznacza brak celu', () {
+      expect(plank.reserveForSet(0), isNull);
+    });
+  });
+
+  group('sprawdzanie wyniku', () {
+    test('przyjmuje wynik właściwego rodzaju', () {
+      press.checkResult(
+        SetResult(measure: Measure.reps, value: 8, weightKg: 40),
+      );
+      plank.checkResult(SetResult(measure: Measure.seconds, value: 20));
+    });
+
+    test('odrzuca wynik innego rodzaju', () {
+      expect(
+        () => press.checkResult(SetResult(measure: Measure.seconds, value: 20)),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('odrzuca ciężar w ćwiczeniu bez obciążenia', () {
+      expect(
+        () => plank.checkResult(
+          SetResult(measure: Measure.seconds, value: 20, weightKg: 5),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+  });
+
+  group('nie da się utworzyć błędnego ćwiczenia', () {
+    StrengthExercise build({
+      String name = 'Squat',
+      int sets = 3,
+      Duration rest = Duration.zero,
+      List<int> reserve = const [],
+    }) => StrengthExercise(
+      name: name,
+      reps: IntRange.exactly(5),
+      sets: sets,
+      rest: rest,
+      reserveTargets: reserve,
+    );
+
+    final invalid = {
+      'pusta nazwa': () => build(name: '  '),
+      'zero serii': () => build(sets: 0),
+      'ujemna przerwa': () => build(rest: const Duration(seconds: -1)),
+      'ujemny RIR': () => build(reserve: const [-1]),
+      'inna liczba RIR niż serii': () => build(reserve: const [2, 1]),
+      'zerowy czas': () =>
+          TimedExercise(name: 'Plank', duration: Duration.zero),
+      'zerowa długość toru': () => DistanceExercise(
+        name: 'Walk',
+        lengths: IntRange.exactly(1),
+        lengthMeters: 0,
+      ),
+    };
+    invalid.forEach((name, create) {
+      test(name, () => expect(create, throwsA(isA<ValidationException>())));
+    });
+  });
+
+  test('listy RIR nie można zmienić po utworzeniu ćwiczenia', () {
+    expect(() => press.reserveTargets.add(3), throwsUnsupportedError);
+  });
+}

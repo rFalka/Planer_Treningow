@@ -1,0 +1,220 @@
+import 'errors.dart';
+import 'formatting.dart';
+import 'int_range.dart';
+import 'set_result.dart';
+import 'tempo.dart';
+
+/// Ćwiczenie z planu treningowego.
+///
+/// Klasa bazowa przechowuje to, co wspólne (serie, przerwa, uwagi), a klasy
+/// pochodne decydują, co jest celem serii i co się w niej mierzy. Interfejs
+/// korzysta wyłącznie z tego typu, więc nowy rodzaj ćwiczenia nie wymaga
+/// zmian w ekranach.
+abstract class Exercise {
+  Exercise({
+    required this.name,
+    this.sets = 1,
+    this.rest = Duration.zero,
+    this.perSide = false,
+    this.tracksWeight = false,
+    List<int> reserveTargets = const [],
+    this.group,
+    this.notes,
+  }) : reserveTargets = List.unmodifiable(reserveTargets) {
+    if (name.trim().isEmpty) {
+      throw const ValidationException('Ćwiczenie musi mieć nazwę.');
+    }
+    if (sets < 1) {
+      throw ValidationException('$name: potrzebna jest co najmniej 1 seria.');
+    }
+    if (rest.isNegative) {
+      throw ValidationException('$name: przerwa nie może być ujemna.');
+    }
+    if (reserveTargets.any((reserve) => reserve < 0)) {
+      throw ValidationException('$name: RIR/SIR nie może być ujemny.');
+    }
+    if (reserveTargets.length > 1 && reserveTargets.length != sets) {
+      throw ValidationException(
+        '$name: podano ${reserveTargets.length} wartości RIR/SIR '
+        'na $sets serii.',
+      );
+    }
+  }
+
+  final String name;
+  final int sets;
+
+  /// Przerwa po serii; zero oznacza brak zaplanowanej przerwy.
+  final Duration rest;
+
+  /// Czy cel dotyczy każdej strony ciała osobno.
+  final bool perSide;
+
+  /// Czy przy zapisie serii pytać o ciężar.
+  final bool tracksWeight;
+
+  /// Docelowy RIR/SIR: pusta lista (brak), jedna wartość dla wszystkich serii
+  /// albo osobna wartość dla każdej serii.
+  final List<int> reserveTargets;
+
+  /// Nazwa bloku, np. superserii; `null` dla ćwiczenia samodzielnego.
+  final String? group;
+
+  /// Uwagi trenera dotyczące techniki.
+  final String? notes;
+
+  /// Co się mierzy w serii.
+  Measure get measure;
+
+  /// Cel jednej serii bez informacji o stronach, np. „8–10 powt.”.
+  String get goal;
+
+  /// Wartość, od której zaczyna się formularz wyniku.
+  int get suggestedValue;
+
+  /// Tempo lub sposób ruchu; `null`, gdy plan go nie określa.
+  String? get pace => null;
+
+  /// Objaśnienie [pace] dla osoby, która nie zna zapisu.
+  String? get paceDescription => null;
+
+  /// Czas do odliczenia; `null`, gdy ćwiczenie nie jest na czas.
+  Duration? get countdown => null;
+
+  /// Pełny cel serii, np. „10 powt. na stronę”.
+  String get target => perSide ? '$goal na stronę' : goal;
+
+  bool get hasRest => rest > Duration.zero;
+
+  /// Docelowy RIR/SIR dla serii o podanym numerze, licząc od zera.
+  int? reserveForSet(int index) => switch (reserveTargets.length) {
+    0 => null,
+    1 => reserveTargets.single,
+    _ => index >= 0 && index < sets ? reserveTargets[index] : null,
+  };
+
+  /// Pilnuje, żeby do ćwiczenia nie trafił wynik innego rodzaju.
+  void checkResult(SetResult result) {
+    if (result.measure != measure) {
+      throw ValidationException(
+        '$name: oczekiwano pola „${measure.label}”, '
+        'a nie „${result.measure.label}”.',
+      );
+    }
+    if (result.weightKg != null && !tracksWeight) {
+      throw ValidationException('$name: to ćwiczenie nie zapisuje ciężaru.');
+    }
+  }
+}
+
+/// Ćwiczenie siłowe: liczą się powtórzenia, zwykle w zadanym tempie.
+class StrengthExercise extends Exercise {
+  StrengthExercise({
+    required super.name,
+    required this.reps,
+    this.tempo,
+    super.sets,
+    super.rest,
+    super.perSide,
+    super.tracksWeight,
+    super.reserveTargets,
+    super.group,
+    super.notes,
+  });
+
+  final IntRange reps;
+  final Tempo? tempo;
+
+  @override
+  Measure get measure => Measure.reps;
+
+  @override
+  String get goal => '$reps powt.';
+
+  @override
+  int get suggestedValue => reps.min;
+
+  @override
+  String? get pace => tempo?.toString();
+
+  @override
+  String? get paceDescription => tempo?.description;
+}
+
+/// Ćwiczenie na czas, np. plank: aplikacja odlicza zadany czas.
+class TimedExercise extends Exercise {
+  TimedExercise({
+    required super.name,
+    required this.duration,
+    super.sets,
+    super.rest,
+    super.perSide,
+    super.tracksWeight,
+    super.reserveTargets,
+    super.group,
+    super.notes,
+  }) {
+    if (duration < const Duration(seconds: 1)) {
+      throw ValidationException('$name: czas musi wynosić co najmniej 1 s.');
+    }
+  }
+
+  final Duration duration;
+
+  @override
+  Measure get measure => Measure.seconds;
+
+  @override
+  String get goal => formatDuration(duration);
+
+  @override
+  int get suggestedValue => duration.inSeconds;
+
+  @override
+  Duration? get countdown => duration;
+}
+
+/// Ćwiczenie na dystans mierzony długościami toru, np. spacer farmera.
+class DistanceExercise extends Exercise {
+  DistanceExercise({
+    required super.name,
+    required this.lengths,
+    required this.lengthMeters,
+    this.movement,
+    super.sets,
+    super.rest,
+    super.perSide,
+    super.tracksWeight,
+    super.reserveTargets,
+    super.group,
+    super.notes,
+  }) {
+    if (lengthMeters < 1) {
+      throw ValidationException('$name: tor musi mieć co najmniej 1 m.');
+    }
+  }
+
+  final IntRange lengths;
+  final int lengthMeters;
+
+  /// Sposób poruszania się, np. „Normal walk pace”.
+  final String? movement;
+
+  IntRange get meters =>
+      IntRange(lengths.min * lengthMeters, lengths.max * lengthMeters);
+
+  @override
+  Measure get measure => Measure.lengths;
+
+  @override
+  String get goal {
+    final noun = lengths.max == 1 ? 'długość' : 'długości';
+    return '$lengths $noun ($meters m)';
+  }
+
+  @override
+  int get suggestedValue => lengths.min;
+
+  @override
+  String? get pace => movement;
+}
