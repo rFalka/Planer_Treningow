@@ -1,0 +1,106 @@
+import 'package:material_ui/material_ui.dart';
+
+typedef NameAndDescription = ({String name, String description});
+
+/// Pyta o nazwę i opis planu lub treningu; `null` oznacza rezygnację.
+Future<NameAndDescription?> showNameDialog(
+  BuildContext context, {
+  required String title,
+  required String nameHint,
+  required String descriptionHint,
+  String name = '',
+  String description = '',
+}) => showDialog<NameAndDescription>(
+  context: context,
+  builder: (_) => _NameDialog(
+    title: title,
+    nameHint: nameHint,
+    descriptionHint: descriptionHint,
+    name: name,
+    description: description,
+  ),
+);
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.nameHint,
+    required this.descriptionHint,
+    required this.name,
+    required this.description,
+  });
+
+  final String title;
+  final String nameHint;
+  final String descriptionHint;
+  final String name;
+  final String description;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _name = TextEditingController(text: widget.name);
+  late final _description = TextEditingController(text: widget.description);
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Wpisz nazwę.');
+      return;
+    }
+    Navigator.of(context)
+        .pop((name: name, description: _description.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        TextField(
+          controller: _name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: 'Nazwa',
+            hintText: widget.nameHint,
+            errorText: _error,
+          ),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _save(),
+        ),
+        TextField(
+          controller: _description,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: 'Opis (opcjonalnie)',
+            hintText: widget.descriptionHint,
+          ),
+          onSubmitted: (_) => _save(),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Anuluj'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Zapisz')),
+    ],
+  );
+}
