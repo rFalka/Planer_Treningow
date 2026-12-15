@@ -30,7 +30,7 @@ class HistoryTab extends StatelessWidget {
           );
         }
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           itemCount: workouts.length,
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (_, index) => _HistoryCard(workouts[index]),

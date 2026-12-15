@@ -131,7 +131,13 @@ class _SessionScreenState extends State<SessionScreen> {
           ),
           title: Text(_session.workout.name),
           actions: [
-            TextButton(onPressed: _finish, child: const Text('Zakończ')),
+            TextButton(
+              onPressed: _finish,
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
+              child: const Text('Zakończ'),
+            ),
             const SizedBox(width: 8),
           ],
           bottom: PreferredSize(
@@ -210,6 +216,7 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
@@ -222,7 +229,11 @@ class _Progress extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        LinearProgressIndicator(value: position / total),
+        LinearProgressIndicator(
+          value: position / total,
+          color: colors.onSurface,
+          backgroundColor: colors.surfaceContainerHighest,
+        ),
       ],
     );
   }

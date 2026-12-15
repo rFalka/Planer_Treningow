@@ -64,14 +64,22 @@ class _RestBarState extends State<RestBar> {
   }
 
   Widget _running(BuildContext context, CountdownController controller) {
+    final theme = Theme.of(context);
+    final foreground = theme.colorScheme.onSecondary;
     return _Bar(
       progress: controller.fractionLeft,
       content: Text(
         formatClock(controller.remaining),
-        style: Theme.of(context).textTheme.headlineMedium
-            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        style: theme.textTheme.headlineMedium?.copyWith(
+          color: foreground,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
-      action: TextButton(onPressed: _skip, child: const Text('Pomiń')),
+      action: TextButton(
+        onPressed: _skip,
+        style: TextButton.styleFrom(foregroundColor: foreground),
+        child: const Text('Pomiń'),
+      ),
     );
   }
 }
@@ -87,14 +95,13 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: progress == null
-          ? colors.surfaceContainer
-          : colors.primaryContainer,
+      color: progress == null ? colors.surfaceContainer : colors.secondary,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           LinearProgressIndicator(
             value: progress ?? 0,
+            color: colors.primary,
             backgroundColor: Colors.transparent,
           ),
           ConstrainedBox(

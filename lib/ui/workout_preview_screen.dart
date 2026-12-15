@@ -6,6 +6,7 @@ import '../domain/exercise.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
 import 'session_screen.dart';
+import 'theme.dart';
 
 /// Podgląd całego treningu przed rozpoczęciem.
 class WorkoutPreviewScreen extends StatelessWidget {
@@ -29,7 +30,8 @@ class WorkoutPreviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = Theme.of(context).textTheme.titleMedium;
+    final titleStyle = Theme.of(context).textTheme.titleMedium
+        ?.copyWith(color: Colors.black);
     return Scaffold(
       appBar: AppBar(title: Text(workout.name)),
       body: ListView(
@@ -37,8 +39,13 @@ class WorkoutPreviewScreen extends StatelessWidget {
         children: [
           for (final phase in WorkoutPhase.values)
             if (workout.exercisesIn(phase).isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
+              Container(
+                color: phaseColor(phase),
+                margin: const EdgeInsets.only(top: 12, bottom: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Text(phase.label, style: titleStyle),
               ),
               for (final exercise in workout.exercisesIn(phase))

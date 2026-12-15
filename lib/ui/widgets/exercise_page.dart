@@ -4,6 +4,7 @@ import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
+import '../theme.dart';
 import 'countdown_dial.dart';
 import 'exercise_notes_sheet.dart';
 import 'set_form.dart';
@@ -26,11 +27,19 @@ class ExercisePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final exercise = step.exercise;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(step),
+        Expanded(child: _content(context, exercise)),
+      ],
+    );
+  }
+
+  Widget _content(BuildContext context, Exercise exercise) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        _Header(exercise),
-        const SizedBox(height: 16),
         _Targets(exercise),
         if (exercise.countdown case final duration?)
           Padding(
@@ -58,7 +67,7 @@ class ExercisePage extends StatelessWidget {
     if (index < results.length) {
       return Card(
         child: ListTile(
-          leading: Icon(Icons.check_circle, color: theme.colorScheme.primary),
+          leading: Icon(Icons.check_circle, color: theme.colorScheme.secondary),
           title: Text(results[index].summary),
           subtitle: Text(title),
           trailing: index == results.length - 1
@@ -110,39 +119,48 @@ class ExercisePage extends StatelessWidget {
   }
 }
 
+/// Nazwa ćwiczenia na tle w kolorze części treningu, tak jak w planie.
 class _Header extends StatelessWidget {
-  const _Header(this.exercise);
+  const _Header(this.step);
 
-  final Exercise exercise;
+  final WorkoutStep step;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (exercise.group case final group?)
-                Text(
-                  group,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
+    final exercise = step.exercise;
+    final styles = Theme.of(context).textTheme;
+    return Material(
+      color: phaseColor(step.phase),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (exercise.group case final group?)
+                    Text(
+                      group,
+                      style: styles.labelLarge?.copyWith(color: Colors.black),
+                    ),
+                  Text(
+                    exercise.name,
+                    style: styles.headlineMedium?.copyWith(color: Colors.black),
                   ),
-                ),
-              Text(exercise.name, style: theme.textTheme.headlineMedium),
-            ],
-          ),
+                ],
+              ),
+            ),
+            if (hasExerciseNotes(exercise))
+              IconButton(
+                onPressed: () => showExerciseNotes(context, exercise),
+                tooltip: 'Opis ćwiczenia',
+                color: Colors.black,
+                icon: const Icon(Icons.info_outline),
+              ),
+          ],
         ),
-        if (hasExerciseNotes(exercise))
-          IconButton(
-            onPressed: () => showExerciseNotes(context, exercise),
-            tooltip: 'Opis ćwiczenia',
-            icon: const Icon(Icons.info_outline),
-          ),
-      ],
+      ),
     );
   }
 }

@@ -25,7 +25,7 @@ class WorkoutsTab extends StatelessWidget {
     return AsyncContent<List<TrainingPlan>>(
       load: plans.loadAll,
       builder: (context, plans) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           for (final plan in plans) ...[
             Text(plan.name, style: theme.textTheme.titleLarge),
