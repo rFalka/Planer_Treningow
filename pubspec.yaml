@@ -1,0 +1,22 @@
+name: planer_treningow
+description: "Planer treningów: prowadzi przez trening i zapisuje wyniki."
+publish_to: 'none'
+
+# Wersja robocza. W wydaniach numer pochodzi z tagu (patrz .github/workflows).
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
