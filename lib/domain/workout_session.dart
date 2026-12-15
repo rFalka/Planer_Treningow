@@ -1,5 +1,6 @@
 import 'completed_workout.dart';
 import 'errors.dart';
+import 'ramp_up.dart';
 import 'set_result.dart';
 import 'workout.dart';
 
@@ -17,6 +18,11 @@ class WorkoutSession {
 
   /// Wyniki kolejnych kroków, w kolejności [Workout.steps].
   final List<List<SetResult>> _results;
+
+  /// Ciężary docelowe, od których liczy się serie rozgrzewkowe, i numery
+  /// odhaczonych serii rozgrzewkowych. Kluczem jest numer kroku.
+  final Map<int, double> _targetWeights = {};
+  final Map<int, Set<int>> _doneRampSets = {};
   bool _isFinished = false;
 
   bool get isFinished => _isFinished;
@@ -57,6 +63,47 @@ class WorkoutSession {
       throw const SessionStateException('Nie ma serii do cofnięcia.');
     }
     return results.removeLast();
+  }
+
+  /// Ciężar docelowy podany przez użytkownika; `null`, gdy go nie podał.
+  double? targetWeightFor(int stepIndex) =>
+      _targetWeights[_checkedIndex(stepIndex)];
+
+  /// Ustawia ciężar docelowy ćwiczenia; `null` usuwa go.
+  void setTargetWeight(int stepIndex, double? kilograms) {
+    _requireActive();
+    final rampUp = _rampUpOf(stepIndex);
+    if (kilograms == null) {
+      _targetWeights.remove(stepIndex);
+      return;
+    }
+    // Zgłosi błąd, jeśli z tego ciężaru nie da się wyliczyć serii.
+    rampUp.weightsFor(kilograms);
+    _targetWeights[stepIndex] = kilograms;
+  }
+
+  bool isRampSetDone(int stepIndex, int setIndex) =>
+      _doneRampSets[_checkedIndex(stepIndex)]?.contains(setIndex) ?? false;
+
+  /// Odhacza serię rozgrzewkową albo cofa odhaczenie. Serie rozgrzewkowe nie
+  /// mają wyników i nie trafiają do historii.
+  void toggleRampSet(int stepIndex, int setIndex) {
+    _requireActive();
+    if (setIndex < 0 || setIndex >= _rampUpOf(stepIndex).sets.length) {
+      throw SessionStateException(
+        'Nie ma serii rozgrzewkowej numer ${setIndex + 1}.',
+      );
+    }
+    final done = _doneRampSets.putIfAbsent(stepIndex, () => {});
+    if (!done.remove(setIndex)) done.add(setIndex);
+  }
+
+  RampUp _rampUpOf(int stepIndex) {
+    final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
+    return exercise.rampUp ??
+        (throw SessionStateException(
+          '${exercise.name}: brak serii rozgrzewkowych w planie.',
+        ));
   }
 
   /// Kończy trening i zwraca wpis do historii. Pominięte ćwiczenia nie

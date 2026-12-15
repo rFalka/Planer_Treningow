@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 
@@ -133,6 +134,11 @@ void main() {
       'ujemna przerwa': () => build(rest: const Duration(seconds: -1)),
       'ujemny RIR': () => build(reserve: const [-1]),
       'inna liczba RIR niż serii': () => build(reserve: const [2, 1]),
+      'serie rozgrzewkowe bez ciężaru': () => StrengthExercise(
+        name: 'Push-up',
+        reps: IntRange.exactly(5),
+        rampUp: RampUp.parse('4 BW'),
+      ),
       'zerowy czas': () =>
           TimedExercise(name: 'Plank', duration: Duration.zero),
       'zerowa długość toru': () => DistanceExercise(

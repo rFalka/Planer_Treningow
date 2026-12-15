@@ -107,8 +107,9 @@
           "tempo": "20x1",
           "reserve": [2, 2, 2, 1, 1],
           "restSeconds": 360,
+          "rampUp": "10 bar, 6 @ 60%, 3 @ 80%",
+          "barKg": 20,
           "notes": [
-            "Warm-up sets: 10 reps bar, 6 reps @ 60% target, 3 reps @ 80% target",
             "Form: upper back, lower back and glutes must contact bench at all times; bar must touch torso"
           ]
         },
@@ -218,8 +219,8 @@
           "tempo": "22x0",
           "reserve": [2, 2, 2, 1, 1],
           "restSeconds": 360,
+          "rampUp": "4 BW, 3 @ 30%, 2 @ 60%, 1 @ 80%, 1 @ 90%",
           "notes": [
-            "Warm-up sets: 4 reps BW, 3 reps @ 30% target, 2 reps @ 60% target, 1 rep @ 80% target, 1 rep @ 90% target",
             "SL competition standard form"
           ]
         }

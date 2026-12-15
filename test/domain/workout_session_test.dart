@@ -3,6 +3,7 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
@@ -26,6 +27,7 @@ WorkoutSession _session() => WorkoutSession(
         reps: IntRange(6, 8),
         sets: 2,
         tracksWeight: true,
+        rampUp: RampUp.parse('10 bar, 6 @ 60%', barKg: 20),
       ),
       TimedExercise(name: 'Plank', duration: const Duration(seconds: 20)),
     ],
@@ -103,6 +105,44 @@ void main() {
     expect(() => _session().logSet(3, _reps(8)), _throwsState);
   });
 
+  group('serie rozgrzewkowe', () {
+    test('ciężar docelowy można ustawić, zmienić i usunąć', () {
+      final session = _session();
+      expect(session.targetWeightFor(_squat), isNull);
+      session.setTargetWeight(_squat, 60);
+      session.setTargetWeight(_squat, 62.5);
+      expect(session.targetWeightFor(_squat), 62.5);
+      session.setTargetWeight(_squat, null);
+      expect(session.targetWeightFor(_squat), isNull);
+    });
+
+    test('błędny ciężar docelowy nie zastępuje poprzedniego', () {
+      final session = _session()..setTargetWeight(_squat, 60);
+      expect(
+        () => session.setTargetWeight(_squat, 15),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(session.targetWeightFor(_squat), 60);
+    });
+
+    test('odhaczenie można cofnąć i nie liczy się ono jako wynik', () {
+      final session = _session()..toggleRampSet(_squat, 1);
+      expect(session.isRampSetDone(_squat, 0), isFalse);
+      expect(session.isRampSetDone(_squat, 1), isTrue);
+      expect(session.completedSets, 0);
+      session.toggleRampSet(_squat, 1);
+      expect(session.isRampSetDone(_squat, 1), isFalse);
+    });
+
+    test('odrzuca ćwiczenie bez serii rozgrzewkowych i zły numer serii', () {
+      final session = _session();
+      expect(() => session.setTargetWeight(_plank, 60), _throwsState);
+      expect(() => session.toggleRampSet(_plank, 0), _throwsState);
+      expect(() => session.toggleRampSet(_squat, 2), _throwsState);
+      expect(() => session.toggleRampSet(_squat, -1), _throwsState);
+    });
+  });
+
   group('zakończenie', () {
     final end = _start.add(const Duration(minutes: 50));
 
@@ -129,6 +169,8 @@ void main() {
         ..finish(end);
       expect(() => session.logSet(_squat, _reps(8)), _throwsState);
       expect(() => session.undoLastSet(_squat), _throwsState);
+      expect(() => session.setTargetWeight(_squat, 60), _throwsState);
+      expect(() => session.toggleRampSet(_squat, 0), _throwsState);
       expect(() => session.finish(end), _throwsState);
     });
 

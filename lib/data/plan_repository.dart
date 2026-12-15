@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
+import '../domain/ramp_up.dart';
 import '../domain/tempo.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
@@ -72,10 +73,14 @@ Exercise _exerciseFrom(JsonFields fields) {
   switch (fields.text('type')) {
     case 'strength':
       final tempo = fields.optionalText('tempo');
+      final rampUp = fields.optionalText('rampUp');
       return StrengthExercise(
         name: name,
         reps: IntRange.parse(fields.text('reps')),
         tempo: tempo == null ? null : Tempo.parse(tempo),
+        rampUp: rampUp == null
+            ? null
+            : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
         sets: sets,
         rest: rest,
         perSide: perSide,

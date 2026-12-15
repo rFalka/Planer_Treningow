@@ -1,6 +1,7 @@
 import 'errors.dart';
 import 'formatting.dart';
 import 'int_range.dart';
+import 'ramp_up.dart';
 import 'set_result.dart';
 import 'tempo.dart';
 
@@ -82,6 +83,9 @@ abstract class Exercise {
   /// Czas do odliczenia; `null`, gdy ćwiczenie nie jest na czas.
   Duration? get countdown => null;
 
+  /// Serie rozgrzewkowe przed seriami roboczymi; `null`, gdy ich nie ma.
+  RampUp? get rampUp => null;
+
   /// Pełny cel serii, np. „10 powt. na stronę”.
   String get target => perSide ? '$goal na stronę' : goal;
 
@@ -114,6 +118,7 @@ class StrengthExercise extends Exercise {
     required super.name,
     required this.reps,
     this.tempo,
+    this.rampUp,
     super.sets,
     super.rest,
     super.perSide,
@@ -121,10 +126,19 @@ class StrengthExercise extends Exercise {
     super.reserveTargets,
     super.group,
     super.notes,
-  });
+  }) {
+    if (rampUp != null && !tracksWeight) {
+      throw ValidationException(
+        '$name: serie rozgrzewkowe wymagają ćwiczenia z ciężarem.',
+      );
+    }
+  }
 
   final IntRange reps;
   final Tempo? tempo;
+
+  @override
+  final RampUp? rampUp;
 
   @override
   Measure get measure => Measure.reps;

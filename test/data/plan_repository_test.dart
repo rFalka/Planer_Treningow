@@ -65,6 +65,8 @@ void main() {
         'weight': true,
         'perSide': true,
         'group': 'Accessory Superset',
+        'rampUp': '4 bar, 4 @ 70%',
+        'barKg': 22.5,
         'notes': ['Uwaga 1', 'Uwaga 2'],
       });
       expect(exercise.target, '8–10 powt. na stronę');
@@ -74,6 +76,8 @@ void main() {
       expect(exercise.rest, const Duration(minutes: 1));
       expect(exercise.tracksWeight, isTrue);
       expect(exercise.group, 'Accessory Superset');
+      expect(exercise.rampUp.toString(), '4 bar, 4 @ 70%');
+      expect(exercise.rampUp?.barKg, 22.5);
       expect(exercise.notes, ['Uwaga 1', 'Uwaga 2']);
     });
 
@@ -161,6 +165,7 @@ void main() {
       expect(press.sets, 5);
       expect(press.reserveTargets, [2, 2, 2, 1, 1]);
       expect(press.rest, const Duration(minutes: 6));
+      expect(press.rampUp?.weightsFor(60), [20, 35, 47.5]);
       expect(ohp.exercisesIn(WorkoutPhase.warmUp), hasLength(14));
     });
 

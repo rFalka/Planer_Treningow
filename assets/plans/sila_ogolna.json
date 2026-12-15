@@ -169,8 +169,9 @@
           "tempo": "30x1",
           "reserve": [2, 2, 1],
           "restSeconds": 180,
+          "rampUp": "8 bar, 6 @ 70%",
+          "barKg": 20,
           "notes": [
-            "Warm-up sets: 8 reps bar, 6 reps @ ~70% target set weight",
             "Equipment: set the rack safety arms just below the bottom position of the squat",
             "Front squat: bar resting on the front of the shoulders, elbows kept high throughout; switch to the cross-arm grip if the clean grip bothers the wrists",
             "SSB squat: pull the handles down to keep the bar tight on the upper back; chest up, don't let the bar push the torso forward",
@@ -187,8 +188,9 @@
           "tempo": "40x1",
           "reserve": [3, 2],
           "restSeconds": 120,
+          "rampUp": "6 @ 60%",
+          "barKg": 20,
           "notes": [
-            "Warm-up sets: 6 reps @ ~60% target set weight",
             "Equipment: unrack the bar from hooks set at mid-thigh height",
             "Form: overhand grip just outside the thighs, soft knees; push the hips back and slide the bar down the thighs, keeping it in contact with the legs",
             "Form: lower only as far as the lower back stays neutral (usually just above the knee), neck in line with the spine; squeeze the glutes to stand tall at the top without leaning back",
@@ -458,8 +460,9 @@
           "tempo": "40x1",
           "reserve": [2, 2, 1],
           "restSeconds": 180,
+          "rampUp": "8 bar, 6 @ 70%",
+          "barKg": 20,
           "notes": [
-            "Warm-up sets: 8 reps bar, 6 reps @ ~70% target set weight",
             "Equipment: unrack the bar from hooks set at mid-thigh height",
             "Form: overhand grip just outside the thighs, soft knees; push the hips back and slide the bar down the thighs, keeping it in contact with the legs",
             "Form: lower only as far as the lower back stays neutral (usually just above the knee), neck in line with the spine; squeeze the glutes to stand tall at the top without leaning back",
@@ -476,8 +479,9 @@
           "tempo": "30x1",
           "reserve": [3, 2],
           "restSeconds": 120,
+          "rampUp": "6 @ 60%",
+          "barKg": 20,
           "notes": [
-            "Warm-up sets: 6 reps @ ~60% target set weight",
             "Equipment: set the rack safety arms just below the bottom position of the squat",
             "Front squat: bar resting on the front of the shoulders, elbows kept high throughout; switch to the cross-arm grip if the clean grip bothers the wrists",
             "SSB squat: pull the handles down to keep the bar tight on the upper back; chest up, don't let the bar push the torso forward",
