@@ -10,9 +10,15 @@ import 'theme.dart';
 /// Korzeń aplikacji. Dostaje repozytoria z zewnątrz, dzięki czemu testy mogą
 /// podstawić własne.
 class PlannerApp extends StatelessWidget {
-  const PlannerApp({super.key, required this.plans, required this.history});
+  const PlannerApp({
+    super.key,
+    required this.plans,
+    required this.samples,
+    required this.history,
+  });
 
-  final PlanRepository plans;
+  final EditablePlanRepository plans;
+  final PlanRepository samples;
   final HistoryRepository history;
 
   @override
@@ -26,7 +32,7 @@ class PlannerApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _SwipeWithMouse(),
       debugShowCheckedModeBanner: false,
-      home: HomeScreen(plans: plans, history: history),
+      home: HomeScreen(plans: plans, samples: samples, history: history),
     );
   }
 }

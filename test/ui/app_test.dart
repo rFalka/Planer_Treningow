@@ -58,7 +58,11 @@ void main() {
   }) async {
     _useScreen(tester, screen);
     await tester.pumpWidget(
-      PlannerApp(plans: FakePlanRepository([shortPlan]), history: history),
+      PlannerApp(
+        plans: FakePlanRepository(),
+        samples: FakePlanRepository([shortPlan]),
+        history: history,
+      ),
     );
     await tester.pumpAndSettle();
     await tapText(tester, 'Krótki trening');
@@ -257,7 +261,11 @@ void main() {
 
   testWidgets('pusta historia ma objaśnienie', (tester) async {
     await tester.pumpWidget(
-      PlannerApp(plans: FakePlanRepository([shortPlan]), history: history),
+      PlannerApp(
+        plans: FakePlanRepository(),
+        samples: FakePlanRepository([shortPlan]),
+        history: history,
+      ),
     );
     await tester.pumpAndSettle();
     await tapText(tester, 'Historia');

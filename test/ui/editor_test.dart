@@ -1,0 +1,439 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/data/plan_json.dart';
+import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/exercise_library.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
+
+import 'fakes.dart';
+
+Exercise _exercise(String name) =>
+    StrengthExercise(name: name, reps: IntRange.exactly(5));
+
+TrainingPlan _plan(List<Workout> workouts) =>
+    TrainingPlan(id: 'moj', name: 'Mój plan', workouts: workouts);
+
+Finder _field(String label) => find.byWidgetPredicate(
+  (widget) => widget is TextField && widget.decoration?.labelText == label,
+);
+
+void main() {
+  late FakePlanRepository plans;
+
+  Future<void> openApp(
+    WidgetTester tester, {
+    List<TrainingPlan> own = const [],
+    Size screen = const Size(412, 892),
+  }) async {
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    plans = FakePlanRepository(own);
+    await tester.pumpWidget(
+      PlannerApp(
+        plans: plans,
+        samples: FakePlanRepository([shortPlan]),
+        history: FakeHistoryRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tap(tester, find.text(text));
+
+  Future<void> tapTooltip(WidgetTester tester, String text) =>
+      tap(tester, find.byTooltip(text));
+
+  Future<void> enter(WidgetTester tester, String label, String text) async {
+    await tester.ensureVisible(_field(label));
+    await tester.enterText(_field(label), text);
+    await tester.pumpAndSettle();
+  }
+
+  Future<TrainingPlan> savedPlan() async => (await plans.loadAll()).single;
+
+  /// Otwiera pierwszy trening własnego planu na wybranej zakładce.
+  Future<void> openWorkout(WidgetTester tester, String tab) async {
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+    await tapText(tester, 'A');
+    await tapText(tester, tab);
+  }
+
+  testWidgets('nowy plan: od nazwy do rozpoczęcia treningu', (tester) async {
+    await openApp(tester);
+    await tapText(tester, 'Nowy plan');
+    await tapText(tester, 'Zapisz');
+    expect(find.text('Wpisz nazwę.'), findsOneWidget);
+    await enter(tester, 'Nazwa', 'Pull-up');
+    await tapText(tester, 'Zapisz');
+
+    await tapText(tester, 'Dodaj trening');
+    await enter(tester, 'Nazwa', 'Monday');
+    await tapText(tester, 'Zapisz');
+
+    await tapText(tester, 'Wklej listę z PDF');
+    await tester.enterText(
+      find.byType(TextField),
+      'Main Workout Warm-up\nAirBike 60 seconds\nPushups 6',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Main Workout Warm-up'), findsOneWidget);
+    await tapText(tester, 'Dodaj ćwiczenia (2)');
+
+    await tapText(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Weighted Dips');
+    await enter(tester, 'Powtórzenia', '8-10');
+    await enter(tester, 'RIR', '2-2-1');
+    await enter(tester, 'Przerwa', '4 minutes');
+    await enter(tester, 'Tempo', '20x1');
+    await enter(
+      tester,
+      'Serie rozgrzewkowe (opcjonalnie)',
+      'Dips: 5 reps BW, 4 reps @ ~50% added target set weight',
+    );
+    await enter(
+      tester,
+      'Opis i uwagi (opcjonalnie)',
+      '- Form: full elbow\nlockout at the top',
+    );
+    await tapText(tester, 'Zapisz');
+    expect(
+      find.text('3 × 8–10 powt. · 20x1 · RIR 2-2-1 · przerwa 4 min'),
+      findsOneWidget,
+    );
+
+    final workout = (await savedPlan()).workouts.single;
+    final dips = workout.exercisesIn(WorkoutPhase.main).single;
+    expect(workout.exercisesIn(WorkoutPhase.warmUp), hasLength(2));
+    expect(dips.rampUp.toString(), '5 BW, 4 @ 50%');
+    expect(dips.notes, ['Form: full elbow lockout at the top']);
+
+    await tap(tester, find.byType(BackButton));
+    await tap(tester, find.byType(BackButton));
+    await tapText(tester, 'Monday');
+    await tapText(tester, 'Rozpocznij trening');
+    expect(find.text('AirBike'), findsOneWidget);
+  });
+
+  testWidgets('treningu bez ćwiczeń głównych nie da się rozpocząć', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await tapText(tester, 'A');
+    final button = find.widgetWithText(
+      FilledButton,
+      'Najpierw dodaj ćwiczenia główne',
+    );
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+  });
+
+  testWidgets('błędy są przy polach, a ćwiczenie się nie zapisuje', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Powtórzenia', 'dużo');
+    await enter(tester, 'RIR', '2-1');
+    await enter(tester, 'Przerwa', '3');
+    await enter(tester, 'Tempo', '20');
+    await enter(tester, 'Serie rozgrzewkowe (opcjonalnie)', 'dziesięć');
+    await tapText(tester, 'Zapisz');
+
+    expect(find.text('Wpisz nazwę ćwiczenia.'), findsOneWidget);
+    expect(find.text('Nie rozumiem zakresu „dużo”.'), findsOneWidget);
+    expect(
+      find.text('Podaj 1 wartość albo 3, po jednej na serię.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nie rozumiem czasu „3”'), findsOneWidget);
+    expect(find.textContaining('Tempo „20”'), findsOneWidget);
+    expect(find.textContaining('Nie rozumiem serii'), findsOneWidget);
+    expect((await savedPlan()).workouts.single.steps, isEmpty);
+  });
+
+  testWidgets('wybranie podpowiedzi wypełnia formularz', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'squ');
+    await tapText(tester, 'Squat');
+    await tapText(tester, 'Zapisz i dodaj następne');
+
+    // Formularz następnego ćwiczenia jest pusty.
+    expect(find.text('Nowe ćwiczenie'), findsOneWidget);
+    expect(find.text('Squat'), findsNothing);
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(saved.target, '6–8 powt.');
+    expect(saved.rampUp.toString(), '8 bar, 6 @ 70%');
+    expect(saved.notes, ['Whole foot on the floor']);
+  });
+
+  testWidgets('seria z samą sztangą podpowiada sztangę 20 kg', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    expect(_field('Ciężar sztangi (kg)'), findsNothing);
+    await enter(tester, 'Serie rozgrzewkowe (opcjonalnie)', '10 bar, 6 @ 60%');
+    final bar = tester.widget<TextField>(_field('Ciężar sztangi (kg)'));
+    expect(bar.controller?.text, '20');
+
+    await enter(tester, 'Ciężar sztangi (kg)', '');
+    await tapText(tester, 'Zapisz');
+    expect(
+      find.text('Seria z samą sztangą wymaga podania ciężaru sztangi.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('niezapisane ćwiczenie nie ginie bez pytania', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Dips');
+
+    await tapTooltip(tester, 'Zamknij bez zapisu');
+    await tapText(tester, 'Wróć do edycji');
+    expect(find.text('Dips'), findsOneWidget);
+
+    await tapTooltip(tester, 'Zamknij bez zapisu');
+    await tapText(tester, 'Odrzuć');
+    expect(find.text('Część główna (0)'), findsOneWidget);
+  });
+
+  group('lista ćwiczeń', () {
+    final workout = Workout(
+      name: 'A',
+      mainExercises: [_exercise('Squat'), _exercise('RDL'), _exercise('Dips')],
+    );
+
+    Future<List<String>> savedNames() async => [
+      for (final step in (await savedPlan()).workouts.first.steps)
+        step.exercise.name,
+    ];
+
+    testWidgets('przeciągnięcie zmienia kolejność', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([workout]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      final handle = find.byIcon(Icons.drag_indicator).first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 200));
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(await savedNames(), ['RDL', 'Dips', 'Squat']);
+    });
+
+    testWidgets('powielenie wstawia kopię obok', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([workout]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Więcej: Squat');
+      await tapText(tester, 'Powiel');
+      expect(await savedNames(), ['Squat', 'Squat', 'RDL', 'Dips']);
+    });
+
+    testWidgets('usunięcie można cofnąć', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([workout]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Więcej: RDL');
+      await tapText(tester, 'Usuń');
+      expect(await savedNames(), ['Squat', 'Dips']);
+      await tapText(tester, 'Cofnij');
+      expect(await savedNames(), ['Squat', 'RDL', 'Dips']);
+    });
+
+    testWidgets('kolejna zmiana wycofuje możliwość cofnięcia', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([workout]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Więcej: RDL');
+      await tapText(tester, 'Usuń');
+      await tapTooltip(tester, 'Więcej: Squat');
+      await tapText(tester, 'Powiel');
+      expect(find.text('Cofnij'), findsNothing);
+      expect(await savedNames(), ['Squat', 'Squat', 'Dips']);
+    });
+  });
+
+  testWidgets('rozgrzewkę można skopiować z innego treningu', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Rozgrzewka (0)');
+    await tapText(tester, 'Skopiuj z innego treningu');
+    await tapText(tester, 'Krótki trening (1)\nPlan testowy');
+    expect(find.text('Arm Circles'), findsOneWidget);
+    expect((await savedPlan()).workouts.single.steps, hasLength(1));
+  });
+
+  testWidgets('przykładowy plan zmienia się dopiero po skopiowaniu', (
+    tester,
+  ) async {
+    await openApp(tester);
+    expect(find.byTooltip('Edytuj: Plan testowy'), findsNothing);
+    await tapTooltip(tester, 'Skopiuj do moich planów: Plan testowy');
+    final copy = await savedPlan();
+    expect(copy.id, isNot(shortPlan.id));
+    expect(copy.workouts, hasLength(1));
+
+    await tapTooltip(tester, 'Edytuj: Plan testowy');
+    await tapTooltip(tester, 'Zmień nazwę');
+    await enter(tester, 'Nazwa', 'Dla klienta');
+    await tapText(tester, 'Zapisz');
+    await tap(tester, find.byType(BackButton));
+    expect(find.text('Dla klienta'), findsOneWidget);
+    expect(find.text('Plan testowy'), findsOneWidget);
+  });
+
+  testWidgets('usunięcie planu wymaga potwierdzenia', (tester) async {
+    await openApp(tester, own: [_plan(const [])]);
+    await tapTooltip(tester, 'Więcej: Mój plan');
+    await tapText(tester, 'Usuń');
+    await tapText(tester, 'Anuluj');
+    expect(await plans.loadAll(), hasLength(1));
+
+    await tapTooltip(tester, 'Więcej: Mój plan');
+    await tapText(tester, 'Usuń');
+    await tapText(tester, 'Usuń');
+    expect(await plans.loadAll(), isEmpty);
+  });
+
+  testWidgets('nieudany zapis można ponowić', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+    plans.failuresLeft = 1;
+    await tapTooltip(tester, 'Więcej: A');
+    await tapText(tester, 'Powiel');
+    expect(find.text('Brak miejsca na dysku.'), findsOneWidget);
+    expect((await savedPlan()).workouts, hasLength(1));
+
+    await tapText(tester, 'Ponów');
+    expect((await savedPlan()).workouts.map((workout) => workout.name), [
+      'A',
+      'A (kopia)',
+    ]);
+  });
+
+  testWidgets('zapis bez zmian zostawia każde ćwiczenie takim samym', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final samples = await tester.runAsync(
+      AssetPlanRepository(rootBundle).loadAll,
+    );
+    Object json(Exercise exercise, WorkoutPhase phase) => planToJson(
+      _plan([
+        Workout(name: 'A').withExercises(phase, [exercise]),
+      ]),
+    );
+
+    var checked = 0;
+    for (final plan in samples!) {
+      for (final step in plan.workouts.expand((workout) => workout.steps)) {
+        ExerciseFormResult? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await Navigator.of(context).push(
+                    MaterialPageRoute<ExerciseFormResult>(
+                      builder: (_) => ExerciseFormScreen(
+                        phase: step.phase,
+                        library: ExerciseLibrary(const [], step.phase),
+                        initial: step.exercise,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Otwórz'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Otwórz'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Zapisz'));
+        await tester.pumpAndSettle();
+        expect(
+          json(result!.exercise, step.phase),
+          json(step.exercise, step.phase),
+        );
+        checked++;
+      }
+    }
+    expect(checked, greaterThan(60));
+  });
+}

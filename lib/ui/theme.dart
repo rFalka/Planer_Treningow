@@ -49,6 +49,8 @@ ThemeData buildTheme(Brightness brightness) {
             ? const Color(0xFF0B3A8C)
             : const Color(0xFFD6E2F7),
         surface: isLight ? Colors.white : null,
+        // Przycisk „Cofnij” na pasku komunikatu, który ma odwrócone kolory.
+        inversePrimary: isLight ? PlanColors.main : PlanColors.link,
       );
   final bar = isLight ? PlanColors.header : colors.surfaceContainerHigh;
 
@@ -76,6 +78,12 @@ ThemeData buildTheme(Brightness brightness) {
         ),
       ),
     ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: colors.onSurface,
+      unselectedLabelColor: colors.onSurface,
+      indicatorColor: colors.onSurface,
+      indicatorSize: TabBarIndicatorSize.tab,
+    ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: colors.secondary),
     ),
@@ -101,6 +109,15 @@ ThemeData buildTheme(Brightness brightness) {
         borderSide: BorderSide(color: colors.secondary, width: 2),
       ),
       isDense: true,
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.error)
+              ? colors.error
+              : states.contains(WidgetState.focused)
+              ? colors.secondary
+              : colors.onSurfaceVariant,
+        ),
+      ),
     ),
   );
 }

@@ -12,7 +12,8 @@ import 'ui/app.dart';
 void main() {
   runApp(
     PlannerApp(
-      plans: AssetPlanRepository(rootBundle),
+      plans: FilePlanRepository(JsonFileStore(() => _dataDirectory('plany'))),
+      samples: AssetPlanRepository(rootBundle),
       history: FileHistoryRepository(
         JsonFileStore(() => _dataDirectory('historia')),
       ),

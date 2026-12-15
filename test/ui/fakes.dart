@@ -8,13 +8,28 @@ import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
-class FakePlanRepository implements PlanRepository {
-  FakePlanRepository(this.plans);
+/// Plany w pamięci, które na życzenie zgłaszają błędy zapisu.
+class FakePlanRepository implements EditablePlanRepository {
+  FakePlanRepository([List<TrainingPlan> plans = const []])
+    : _byId = {for (final plan in plans) plan.id: plan};
 
-  final List<TrainingPlan> plans;
+  final Map<String, TrainingPlan> _byId;
+  int failuresLeft = 0;
 
   @override
-  Future<List<TrainingPlan>> loadAll() async => plans;
+  Future<List<TrainingPlan>> loadAll() async => [..._byId.values];
+
+  @override
+  Future<void> save(TrainingPlan plan) async {
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw const StorageException('Brak miejsca na dysku.');
+    }
+    _byId[plan.id] = plan;
+  }
+
+  @override
+  Future<void> delete(TrainingPlan plan) async => _byId.remove(plan.id);
 }
 
 /// Historia w pamięci, która na życzenie zgłasza błędy zapisu.

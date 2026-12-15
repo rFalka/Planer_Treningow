@@ -25,6 +25,10 @@ void main() {
         'przycisk tekstowy': (colors.secondary, colors.surface),
         'opis na karcie': (colors.onSurfaceVariant, colors.surfaceContainer),
         'pasek tytułu': (colors.onSurface, bar),
+        'cofnięcie w komunikacie': (
+          colors.inversePrimary,
+          colors.inverseSurface,
+        ),
         for (final phase in WorkoutPhase.values)
           phase.label: (Colors.black, phaseColor(phase)),
       };

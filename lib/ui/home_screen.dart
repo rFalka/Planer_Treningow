@@ -7,9 +7,15 @@ import 'workouts_tab.dart';
 
 /// Ekran główny z zakładkami: treningi i historia.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.plans, required this.history});
+  const HomeScreen({
+    super.key,
+    required this.plans,
+    required this.samples,
+    required this.history,
+  });
 
-  final PlanRepository plans;
+  final EditablePlanRepository plans;
+  final PlanRepository samples;
   final HistoryRepository history;
 
   @override
@@ -26,7 +32,11 @@ class _HomeScreenState extends State<HomeScreen> {
       // Zakładka powstaje przy każdym przełączeniu, więc historia zawsze
       // zawiera ostatnio zapisany trening.
       body: _tab == 0
-          ? WorkoutsTab(plans: widget.plans, history: widget.history)
+          ? WorkoutsTab(
+              plans: widget.plans,
+              samples: widget.samples,
+              history: widget.history,
+            )
           : HistoryTab(history: widget.history),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
