@@ -27,6 +27,17 @@ class FilledInputBorder extends OutlineInputBorder {
   @override
   FilledInputBorder scale(double t) => ._from(super.scale(t));
 
+  /// Podpis jest w środku, więc ramka nie potrzebuje na niego przerwy.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
   // Klasa bazowa zwraca zwykłą ramkę, przez co podpis skakałby w trakcie
   // animacji.
   @override
