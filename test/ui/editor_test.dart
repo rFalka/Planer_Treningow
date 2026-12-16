@@ -201,6 +201,41 @@ void main() {
     expect((await savedPlan()).workouts.single.steps, isEmpty);
   });
 
+  testWidgets('poprawienie liczby serii usuwa błąd przy RIR', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Serie', '23');
+    await enter(tester, 'RIR', '1-0');
+    await tap(tester, _field('Tempo'));
+    const error = 'Podaj 1 wartość albo 23, po jednej na serię.';
+    expect(find.text(error), findsOneWidget);
+
+    await enter(tester, 'Serie', '2');
+    expect(find.text(error), findsNothing);
+    expect(find.textContaining('po jednej na serię'), findsNothing);
+  });
+
+  testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await tap(tester, _field('Serie'));
+    final controller = tester.widget<TextField>(_field('Serie')).controller!;
+    expect(controller.text, '3');
+    expect(controller.selection.textInside(controller.text), '3');
+  });
+
   testWidgets('wybranie podpowiedzi wypełnia formularz', (tester) async {
     await openApp(
       tester,

@@ -54,6 +54,7 @@ class NumberField extends StatelessWidget {
             label: label,
             child: TextField(
               controller: controller,
+              onTap: () => selectAll(controller),
               textAlign: TextAlign.center,
               keyboardType: TextInputType.numberWithOptions(decimal: decimal),
               inputFormatters: [
@@ -74,6 +75,11 @@ class NumberField extends StatelessWidget {
     );
   }
 }
+
+/// Zaznacza całą liczbę po kliknięciu pola. Wpisana cyfra zastępuje wtedy
+/// starą wartość, zamiast dopisać się do niej i zrobić z 3 serii 23.
+void selectAll(TextEditingController controller) => controller.selection =
+    TextSelection(baseOffset: 0, extentOffset: controller.text.length);
 
 /// Czyta liczbę wpisaną z przecinkiem lub kropką; `null`, gdy to nie liczba.
 double? parseNumber(String text) =>

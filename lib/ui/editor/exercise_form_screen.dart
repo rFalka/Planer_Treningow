@@ -60,6 +60,10 @@ class ExerciseFormScreen extends StatefulWidget {
 class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   final _form = GlobalKey<FormState>();
   final _nameFocus = FocusNode();
+
+  /// Pola formularza według ich kontrolerów, do ponownego sprawdzania.
+  final _fields = <TextEditingController, GlobalKey<FormFieldState<String>>>{};
+
   final _name = TextEditingController();
   final _sets = TextEditingController();
   final _amount = TextEditingController();
@@ -159,6 +163,19 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
     // Pole z ciężarem sztangi pojawia się i znika razem z seriami.
     setState(() {});
+  }
+
+  GlobalKey<FormFieldState<String>> _keyOf(TextEditingController controller) =>
+      _fields.putIfAbsent(controller, GlobalKey.new);
+
+  /// Po każdej zmianie sprawdza od nowa pola, które pokazują błąd. Poprawka
+  /// w jednym polu może usunąć błąd w innym: liczba serii decyduje o tym, ile
+  /// wartości RIR jest poprawne.
+  void _refreshErrors() {
+    for (final field in _fields.values) {
+      final state = field.currentState;
+      if (state != null && state.hasError) state.validate();
+    }
   }
 
   void _changeKind(_Kind kind) => setState(() {
@@ -271,6 +288,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
           padding: const EdgeInsets.all(16),
           child: Form(
             key: _form,
+            onChanged: _refreshErrors,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
@@ -420,6 +438,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         _isNew ? widget.library.search(value.text) : const [],
     onSelected: (exercise) => setState(() => _fill(exercise)),
     fieldViewBuilder: (_, controller, focusNode, _) => TextFormField(
+      key: _keyOf(controller),
       controller: controller,
       focusNode: focusNode,
       autofocus: _isNew,
@@ -452,7 +471,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     bool number = false,
     int lines = 1,
   }) => TextFormField(
+    key: _keyOf(controller),
     controller: controller,
+    onTap: number ? () => selectAll(controller) : null,
     minLines: lines,
     maxLines: lines == 1 ? 1 : lines * 3,
     keyboardType: number
