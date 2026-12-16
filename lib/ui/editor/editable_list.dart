@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/list_editing.dart';
+import '../theme.dart';
 
 /// Opis jednego wiersza [EditableList].
 typedef EditableRow = ({String? label, String title, String subtitle});
@@ -12,6 +13,7 @@ typedef EditableAction = ({String label, VoidCallback onSelected});
 class EditableBlock {
   const EditableBlock({
     required this.title,
+    required this.color,
     required this.actions,
     required this.isFirst,
     required this.isLast,
@@ -19,6 +21,7 @@ class EditableBlock {
   });
 
   final String title;
+  final Color color;
   final List<EditableAction> actions;
 
   /// Położenie wiersza w bloku: pierwszy ma nagłówek, ostatni zamyka ramkę.
@@ -41,7 +44,7 @@ class EditableList<T> extends StatelessWidget {
     required this.onChanged,
     required this.onRemoved,
     required this.emptyMessage,
-    required this.footer,
+    this.footer,
     this.move,
     this.blockAt,
     this.actionsAt,
@@ -60,8 +63,8 @@ class EditableList<T> extends StatelessWidget {
 
   final String emptyMessage;
 
-  /// Przyciski dodawania, zawsze pod ostatnim elementem.
-  final Widget footer;
+  /// Dodatkowy przycisk pod ostatnim elementem.
+  final Widget? footer;
 
   /// Przeniesienie elementu, gdy zwykła zmiana kolejności nie wystarcza.
   final List<T> Function(int from, int to)? move;
@@ -74,78 +77,104 @@ class EditableList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(screenPadding, 12, screenPadding, 24),
       buildDefaultDragHandles: false,
+      // Przenoszony wiersz unosi się nad listą.
+      proxyDecorator: (child, _, _) => Material(
+        color: theme.colorScheme.surfaceContainer,
+        elevation: 8,
+        borderRadius: BorderRadius.circular(cardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
       itemCount: items.length,
       onReorderItem: (from, to) =>
           onChanged(move?.call(from, to) ?? items.withMoved(from, to)),
       itemBuilder: (context, index) => KeyedSubtree(
         // Ten sam element może wystąpić dwa razy, więc klucz ma też numer.
         key: ValueKey((index, identityHashCode(items[index]))),
-        child: switch (blockAt?.call(index)) {
-          final block? => _blockRow(context, index, block),
-          null => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _row(context, index),
-          ),
-        },
+        child: _item(theme, index),
       ),
       footer: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (items.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(emptyMessage, textAlign: TextAlign.center),
+              padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
+              child: Text(
+                emptyMessage,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          footer,
+          ?footer,
         ],
       ),
     );
   }
 
-  /// Wiersz wewnątrz wspólnej ramki bloku.
-  Widget _blockRow(BuildContext context, int index, EditableBlock block) {
-    final theme = Theme.of(context);
-    const radius = Radius.circular(12);
-    return Container(
-      margin: EdgeInsets.only(bottom: block.isLast ? 8 : 0),
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+  /// Samodzielny wiersz jest osobną kartą, a wiersze bloku tworzą wspólną:
+  /// pierwszy ma nagłówek i górne rogi, ostatni dolne.
+  Widget _item(ThemeData theme, int index) {
+    final block = blockAt?.call(index);
+    final isFirst = block?.isFirst ?? true;
+    final isLast = block?.isLast ?? true;
+    const radius = Radius.circular(cardRadius);
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 10 : 0),
+      child: Material(
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.vertical(
-          top: block.isFirst ? radius : Radius.zero,
-          bottom: block.isLast ? radius : Radius.zero,
+          top: isFirst ? radius : Radius.zero,
+          bottom: isLast ? radius : Radius.zero,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (block.isFirst)
-            Row(
-              children: [
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(block.title, style: theme.textTheme.titleSmall),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (block != null && isFirst) _blockHeader(theme, block),
+            _row(theme, index),
+            if (!isLast) const Divider(),
+            if (isLast && block?.hint != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                child: Text(
+                  block!.hint!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-                _menu('Blok: ${block.title}', block.actions),
-              ],
-            ),
-          _row(context, index, color: theme.colorScheme.surface),
-          if (block.isLast && block.hint != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Text(block.hint!, style: theme.textTheme.bodySmall),
-            ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _blockHeader(ThemeData theme, EditableBlock block) => Padding(
+    padding: const EdgeInsets.only(left: 18, right: 4, top: 4),
+    child: Row(
+      spacing: 8,
+      children: [
+        Icon(Icons.link_rounded, size: 20, color: block.color),
+        Expanded(
+          child: Text(
+            block.title,
+            style: theme.textTheme.titleSmall?.copyWith(color: block.color),
+          ),
+        ),
+        _menu('Blok: ${block.title}', block.actions),
+      ],
+    ),
+  );
 
   Widget _menu(String tooltip, List<EditableAction> actions) =>
       PopupMenuButton<VoidCallback>(
         tooltip: tooltip,
+        icon: const Icon(Icons.more_horiz_rounded),
         onSelected: (action) => action(),
         itemBuilder: (_) => [
           for (final action in actions)
@@ -153,62 +182,61 @@ class EditableList<T> extends StatelessWidget {
         ],
       );
 
-  Widget _row(BuildContext context, int index, {Color? color}) {
-    final theme = Theme.of(context);
+  Widget _row(ThemeData theme, int index) {
     final item = items[index];
     final row = describe(item);
-    return Card(
-      color: color,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => onOpen(index),
-        child: Row(
-          children: [
-            ReorderableDragStartListener(
-              index: index,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-                child: Icon(Icons.drag_indicator, semanticLabel: 'Przestaw'),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (row.label case final label?)
-                      Text(
-                        label,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.secondary,
-                        ),
-                      ),
-                    Text(row.title, style: theme.textTheme.titleSmall),
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return InkWell(
+      onTap: () => onOpen(index),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 4, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  if (row.label case final label?)
                     Text(
-                      row.subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.tertiary,
                       ),
                     ),
-                  ],
-                ),
+                  Text(row.title, style: theme.textTheme.titleMedium),
+                  Text(
+                    row.subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                ],
               ),
             ),
-            _menu('Więcej: ${row.title}', [
-              (
-                label: 'Powiel',
-                onSelected: () =>
-                    onChanged(items.withInserted(index + 1, duplicate(item))),
+          ),
+          _menu('Więcej: ${row.title}', [
+            (
+              label: 'Powiel',
+              onSelected: () =>
+                  onChanged(items.withInserted(index + 1, duplicate(item))),
+            ),
+            ...?actionsAt?.call(index),
+            (
+              label: 'Usuń',
+              onSelected: () => onRemoved(items.without(index), row.title),
+            ),
+          ]),
+          ReorderableDragStartListener(
+            index: index,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 18, 16, 18),
+              child: Icon(
+                Icons.drag_handle_rounded,
+                semanticLabel: 'Przestaw',
+                color: muted,
               ),
-              ...?actionsAt?.call(index),
-              (
-                label: 'Usuń',
-                onSelected: () => onRemoved(items.without(index), row.title),
-              ),
-            ]),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }

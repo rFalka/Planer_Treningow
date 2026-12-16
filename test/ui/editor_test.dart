@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
+import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
 
 import 'fakes.dart';
 
@@ -80,11 +81,11 @@ void main() {
     await enter(tester, 'Nazwa', 'Pull-up');
     await tapText(tester, 'Zapisz');
 
-    await tapText(tester, 'Dodaj trening');
+    await tapTooltip(tester, 'Dodaj trening');
     await enter(tester, 'Nazwa', 'Monday');
     await tapText(tester, 'Zapisz');
 
-    await tapText(tester, 'Wklej listę z PDF');
+    await tapTooltip(tester, 'Wklej listę z PDF');
     await tester.enterText(
       find.byType(TextField),
       'Main Workout Warm-up\nAirBike 60 seconds\nPushups 6',
@@ -94,7 +95,7 @@ void main() {
     await tapText(tester, 'Dodaj ćwiczenia (2)');
 
     await tapText(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Nazwa ćwiczenia', 'Weighted Dips');
     await enter(tester, 'Powtórzenia', '8-10');
     await enter(tester, 'RIR', '2-2-1');
@@ -112,7 +113,10 @@ void main() {
     );
     await tapText(tester, 'Zapisz');
     expect(
-      find.text('3 × 8–10 powt. · 20x1 · RIR 2-2-1 · przerwa 4 min'),
+      find.text(
+        '3 × 8–10 powt. · 20x1 · RIR\u00A02-2-1 · '
+        'przerwa\u00A04\u00A0min',
+      ),
       findsOneWidget,
     );
 
@@ -122,8 +126,8 @@ void main() {
     expect(dips.rampUp.toString(), '5 BW, 4 @ 50%');
     expect(dips.notes, ['Form: full elbow lockout at the top']);
 
-    await tap(tester, find.byType(BackButton));
-    await tap(tester, find.byType(BackButton));
+    await tap(tester, find.byType(CircleBackButton));
+    await tap(tester, find.byType(CircleBackButton));
     await tapText(tester, 'Monday');
     await tapText(tester, 'Rozpocznij trening');
     expect(find.text('AirBike'), findsOneWidget);
@@ -139,7 +143,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     const pasted = 'Weighted\r\nPull-up';
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(
@@ -181,7 +185,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Powtórzenia', 'dużo');
     await enter(tester, 'RIR', '2-1');
     await enter(tester, 'Przerwa', '3');
@@ -209,7 +213,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Serie', '23');
     await enter(tester, 'RIR', '1-0');
     await tap(tester, _field('Tempo'));
@@ -229,7 +233,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Nazwa ćwiczenia', 'Cable Lateral Raise');
     await enter(tester, 'Powtórzenia', '12-15');
     await enter(
@@ -253,7 +257,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await tap(tester, _field('Serie'));
     final controller = tester.widget<TextField>(_field('Serie')).controller!;
     expect(controller.text, '3');
@@ -268,7 +272,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Nazwa ćwiczenia', 'squ');
     await tapText(tester, 'Squat');
     await tapText(tester, 'Zapisz i dodaj następne');
@@ -290,7 +294,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     expect(_field('Ciężar sztangi (kg)'), findsNothing);
     await enter(tester, 'Serie rozgrzewkowe (opcjonalnie)', '10 bar, 6 @ 60%');
     final bar = tester.widget<TextField>(_field('Ciężar sztangi (kg)'));
@@ -312,7 +316,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Część główna (0)');
-    await tapText(tester, 'Dodaj ćwiczenie');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
     await enter(tester, 'Nazwa ćwiczenia', 'Dips');
 
     await tapTooltip(tester, 'Zamknij bez zapisu');
@@ -343,7 +347,7 @@ void main() {
         ],
       );
       await openWorkout(tester, 'Część główna (3)');
-      final handle = find.byIcon(Icons.drag_indicator).first;
+      final handle = find.byIcon(Icons.drag_handle_rounded).first;
       final gesture = await tester.startGesture(tester.getCenter(handle));
       await tester.pump(const Duration(milliseconds: 200));
       for (var i = 0; i < 10; i++) {
@@ -410,7 +414,7 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Rozgrzewka (0)');
-    await tapText(tester, 'Wklej listę z PDF');
+    await tapTooltip(tester, 'Wklej listę z PDF');
     await tester.enterText(
       find.byType(TextField),
       'Banded Rotation\nExternal\n10\nCuban\n10\nPushups\n6',
@@ -458,7 +462,7 @@ void main() {
         ],
       );
       await openWorkout(tester, 'Część główna (0)');
-      await tapText(tester, 'Dodaj superserię');
+      await tapTooltip(tester, 'Dodaj superserię');
       await enter(tester, 'Nazwa', 'Shoulder Superset');
       await tapText(tester, 'Zapisz');
 
@@ -599,7 +603,7 @@ void main() {
       await tapTooltip(tester, 'Edytuj: Mój plan');
       await tapText(tester, 'B');
       await tapText(tester, 'Część główna (0)');
-      await tap(tester, find.text('Dodaj ćwiczenie').last);
+      await tap(tester, find.byTooltip('Dodaj ćwiczenie').last);
       await enter(tester, 'Nazwa ćwiczenia', 'rai');
       await tapText(tester, 'Raise');
       await tapText(tester, 'Zapisz');
@@ -644,9 +648,9 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Rozgrzewka (2)');
-    await tapText(tester, 'Usuń wszystkie');
+    await tapTooltip(tester, 'Usuń wszystkie ćwiczenia');
     expect(await saved(), ['Squat']);
-    expect(find.text('Usuń wszystkie'), findsNothing);
+    expect(find.byTooltip('Usuń wszystkie ćwiczenia'), findsNothing);
 
     await tapText(tester, 'Cofnij');
     expect(await saved(), ['Arm Circles', 'Pushups', 'Squat']);
@@ -667,7 +671,7 @@ void main() {
     await tapTooltip(tester, 'Zmień nazwę');
     await enter(tester, 'Nazwa', 'Dla klienta');
     await tapText(tester, 'Zapisz');
-    await tap(tester, find.byType(BackButton));
+    await tap(tester, find.byType(CircleBackButton));
     expect(find.text('Dla klienta'), findsOneWidget);
     expect(find.text('Plan testowy'), findsOneWidget);
   });

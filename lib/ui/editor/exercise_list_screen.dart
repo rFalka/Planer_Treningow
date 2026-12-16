@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 import '../../domain/exercise_list.dart';
+import '../theme.dart';
+import '../widgets/grouped_card.dart';
+import '../widgets/large_title_bar.dart';
 import 'clean_text_formatter.dart';
 
 /// Wklejanie całej tabeli ćwiczeń, np. rozgrzewki z planu PDF. Zwraca
@@ -36,9 +39,9 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     final theme = Theme.of(context);
     final exercises = _list.exercises;
     return Scaffold(
-      appBar: AppBar(title: const Text('Wklej listę ćwiczeń')),
+      appBar: const LargeTitleBar(title: 'Wklej z PDF'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
           TextField(
             controller: _text,
@@ -71,30 +74,17 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
               ),
             const SizedBox(height: 16),
           ],
-          if (exercises.isNotEmpty)
-            Text('Odczytane ćwiczenia', style: theme.textTheme.titleSmall),
-          for (final (index, exercise) in exercises.indexed)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(exercise.name),
-              subtitle: switch (exercise.group) {
-                final group? => Text('Blok: $group'),
-                null => null,
-              },
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${exercise.sets} × ${exercise.target}'),
-                  if (exercise.group != null)
-                    IconButton(
-                      onPressed: () => _endBlockBefore(index),
-                      tooltip: 'Zakończ blok przed: ${exercise.name}',
-                      icon: const Icon(Icons.link_off, size: 18),
-                    ),
-                ],
-              ),
+          if (exercises.isNotEmpty) ...[
+            Text('Odczytane ćwiczenia', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 10),
+            GroupedCard(
+              children: [
+                for (final (index, exercise) in exercises.indexed)
+                  _preview(theme, index, exercise),
+              ],
             ),
+            const SizedBox(height: 10),
+          ],
           if (exercises.any((exercise) => exercise.group != null))
             Text(
               'Jeśli ćwiczenie nie należy już do bloku, kliknij ikonę '
@@ -104,12 +94,48 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
         ],
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(12),
+        minimum: const EdgeInsets.all(screenPadding),
         child: FilledButton(
           onPressed: exercises.isEmpty
               ? null
               : () => Navigator.of(context).pop<List<Exercise>>(exercises),
           child: Text('Dodaj ćwiczenia (${exercises.length})'),
+        ),
+      ),
+    );
+  }
+
+  Widget _preview(ThemeData theme, int index, Exercise exercise) {
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(left: 18, right: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(exercise.name, style: theme.textTheme.bodyLarge),
+                  if (exercise.group case final group?)
+                    Text('Blok: $group', style: muted),
+                ],
+              ),
+            ),
+            Text('${exercise.sets} × ${exercise.target}', style: muted),
+            if (exercise.group == null)
+              const SizedBox(width: 4)
+            else
+              IconButton(
+                onPressed: () => _endBlockBefore(index),
+                tooltip: 'Zakończ blok przed: ${exercise.name}',
+                icon: const Icon(Icons.link_off_rounded, size: 20),
+              ),
+          ],
         ),
       ),
     );

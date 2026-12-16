@@ -70,7 +70,20 @@ class _NameDialogState extends State<_NameDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
     scrollable: true,
-    content: Column(
+    content: _fields(context),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Anuluj'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Zapisz')),
+    ],
+  );
+
+  Widget _fields(BuildContext context) {
+    // Karta okna ma ten sam kolor co zwykłe pole, więc tu pole jest jaśniejsze.
+    final fill = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 16,
       children: [
@@ -80,6 +93,7 @@ class _NameDialogState extends State<_NameDialog> {
           textCapitalization: TextCapitalization.sentences,
           inputFormatters: const [CleanTextFormatter(singleLine: true)],
           decoration: InputDecoration(
+            fillColor: fill,
             labelText: 'Nazwa',
             hintText: widget.nameHint,
             errorText: _error,
@@ -95,19 +109,13 @@ class _NameDialogState extends State<_NameDialog> {
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: const [CleanTextFormatter(singleLine: true)],
             decoration: InputDecoration(
+              fillColor: fill,
               labelText: 'Opis (opcjonalnie)',
               hintText: hint,
             ),
             onSubmitted: (_) => _save(),
           ),
       ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Anuluj'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Zapisz')),
-    ],
-  );
+    );
+  }
 }

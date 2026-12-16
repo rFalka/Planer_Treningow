@@ -4,7 +4,10 @@ import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
+import '../widgets/circle_button.dart';
+import '../widgets/large_title_bar.dart';
 import 'editable_list.dart';
+import 'editor_actions.dart';
 import 'name_dialog.dart';
 import 'undo_messenger.dart';
 import 'workout_editor_screen.dart';
@@ -104,13 +107,13 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
   Widget build(BuildContext context) {
     return withMessenger(
       Scaffold(
-        appBar: AppBar(
-          title: Text(_plan.name),
+        appBar: LargeTitleBar(
+          title: _plan.name,
           actions: [
-            IconButton(
-              onPressed: _rename,
+            CircleButton(
+              icon: Icons.edit_outlined,
               tooltip: 'Zmień nazwę',
-              icon: const Icon(Icons.edit_outlined),
+              onPressed: _rename,
             ),
           ],
         ),
@@ -130,11 +133,17 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
           onChanged: _setWorkouts,
           onRemoved: _remove,
           emptyMessage: 'Plan nie ma jeszcze treningów.',
-          footer: FilledButton.icon(
-            onPressed: _add,
-            icon: const Icon(Icons.add),
-            label: const Text('Dodaj trening'),
-          ),
+        ),
+        bottomNavigationBar: EditorActions(
+          children: [
+            EditorAction(
+              icon: Icons.add_rounded,
+              label: 'Trening',
+              description: 'Dodaj trening',
+              isMain: true,
+              onPressed: _add,
+            ),
+          ],
         ),
       ),
     );

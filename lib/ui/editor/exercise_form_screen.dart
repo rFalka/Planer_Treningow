@@ -9,8 +9,12 @@ import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/tempo.dart';
 import '../../domain/workout.dart';
+import '../theme.dart';
+import '../widgets/circle_button.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/grouped_card.dart';
 import '../widgets/number_field.dart';
+import '../widgets/segmented_pills.dart';
 import 'clean_text_formatter.dart';
 
 /// Superseria lub blok, do którego trafi nowe ćwiczenie.
@@ -337,12 +341,21 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            onPressed: _leave,
-            tooltip: 'Zamknij bez zapisu',
-            icon: const Icon(Icons.close),
+          toolbarHeight: 64,
+          leadingWidth: screenPadding + 44,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: screenPadding),
+            child: Center(
+              child: CircleButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Zamknij bez zapisu',
+                onPressed: _leave,
+              ),
+            ),
           ),
           title: Text(_title),
+          // Odstęp po prawej trzyma tytuł na środku.
+          actions: const [SizedBox(width: screenPadding + 44)],
         ),
         // Zwykła kolumna zamiast listy: lista nie tworzy pól poza ekranem,
         // więc formularz by ich nie sprawdził.
@@ -353,17 +366,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             onChanged: _refreshErrors,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
+              spacing: 12,
               children: [
                 _nameField(),
-                SegmentedButton<_Kind>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final kind in _Kind.values)
-                      ButtonSegment(value: kind, label: Text(kind.label)),
-                  ],
-                  selected: {_kind},
-                  onSelectionChanged: (kinds) => _changeKind(kinds.single),
+                SegmentedPills(
+                  labels: [for (final kind in _Kind.values) kind.label],
+                  selected: _kind.index,
+                  onSelected: (index) => _changeKind(_Kind.values[index]),
                 ),
                 _pair(
                   _field(_sets, 'Serie', check: _parseCount, number: true),
@@ -408,7 +417,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   if (_kind == _Kind.distance)
                     _field(_pace, 'Sposób ruchu', hint: 'np. Normal walk pace'),
                 ],
-                Column(
+                GroupedCard(
                   children: [
                     if (_isMain)
                       _toggle(
@@ -473,9 +482,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
           ),
         ),
         bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.all(12),
+          minimum: const EdgeInsets.fromLTRB(
+            screenPadding,
+            8,
+            screenPadding,
+            16,
+          ),
           child: Row(
-            spacing: 12,
+            spacing: 10,
             children: [
               // Superseria ma co najmniej dwa ćwiczenia, więc po pierwszym od
               // razu otwiera się drugie.
@@ -483,24 +497,26 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 Expanded(
                   child: FilledButton(
                     onPressed: () => _save(addAnother: true),
-                    child: const Text('Zapisz i dodaj drugie ćwiczenie'),
+                    style: _buttonStyle,
+                    child: _buttonLabel('Zapisz i dodaj drugie ćwiczenie'),
                   ),
                 )
               else ...[
                 if (_isNew)
                   Expanded(
-                    child: OutlinedButton(
+                    flex: 3,
+                    child: FilledButton.tonal(
                       onPressed: () => _save(addAnother: true),
-                      child: const Text(
-                        'Zapisz i dodaj następne',
-                        textAlign: TextAlign.center,
-                      ),
+                      style: _buttonStyle,
+                      child: _buttonLabel('Zapisz i dodaj następne'),
                     ),
                   ),
                 Expanded(
+                  flex: 2,
                   child: FilledButton(
                     onPressed: () => _save(addAnother: false),
-                    child: Text(
+                    style: _buttonStyle,
+                    child: _buttonLabel(
                       widget.block == null ? 'Zapisz' : 'Zapisz i zakończ',
                     ),
                   ),
@@ -512,6 +528,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       ),
     );
   }
+
+  static final _buttonStyle = FilledButton.styleFrom(
+    minimumSize: const Size(64, 56),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+  );
+
+  static Widget _buttonLabel(String text) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text));
 
   /// Nazwa z podpowiedziami. Wybranie podpowiedzi wypełnia cały formularz,
   /// dlatego pojawiają się tylko przy dodawaniu nowego ćwiczenia.
@@ -583,7 +607,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   Widget _toggle(String label, bool value, void Function(bool) assign) =>
       SwitchListTile(
-        contentPadding: EdgeInsets.zero,
+        contentPadding: const EdgeInsets.only(left: 18, right: 12),
         title: Text(label),
         value: value,
         onChanged: (value) => setState(() => assign(value)),

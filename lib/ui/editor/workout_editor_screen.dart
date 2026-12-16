@@ -6,7 +6,13 @@ import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
+import '../formatting.dart';
+import '../theme.dart';
+import '../widgets/circle_button.dart';
+import '../widgets/large_title_bar.dart';
+import '../widgets/segmented_pills.dart';
 import 'editable_list.dart';
+import 'editor_actions.dart';
 import 'exercise_form_screen.dart';
 import 'exercise_list_screen.dart';
 import 'name_dialog.dart';
@@ -37,6 +43,7 @@ class WorkoutEditorScreen extends StatefulWidget {
 class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     with UndoMessenger {
   late Workout _workout = widget.workout;
+  WorkoutPhase _phase = WorkoutPhase.warmUp;
 
   void _update(Workout workout) {
     hideMessage();
@@ -79,6 +86,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     TargetBlock? block,
   }) => Navigator.of(context).push<ExerciseFormResult>(
     MaterialPageRoute(
+      fullscreenDialog: true,
       builder: (_) => ExerciseFormScreen(
         phase: phase,
         library: ExerciseLibrary(widget.knownPlans(), phase),
@@ -162,6 +170,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     final isMain = phase == WorkoutPhase.main;
     return EditableBlock(
       title: name,
+      color: phaseColor(Theme.of(context).colorScheme, phase),
       isFirst: index == block.start,
       isLast: index == block.end - 1,
       hint: isMain && block.end - block.start == 1
@@ -283,36 +292,30 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: WorkoutPhase.values.length,
-      child: withMessenger(
-        Scaffold(
-          appBar: AppBar(
-            title: Text(_workout.name),
-            actions: [
-              IconButton(
-                onPressed: _rename,
-                tooltip: 'Zmień nazwę',
-                icon: const Icon(Icons.edit_outlined),
-              ),
-            ],
-            bottom: TabBar(
-              tabs: [
-                for (final phase in WorkoutPhase.values)
-                  Tab(
-                    text:
-                        '${phase.label} '
-                        '(${_workout.exercisesIn(phase).length})',
-                  ),
-              ],
+    return withMessenger(
+      Scaffold(
+        appBar: LargeTitleBar(
+          title: _workout.name,
+          actions: [
+            CircleButton(
+              icon: Icons.edit_outlined,
+              tooltip: 'Zmień nazwę',
+              onPressed: _rename,
             ),
-          ),
-          body: TabBarView(
-            children: [
-              for (final phase in WorkoutPhase.values) _exercises(phase),
-            ],
+          ],
+          bottom: _PhaseTabs(
+            workout: _workout,
+            selected: _phase,
+            onSelected: (phase) => setState(() => _phase = phase),
           ),
         ),
+        body: IndexedStack(
+          index: _phase.index,
+          children: [
+            for (final phase in WorkoutPhase.values) _exercises(phase),
+          ],
+        ),
+        bottomNavigationBar: _actions(_phase),
       ),
     );
   }
@@ -331,49 +334,56 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     emptyMessage: phase == WorkoutPhase.warmUp
         ? 'Rozgrzewka jest opcjonalna.'
         : 'Dodaj co najmniej jedno ćwiczenie główne.',
-    footer: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        FilledButton.icon(
-          onPressed: () => _add(phase),
-          icon: const Icon(Icons.add),
-          label: const Text('Dodaj ćwiczenie'),
-        ),
-        if (phase == WorkoutPhase.main)
-          OutlinedButton.icon(
-            onPressed: _addSuperset,
-            icon: const Icon(Icons.link),
-            label: const Text('Dodaj superserię'),
-          ),
-        if (phase == WorkoutPhase.warmUp) ...[
-          OutlinedButton.icon(
-            onPressed: _pasteList,
-            icon: const Icon(Icons.content_paste),
-            label: const Text('Wklej listę z PDF'),
-          ),
-          OutlinedButton.icon(
+    footer: phase == WorkoutPhase.warmUp
+        ? TextButton.icon(
             onPressed: _copyWarmUp,
-            icon: const Icon(Icons.copy),
+            icon: const Icon(Icons.copy_rounded),
             label: const Text('Skopiuj z innego treningu'),
+          )
+        : null,
+  );
+
+  Widget _actions(WorkoutPhase phase) {
+    final exercises = _workout.exercisesIn(phase);
+    return EditorActions(
+      children: [
+        EditorAction(
+          icon: Icons.add_rounded,
+          label: 'Ćwiczenie',
+          description: 'Dodaj ćwiczenie',
+          isMain: true,
+          onPressed: () => _add(phase),
+        ),
+        switch (phase) {
+          WorkoutPhase.warmUp => EditorAction(
+            icon: Icons.content_paste_rounded,
+            label: 'Wklej z PDF',
+            description: 'Wklej listę z PDF',
+            onPressed: _pasteList,
           ),
-        ],
-        if (_workout.exercisesIn(phase) case final all when all.isNotEmpty)
-          TextButton.icon(
+          WorkoutPhase.main => EditorAction(
+            icon: Icons.link_rounded,
+            label: 'Superseria',
+            description: 'Dodaj superserię',
+            onPressed: _addSuperset,
+          ),
+        },
+        if (exercises.isNotEmpty)
+          CircleButton(
+            icon: Icons.delete_outline_rounded,
+            tooltip: 'Usuń wszystkie ćwiczenia',
+            size: 56,
+            color: Theme.of(context).colorScheme.error,
+            background: Theme.of(context).colorScheme.surfaceContainerHighest,
             onPressed: () => _setWithUndo(
               phase,
               const [],
-              'Usunięto ćwiczenia: ${all.length}',
+              'Usunięto ćwiczenia: ${exercises.length}',
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Usuń wszystkie'),
           ),
       ],
-    ),
-  );
+    );
+  }
 
   EditableRow _describe(Exercise exercise) => (
     // Nazwę bloku pokazuje wspólna ramka.
@@ -383,10 +393,42 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       '${exercise.sets} × ${exercise.target}',
       ?exercise.pace,
       if (exercise.reserveTargets.isNotEmpty)
-        '${exercise.measure.reserveLabel} ${exercise.reserveTargets.join('-')}',
-      if (exercise.hasRest) 'przerwa ${formatDuration(exercise.rest)}',
+        noBreak(
+          '${exercise.measure.reserveLabel} '
+          '${exercise.reserveTargets.join('-')}',
+        ),
+      if (exercise.hasRest) noBreak('przerwa ${formatDuration(exercise.rest)}'),
       if (exercise.hasSideRest)
-        'między stronami ${formatDuration(exercise.sideRest)}',
+        noBreak('między stronami ${formatDuration(exercise.sideRest)}'),
     ].join(' · '),
+  );
+}
+
+/// Przełącznik części treningu z liczbą ćwiczeń.
+class _PhaseTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _PhaseTabs({
+    required this.workout,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final Workout workout;
+  final WorkoutPhase selected;
+  final ValueChanged<WorkoutPhase> onSelected;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(58);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 4),
+    child: SegmentedPills(
+      labels: [
+        for (final phase in WorkoutPhase.values)
+          '${phase.label} (${workout.exercisesIn(phase).length})',
+      ],
+      selected: selected.index,
+      onSelected: (index) => onSelected(WorkoutPhase.values[index]),
+    ),
   );
 }
