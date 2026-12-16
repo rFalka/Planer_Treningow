@@ -223,6 +223,8 @@ class _Targets extends StatelessWidget {
       if (reserve.isNotEmpty) exercise.measure.reserveLabel: reserve.join('-'),
       'Tempo': ?exercise.pace,
       if (exercise.hasRest) 'Przerwa': formatDuration(exercise.rest),
+      if (exercise.hasSideRest)
+        'Między stronami': formatDuration(exercise.sideRest),
     };
     return Wrap(
       spacing: 24,

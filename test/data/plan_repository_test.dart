@@ -66,6 +66,7 @@ void main() {
         'tempo': '30x1',
         'reserve': [3, 2],
         'restSeconds': 60,
+        'sideRestSeconds': 30,
         'weight': true,
         'perSide': true,
         'group': 'Accessory Superset',
@@ -78,6 +79,7 @@ void main() {
       expect(exercise.sets, 2);
       expect(exercise.reserveTargets, [3, 2]);
       expect(exercise.rest, const Duration(minutes: 1));
+      expect(exercise.sideRest, const Duration(seconds: 30));
       expect(exercise.tracksWeight, isTrue);
       expect(exercise.group, 'Accessory Superset');
       expect(exercise.rampUp.toString(), '4 bar, 4 @ 70%');

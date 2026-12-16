@@ -228,6 +228,8 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       if (exercise.reserveTargets.isNotEmpty)
         '${exercise.measure.reserveLabel} ${exercise.reserveTargets.join('-')}',
       if (exercise.hasRest) 'przerwa ${formatDuration(exercise.rest)}',
+      if (exercise.hasSideRest)
+        'między stronami ${formatDuration(exercise.sideRest)}',
     ].join(' · '),
   );
 }

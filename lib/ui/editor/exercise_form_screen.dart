@@ -71,6 +71,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   final _pace = TextEditingController();
   final _reserve = TextEditingController();
   final _rest = TextEditingController();
+  final _sideRest = TextEditingController();
   final _group = TextEditingController();
   final _rampUp = TextEditingController();
   final _bar = TextEditingController();
@@ -98,6 +99,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _pace,
     _reserve,
     _rest,
+    _sideRest,
     _group,
     _rampUp,
     _bar,
@@ -111,6 +113,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     if (widget.initial case final exercise?) _fill(exercise);
     _untouched = _snapshot();
     _rampUp.addListener(_suggestBar);
+    _rest.addListener(_splitRest);
   }
 
   @override
@@ -135,6 +138,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _sets.text = '${exercise.sets}';
     _reserve.text = exercise.reserveTargets.join('-');
     _rest.text = exercise.hasRest ? formatDuration(exercise.rest) : '';
+    _sideRest.text = exercise.hasSideRest
+        ? formatDuration(exercise.sideRest)
+        : '';
     _group.text = exercise.group ?? '';
     _notes.text = exercise.notes.map((note) => '- $note').join('\n');
     _pace.text = exercise.pace ?? '';
@@ -165,6 +171,24 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     setState(() {});
   }
 
+  /// Rozdziela opis przerw wklejony z planu na dwa pola: między stronami i po
+  /// serii.
+  void _splitRest() {
+    final RestTimes times;
+    try {
+      times = parseRest(_rest.text);
+    } on ValidationException {
+      return;
+    }
+    final sideRest = times.sideRest;
+    if (sideRest == null || times.rest == Duration.zero) return;
+    setState(() {
+      _perSide = true;
+      _sideRest.text = formatDuration(sideRest);
+      _rest.text = formatDuration(times.rest);
+    });
+  }
+
   GlobalKey<FormFieldState<String>> _keyOf(TextEditingController controller) =>
       _fields.putIfAbsent(controller, GlobalKey.new);
 
@@ -187,9 +211,10 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   Exercise _build() {
     final name = _name.text.trim();
     final sets = _parseCount(_sets.text);
-    final rest = _rest.text.trim().isEmpty
-        ? Duration.zero
-        : parseDuration(_rest.text);
+    final rest = _parseOptionalRest(_rest.text);
+    final sideRest = _perSide && _isMain
+        ? _parseOptionalRest(_sideRest.text)
+        : Duration.zero;
     final reserve = parseReserve(_reserve.text);
     final group = _group.text.trim().isEmpty ? null : _group.text.trim();
     final notes = parseNotes(_notes.text);
@@ -204,6 +229,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             : null,
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: _perSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
@@ -215,6 +241,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         duration: parseDuration(_amount.text),
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: _perSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
@@ -228,6 +255,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         movement: pace.isEmpty ? null : pace,
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: _perSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
@@ -333,7 +361,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                       _rest,
                       'Przerwa',
                       hint: 'np. 3 min',
-                      check: _optional(parseDuration),
+                      check: _optional(parseRest),
                     ),
                   ),
                   if (_kind == _Kind.strength)
@@ -361,6 +389,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     ),
                   ],
                 ),
+                if (_isMain && _perSide)
+                  _field(
+                    _sideRest,
+                    'Przerwa między stronami (opcjonalnie)',
+                    hint: 'np. 1 min',
+                    helper: 'Po drugiej stronie obowiązuje zwykła przerwa',
+                    check: _optional(parseRest),
+                  ),
                 if (_hasRampUp) ...[
                   _field(
                     _rampUp,
@@ -519,6 +555,11 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   ) => (text) {
     if (text.trim().isNotEmpty && text.trim() != '-') check(text);
   };
+
+  static Duration _parseOptionalRest(String text) =>
+      text.trim().isEmpty || text.trim() == '-'
+      ? Duration.zero
+      : parseRest(text).rest;
 
   static int _parseCount(String text) {
     final count = int.tryParse(text.trim());

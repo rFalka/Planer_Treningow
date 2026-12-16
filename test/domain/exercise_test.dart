@@ -134,6 +134,11 @@ void main() {
       'ujemna przerwa': () => build(rest: const Duration(seconds: -1)),
       'ujemny RIR': () => build(reserve: const [-1]),
       'inna liczba RIR niż serii': () => build(reserve: const [2, 1]),
+      'przerwa między stronami w ćwiczeniu obustronnym': () => TimedExercise(
+        name: 'Plank',
+        duration: const Duration(seconds: 20),
+        sideRest: const Duration(seconds: 30),
+      ),
       'serie rozgrzewkowe bez ciężaru': () => StrengthExercise(
         name: 'Push-up',
         reps: IntRange.exactly(5),

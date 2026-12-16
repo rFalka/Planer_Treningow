@@ -36,6 +36,36 @@ final _duration = RegExp(
   r'(?:(\d{1,4})\s*(?:seconds?|sekund[ay]?|sek\.?|sec\.?|s))?$',
 );
 
+/// Przerwa po serii i, w ćwiczeniu jednostronnym, przy zmianie strony.
+typedef RestTimes = ({Duration rest, Duration? sideRest});
+
+/// Czyta kolumnę „Rest” z planu: „2 min” albo „1 minute between arms,
+/// 2 minutes between exercises”.
+RestTimes parseRest(String text) {
+  var rest = Duration.zero;
+  Duration? sideRest;
+  // Przecinek bez spacji to ułamek: „1,5 min”.
+  for (final part in text.split(RegExp(r',\s+|;'))) {
+    final sides = _betweenSides.firstMatch(part);
+    if (sides != null) {
+      sideRest = parseDuration(sides.group(1)!);
+    } else {
+      rest = parseDuration(part.replaceFirst(_betweenSets, ''));
+    }
+  }
+  return (rest: rest, sideRest: sideRest);
+}
+
+final _betweenSides = RegExp(
+  r'^(.*?)\s+(?:between (?:arms|sides|legs)|między stronami)\s*$',
+  caseSensitive: false,
+);
+final _betweenSets = RegExp(
+  r'\s+(?:between (?:exercises|sets)|after\b.*|między (?:ćwiczeniami|seriami))'
+  r'\s*$',
+  caseSensitive: false,
+);
+
 /// Czyta RIR/SIR: „2-2-1” (osobno dla każdej serii), „2” (dla wszystkich)
 /// albo pusty tekst (brak celu).
 List<int> parseReserve(String text) {

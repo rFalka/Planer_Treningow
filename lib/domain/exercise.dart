@@ -17,6 +17,7 @@ sealed class Exercise {
     required this.name,
     this.sets = 1,
     this.rest = Duration.zero,
+    this.sideRest = Duration.zero,
     this.perSide = false,
     this.tracksWeight = false,
     List<int> reserveTargets = const [],
@@ -30,8 +31,14 @@ sealed class Exercise {
     if (sets < 1) {
       throw ValidationException('$name: potrzebna jest co najmniej 1 seria.');
     }
-    if (rest.isNegative) {
+    if (rest.isNegative || sideRest.isNegative) {
       throw ValidationException('$name: przerwa nie może być ujemna.');
+    }
+    if (hasSideRest && !perSide) {
+      throw ValidationException(
+        '$name: przerwa między stronami dotyczy tylko ćwiczeń '
+        'wykonywanych osobno na każdą stronę.',
+      );
     }
     if (reserveTargets.any((reserve) => reserve < 0)) {
       throw ValidationException('$name: RIR/SIR nie może być ujemny.');
@@ -49,6 +56,10 @@ sealed class Exercise {
 
   /// Przerwa po serii; zero oznacza brak zaplanowanej przerwy.
   final Duration rest;
+
+  /// Przerwa przy zmianie strony w ćwiczeniu jednostronnym. Po drugiej
+  /// stronie obowiązuje już [rest].
+  final Duration sideRest;
 
   /// Czy cel dotyczy każdej strony ciała osobno.
   final bool perSide;
@@ -91,6 +102,7 @@ sealed class Exercise {
   String get target => perSide ? '$goal na stronę' : goal;
 
   bool get hasRest => rest > Duration.zero;
+  bool get hasSideRest => sideRest > Duration.zero;
 
   /// Docelowy RIR/SIR dla serii o podanym numerze, licząc od zera.
   int? reserveForSet(int index) => switch (reserveTargets.length) {
@@ -122,6 +134,7 @@ class StrengthExercise extends Exercise {
     this.rampUp,
     super.sets,
     super.rest,
+    super.sideRest,
     super.perSide,
     super.tracksWeight,
     super.reserveTargets,
@@ -164,6 +177,7 @@ class TimedExercise extends Exercise {
     required this.duration,
     super.sets,
     super.rest,
+    super.sideRest,
     super.perSide,
     super.tracksWeight,
     super.reserveTargets,
@@ -199,6 +213,7 @@ class DistanceExercise extends Exercise {
     this.movement,
     super.sets,
     super.rest,
+    super.sideRest,
     super.perSide,
     super.tracksWeight,
     super.reserveTargets,

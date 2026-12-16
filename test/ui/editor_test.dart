@@ -221,6 +221,30 @@ void main() {
     expect(find.textContaining('po jednej na serię'), findsNothing);
   });
 
+  testWidgets('opis przerw z planu rozdziela się na dwa pola', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Cable Lateral Raise');
+    await enter(tester, 'Powtórzenia', '12-15');
+    await enter(
+      tester,
+      'Przerwa',
+      '1 minute between arms, 2 minutes between exercises',
+    );
+    await tapText(tester, 'Zapisz');
+
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(saved.perSide, isTrue);
+    expect(saved.sideRest, const Duration(minutes: 1));
+    expect(saved.rest, const Duration(minutes: 2));
+  });
+
   testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {
     await openApp(
       tester,

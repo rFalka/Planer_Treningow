@@ -40,6 +40,44 @@ void main() {
     }
   });
 
+  group('przerwy', () {
+    const minute = Duration(minutes: 1);
+
+    test('zwykła przerwa, także z dopiskiem', () {
+      for (final text in [
+        '2 min',
+        '2 minutes between exercises',
+        '120s after both sides',
+      ]) {
+        expect(parseRest(text), (rest: minute * 2, sideRest: null));
+      }
+      expect(parseRest('1,5 min').rest, const Duration(seconds: 90));
+    });
+
+    test('osobno między stronami i między ćwiczeniami', () {
+      expect(parseRest('1 minute between arms, 2 minutes between exercises'), (
+        rest: minute * 2,
+        sideRest: minute,
+      ));
+      expect(parseRest('30s between sides, 60s between exercises'), (
+        rest: minute,
+        sideRest: const Duration(seconds: 30),
+      ));
+    });
+
+    test('sama przerwa między stronami', () {
+      expect(parseRest('1 min między stronami'), (
+        rest: Duration.zero,
+        sideRest: minute,
+      ));
+    });
+
+    test('odrzuca to, czego nie rozumie', () {
+      expect(() => parseRest('chwila'), _throwsValidation);
+      expect(() => parseRest('2 between arms, 1 min'), _throwsValidation);
+    });
+  });
+
   group('RIR/SIR', () {
     test('osobno dla każdej serii, wspólny albo brak', () {
       expect(parseReserve('2-2-1'), [2, 2, 1]);

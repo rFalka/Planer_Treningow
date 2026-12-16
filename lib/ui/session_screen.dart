@@ -132,7 +132,10 @@ class _SessionScreenState extends State<SessionScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              RestBar(rest: step.exercise.hasRest ? step.exercise.rest : null),
+              RestBar(
+                rest: step.exercise.rest,
+                sideRest: step.exercise.sideRest,
+              ),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(

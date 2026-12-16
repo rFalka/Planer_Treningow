@@ -51,6 +51,7 @@ Map<String, Object?> _exerciseToJson(Exercise exercise) => {
   'name': exercise.name,
   'sets': exercise.sets,
   if (exercise.hasRest) 'restSeconds': exercise.rest.inSeconds,
+  if (exercise.hasSideRest) 'sideRestSeconds': exercise.sideRest.inSeconds,
   if (exercise.perSide) 'perSide': true,
   if (exercise.tracksWeight) 'weight': true,
   if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
@@ -82,6 +83,9 @@ Exercise _exerciseFrom(JsonFields fields) {
   final name = fields.text('name');
   final sets = fields.optionalNumber('sets') ?? 1;
   final rest = Duration(seconds: fields.optionalNumber('restSeconds') ?? 0);
+  final sideRest = Duration(
+    seconds: fields.optionalNumber('sideRestSeconds') ?? 0,
+  );
   final perSide = fields.flag('perSide');
   final tracksWeight = fields.flag('weight');
   final reserveTargets = fields.list<int>('reserve');
@@ -101,6 +105,7 @@ Exercise _exerciseFrom(JsonFields fields) {
             : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: perSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,
@@ -113,6 +118,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         duration: Duration(seconds: fields.number('seconds')),
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: perSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,
@@ -127,6 +133,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         movement: fields.optionalText('movement'),
         sets: sets,
         rest: rest,
+        sideRest: sideRest,
         perSide: perSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,

@@ -238,10 +238,10 @@
           "tempo": "20x1",
           "reserve": [2, 2, 1],
           "restSeconds": 60,
+          "sideRestSeconds": 30,
           "group": "Accessory Superset",
           "perSide": true,
           "notes": [
-            "Rest: 30s between sides, 60s between exercises",
             "Equipment: place the hand and knee of the non-working side on a flat bench, other foot on the floor",
             "Form: back flat and roughly parallel to the floor, no twisting the torso to lift the weight; pull the dumbbell towards the hip with the elbow close to the body, squeeze at the top; full arm extension at the bottom",
             "Start with the weaker side, then match the reps on the other side"
@@ -256,10 +256,10 @@
           "tempo": "30x1",
           "reserve": [3, 2],
           "restSeconds": 60,
+          "sideRestSeconds": 30,
           "group": "Accessory Superset",
           "perSide": true,
           "notes": [
-            "Rest: 30s between sides, 60s between exercises",
             "Equipment: start with a ~20-30 cm box, never higher than knee height; keep the same box height for the whole block",
             "Hold a dumbbell or kettlebell vertically against the chest (goblet hold)",
             "Stand side-on to the box and plant the whole foot of the near leg securely on the box",
@@ -529,10 +529,10 @@
           "tempo": "20x1",
           "reserve": [2, 2, 1],
           "restSeconds": 60,
+          "sideRestSeconds": 30,
           "group": "Accessory Superset",
           "perSide": true,
           "notes": [
-            "Rest: 30s between sides, 60s between exercises",
             "Equipment: set the bar in the landmine attachment, place a pad under the knee",
             "Kneel on the knee on the same side as the pressing arm, other foot planted in front, both knees at ~90°",
             "Hold the end of the bar in front of the shoulder",
@@ -549,10 +549,10 @@
           "tempo": "30x1",
           "reserve": [3, 2],
           "restSeconds": 60,
+          "sideRestSeconds": 30,
           "group": "Accessory Superset",
           "perSide": true,
           "notes": [
-            "Rest: 30s between sides, 60s between exercises",
             "Equipment: start with a ~20-30 cm box, never higher than knee height; keep the same box height for the whole block",
             "Hold a dumbbell or kettlebell vertically against the chest (goblet hold)",
             "Stand side-on to the box and plant the whole foot of the near leg securely on the box",
