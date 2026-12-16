@@ -2,11 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/appearance.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/appearance_controller.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -67,6 +69,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
+        appearance: AppearanceController(FakeAppearanceRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -438,6 +441,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([plan]),
         history: history,
+        appearance: AppearanceController(FakeAppearanceRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -473,6 +477,7 @@ void main() {
         plans: FakePlanRepository(samples!),
         samples: FakePlanRepository(samples),
         history: history,
+        appearance: AppearanceController(FakeAppearanceRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -491,6 +496,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
+        appearance: AppearanceController(FakeAppearanceRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -524,7 +530,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),
-          theme: buildTheme(Brightness.dark),
+          theme: buildTheme(AppStyle.black),
           home: SessionScreen(
             session: WorkoutSession(
               workout: workout,

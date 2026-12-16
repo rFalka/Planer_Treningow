@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import 'appearance_controller.dart';
 import 'history_tab.dart';
 import 'workouts_tab.dart';
 
@@ -12,11 +13,13 @@ class HomeScreen extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.appearance,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final AppearanceController appearance;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -35,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
               plans: widget.plans,
               samples: widget.samples,
               history: widget.history,
+              appearance: widget.appearance,
             )
           : HistoryTab(history: widget.history),
       bottomNavigationBar: Column(

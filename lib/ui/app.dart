@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import 'appearance_controller.dart';
 import 'home_screen.dart';
 import 'theme.dart';
 
@@ -15,24 +16,42 @@ class PlannerApp extends StatelessWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.appearance,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final AppearanceController appearance;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appearance,
+    builder: (_, _) => MaterialApp(
       title: 'Planer Treningów',
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: _theme(systemIsDark: false),
+      darkTheme: _theme(systemIsDark: true),
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _SwipeWithMouse(),
       debugShowCheckedModeBanner: false,
-      home: HomeScreen(plans: plans, samples: samples, history: history),
+      home: HomeScreen(
+        plans: plans,
+        samples: samples,
+        history: history,
+        appearance: appearance,
+      ),
+    ),
+  );
+
+  /// Gdy użytkownik wybrał motyw, obie wersje są takie same.
+  ThemeData _theme({required bool systemIsDark}) {
+    final chosen = appearance.current;
+    return buildTheme(
+      chosen.styleFor(systemIsDark: systemIsDark),
+      actions: chosen.actions,
+      timer: chosen.timer,
     );
   }
 }

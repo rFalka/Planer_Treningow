@@ -42,9 +42,7 @@ class SegmentedPills extends StatelessWidget implements PreferredSizeWidget {
                 theme,
                 label,
                 isSelected: index == selected,
-                activeColor: isLight
-                    ? colors.surfaceContainer
-                    : const Color(0xFF5A5A5F),
+                activeColor: colors.surfaceBright,
                 onTap: () => onSelected(index),
               ),
             ),

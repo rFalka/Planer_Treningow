@@ -1,5 +1,7 @@
+import 'package:planer_treningow/data/appearance_repository.dart';
 import 'package:planer_treningow/data/history_repository.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/appearance.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
@@ -47,6 +49,26 @@ class FakeHistoryRepository implements HistoryRepository {
       throw const StorageException('Brak miejsca na dysku.');
     }
     saved.add(workout);
+  }
+}
+
+/// Wygląd w pamięci, który na życzenie zgłasza błędy.
+class FakeAppearanceRepository implements AppearanceRepository {
+  Appearance value = const Appearance();
+  int failuresLeft = 0;
+  bool isBroken = false;
+
+  @override
+  Future<Appearance> load() async =>
+      isBroken ? throw const StorageException('Plik jest uszkodzony.') : value;
+
+  @override
+  Future<void> save(Appearance appearance) async {
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw const StorageException('Brak miejsca na dysku.');
+    }
+    value = appearance;
   }
 }
 

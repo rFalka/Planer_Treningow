@@ -47,7 +47,9 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
               child: Center(child: CircleBackButton()),
             )
           : null,
-      actions: canGoBack ? [...actions, const SizedBox(width: 16)] : null,
+      actions: canGoBack
+          ? [...actions, const SizedBox(width: screenPadding)]
+          : null,
       bottom: PreferredSize(
         preferredSize: Size.fromHeight(
           preferredSize.height - (canGoBack ? _toolbarHeight : 0),
@@ -60,6 +62,7 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: screenPadding),
                 child: Row(
+                  spacing: 10,
                   children: [
                     Expanded(child: _Title(title)),
                     if (!canGoBack) ...actions,

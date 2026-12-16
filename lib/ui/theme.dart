@@ -2,12 +2,10 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/appearance.dart';
 import '../domain/workout.dart';
 import 'filled_input_border.dart';
-
-/// Pomarańczowy z planów treningowych, trochę żywszy, żeby był wyraźny także
-/// na czarnym tle.
-const _orange = Color(0xFFFFA033);
+import 'palette.dart';
 
 const _font = 'Inter';
 
@@ -18,51 +16,24 @@ const fieldRadius = 16.0;
 /// Margines treści od krawędzi ekranu.
 const screenPadding = 16.0;
 
-/// Wyróżnienie części treningu: główna jest pomarańczowa, a rozgrzewka szara,
-/// tak jak w planach PDF.
+/// Wyróżnienie części treningu: główna ma kolor akcji, a rozgrzewka jest
+/// szara, podobnie jak w planach PDF.
 Color phaseColor(ColorScheme colors, WorkoutPhase phase) => switch (phase) {
   WorkoutPhase.warmUp => colors.onSurfaceVariant,
   WorkoutPhase.main => colors.tertiary,
 };
 
-/// Motyw aplikacji w dwóch wersjach: jasnej i ciemnej.
+/// Motyw aplikacji dla wybranego wyglądu.
 ///
-/// Jeden kolor oznacza główną akcję: pomarańczowy (`primary`, a jako kolor
-/// tekstu `tertiary`). Niebieski (`secondary`) oznacza czas i to, co już
-/// zrobione. Reszta jest czarno-szara, żeby nie odwracać uwagi od liczb.
-ThemeData buildTheme(Brightness brightness) {
-  final isLight = brightness == Brightness.light;
-  final ink = isLight ? const Color(0xFF1C1C1E) : Colors.white;
-  final card = isLight ? Colors.white : const Color(0xFF1C1C1E);
-  final raised = isLight ? const Color(0xFFE5E5EA) : const Color(0xFF2C2C2E);
-  final colors = ColorScheme(
-    brightness: brightness,
-    primary: _orange,
-    onPrimary: Colors.black,
-    secondary: isLight ? const Color(0xFF0B63CE) : const Color(0xFF6AB4FF),
-    onSecondary: isLight ? Colors.white : Colors.black,
-    secondaryContainer: raised,
-    onSecondaryContainer: ink,
-    tertiary: isLight ? const Color(0xFFA34700) : _orange,
-    onTertiary: isLight ? Colors.white : Colors.black,
-    error: isLight ? const Color(0xFFC4231C) : const Color(0xFFFF8A80),
-    onError: isLight ? Colors.white : Colors.black,
-    surface: isLight ? const Color(0xFFF2F2F7) : Colors.black,
-    onSurface: ink,
-    onSurfaceVariant: isLight
-        ? const Color(0xFF5F5F64)
-        : const Color(0xFFA1A1A6),
-    surfaceContainerLow: card,
-    surfaceContainer: card,
-    surfaceContainerHigh: card,
-    surfaceContainerHighest: raised,
-    outline: isLight ? const Color(0xFF8E8E93) : const Color(0xFF636366),
-    outlineVariant: isLight ? const Color(0xFFE0E0E5) : const Color(0xFF38383A),
-    inverseSurface: isLight ? const Color(0xFF1C1C1E) : const Color(0xFFE5E5EA),
-    onInverseSurface: isLight ? Colors.white : Colors.black,
-    inversePrimary: isLight ? _orange : const Color(0xFFA34700),
-  );
-  final texts = _textTheme(ink);
+/// Jeden kolor oznacza główną akcję, drugi czas i to, co już zrobione. Reszta
+/// jest spokojna, żeby nie odwracać uwagi od liczb. Kolory: [buildColors].
+ThemeData buildTheme(
+  AppStyle style, {
+  AccentColor actions = AccentColor.orange,
+  AccentColor timer = AccentColor.blue,
+}) {
+  final colors = buildColors(style, actions: actions, timer: timer);
+  final texts = _textTheme(colors.onSurface);
   const pill = StadiumBorder();
   const buttonSize = Size(64, 52);
   final cardShape = RoundedRectangleBorder(
@@ -173,7 +144,9 @@ ThemeData buildTheme(Brightness brightness) {
       contentTextStyle: texts.bodyLarge,
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: isLight ? card : raised,
+      color: style.isDark
+          ? colors.surfaceContainerHighest
+          : colors.surfaceContainer,
       elevation: 6,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(fieldRadius),
@@ -220,8 +193,6 @@ ThemeData buildTheme(Brightness brightness) {
         (states) => TextStyle(
           color: states.contains(WidgetState.error)
               ? colors.error
-              : states.contains(WidgetState.focused)
-              ? colors.secondary
               : colors.onSurfaceVariant,
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/appearance_controller.dart';
 import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
 
@@ -40,6 +41,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository([shortPlan]),
         history: FakeHistoryRepository(),
+        appearance: AppearanceController(FakeAppearanceRepository()),
       ),
     );
     await tester.pumpAndSettle();

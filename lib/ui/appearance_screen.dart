@@ -1,0 +1,366 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/appearance.dart';
+import '../domain/errors.dart';
+import 'appearance_controller.dart';
+import 'palette.dart';
+import 'theme.dart';
+import 'widgets/countdown_ring.dart';
+import 'widgets/large_title_bar.dart';
+
+/// Wybór motywu i kolorów. Każda zmiana działa od razu w całej aplikacji.
+class AppearanceScreen extends StatelessWidget {
+  const AppearanceScreen(this.controller, {super.key});
+
+  final AppearanceController controller;
+
+  Future<void> _change(BuildContext context, Appearance appearance) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.change(appearance);
+    } on AppException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final current = controller.current;
+      final shown = current.styleFor(
+        systemIsDark:
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      );
+      void change(Appearance appearance) => _change(context, appearance);
+      return Scaffold(
+        appBar: const LargeTitleBar(title: 'Wygląd'),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            screenPadding,
+            4,
+            screenPadding,
+            24,
+          ),
+          children: [
+            const _Sample(),
+            const _SectionTitle('Motyw'),
+            Row(
+              spacing: 8,
+              children: [
+                for (final style in AppStyle.values)
+                  Expanded(
+                    child: _StyleTile(
+                      style: style,
+                      colors: buildColors(
+                        style,
+                        actions: current.actions,
+                        timer: current.timer,
+                      ),
+                      isSelected: style == shown,
+                      onTap: () => change(current.withStyle(style)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.only(left: 18, right: 12),
+                title: const Text('Dopasuj do systemu'),
+                subtitle: const Text('Jasny albo czarny, tak jak telefon'),
+                value: current.followsSystem,
+                onChanged: (follows) =>
+                    change(current.withStyle(follows ? null : shown)),
+              ),
+            ),
+            const _SectionTitle(
+              'Kolor główny',
+              'Przyciski, superserie, postęp',
+            ),
+            _Palette(
+              group: 'Kolor główny',
+              selected: current.actions,
+              isDark: shown.isDark,
+              onSelected: (color) => change(current.withActions(color)),
+            ),
+            const _SectionTitle(
+              'Kolor odliczania',
+              'Przerwa, RIR, zapisane serie',
+            ),
+            _Palette(
+              group: 'Kolor odliczania',
+              selected: current.timer,
+              isDark: shown.isDark,
+              onSelected: (color) => change(current.withTimer(color)),
+            ),
+            if (current != const Appearance())
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextButton(
+                  onPressed: () => change(const Appearance()),
+                  child: const Text('Przywróć domyślny wygląd'),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, [this.description]);
+
+  final String title;
+  final String? description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleLarge),
+          if (description case final description?)
+            Text(
+              description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Wycinek treningu, na którym od razu widać wybrane kolory.
+class _Sample extends StatelessWidget {
+  const _Sample();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final styles = theme.textTheme;
+    return ExcludeSemantics(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            spacing: 18,
+            children: [
+              CountdownRing(
+                fractionLeft: 0.7,
+                size: 96,
+                child: Text('1:24', style: styles.titleLarge),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Shoulder Superset',
+                      style: styles.titleSmall?.copyWith(
+                        color: colors.tertiary,
+                      ),
+                    ),
+                    Text('Cable Lateral Raise', style: styles.titleMedium),
+                    const SizedBox(height: 10),
+                    Container(
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: colors.primary,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        'Zapisz serię',
+                        style: styles.titleSmall?.copyWith(
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Motyw jako miniatura ekranu w jego kolorach.
+class _StyleTile extends StatelessWidget {
+  const _StyleTile({
+    required this.style,
+    required this.colors,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final AppStyle style;
+  final ColorScheme colors;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(fieldRadius),
+        child: Column(
+          spacing: 6,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 116,
+              padding: const EdgeInsets.fromLTRB(9, 12, 9, 9),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(fieldRadius),
+                border: Border.all(
+                  color: isSelected
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.outlineVariant,
+                  width: isSelected ? 3 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _bar(colors.onSurface, width: 34, height: 7),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 5,
+                      children: [
+                        _bar(colors.onSurface, width: 26, height: 4),
+                        _bar(colors.onSurfaceVariant, width: 18, height: 4),
+                        _bar(colors.secondary, width: 12, height: 12),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  _bar(colors.primary, width: double.infinity, height: 13),
+                ],
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                style.label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _bar(
+    Color color, {
+    required double width,
+    required double height,
+  }) => Container(
+    width: width,
+    height: height,
+    decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
+  );
+}
+
+/// Paleta kolorów w dwóch rzędach.
+class _Palette extends StatelessWidget {
+  const _Palette({
+    required this.group,
+    required this.selected,
+    required this.isDark,
+    required this.onSelected,
+  });
+
+  final String group;
+  final AccentColor selected;
+  final bool isDark;
+  final ValueChanged<AccentColor> onSelected;
+
+  static const _perRow = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Column(
+          spacing: 6,
+          children: [
+            for (
+              var start = 0;
+              start < AccentColor.values.length;
+              start += _perRow
+            )
+              Row(
+                children: [
+                  for (final color
+                      in AccentColor.values.skip(start).take(_perRow))
+                    Expanded(child: Center(child: _swatch(context, color))),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _swatch(BuildContext context, AccentColor color) {
+    final fill = accentShade(color, isDark: isDark);
+    final isSelected = color == selected;
+    return Tooltip(
+      message: '$group: ${color.label}',
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: InkResponse(
+          onTap: () => onSelected(color),
+          radius: 26,
+          child: Container(
+            width: 46,
+            height: 46,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                width: 2.5,
+                color: isSelected ? fill : Colors.transparent,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+              child: isSelected
+                  ? Icon(Icons.check_rounded, size: 20, color: inkOn(fill))
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
