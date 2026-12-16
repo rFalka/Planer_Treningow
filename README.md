@@ -13,7 +13,9 @@ Wersja końcowa jest opisana w
 **Trening**
 
 - przebieg treningu: ćwiczenia przesuwane w bok, od rozgrzewki do końca,
-- odliczanie ćwiczeń na czas i przerw między seriami,
+- odliczanie ćwiczeń na czas, przerw między seriami i przerw między stronami,
+- superserie: po zapisaniu serii aplikacja prowadzi do drugiego ćwiczenia
+  i z powrotem, aż skończą się serie,
 - serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
 - zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
@@ -25,13 +27,14 @@ Wersja końcowa jest opisana w
   usuwanie z możliwością cofnięcia,
 - zapis taki jak w planach PDF: `8-10`, `20x1`, `2-2-1`, `3 min`,
   `10 bar, 6 @ 60%, 3 @ 80%`,
+- superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
+  ćwiczeń i rozłączanie,
 - wklejanie z PDF całej tabeli rozgrzewki, serii rozgrzewkowych i uwag,
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
 Jeszcze nie ma: wykresów postępów, interwałów i udostępniania kodem. Serie
-ćwiczeń jednostronnych zapisuje się raz dla obu stron. Superserię wykonuje się,
-przesuwając ćwiczenia na zmianę: wyniki i trwająca przerwa zostają.
+ćwiczeń jednostronnych zapisuje się raz dla obu stron.
 
 ## Uruchomienie gotowej paczki
 
@@ -106,6 +109,7 @@ classDiagram
         +bool canStart
         +exercisesIn(phase) List~Exercise~
         +withExercises(phase, exercises) Workout
+        +blockAt(stepIndex) BlockRange
     }
     class WorkoutStep {
         +WorkoutPhase phase
@@ -117,6 +121,8 @@ classDiagram
         +String name
         +int sets
         +Duration rest
+        +Duration sideRest
+        +String group
         +List~int~ reserveTargets
         +Measure measure*
         +String goal*
@@ -127,6 +133,16 @@ classDiagram
         +String target
         +reserveForSet(index) int
         +checkResult(result)
+        +withGroup(group)* Exercise
+    }
+    class ExerciseBlocks {
+        <<extension>>
+        +blockAt(index) BlockRange
+        +withBlockNamed(block, name) List~Exercise~
+        +joinedWithNext(index, name) List~Exercise~
+        +takenOutOfBlock(index) List~Exercise~
+        +withBlockMovedUp(block) List~Exercise~
+        +withMovedAmongBlocks(from, to) List~Exercise~
     }
     class StrengthExercise {
         +IntRange reps
@@ -162,6 +178,7 @@ classDiagram
         +List~Exercise~ exercises
         +List~String~ skippedLines
         +parse(text)$ ExerciseList
+        +endBlockBefore(index) String
     }
     class WorkoutSession {
         -List results
@@ -170,6 +187,7 @@ classDiagram
         +logSet(stepIndex, result)
         +undoLastSet(stepIndex) SetResult
         +setTargetWeight(stepIndex, kilograms)
+        +nextStepAfter(stepIndex) int
         +finish(finishedAt) CompletedWorkout
     }
     class CompletedWorkout {
@@ -241,6 +259,8 @@ classDiagram
     RampLoad <|-- PercentLoad
     ExerciseLibrary o-- Exercise
     ExerciseList *-- Exercise
+    ExerciseBlocks ..> Exercise
+    Workout ..> ExerciseBlocks
     DistanceExercise *-- IntRange
     WorkoutSession --> Workout
     WorkoutSession *-- "0..*" SetResult
@@ -265,7 +285,7 @@ classDiagram
 
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
-| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
+| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)) | Ekrany nie wiedzą, skąd są dane. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
 | **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
@@ -282,7 +302,7 @@ autor dopisuje na bieżąco.
 | `lib/domain/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami jednostkowymi z `test/domain/`, w tym przypadkami brzegowymi i błędnymi danymi. |
 | `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. |
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
-| `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. |
+| `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczkę v0.1.1 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami i poprawka błędu RIR. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. |
