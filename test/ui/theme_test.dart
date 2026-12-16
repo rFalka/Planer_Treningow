@@ -14,7 +14,6 @@ void main() {
     test('tekst jest czytelny w motywie ${brightness.name}', () {
       final theme = buildTheme(brightness);
       final colors = theme.colorScheme;
-      final bar = theme.appBarTheme.backgroundColor!;
       final pairs = {
         'przycisk główny': (colors.onPrimary, colors.primary),
         'pasek trwającej przerwy': (colors.onSecondary, colors.secondary),
@@ -22,15 +21,16 @@ void main() {
           colors.onSecondaryContainer,
           colors.secondaryContainer,
         ),
-        'przycisk tekstowy': (colors.secondary, colors.surface),
+        'przycisk tekstowy': (colors.tertiary, colors.surface),
+        'usuwanie': (colors.error, colors.surfaceContainerHighest),
         'opis na karcie': (colors.onSurfaceVariant, colors.surfaceContainer),
-        'pasek tytułu': (colors.onSurface, bar),
+        'opis na tle': (colors.onSurfaceVariant, colors.surface),
         'cofnięcie w komunikacie': (
           colors.inversePrimary,
           colors.inverseSurface,
         ),
         for (final phase in WorkoutPhase.values)
-          phase.label: (Colors.black, phaseColor(phase)),
+          phase.label: (phaseColor(colors, phase), colors.surfaceContainer),
       };
       pairs.forEach((name, pair) {
         // 4,5 to próg WCAG AA dla zwykłego tekstu.

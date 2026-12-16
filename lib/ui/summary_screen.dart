@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/history_repository.dart';
 import '../domain/completed_workout.dart';
 import '../domain/formatting.dart';
+import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
 
@@ -20,29 +21,97 @@ class SummaryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final styles = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Podsumowanie'),
-        automaticallyImplyLeading: false,
+      body: SafeArea(
+        child: AsyncContent<void>(
+          load: () => history.add(workout),
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _results(context)),
+              Padding(
+                padding: const EdgeInsets.all(screenPadding),
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 58),
+                  ),
+                  child: const Text('Wróć do treningów'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      body: AsyncContent<void>(
-        load: () => history.add(workout),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
+    );
+  }
+
+  Widget _results(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(screenPadding, 32, screenPadding, 8),
+      children: [
+        Icon(Icons.check_circle_rounded, size: 72, color: colors.primary),
+        const SizedBox(height: 16),
+        Text(
+          'Trening ukończony',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${workout.workoutName} · zapisano w historii',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          spacing: 10,
           children: [
-            Text(workout.workoutName, style: styles.headlineMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Zapisano w historii · Serie: ${workout.totalSets} · '
-              'Czas: ${formatDuration(workout.duration)}',
+            Expanded(child: _Figure('${workout.totalSets}', 'Serie')),
+            Expanded(child: _Figure(formatDuration(workout.duration), 'Czas')),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: CompletedWorkoutDetails(workout),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Jedna duża liczba z podpisem.
+class _Figure extends StatelessWidget {
+  const _Figure(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          spacing: 4,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: theme.textTheme.displaySmall),
             ),
-            const SizedBox(height: 24),
-            CompletedWorkoutDetails(workout),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Wróć do treningów'),
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

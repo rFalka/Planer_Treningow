@@ -20,7 +20,7 @@ class CompletedWorkoutDetails extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
             children: [
-              Text(log.exerciseName, style: theme.textTheme.titleSmall),
+              Text(log.exerciseName, style: theme.textTheme.titleMedium),
               for (final (index, result) in log.results.indexed)
                 Text(
                   'Seria ${index + 1}: ${result.summary}',

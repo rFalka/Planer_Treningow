@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('nowy plan: od nazwy do rozpoczęcia treningu', (tester) async {
     await openApp(tester);
-    await tapText(tester, 'Nowy plan');
+    await tapTooltip(tester, 'Nowy plan');
     await tapText(tester, 'Zapisz');
     expect(find.text('Wpisz nazwę.'), findsOneWidget);
     await enter(tester, 'Nazwa', 'Pull-up');
@@ -657,7 +657,8 @@ void main() {
   ) async {
     await openApp(tester);
     expect(find.byTooltip('Edytuj: Plan testowy'), findsNothing);
-    await tapTooltip(tester, 'Skopiuj do moich planów: Plan testowy');
+    await tapText(tester, 'Plan testowy');
+    await tapText(tester, 'Skopiuj do moich planów');
     final copy = await savedPlan();
     expect(copy.id, isNot(shortPlan.id));
     expect(copy.workouts, hasLength(1));

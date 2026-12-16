@@ -28,7 +28,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_tab == 0 ? 'Treningi' : 'Historia')),
       // Zakładka powstaje przy każdym przełączeniu, więc historia zawsze
       // zawiera ostatnio zapisany trening.
       body: _tab == 0
@@ -38,15 +37,24 @@ class _HomeScreenState extends State<HomeScreen> {
               history: widget.history,
             )
           : HistoryTab(history: widget.history),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (tab) => setState(() => _tab = tab),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.fitness_center),
-            label: 'Treningi',
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Divider(indent: 0),
+          NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (tab) => setState(() => _tab = tab),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.fitness_center_rounded),
+                label: 'Treningi',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.history_rounded),
+                label: 'Historia',
+              ),
+            ],
           ),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Historia'),
         ],
       ),
     );

@@ -1,12 +1,13 @@
-import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/exercise.dart';
+import '../domain/exercise_blocks.dart';
 import '../domain/workout.dart';
-import '../domain/workout_session.dart';
 import 'session_screen.dart';
 import 'theme.dart';
+import 'widgets/grouped_card.dart';
+import 'widgets/large_title_bar.dart';
 
 /// Podgląd całego treningu przed rozpoczęciem.
 class WorkoutPreviewScreen extends StatelessWidget {
@@ -19,51 +20,107 @@ class WorkoutPreviewScreen extends StatelessWidget {
   final Workout workout;
   final HistoryRepository history;
 
-  void _start(BuildContext context) {
-    final session = WorkoutSession(workout: workout, startedAt: clock.now());
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => SessionScreen(session: session, history: history),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final titleStyle = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(color: Colors.black);
     return Scaffold(
-      appBar: AppBar(title: Text(workout.name)),
+      appBar: LargeTitleBar(title: workout.name),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(screenPadding, 0, screenPadding, 24),
         children: [
           for (final phase in WorkoutPhase.values)
-            if (workout.exercisesIn(phase).isNotEmpty) ...[
-              Container(
-                color: phaseColor(phase),
-                margin: const EdgeInsets.only(top: 12, bottom: 4),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(phase.label, style: titleStyle),
-              ),
-              for (final exercise in workout.exercisesIn(phase))
-                _ExerciseRow(exercise),
+            if (workout.exercisesIn(phase) case final exercises
+                when exercises.isNotEmpty) ...[
+              _PhaseTitle(phase, exercises.length),
+              ..._blocks(context, phase, exercises),
             ],
         ],
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(16),
+        minimum: const EdgeInsets.all(screenPadding),
         child: FilledButton.icon(
-          onPressed: workout.canStart ? () => _start(context) : null,
-          icon: const Icon(Icons.play_arrow),
+          onPressed: workout.canStart
+              ? () =>
+                    Navigator.of(context)
+                        .pushReplacement(SessionScreen.route(workout, history))
+              : null,
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
+          icon: const Icon(Icons.play_arrow_rounded),
           label: Text(
             workout.canStart
                 ? 'Rozpocznij trening'
                 : 'Najpierw dodaj ćwiczenia główne',
           ),
         ),
+      ),
+    );
+  }
+
+  /// Sąsiednie ćwiczenia bez bloku mają wspólną kartę, a każdy blok własną.
+  List<Widget> _blocks(
+    BuildContext context,
+    WorkoutPhase phase,
+    List<Exercise> exercises,
+  ) {
+    final theme = Theme.of(context);
+    final cards = <Widget>[];
+    var index = 0;
+    while (index < exercises.length) {
+      final group = exercises[index].group;
+      var end = exercises.blockAt(index).end;
+      while (group == null &&
+          end < exercises.length &&
+          exercises[end].group == null) {
+        end++;
+      }
+      cards.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: GroupedCard(
+            children: [
+              if (group != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                  child: Text(
+                    group,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: phaseColor(theme.colorScheme, phase),
+                    ),
+                  ),
+                ),
+              for (final exercise in exercises.getRange(index, end))
+                _ExerciseRow(exercise),
+            ],
+          ),
+        ),
+      );
+      index = end;
+    }
+    return cards;
+  }
+}
+
+class _PhaseTitle extends StatelessWidget {
+  const _PhaseTitle(this.phase, this.count);
+
+  final WorkoutPhase phase;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+      child: Row(
+        spacing: 8,
+        children: [
+          Text(phase.label, style: theme.textTheme.titleLarge),
+          Text(
+            '$count',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: phaseColor(theme.colorScheme, phase),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -77,29 +134,23 @@ class _ExerciseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
+        spacing: 12,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(exercise.name),
-                if (exercise.group case final group?) Text(group, style: muted),
-              ],
-            ),
+            flex: 3,
+            child: Text(exercise.name, style: theme.textTheme.bodyLarge),
           ),
           Expanded(
+            flex: 2,
             child: Text(
               '${exercise.sets} × ${exercise.target}',
               textAlign: TextAlign.end,
-              style: muted,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

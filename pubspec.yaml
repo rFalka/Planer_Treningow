@@ -12,6 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  # Tylko przejścia między ekranami w stylu iPhone'a.
+  cupertino_ui: ^1.1.8
   path_provider: ^2.1.6
   # Wersje od 2.3.0 dokładają bibliotekę JNI także do programu na Windows.
   path_provider_android: '>=2.2.23 <2.3.0'
@@ -26,3 +28,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/plans/
+    - assets/fonts/Inter-OFL.txt
+  fonts:
+    # Krój o zmiennej grubości, okrojony do liter łacińskich.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

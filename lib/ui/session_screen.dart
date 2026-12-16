@@ -2,11 +2,19 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/formatting.dart';
+import '../domain/set_result.dart';
+import '../domain/workout.dart';
 import '../domain/workout_session.dart';
+import 'countdown_controller.dart';
 import 'summary_screen.dart';
-import 'widgets/confirm_dialog.dart';
+import 'theme.dart';
+import 'widgets/circle_button.dart';
+import 'widgets/exercise_notes_sheet.dart';
 import 'widgets/exercise_page.dart';
+import 'widgets/leave_workout_sheet.dart';
 import 'widgets/rest_bar.dart';
+import 'widgets/rest_view.dart';
 
 /// Przebieg treningu: ćwiczenia przesuwane w bok, od rozgrzewki do końca.
 class SessionScreen extends StatefulWidget {
@@ -19,43 +27,132 @@ class SessionScreen extends StatefulWidget {
   final WorkoutSession session;
   final HistoryRepository history;
 
+  /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
+  /// zmienia w treningu ćwiczenie.
+  static Route<void> route(Workout workout, HistoryRepository history) =>
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => SessionScreen(
+          session: WorkoutSession(workout: workout, startedAt: clock.now()),
+          history: history,
+        ),
+      );
+
   @override
   State<SessionScreen> createState() => _SessionScreenState();
+}
+
+/// Trwająca lub właśnie zakończona przerwa.
+///
+/// Należy do ekranu, a nie do strony ćwiczenia, więc odlicza się dalej po
+/// przejściu do innego ćwiczenia.
+class _Rest {
+  _Rest({
+    required Duration duration,
+    required this.title,
+    required this.nextStep,
+    this.isBetweenSides = false,
+    this.savedSet,
+  }) : controller = CountdownController(duration)..start();
+
+  final CountdownController controller;
+  final String title;
+
+  /// Krok, do którego prowadzi koniec przerwy.
+  final int nextStep;
+  final bool isBetweenSides;
+  final String? savedSet;
 }
 
 class _SessionScreenState extends State<SessionScreen> {
   final _pages = PageController();
   int _current = 0;
 
+  _Rest? _rest;
+
+  /// Czy przerwa zajmuje cały ekran, czy tylko pasek na dole.
+  bool _isRestExpanded = false;
+
   WorkoutSession get _session => widget.session;
+  List<WorkoutStep> get _steps => _session.workout.steps;
 
   @override
   void dispose() {
+    _rest?.controller.dispose();
     _pages.dispose();
     super.dispose();
   }
 
   void _goTo(int index) => _pages.animateToPage(
     index,
-    duration: const Duration(milliseconds: 250),
-    curve: Curves.easeOut,
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOutCubic,
+  );
+
+  void _startRest(_Rest rest) {
+    FocusScope.of(context).unfocus();
+    _rest?.controller.dispose();
+    setState(() {
+      _rest = rest;
+      _isRestExpanded = true;
+    });
+  }
+
+  void _stopRest() {
+    _rest?.controller.dispose();
+    setState(() {
+      _rest = null;
+      _isRestExpanded = false;
+    });
+  }
+
+  /// Zwija przerwę i pokazuje krok, który będzie po niej.
+  void _peekNext(_Rest rest) {
+    setState(() => _isRestExpanded = false);
+    _pages.jumpToPage(rest.nextStep);
+  }
+
+  void _finishRest(_Rest rest) {
+    _pages.jumpToPage(rest.nextStep);
+    _stopRest();
+  }
+
+  void _setSaved(SetResult result) {
+    final next = _session.stepAfterSet(_current);
+    final exercise = _steps[_current].exercise;
+    if (next == null || !exercise.hasRest) {
+      setState(() {});
+      return;
+    }
+    _startRest(
+      _Rest(
+        duration: exercise.rest,
+        title: 'Przerwa po serii',
+        nextStep: next,
+        savedSet: result.summary,
+      ),
+    );
+  }
+
+  void _restBetweenSides() => _startRest(
+    _Rest(
+      duration: _steps[_current].exercise.sideRest,
+      title: 'Zmiana strony',
+      nextStep: _current,
+      isBetweenSides: true,
+    ),
+  );
+
+  /// Przerwa włączona ręcznie, np. między seriami rozgrzewkowymi.
+  void _restNow() => _startRest(
+    _Rest(
+      duration: _steps[_current].exercise.rest,
+      title: 'Przerwa',
+      nextStep: _current,
+    ),
   );
 
   Future<void> _finish() async {
-    final done = _session.completedSets;
-    final planned = _session.workout.workingSets;
-    if (done == 0) return _abandon();
-    if (done < planned) {
-      final confirmed = await confirm(
-        context,
-        title: 'Zakończyć trening?',
-        message: 'Zapisane serie: $done z $planned.',
-        action: 'Zakończ',
-        cancel: 'Wróć do treningu',
-      );
-      if (!confirmed) return;
-    }
-    if (!mounted) return;
     final completed = _session.finish(clock.now());
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -65,159 +162,242 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 
-  /// Wyjście bez zapisu. Pyta tylko wtedy, gdy jest co stracić.
-  Future<void> _abandon() async {
-    if (_session.completedSets > 0) {
-      final confirmed = await confirm(
-        context,
-        title: 'Porzucić trening?',
-        message: 'Zapisane serie przepadną.',
-        action: 'Porzuć',
-        cancel: 'Wróć do treningu',
-      );
-      if (!confirmed) return;
+  /// Wyjście z treningu. Pyta tylko wtedy, gdy jest co stracić.
+  Future<void> _leave() async {
+    final done = _session.completedSets;
+    final planned = _session.workout.workingSets;
+    if (done == 0) return Navigator.of(context).pop();
+    if (done == planned) return _finish();
+    final choice = await showLeaveWorkoutSheet(
+      context,
+      done: done,
+      planned: planned,
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case LeaveChoice.save:
+        await _finish();
+      case LeaveChoice.discard:
+        Navigator.of(context).pop();
+      case null:
     }
-    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final steps = _session.workout.steps;
-    final step = steps[_current];
-    final next = _session.nextStepAfter(_current);
-    final block = _session.workout.blockAt(_current);
-    final staysInBlock =
-        next != null && next >= block.start && next < block.end;
+    final rest = _rest;
+    final showsRest = rest != null && _isRestExpanded;
     return PopScope(
-      canPop: _session.completedSets == 0,
+      canPop: _session.completedSets == 0 && !showsRest,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _abandon();
+        if (didPop) return;
+        showsRest ? setState(() => _isRestExpanded = false) : _leave();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            onPressed: _abandon,
-            tooltip: 'Porzuć trening',
-            icon: const Icon(Icons.close),
-          ),
-          title: Text(_session.workout.name),
-          actions: [
-            TextButton(
-              onPressed: _finish,
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.onSurface,
-              ),
-              child: const Text('Zakończ'),
-            ),
-            const SizedBox(width: 8),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(28),
-            child: _Progress(
-              label: step.phase.label,
-              position: _current + 1,
-              total: steps.length,
-            ),
-          ),
-        ),
-        body: PageView.builder(
-          controller: _pages,
-          onPageChanged: (index) => setState(() => _current = index),
-          itemCount: steps.length,
-          itemBuilder: (_, index) => ExercisePage(
-            session: _session,
-            stepIndex: index,
-            onChanged: () => setState(() {}),
-          ),
-        ),
-        bottomNavigationBar: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RestBar(
-                rest: step.exercise.rest,
-                sideRest: step.exercise.sideRest,
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(padding: _compact),
-                        onPressed: _current == 0
-                            ? null
-                            : () => _goTo(_current - 1),
-                        icon: const Icon(Icons.chevron_left),
-                        label: const Text('Poprzednie'),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: next == null
-                          ? FilledButton(
-                              onPressed: _finish,
-                              child: const Text('Zakończ trening'),
-                            )
-                          : FilledButton.icon(
-                              style: FilledButton.styleFrom(padding: _compact),
-                              onPressed: () => _goTo(next),
-                              icon: const Icon(Icons.chevron_right),
-                              iconAlignment: IconAlignment.end,
-                              label: Text(
-                                staysInBlock && step.recordsResults
-                                    ? 'Następne w superserii'
-                                    : 'Następne',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                    ),
-                  ],
+      child: Stack(
+        children: [
+          // Trening pod spodem zostaje, tylko go nie widać.
+          Offstage(offstage: showsRest, child: _workout(context)),
+          if (showsRest)
+            TweenAnimationBuilder(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              builder: (_, value, child) => Opacity(
+                opacity: value,
+                child: Transform.scale(
+                  scale: 0.96 + 0.04 * value,
+                  child: child,
                 ),
               ),
-            ],
-          ),
+              child: RestView(
+                controller: rest.controller,
+                title: rest.title,
+                savedSet: rest.savedSet,
+                target: _describeTarget(rest),
+                onMinimize: () => setState(() => _isRestExpanded = false),
+                onPeek: () => _peekNext(rest),
+                onDone: () => _finishRest(rest),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  RestTarget _describeTarget(_Rest rest) {
+    final index = rest.nextStep;
+    final exercise = _steps[index].exercise;
+    final set = _session.resultsFor(index).length;
+    final reserve = exercise.reserveForSet(set);
+    final block = _session.workout.blockAt(index);
+    return (
+      label: switch (index) {
+        _ when rest.isBetweenSides => 'Druga strona',
+        _ when index == _current => 'Następna seria',
+        _ when _current >= block.start && _current < block.end =>
+          'Następne w superserii',
+        _ => 'Następne ćwiczenie',
+      },
+      title: exercise.name,
+      subtitle: [
+        'Seria ${set + 1} z ${exercise.sets}',
+        exercise.target,
+        if (reserve != null) '${exercise.measure.reserveLabel} $reserve',
+      ].join(' · '),
+    );
+  }
+
+  Widget _workout(BuildContext context) {
+    final exercise = _steps[_current].exercise;
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        toolbarHeight: 64,
+        titleSpacing: screenPadding,
+        title: Row(
+          spacing: 16,
+          children: [
+            CircleButton(
+              icon: Icons.close_rounded,
+              tooltip: 'Zakończ trening',
+              onPressed: _leave,
+            ),
+            Expanded(child: _Progress(_session.workout, _current)),
+            if (hasExerciseNotes(exercise))
+              CircleButton(
+                icon: Icons.info_outline_rounded,
+                tooltip: 'Opis ćwiczenia',
+                onPressed: () => showExerciseNotes(context, exercise),
+              )
+            else
+              const SizedBox(width: 44),
+          ],
         ),
+      ),
+      body: PageView.builder(
+        controller: _pages,
+        onPageChanged: (index) => setState(() => _current = index),
+        itemCount: _steps.length,
+        itemBuilder: (_, index) => ExercisePage(
+          session: _session,
+          stepIndex: index,
+          onChanged: () => setState(() {}),
+          onSetSaved: _setSaved,
+          onSideRest: _restBetweenSides,
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_rest case final rest?)
+              RestBar(
+                controller: rest.controller,
+                onExpand: () => setState(() => _isRestExpanded = true),
+                onClose: _stopRest,
+              ),
+            _navigation(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navigation(BuildContext context) {
+    final step = _steps[_current];
+    final next = _session.nextStepAfter(_current);
+    // Główną akcją jest zapis serii, a dopiero potem przejście dalej.
+    final isMainAction =
+        !step.recordsResults || _session.isStepComplete(_current);
+    final style = FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+    );
+    final label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(next == null ? 'Zakończ trening' : 'Następne'),
+    );
+    final onPressed = next == null ? _leave : () => _goTo(next);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(screenPadding, 10, screenPadding, 12),
+      child: Row(
+        spacing: 10,
+        children: [
+          CircleButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: 'Poprzednie',
+            size: 52,
+            onPressed: _current == 0 ? null : () => _goTo(_current - 1),
+          ),
+          if (step.exercise.hasRest && _rest == null)
+            Tooltip(
+              message: 'Zacznij przerwę',
+              child: FilledButton.tonalIcon(
+                onPressed: _restNow,
+                style: style,
+                icon: const Icon(Icons.timer_outlined),
+                label: Text(formatDuration(step.exercise.rest)),
+              ),
+            ),
+          Expanded(
+            child: isMainAction
+                ? FilledButton(onPressed: onPressed, style: style, child: label)
+                : FilledButton.tonal(
+                    onPressed: onPressed,
+                    style: style,
+                    child: label,
+                  ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Margines przycisków na dole, żeby napis mieścił się w jednym wierszu.
-const _compact = EdgeInsets.symmetric(horizontal: 12);
-
+/// Postęp w bieżącej części treningu: jeden odcinek na ćwiczenie.
 class _Progress extends StatelessWidget {
-  const _Progress({
-    required this.label,
-    required this.position,
-    required this.total,
-  });
+  const _Progress(this.workout, this.current);
 
-  final String label;
-  final int position;
-  final int total;
+  final Workout workout;
+  final int current;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final phase = workout.steps[current].phase;
+    final total = workout.exercisesIn(phase).length;
+    final position =
+        current - workout.steps.indexWhere((step) => step.phase == phase);
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 7,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-              Text('$position z $total'),
-            ],
-          ),
+        Row(
+          spacing: total > 12 ? 2 : 4,
+          children: [
+            for (var index = 0; index < total; index++)
+              Expanded(
+                child: Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: index <= position
+                        ? phase == WorkoutPhase.main
+                              ? colors.primary
+                              : colors.onSurfaceVariant
+                        : colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          value: position / total,
-          color: colors.onSurface,
-          backgroundColor: colors.surfaceContainerHighest,
+        Text(
+          '${phase.label} · ${position + 1} z $total',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
         ),
       ],
     );

@@ -5,11 +5,13 @@ import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/set_result.dart';
 import 'number_field.dart';
+import 'reserve_chips.dart';
 
 /// Formularz wyniku jednej serii.
 ///
 /// Pola wynikają z ćwiczenia: powtórzenia, czas albo długości, do tego ciężar
-/// i RIR/SIR, jeśli plan ich używa.
+/// i RIR/SIR, jeśli plan ich używa. Przycisk zapisu stoi poza formularzem,
+/// zawsze na dole ekranu, i wywołuje [SetFormState.save].
 class SetForm extends StatefulWidget {
   const SetForm({
     super.key,
@@ -29,10 +31,10 @@ class SetForm extends StatefulWidget {
   final void Function(SetResult result) onSave;
 
   @override
-  State<SetForm> createState() => _SetFormState();
+  State<SetForm> createState() => SetFormState();
 }
 
-class _SetFormState extends State<SetForm> {
+class SetFormState extends State<SetForm> {
   late final _value = TextEditingController(
     text: '${widget.exercise.suggestedValue}',
   );
@@ -55,7 +57,7 @@ class _SetFormState extends State<SetForm> {
     super.dispose();
   }
 
-  void _save() {
+  void save() {
     final measure = widget.exercise.measure;
     try {
       widget.onSave(
@@ -85,36 +87,49 @@ class _SetFormState extends State<SetForm> {
     final target = _targetReserve;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: 10,
       children: [
-        NumberField(
+        NumberField.large(
           label: exercise.measure.label,
           controller: _value,
           step: exercise.measure == Measure.seconds ? 5 : 1,
           startValue: exercise.suggestedValue.toDouble(),
         ),
         if (exercise.tracksWeight)
-          NumberField(
+          NumberField.large(
             label: 'Ciężar (kg)',
             controller: _weight,
             step: 2.5,
             startValue: 20,
             decimal: true,
           ),
-        if (target != null)
-          NumberField(
-            label: exercise.measure.reserveLabel,
-            controller: _reserve,
-            startValue: target.toDouble(),
-            hint: 'cel $target',
-          ),
+        if (target != null) _reserveField(exercise.measure, target),
         if (_error case final error?)
           Text(
             error,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-        FilledButton(onPressed: _save, child: const Text('Zapisz serię')),
       ],
     );
   }
+
+  /// RIR to kilka powtórzeń, więc wystarczą przyciski. SIR liczy się
+  /// w sekundach i może być dowolny.
+  Widget _reserveField(Measure measure, int target) =>
+      measure == Measure.reps && target <= 5
+      ? Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: ReserveChips(
+            label: measure.reserveLabel,
+            target: target,
+            value: int.tryParse(_reserve.text),
+            onChanged: (value) =>
+                setState(() => _reserve.text = value?.toString() ?? ''),
+          ),
+        )
+      : NumberField.large(
+          label: '${measure.reserveLabel} (cel $target)',
+          controller: _reserve,
+          startValue: target.toDouble(),
+        );
 }

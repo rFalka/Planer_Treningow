@@ -8,7 +8,10 @@ import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
+import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
+import 'package:planer_treningow/ui/widgets/rest_bar.dart';
+import 'package:planer_treningow/ui/widgets/rest_view.dart';
 
 import 'fakes.dart';
 
@@ -67,12 +70,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapText(tester, 'Krótki trening');
-    await tapText(tester, 'Rozpocznij trening');
+    await tapText(tester, 'Plan testowy');
+    await tapTooltip(tester, 'Rozpocznij: Krótki trening');
+  }
+
+  /// Zapisuje serię i pomija przerwę, która po niej rusza.
+  Future<void> saveSet(WidgetTester tester) async {
+    await tester.tap(find.text('Zapisz serię'));
+    await tester.pump(const Duration(seconds: 1));
+    if (find.byType(RestView).evaluate().isNotEmpty) {
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> swipeToNext(WidgetTester tester) async {
     await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> swipeToPrevious(WidgetTester tester) async {
+    await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
     await tester.pumpAndSettle();
   }
 
@@ -83,28 +101,35 @@ void main() {
 
     await swipeToNext(tester);
     expect(find.text('Squat'), findsOneWidget);
-    expect(find.text('2-1'), findsOneWidget);
-    expect(find.text('30x1'), findsOneWidget);
+    expect(
+      find.text('2 × 6–8 powt. · RIR\u00A02-1 · tempo\u00A030x1'),
+      findsOneWidget,
+    );
 
     await tester.enterText(_field('Powtórzenia'), '8');
     await tester.enterText(_field('Ciężar (kg)'), '62,5');
-    await tester.enterText(_field('RIR'), '2');
-    await tapText(tester, 'Zapisz serię');
+    await tapTooltip(tester, 'RIR 2 (cel)');
+    await saveSet(tester);
     expect(find.text('8 powt. × 62,5 kg · RIR 2'), findsOneWidget);
+    expect(find.text('Seria 2 z 2'), findsOneWidget);
 
-    // Druga seria podpowiada ciężar z pierwszej.
-    await tapText(tester, 'Zapisz serię');
+    // Druga seria podpowiada ciężar z pierwszej, a po niej przerwa prowadzi
+    // już do następnego ćwiczenia.
+    await saveSet(tester);
+    expect(find.text('Farmers Carry'), findsOneWidget);
+    await swipeToPrevious(tester);
     expect(find.text('6 powt. × 62,5 kg'), findsOneWidget);
     expect(find.text('Zapisz serię'), findsNothing);
 
     await tapText(tester, 'Następne');
-    await tapText(tester, 'Zapisz serię');
+    await saveSet(tester);
     await tapText(tester, 'Zakończ trening');
 
-    expect(find.text('Podsumowanie'), findsOneWidget);
+    expect(find.text('Trening ukończony'), findsOneWidget);
     expect(history.saved.single.totalSets, 3);
 
     await tapText(tester, 'Wróć do treningów');
+    await tapTooltip(tester, 'Wstecz');
     await tapText(tester, 'Historia');
     await tapText(tester, 'Krótki trening');
     expect(find.text('Seria 1: 3 długości'), findsOneWidget);
@@ -125,21 +150,142 @@ void main() {
     expect(find.text('Gotowe'), findsOneWidget);
   });
 
-  testWidgets('przerwa trwa po przejściu do innego ćwiczenia', (tester) async {
+  group('przerwa', () {
+    Future<void> saveFirstSet(WidgetTester tester) async {
+      await startWorkout(tester);
+      await swipeToNext(tester);
+      await tester.tap(find.text('Zapisz serię'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('rusza po zapisaniu serii i prowadzi do następnej', (
+      tester,
+    ) async {
+      await saveFirstSet(tester);
+      expect(find.text('Przerwa po serii'), findsOneWidget);
+      expect(find.text('Zapisano: 6 powt.'), findsOneWidget);
+      expect(find.text('2:59'), findsOneWidget);
+      expect(find.text('Następna seria'), findsOneWidget);
+      expect(find.text('Seria 2 z 2 · 6–8 powt. · RIR 1'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 179));
+      expect(find.text('Koniec przerwy'), findsOneWidget);
+      await tapText(tester, 'Dalej');
+      expect(find.byType(RestView), findsNothing);
+      expect(find.text('Seria 2 z 2'), findsOneWidget);
+    });
+
+    testWidgets('można ją przedłużyć', (tester) async {
+      await saveFirstSet(tester);
+      await tester.tap(find.text('+ 30 s'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('3:28'), findsOneWidget);
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RestView), findsNothing);
+    });
+
+    testWidgets('po zwinięciu trwa na pasku w każdym ćwiczeniu', (
+      tester,
+    ) async {
+      await saveFirstSet(tester);
+      await tester.tap(find.byTooltip('Zwiń przerwę'));
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.byType(RestView), findsNothing);
+      expect(find.text('2:00'), findsOneWidget);
+
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.text('Farmers Carry'), findsOneWidget);
+      expect(find.text('1:00'), findsOneWidget);
+
+      await tester.tap(find.byType(RestBar));
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text('Koniec przerwy'), findsOneWidget);
+    });
+
+    testWidgets('cofnięcie w telefonie zwija przerwę, a nie trening', (
+      tester,
+    ) async {
+      await saveFirstSet(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RestBar), findsOneWidget);
+      expect(find.text('Squat'), findsOneWidget);
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RestBar), findsNothing);
+    });
+
+    testWidgets('można ją włączyć ręcznie, np. między rozgrzewkowymi', (
+      tester,
+    ) async {
+      await startWorkout(tester);
+      await swipeToNext(tester);
+      await tester.tap(find.text('3 min'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('2:50'), findsOneWidget);
+      expect(history.saved, isEmpty);
+    });
+
+    testWidgets('zmiana strony ma własny przycisk', (tester) async {
+      final workout = Workout(
+        name: 'A',
+        mainExercises: [
+          StrengthExercise(
+            name: 'Raise',
+            reps: IntRange.exactly(12),
+            rest: const Duration(minutes: 2),
+            sideRest: const Duration(minutes: 1),
+            perSide: true,
+          ),
+          StrengthExercise(name: 'Fly', reps: IntRange.exactly(12)),
+        ],
+      );
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionScreen(
+            session: WorkoutSession(
+              workout: workout,
+              startedAt: DateTime(2026),
+            ),
+            history: history,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Zmiana strony 1 min'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('0:50'), findsOneWidget);
+      expect(find.text('Druga strona'), findsOneWidget);
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Zapisz serię'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('1:50'), findsOneWidget);
+      expect(find.text('Następne ćwiczenie'), findsOneWidget);
+
+      // Karta pokazuje następne ćwiczenie, a przerwa trwa dalej.
+      await tester.tap(find.text('Fly'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RestBar), findsOneWidget);
+      expect(find.text('Część główna · 2 z 2'), findsOneWidget);
+    });
+  });
+
+  testWidgets('ponowne kliknięcie RIR usuwa wybór', (tester) async {
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tester.tap(find.text('Start'));
-    await tester.pump(const Duration(seconds: 60));
-    expect(find.text('2:00'), findsOneWidget);
-
-    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 59));
-    expect(find.text('Farmers Carry'), findsOneWidget);
-    expect(find.text('1:00'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 60));
-    expect(find.text('Koniec przerwy. Następna: 1 min 30 s'), findsOneWidget);
+    await tapTooltip(tester, 'RIR 3');
+    await tapTooltip(tester, 'RIR 3');
+    await saveSet(tester);
+    expect(find.text('6 powt.'), findsOneWidget);
   });
 
   testWidgets('błędne dane pokazują komunikat i nic nie zapisują', (
@@ -156,7 +302,7 @@ void main() {
     await tester.enterText(_field('Ciężar (kg)'), '5000');
     await tapText(tester, 'Zapisz serię');
     expect(find.text('Ciężar: podaj od 0 do 1000 kg.'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
   });
 
   testWidgets('przyciski + i − zmieniają wartość', (tester) async {
@@ -165,17 +311,18 @@ void main() {
     await tapTooltip(tester, 'Powtórzenia: więcej');
     await tapTooltip(tester, 'Ciężar (kg): więcej');
     await tapTooltip(tester, 'Ciężar (kg): więcej');
-    await tapTooltip(tester, 'RIR: więcej');
-    await tapText(tester, 'Zapisz serię');
-    expect(find.text('7 powt. × 22,5 kg · RIR 2'), findsOneWidget);
+    await saveSet(tester);
+    expect(find.text('7 powt. × 22,5 kg'), findsOneWidget);
   });
 
   testWidgets('serię można cofnąć', (tester) async {
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tapText(tester, 'Zapisz serię');
+    await saveSet(tester);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     await tapTooltip(tester, 'Cofnij serię');
-    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.text('Seria 1 z 2'), findsOneWidget);
   });
 
   testWidgets('ciężar docelowy wylicza serie rozgrzewkowe', (tester) async {
@@ -191,12 +338,12 @@ void main() {
     // Odhaczenie i ciężar zostają po przejściu do innego ćwiczenia.
     await tapText(tester, '8 powt. × 20 kg');
     await tapText(tester, 'Następne');
-    await tapText(tester, 'Poprzednie');
+    await tapTooltip(tester, 'Poprzednie');
     final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
     expect(boxes.map((box) => box.value), [true, false]);
 
     // Pierwsza seria robocza podpowiada ciężar docelowy.
-    await tapText(tester, 'Zapisz serię');
+    await saveSet(tester);
     expect(find.text('6 powt. × 60 kg'), findsOneWidget);
     expect(find.text('Serie rozgrzewkowe'), findsNothing);
   });
@@ -232,16 +379,23 @@ void main() {
   ) async {
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tapText(tester, 'Zapisz serię');
+    await saveSet(tester);
 
-    await tapTooltip(tester, 'Porzuć trening');
+    await tapTooltip(tester, 'Zakończ trening');
+    expect(find.text('Zapisane serie: 1 z 3.'), findsOneWidget);
     await tapText(tester, 'Wróć do treningu');
     expect(find.text('Squat'), findsOneWidget);
 
-    await tapTooltip(tester, 'Porzuć trening');
-    await tapText(tester, 'Porzuć');
+    await tapTooltip(tester, 'Zakończ trening');
+    await tapText(tester, 'Porzuć bez zapisu');
     expect(find.text('Plan testowy'), findsOneWidget);
     expect(history.saved, isEmpty);
+  });
+
+  testWidgets('trening bez wyników zamyka się bez pytania', (tester) async {
+    await startWorkout(tester);
+    await tapTooltip(tester, 'Zakończ trening');
+    expect(find.text('Plan testowy'), findsOneWidget);
   });
 
   testWidgets('nieudany zapis można ponowić bez utraty wyników', (
@@ -250,10 +404,9 @@ void main() {
     history.failuresLeft = 1;
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tapText(tester, 'Zapisz serię');
-    await tapText(tester, 'Zakończ');
-    await tester.tap(find.widgetWithText(FilledButton, 'Zakończ'));
-    await tester.pumpAndSettle();
+    await saveSet(tester);
+    await tapTooltip(tester, 'Zakończ trening');
+    await tapText(tester, 'Zakończ i zapisz');
     expect(find.text('Brak miejsca na dysku.'), findsOneWidget);
 
     await tapText(tester, 'Spróbuj ponownie');
@@ -266,6 +419,7 @@ void main() {
       name: name,
       reps: IntRange.exactly(12),
       sets: 2,
+      rest: const Duration(minutes: 1),
       group: 'Shoulder',
     );
     final plan = TrainingPlan(
@@ -287,18 +441,48 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tapText(tester, 'Plan');
     await tapText(tester, 'Krótki trening');
     await tapText(tester, 'Rozpocznij trening');
 
     for (final (name, position) in [('Raise', 1), ('Fly', 2), ('Raise', 1)]) {
       expect(find.text(name), findsOneWidget);
       expect(find.text('Shoulder · $position z 2'), findsOneWidget);
-      await tapText(tester, 'Zapisz serię');
-      await tapText(tester, 'Następne w superserii');
+      await tester.tap(find.text('Zapisz serię'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Następne w superserii'), findsOneWidget);
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
     }
     await tapText(tester, 'Zapisz serię');
     await tapText(tester, 'Zakończ trening');
     expect(history.saved.single.totalSets, 4);
+  });
+
+  testWidgets('lista, podgląd i historia mieszczą się na małym ekranie', (
+    tester,
+  ) async {
+    _useScreen(tester, _smallPhone);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final samples = await tester.runAsync(
+      AssetPlanRepository(rootBundle).loadAll,
+    );
+    await tester.pumpWidget(
+      PlannerApp(
+        plans: FakePlanRepository(samples!),
+        samples: FakePlanRepository(samples),
+        history: history,
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final workout in samples.expand((plan) => plan.workouts)) {
+      await tapText(tester, workout.name);
+      expect(find.text('Rozpocznij trening'), findsOneWidget);
+      await tapTooltip(tester, 'Wstecz');
+    }
+    await tapText(tester, 'Historia');
+    expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
   });
 
   testWidgets('pusta historia ma objaśnienie', (tester) async {
@@ -328,9 +512,10 @@ void main() {
   });
 
   testWidgets('wbudowane plany mieszczą się na małym ekranie', (tester) async {
-    // Czcionka testowa jest dużo szersza od prawdziwej, więc test obejmuje
-    // też powiększony tekst.
     _useScreen(tester, _smallPhone);
+    // Tekst powiększony w ustawieniach telefonu.
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     final plans = await tester.runAsync(
       AssetPlanRepository(rootBundle).loadAll,
@@ -339,6 +524,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),
+          theme: buildTheme(Brightness.dark),
           home: SessionScreen(
             session: WorkoutSession(
               workout: workout,
@@ -350,8 +536,7 @@ void main() {
       );
       // Przepełnienie układu zgłasza wyjątek, który kończy test błędem.
       for (var step = 1; step < workout.steps.length; step++) {
-        // W superserii przycisk ma dłuższy napis.
-        await tester.tap(find.textContaining('Następne'));
+        await tester.tap(find.text('Następne'));
         await tester.pumpAndSettle();
       }
       expect(find.text('Zakończ trening'), findsOneWidget);

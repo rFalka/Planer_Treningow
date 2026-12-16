@@ -11,4 +11,7 @@ String formatDateTime(DateTime date) =>
     '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}, '
     '${date.hour}:${_twoDigits(date.minute)}';
 
+/// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
+String noBreak(String text) => text.replaceAll(' ', '\u00A0');
+
 String _twoDigits(int value) => value.toString().padLeft(2, '0');

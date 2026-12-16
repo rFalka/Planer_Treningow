@@ -7,9 +7,14 @@ import '../domain/errors.dart';
 import '../domain/workout.dart';
 import 'editor/name_dialog.dart';
 import 'editor/plan_editor_screen.dart';
+import 'sample_plan_screen.dart';
+import 'theme.dart';
 import 'widgets/async_content.dart';
+import 'widgets/circle_button.dart';
 import 'widgets/confirm_dialog.dart';
-import 'workout_preview_screen.dart';
+import 'widgets/grouped_card.dart';
+import 'widgets/large_title_bar.dart';
+import 'widgets/workout_cards.dart';
 
 /// Wersja wpisywana przez pipeline wydania (--dart-define=APP_VERSION).
 const _appVersion = String.fromEnvironment(
@@ -117,173 +122,175 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openSample(TrainingPlan plan) async {
+    final wantsCopy = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SamplePlanScreen(plan: plan, history: widget.history),
+      ),
+    );
+    if (wantsCopy ?? false) await _copy(plan, name: plan.name);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    // Każda część wczytuje się osobno, żeby uszkodzony plik z własnym planem
-    // nie zablokował pozostałych treningów.
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        Text('Moje plany', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 8),
-        AsyncContent<List<TrainingPlan>>(
-          key: ValueKey(_version),
-          load: widget.plans.loadAll,
-          builder: (_, plans) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (plans.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Wpisz własny plan albo skopiuj przykładowy i zmień go.',
-                    style: muted,
+    return Scaffold(
+      appBar: LargeTitleBar(
+        title: 'Treningi',
+        canGoBack: false,
+        actions: [
+          CircleButton(
+            icon: Icons.add_rounded,
+            tooltip: 'Nowy plan',
+            color: Theme.of(context).colorScheme.tertiary,
+            onPressed: _create,
+          ),
+        ],
+      ),
+      // Każda część wczytuje się osobno, żeby uszkodzony plik z własnym planem
+      // nie zablokował pozostałych treningów.
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
+        children: [
+          AsyncContent<List<TrainingPlan>>(
+            key: ValueKey(_version),
+            load: widget.plans.loadAll,
+            builder: (_, plans) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (plans.isEmpty) _NoPlans(onCreate: _create),
+                for (final plan in plans) _ownPlan(plan),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const _SectionTitle('Przykładowe plany'),
+          AsyncContent<List<TrainingPlan>>(
+            load: widget.samples.loadAll,
+            builder: (_, plans) => GroupedCard(
+              children: [
+                for (final plan in plans)
+                  ListTile(
+                    title: Text(plan.name),
+                    subtitle: plan.description.isEmpty
+                        ? null
+                        : Text(plan.description),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _openSample(plan),
                   ),
-                ),
-              for (final plan in plans)
-                _PlanSection(
-                  plan: plan,
-                  history: widget.history,
-                  actions: [
-                    IconButton(
-                      onPressed: () => _edit(plan),
-                      tooltip: 'Edytuj: ${plan.name}',
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                    PopupMenuButton<VoidCallback>(
-                      tooltip: 'Więcej: ${plan.name}',
-                      onSelected: (action) => action(),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: () =>
-                              _copy(plan, name: '${plan.name} (kopia)'),
-                          child: const Text('Powiel'),
-                        ),
-                        PopupMenuItem(
-                          value: () => _delete(plan),
-                          child: const Text('Usuń'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        FilledButton.icon(
-          onPressed: _create,
-          icon: const Icon(Icons.add),
-          label: const Text('Nowy plan'),
-        ),
-        const SizedBox(height: 32),
-        Text('Przykładowe plany', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 8),
-        AsyncContent<List<TrainingPlan>>(
-          load: widget.samples.loadAll,
-          builder: (_, plans) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final plan in plans)
-                _PlanSection(
-                  plan: plan,
-                  history: widget.history,
-                  actions: [
-                    IconButton(
-                      onPressed: () => _copy(plan, name: plan.name),
-                      tooltip: 'Skopiuj do moich planów: ${plan.name}',
-                      icon: const Icon(Icons.copy),
-                    ),
-                  ],
-                ),
-            ],
+          const SizedBox(height: 20),
+          Text(
+            'Wersja $_appVersion',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
-        Text('Wersja $_appVersion', style: muted),
-      ],
+        ],
+      ),
     );
   }
+
+  Widget _ownPlan(TrainingPlan plan) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _SectionTitle(plan.name, plan.description)),
+            Tooltip(
+              message: 'Edytuj: ${plan.name}',
+              child: TextButton(
+                onPressed: () => _edit(plan),
+                child: const Text('Edytuj'),
+              ),
+            ),
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Więcej: ${plan.name}',
+              icon: const Icon(Icons.more_horiz_rounded),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: () => _copy(plan, name: '${plan.name} (kopia)'),
+                  child: const Text('Powiel'),
+                ),
+                PopupMenuItem(
+                  value: () => _delete(plan),
+                  child: const Text('Usuń'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        WorkoutCards(plan: plan, history: widget.history),
+      ],
+    ),
+  );
 }
 
-/// Nagłówek planu z akcjami i lista jego treningów.
-class _PlanSection extends StatelessWidget {
-  const _PlanSection({
-    required this.plan,
-    required this.history,
-    required this.actions,
-  });
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, [this.description = '']);
 
-  final TrainingPlan plan;
-  final HistoryRepository history;
-  final List<Widget> actions;
+  final String title;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.fromLTRB(4, 10, 0, 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(plan.name, style: theme.textTheme.titleLarge),
-                    if (plan.description.isNotEmpty)
-                      Text(
-                        plan.description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              ...actions,
-            ],
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(color: muted),
           ),
-          for (final workout in plan.workouts)
-            _WorkoutCard(workout: workout, history: history),
+          if (description.isNotEmpty)
+            Text(
+              description,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
         ],
       ),
     );
   }
 }
 
-class _WorkoutCard extends StatelessWidget {
-  const _WorkoutCard({required this.workout, required this.history});
+/// Zachęta na początek, gdy nie ma jeszcze własnych planów.
+class _NoPlans extends StatelessWidget {
+  const _NoPlans({required this.onCreate});
 
-  final Workout workout;
-  final HistoryRepository history;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
-    final exercises = workout.exercisesIn(WorkoutPhase.main).length;
+    final theme = Theme.of(context);
     return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        title: Text(workout.name),
-        subtitle: Text(
-          [
-            if (workout.description.isNotEmpty) workout.description,
-            'Ćwiczenia: $exercises',
-            'Serie: ${workout.workingSets}',
-          ].join(' · '),
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                WorkoutPreviewScreen(workout: workout, history: history),
-          ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Text('Zacznij od planu', style: theme.textTheme.headlineSmall),
+            Text(
+              'Wpisz własny plan albo skopiuj przykładowy i zmień go.',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Utwórz plan'),
+            ),
+          ],
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../countdown_controller.dart';
 import '../formatting.dart';
+import 'countdown_ring.dart';
 
 /// Duża tarcza do ćwiczeń na czas: start, pauza i powrót do początku.
 class CountdownDial extends StatefulWidget {
@@ -24,51 +25,40 @@ class _CountdownDialState extends State<CountdownDial> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final styles = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) => Column(
-        spacing: 16,
+        spacing: 24,
         children: [
-          SizedBox.square(
-            dimension: 200,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CircularProgressIndicator(
-                  value: _controller.fractionLeft,
-                  strokeWidth: 10,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                ),
-                Center(
-                  child: Text(
-                    _controller.isFinished
-                        ? 'Gotowe'
-                        : formatClock(_controller.remaining),
-                    style: theme.textTheme.displayMedium?.copyWith(
-                      // Cyfry stałej szerokości, żeby czas nie drgał.
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
+          CountdownRing(
+            fractionLeft: _controller.fractionLeft,
+            size: 240,
+            child: Text(
+              _controller.isFinished
+                  ? 'Gotowe'
+                  : formatClock(_controller.remaining),
+              style: styles.displayLarge,
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
             spacing: 12,
+            runSpacing: 12,
             children: [
-              FilledButton.icon(
+              FilledButton.tonalIcon(
                 onPressed: _controller.isRunning
                     ? _controller.pause
                     : _controller.start,
                 icon: Icon(
-                  _controller.isRunning ? Icons.pause : Icons.play_arrow,
+                  _controller.isRunning
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                 ),
                 label: Text(_mainActionLabel),
               ),
               if (!_controller.isUntouched && !_controller.isFinished)
-                OutlinedButton(
+                FilledButton.tonal(
                   onPressed: _controller.reset,
                   child: const Text('Od nowa'),
                 ),

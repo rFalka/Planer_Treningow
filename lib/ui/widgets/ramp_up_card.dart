@@ -77,7 +77,7 @@ class _RampUpCardState extends State<RampUpCard> {
     final weights = target == null ? null : rampUp.weightsFor(target);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -111,6 +111,7 @@ class _RampUpCardState extends State<RampUpCard> {
                 value: widget.isDone(index),
                 onChanged: (_) => widget.onToggle(index),
                 controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 visualDensity: const VisualDensity(vertical: -3),
                 title: Text(
                   _describe(set, weights?[index]),
