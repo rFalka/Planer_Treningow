@@ -47,14 +47,15 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   void _setExercises(WorkoutPhase phase, List<Exercise> exercises) =>
       _update(_workout.withExercises(phase, exercises));
 
-  void _remove(WorkoutPhase phase, List<Exercise> left, String name) {
+  /// Zmiana kilku ćwiczeń naraz albo usunięcie: od razu można ją cofnąć.
+  void _setWithUndo(
+    WorkoutPhase phase,
+    List<Exercise> exercises,
+    String message,
+  ) {
     final before = _workout;
-    _setExercises(phase, left);
-    showMessage(
-      'Usunięto: $name',
-      action: 'Cofnij',
-      onAction: () => _update(before),
-    );
+    _setExercises(phase, exercises);
+    showMessage(message, action: 'Cofnij', onAction: () => _update(before));
   }
 
   Future<void> _rename() async {
@@ -198,6 +199,13 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           onSelected: () =>
               _setExercises(phase, exercises.withBlockNamed(block, null)),
         ),
+        (
+          label: isMain ? 'Usuń superserię' : 'Usuń blok',
+          onSelected: () => _setWithUndo(phase, [
+            ...exercises.take(block.start),
+            ...exercises.skip(block.end),
+          ], 'Usunięto: $name'),
+        ),
       ],
     );
   }
@@ -267,9 +275,10 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     if (chosen != null) _appendWarmUp(chosen.exercisesIn(phase));
   }
 
-  void _appendWarmUp(List<Exercise> exercises) => _setExercises(
+  void _appendWarmUp(List<Exercise> exercises) => _setWithUndo(
     WorkoutPhase.warmUp,
     [..._workout.exercisesIn(WorkoutPhase.warmUp), ...exercises],
+    'Dodano ćwiczenia: ${exercises.length}',
   );
 
   @override
@@ -314,7 +323,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     duplicate: (exercise) => exercise,
     onOpen: (index) => _edit(phase, index),
     onChanged: (exercises) => _setExercises(phase, exercises),
-    onRemoved: (left, name) => _remove(phase, left, name),
+    onRemoved: (left, name) => _setWithUndo(phase, left, 'Usunięto: $name'),
     move: (from, to) =>
         _workout.exercisesIn(phase).withMovedAmongBlocks(from, to),
     blockAt: (index) => _blockAt(phase, index),
@@ -349,6 +358,19 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
             label: const Text('Skopiuj z innego treningu'),
           ),
         ],
+        if (_workout.exercisesIn(phase) case final all when all.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => _setWithUndo(
+              phase,
+              const [],
+              'Usunięto ćwiczenia: ${all.length}',
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Usuń wszystkie'),
+          ),
       ],
     ),
   );

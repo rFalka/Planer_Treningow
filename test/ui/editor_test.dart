@@ -508,6 +508,19 @@ void main() {
       expect((await saved()).map((entry) => entry.$2), [null, null, null]);
     });
 
+    testWidgets('całą superserię można usunąć', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([joined]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Blok: Shoulder');
+      await tapText(tester, 'Usuń superserię');
+      expect(await saved(), [('Squat', null)]);
+    });
+
     testWidgets('całą superserię można przesunąć', (tester) async {
       await openApp(
         tester,
@@ -607,6 +620,36 @@ void main() {
     await tapText(tester, 'Krótki trening (1)\nPlan testowy');
     expect(find.text('Arm Circles'), findsOneWidget);
     expect((await savedPlan()).workouts.single.steps, hasLength(1));
+
+    // Pomyłkowe skopiowanie cofa się jednym kliknięciem.
+    expect(find.text('Dodano ćwiczenia: 1'), findsOneWidget);
+    await tapText(tester, 'Cofnij');
+    expect((await savedPlan()).workouts.single.steps, isEmpty);
+  });
+
+  testWidgets('można usunąć całą rozgrzewkę i to cofnąć', (tester) async {
+    final workout = Workout(
+      name: 'A',
+      warmUp: [_exercise('Arm Circles'), _exercise('Pushups')],
+      mainExercises: [_exercise('Squat')],
+    );
+    Future<List<String>> saved() async => [
+      for (final step in (await savedPlan()).workouts.single.steps)
+        step.exercise.name,
+    ];
+    await openApp(
+      tester,
+      own: [
+        _plan([workout]),
+      ],
+    );
+    await openWorkout(tester, 'Rozgrzewka (2)');
+    await tapText(tester, 'Usuń wszystkie');
+    expect(await saved(), ['Squat']);
+    expect(find.text('Usuń wszystkie'), findsNothing);
+
+    await tapText(tester, 'Cofnij');
+    expect(await saved(), ['Arm Circles', 'Pushups', 'Squat']);
   });
 
   testWidgets('przykładowy plan zmienia się dopiero po skopiowaniu', (
