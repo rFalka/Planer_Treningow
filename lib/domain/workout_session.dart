@@ -46,6 +46,25 @@ class WorkoutSession {
         _results[stepIndex].length >= step.exercise.sets;
   }
 
+  /// Krok, do którego prowadzi przycisk „Następne”; `null` na końcu treningu.
+  ///
+  /// W superserii ćwiczenia robi się na zmianę, więc po zapisaniu serii
+  /// następne jest kolejne niedokończone ćwiczenie z tej samej superserii.
+  int? nextStepAfter(int stepIndex) {
+    final steps = workout.steps;
+    int? orEnd(int index) => index < steps.length ? index : null;
+
+    // Bez żadnej serii użytkownik tylko przegląda trening.
+    if (_results[_checkedIndex(stepIndex)].isEmpty) return orEnd(stepIndex + 1);
+    final block = workout.blockAt(stepIndex);
+    final size = block.end - block.start;
+    for (var offset = 1; offset < size; offset++) {
+      final other = block.start + (stepIndex - block.start + offset) % size;
+      if (!isStepComplete(other)) return other;
+    }
+    return orEnd(block.end);
+  }
+
   void logSet(int stepIndex, SetResult result) {
     _requireActive();
     final step = workout.steps[_checkedIndex(stepIndex)];

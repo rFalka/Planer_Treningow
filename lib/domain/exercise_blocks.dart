@@ -1,0 +1,67 @@
+import 'exercise.dart';
+import 'list_editing.dart';
+
+/// Zakres indeksów bloku; [end] wskazuje pierwsze ćwiczenie za nim.
+typedef BlockRange = ({int start, int end});
+
+/// Bloki na liście ćwiczeń, czyli sąsiednie ćwiczenia z tą samą nazwą bloku.
+/// W części głównej taki blok to superseria.
+extension ExerciseBlocks on List<Exercise> {
+  /// Blok, do którego należy ćwiczenie [index]. Ćwiczenie bez bloku tworzy
+  /// zakres z samym sobą.
+  BlockRange blockAt(int index) {
+    final group = this[index].group;
+    var start = index;
+    var end = index + 1;
+    if (group != null) {
+      while (start > 0 && this[start - 1].group == group) {
+        start--;
+      }
+      while (end < length && this[end].group == group) {
+        end++;
+      }
+    }
+    return (start: start, end: end);
+  }
+
+  /// Nadaje nazwę całemu blokowi; `null` rozłącza go na osobne ćwiczenia.
+  List<Exercise> withBlockNamed(BlockRange block, String? name) => [
+    for (final (index, exercise) in indexed)
+      index >= block.start && index < block.end
+          ? exercise.withGroup(name)
+          : exercise,
+  ];
+
+  /// Łączy ćwiczenie [index] z następnym, razem z ich dotychczasowymi blokami.
+  List<Exercise> joinedWithNext(int index, String name) => withBlockNamed((
+    start: blockAt(index).start,
+    end: blockAt(index + 1).end,
+  ), name);
+
+  /// Wyjmuje ćwiczenie z bloku i stawia je tuż za nim, żeby nie rozdzieliło
+  /// pozostałych.
+  List<Exercise> takenOutOfBlock(int index) {
+    final last = blockAt(index).end - 1;
+    return withReplaced(
+      index,
+      this[index].withGroup(null),
+    ).withMoved(index, last);
+  }
+
+  /// Przenosi ćwiczenie i dopasowuje jego blok do nowego miejsca: upuszczone
+  /// w środku bloku dołącza do niego, a odstawione z dala go opuszcza.
+  List<Exercise> withMovedAmongBlocks(int from, int to) {
+    final wasAlone = blockAt(from).end - blockAt(from).start == 1;
+    final moved = withMoved(from, to);
+    final before = to > 0 ? moved[to - 1].group : null;
+    final after = to < length - 1 ? moved[to + 1].group : null;
+    final group = moved[to].group;
+    if (before != null && before == after) {
+      return moved.withReplaced(to, moved[to].withGroup(before));
+    }
+    final isNextToOwnBlock = group == before || group == after;
+    return group == null || isNextToOwnBlock || wasAlone
+        ? moved
+        : moved.withReplaced(to, moved[to].withGroup(null));
+  }
+}

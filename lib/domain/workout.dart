@@ -1,5 +1,6 @@
 import 'errors.dart';
 import 'exercise.dart';
+import 'exercise_blocks.dart';
 
 enum WorkoutPhase {
   warmUp('Rozgrzewka'),
@@ -52,6 +53,14 @@ class Workout {
     for (final step in steps)
       if (step.phase == phase) step.exercise,
   ];
+
+  /// Numery kroków należących do tego samego bloku co krok [stepIndex].
+  BlockRange blockAt(int stepIndex) {
+    final phase = steps[stepIndex].phase;
+    final offset = steps.indexWhere((step) => step.phase == phase);
+    final block = exercisesIn(phase).blockAt(stepIndex - offset);
+    return (start: block.start + offset, end: block.end + offset);
+  }
 
   /// Liczba serii roboczych, czyli tych z zapisem wyniku.
   int get workingSets =>

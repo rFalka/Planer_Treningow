@@ -111,6 +111,9 @@ sealed class Exercise {
     _ => index >= 0 && index < sets ? reserveTargets[index] : null,
   };
 
+  /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
+  Exercise withGroup(String? group);
+
   /// Pilnuje, żeby do ćwiczenia nie trafił wynik innego rodzaju.
   void checkResult(SetResult result) {
     if (result.measure != measure) {
@@ -168,6 +171,22 @@ class StrengthExercise extends Exercise {
 
   @override
   String? get paceDescription => tempo?.description;
+
+  @override
+  StrengthExercise withGroup(String? group) => StrengthExercise(
+    name: name,
+    reps: reps,
+    tempo: tempo,
+    rampUp: rampUp,
+    sets: sets,
+    rest: rest,
+    sideRest: sideRest,
+    perSide: perSide,
+    tracksWeight: tracksWeight,
+    reserveTargets: reserveTargets,
+    group: group,
+    notes: notes,
+  );
 }
 
 /// Ćwiczenie na czas, np. plank: aplikacja odlicza zadany czas.
@@ -202,6 +221,20 @@ class TimedExercise extends Exercise {
 
   @override
   Duration? get countdown => duration;
+
+  @override
+  TimedExercise withGroup(String? group) => TimedExercise(
+    name: name,
+    duration: duration,
+    sets: sets,
+    rest: rest,
+    sideRest: sideRest,
+    perSide: perSide,
+    tracksWeight: tracksWeight,
+    reserveTargets: reserveTargets,
+    group: group,
+    notes: notes,
+  );
 }
 
 /// Ćwiczenie na dystans mierzony długościami toru, np. spacer farmera.
@@ -248,4 +281,20 @@ class DistanceExercise extends Exercise {
 
   @override
   String? get pace => movement;
+
+  @override
+  DistanceExercise withGroup(String? group) => DistanceExercise(
+    name: name,
+    lengths: lengths,
+    lengthMeters: lengthMeters,
+    movement: movement,
+    sets: sets,
+    rest: rest,
+    sideRest: sideRest,
+    perSide: perSide,
+    tracksWeight: tracksWeight,
+    reserveTargets: reserveTargets,
+    group: group,
+    notes: notes,
+  );
 }

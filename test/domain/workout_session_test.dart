@@ -153,6 +153,56 @@ void main() {
     });
   });
 
+  group('następny krok', () {
+    StrengthExercise exercise(String name, {int sets = 1, String? group}) =>
+        StrengthExercise(
+          name: name,
+          reps: IntRange.exactly(5),
+          sets: sets,
+          group: group,
+        );
+
+    // Kroki: 0 rozgrzewka, 1 A i 2 B w superserii, 3 C.
+    WorkoutSession session() => WorkoutSession(
+      startedAt: _start,
+      workout: Workout(
+        name: 'Superseria',
+        warmUp: [exercise('Pushups')],
+        mainExercises: [
+          exercise('A', sets: 3, group: 'S'),
+          exercise('B', sets: 2, group: 'S'),
+          exercise('C'),
+        ],
+      ),
+    );
+
+    test('w superserii prowadzi na zmianę, aż skończą się serie', () {
+      final current = session();
+      final order = <int>[];
+      var step = 1;
+      while (step != 3) {
+        order.add(step);
+        current.logSet(step, _reps(5));
+        step = current.nextStepAfter(step)!;
+      }
+      // A ma trzy serie, a B dwie.
+      expect(order, [1, 2, 1, 2, 1]);
+    });
+
+    test('bez zapisanych serii idzie po kolei', () {
+      final current = session();
+      expect(
+        [for (var i = 0; i < 4; i++) current.nextStepAfter(i)],
+        [1, 2, 3, null],
+      );
+    });
+
+    test('po ostatnim ćwiczeniu nie ma następnego', () {
+      final current = session()..logSet(3, _reps(5));
+      expect(current.nextStepAfter(3), isNull);
+    });
+  });
+
   group('zakończenie', () {
     final end = _start.add(const Duration(minutes: 50));
 
