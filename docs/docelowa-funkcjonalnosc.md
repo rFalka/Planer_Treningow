@@ -15,9 +15,10 @@ opisane w [README](../README.md).
 4. Po rozgrzewce ten sam cykl powtarza się dla ćwiczeń głównych. Widoczne są:
    liczba serii, liczba powtórzeń, RIR/SIR i tempo.
 5. Opis ćwiczenia i uwagi trenera otwierają się po kliknięciu ikony.
-6. Przycisk uruchamia odliczanie przerwy.
-7. Po każdej serii można zapisać liczbę powtórzeń, ciężar albo czas (jeśli
+6. Po każdej serii można zapisać liczbę powtórzeń, ciężar albo czas (jeśli
    dotyczą) oraz opcjonalnie RIR lub SIR.
+7. Po zapisaniu serii samo rusza odliczanie przerwy. Można je też włączyć
+   przyciskiem. Koniec przerwy sygnalizuje dźwięk i wibracja.
 
 ### Serie rozgrzewkowe
 

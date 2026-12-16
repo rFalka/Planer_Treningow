@@ -13,18 +13,22 @@ Wersja końcowa jest opisana w
 **Trening**
 
 - przebieg treningu: ćwiczenia przesuwane w bok, od rozgrzewki do końca,
-- odliczanie ćwiczeń na czas, przerw między seriami i przerw między stronami,
+- odliczanie ćwiczeń na czas,
+- przerwa, która rusza sama po zapisaniu serii i zajmuje cały ekran: można ją
+  przedłużyć, pominąć albo zwinąć do paska, a koniec sygnalizuje dźwięk
+  i wibracja; osobna przerwa przy zmianie strony,
 - superserie: po zapisaniu serii aplikacja prowadzi do drugiego ćwiczenia
   i z powrotem, aż skończą się serie,
 - serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
 - zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
-- historia ukończonych treningów zapisana na urządzeniu.
+- historia ukończonych treningów zapisana na urządzeniu,
+- jasny i ciemny wygląd, zależnie od ustawienia telefonu.
 
 **Kreator**
 
 - własne plany, treningi i ćwiczenia: dodawanie, zmiana, kolejność, powielanie,
-  usuwanie z możliwością cofnięcia,
+  usuwanie (także wszystkich ćwiczeń naraz) z możliwością cofnięcia,
 - zapis taki jak w planach PDF: `8-10`, `20x1`, `2-2-1`, `3 min`,
   `10 bar, 6 @ 60%, 3 @ 80%`,
 - superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
@@ -88,6 +92,7 @@ Numer wersji w nazwie paczki i w aplikacji pochodzi z tagu.
 | `lib/ui/` | ekrany i widżety |
 | `lib/ui/editor/` | kreator planów |
 | `assets/plans/` | przykładowe plany |
+| `assets/fonts/` | krój Inter na licencji SIL Open Font License |
 | `test/` | testy w takim samym układzie katalogów |
 
 ### Diagram klas
@@ -188,6 +193,7 @@ classDiagram
         +undoLastSet(stepIndex) SetResult
         +setTargetWeight(stepIndex, kilograms)
         +nextStepAfter(stepIndex) int
+        +stepAfterSet(stepIndex) int
         +finish(finishedAt) CompletedWorkout
     }
     class CompletedWorkout {
@@ -213,6 +219,7 @@ classDiagram
         +start()
         +pause()
         +reset()
+        +extend(by)
     }
     class CountdownController {
         -Countdown countdown
@@ -285,7 +292,7 @@ classDiagram
 
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
-| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
+| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)) | Ekrany nie wiedzą, skąd są dane. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
 | **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
@@ -302,9 +309,10 @@ autor dopisuje na bieżąco.
 | `lib/domain/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami jednostkowymi z `test/domain/`, w tym przypadkami brzegowymi i błędnymi danymi. |
 | `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. |
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
+| wygląd: `lib/ui/theme.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet i zdecydował o wielkości cyfr, kolorze i działaniu przerwy. Kontrast kolorów sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczkę v0.1.1 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami i poprawka błędu RIR. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. |
-| `android/`, `ios/`, `windows/` | Claude | Szkielet z polecenia `flutter create`. Zmienione: nazwa aplikacji i rozmiar okna. |
+| `android/`, `ios/`, `windows/` | Claude | Szkielet z polecenia `flutter create`. Zmienione: nazwa aplikacji, rozmiar okna, ikona (narysowana skryptem) oraz dźwięk i wibracja w `MainActivity.kt`. |
 | `README.md`, `docs/` | Claude | Tekst wygenerowany na podstawie wymagań autora i kodu. |
