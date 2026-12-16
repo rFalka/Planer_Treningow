@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import '../domain/countdown.dart';
+import 'end_signal.dart';
 
 /// Łączy [Countdown] z ekranem: odświeża go w trakcie odliczania i daje sygnał
 /// na koniec.
@@ -17,6 +17,7 @@ class CountdownController extends ChangeNotifier {
   final Countdown _countdown;
   Timer? _timer;
 
+  Duration get total => _countdown.total;
   Duration get remaining => _countdown.remaining;
   double get fractionLeft => _countdown.fractionLeft;
   bool get isRunning => _countdown.isRunning;
@@ -41,18 +42,17 @@ class CountdownController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _refresh() {
-    if (_countdown.isFinished) {
-      _stopTimer();
-      _signalEnd();
-    }
+  void extend(Duration by) {
+    _countdown.extend(by);
     notifyListeners();
   }
 
-  /// Dźwięk systemowy na komputerze, wibracja na telefonie.
-  void _signalEnd() {
-    unawaited(SystemSound.play(SystemSoundType.alert));
-    unawaited(HapticFeedback.vibrate());
+  void _refresh() {
+    if (_countdown.isFinished) {
+      _stopTimer();
+      unawaited(playEndSignal());
+    }
+    notifyListeners();
   }
 
   void _stopTimer() {

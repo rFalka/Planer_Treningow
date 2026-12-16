@@ -197,6 +197,35 @@ void main() {
       );
     });
 
+    test('po serii wraca do tego samego ćwiczenia, aż skończą się serie', () {
+      final current = WorkoutSession(
+        startedAt: _start,
+        workout: Workout(
+          name: 'A',
+          mainExercises: [exercise('A', sets: 2), exercise('B')],
+        ),
+      );
+      current.logSet(0, _reps(5));
+      expect(current.stepAfterSet(0), 0);
+      current.logSet(0, _reps(5));
+      expect(current.stepAfterSet(0), 1);
+      current.logSet(1, _reps(5));
+      expect(current.stepAfterSet(1), isNull);
+    });
+
+    test('po serii w superserii idzie do drugiego ćwiczenia', () {
+      final current = session()..logSet(1, _reps(5));
+      expect(current.stepAfterSet(1), 2);
+      current
+        ..logSet(2, _reps(5))
+        ..logSet(2, _reps(5))
+        ..logSet(1, _reps(5));
+      // B jest skończone, a A ma jeszcze jedną serię.
+      expect(current.stepAfterSet(1), 1);
+      current.logSet(1, _reps(5));
+      expect(current.stepAfterSet(1), 3);
+    });
+
     test('po ostatnim ćwiczeniu nie ma następnego', () {
       final current = session()..logSet(3, _reps(5));
       expect(current.nextStepAfter(3), isNull);

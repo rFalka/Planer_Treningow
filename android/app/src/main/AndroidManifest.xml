@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wibracja na koniec przerwy. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <application
         android:label="Planer Treningów"
         android:name="${applicationName}"

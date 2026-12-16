@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/ui/countdown_controller.dart';
 import 'package:planer_treningow/ui/formatting.dart';
@@ -16,6 +17,27 @@ void main() {
 
     expect(shown, ['0:03', '0:02', '0:01', '0:00']);
     expect(controller.isFinished, isTrue);
+  });
+
+  testWidgets('na koniec gra sygnał, dokładnie raz', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('planer_treningow/signal'),
+      (call) async {
+        calls.add(call.method);
+        return null;
+      },
+    );
+    final controller = CountdownController(const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    controller
+      ..start()
+      ..extend(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 4));
+    expect(calls, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, ['play']);
   });
 
   testWidgets('pauza zatrzymuje odświeżanie', (tester) async {

@@ -50,6 +50,29 @@ void main() {
     expect(countdown.isRunning, isFalse);
   });
 
+  test('przedłużenie dodaje czas w trakcie i po pauzie', () {
+    countdown.start();
+    wait(30);
+    countdown.extend(const Duration(seconds: 30));
+    expect(countdown.remaining, const Duration(seconds: 60));
+    expect(countdown.total, const Duration(seconds: 90));
+
+    countdown.pause();
+    countdown.extend(const Duration(seconds: 10));
+    expect(countdown.remaining, const Duration(seconds: 70));
+  });
+
+  test('zakończonego odliczania nie da się przedłużyć', () {
+    countdown.start();
+    wait(60);
+    countdown.extend(const Duration(seconds: 30));
+    expect(countdown.isFinished, isTrue);
+    expect(
+      () => countdown.extend(Duration.zero),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
   test('drugi start w trakcie niczego nie zmienia', () {
     countdown.start();
     wait(10);

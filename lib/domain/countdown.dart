@@ -6,13 +6,13 @@ import 'errors.dart';
 /// temu odliczanie jest dokładne także wtedy, gdy system wstrzyma aplikację,
 /// np. po zablokowaniu telefonu w trakcie przerwy.
 class Countdown {
-  Countdown(this.total, {this._now = DateTime.now}) {
-    if (total <= Duration.zero) {
+  Countdown(this._total, {this._now = DateTime.now}) {
+    if (_total <= Duration.zero) {
       throw const ValidationException('Czas odliczania musi być dodatni.');
     }
   }
 
-  final Duration total;
+  Duration _total;
   final DateTime Function() _now;
 
   /// Czas odliczony przed ostatnią pauzą.
@@ -30,8 +30,11 @@ class Countdown {
         (sinceStart.isNegative ? Duration.zero : sinceStart);
   }
 
+  /// Cały czas odliczania, razem z przedłużeniami.
+  Duration get total => _total;
+
   Duration get remaining {
-    final left = total - _elapsed;
+    final left = _total - _elapsed;
     return left.isNegative ? Duration.zero : left;
   }
 
@@ -49,6 +52,14 @@ class Countdown {
     if (isRunning) return;
     if (isFinished) reset();
     _startedAt = _now();
+  }
+
+  /// Wydłuża trwające odliczanie. Zakończonego nie wznawia.
+  void extend(Duration by) {
+    if (by <= Duration.zero) {
+      throw const ValidationException('Przedłużenie musi być dodatnie.');
+    }
+    if (!isFinished) _total += by;
   }
 
   void pause() {

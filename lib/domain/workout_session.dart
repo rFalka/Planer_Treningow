@@ -65,6 +65,18 @@ class WorkoutSession {
     return orEnd(block.end);
   }
 
+  /// Ćwiczenie, w którym robi się następną serię po zapisaniu serii w kroku
+  /// [stepIndex]; `null`, gdy to była ostatnia.
+  ///
+  /// Najpierw drugie ćwiczenie z superserii, potem pozostałe serie tego samego,
+  /// a na końcu następne ćwiczenie.
+  int? stepAfterSet(int stepIndex) {
+    final next = nextStepAfter(stepIndex);
+    final block = workout.blockAt(stepIndex);
+    final staysInBlock = next != null && next < block.end;
+    return staysInBlock || isStepComplete(stepIndex) ? next : stepIndex;
+  }
+
   void logSet(int stepIndex, SetResult result) {
     _requireActive();
     final step = workout.steps[_checkedIndex(stepIndex)];
