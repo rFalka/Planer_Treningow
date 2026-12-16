@@ -9,7 +9,7 @@ Future<NameAndDescription?> showNameDialog(
   BuildContext context, {
   required String title,
   required String nameHint,
-  required String descriptionHint,
+  String? descriptionHint,
   String name = '',
   String description = '',
 }) => showDialog<NameAndDescription>(
@@ -27,14 +27,16 @@ class _NameDialog extends StatefulWidget {
   const _NameDialog({
     required this.title,
     required this.nameHint,
-    required this.descriptionHint,
+    this.descriptionHint,
     required this.name,
     required this.description,
   });
 
   final String title;
   final String nameHint;
-  final String descriptionHint;
+
+  /// Podpowiedź opisu; `null` ukrywa to pole.
+  final String? descriptionHint;
   final String name;
   final String description;
 
@@ -87,16 +89,17 @@ class _NameDialogState extends State<_NameDialog> {
           },
           onSubmitted: (_) => _save(),
         ),
-        TextField(
-          controller: _description,
-          textCapitalization: TextCapitalization.sentences,
-          inputFormatters: const [CleanTextFormatter(singleLine: true)],
-          decoration: InputDecoration(
-            labelText: 'Opis (opcjonalnie)',
-            hintText: widget.descriptionHint,
+        if (widget.descriptionHint case final hint?)
+          TextField(
+            controller: _description,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [CleanTextFormatter(singleLine: true)],
+            decoration: InputDecoration(
+              labelText: 'Opis (opcjonalnie)',
+              hintText: hint,
+            ),
+            onSubmitted: (_) => _save(),
           ),
-          onSubmitted: (_) => _save(),
-        ),
       ],
     ),
     actions: [

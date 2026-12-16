@@ -429,6 +429,172 @@ void main() {
     ]);
   });
 
+  group('superseria', () {
+    Future<List<(String, String?)>> saved() async => [
+      for (final step in (await savedPlan()).workouts.single.steps)
+        (step.exercise.name, step.exercise.group),
+    ];
+
+    final separate = Workout(
+      name: 'A',
+      mainExercises: [_exercise('Squat'), _exercise('Raise'), _exercise('Fly')],
+    );
+    final joined = Workout(
+      name: 'A',
+      mainExercises: [
+        _exercise('Squat'),
+        _exercise('Raise').withGroup('Shoulder'),
+        _exercise('Fly').withGroup('Shoulder'),
+      ],
+    );
+
+    testWidgets('przycisk prowadzi przez nazwę i dwa ćwiczenia', (
+      tester,
+    ) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([Workout(name: 'A')]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (0)');
+      await tapText(tester, 'Dodaj superserię');
+      await enter(tester, 'Nazwa', 'Shoulder Superset');
+      await tapText(tester, 'Zapisz');
+
+      expect(find.text('Ćwiczenie 1 · Shoulder Superset'), findsOneWidget);
+      await enter(tester, 'Nazwa ćwiczenia', 'Cable Lateral Raise');
+      await enter(tester, 'Powtórzenia', '12-15');
+      await enter(tester, 'Serie', '2');
+      await enter(tester, 'Przerwa', '2 min');
+      await tapText(tester, 'Zapisz i dodaj drugie ćwiczenie');
+
+      expect(find.text('Ćwiczenie 2 · Shoulder Superset'), findsOneWidget);
+      for (final (label, text) in [('Serie', '2'), ('Przerwa', '2 min')]) {
+        final field = tester.widget<TextField>(_field(label));
+        expect(field.controller?.text, text);
+      }
+      await enter(tester, 'Nazwa ćwiczenia', 'Cable Reverse Fly');
+      await enter(tester, 'Powtórzenia', '12-15');
+      await tapText(tester, 'Zapisz i zakończ');
+
+      expect(find.text('Shoulder Superset'), findsOneWidget);
+      expect(await saved(), [
+        ('Cable Lateral Raise', 'Shoulder Superset'),
+        ('Cable Reverse Fly', 'Shoulder Superset'),
+      ]);
+    });
+
+    testWidgets('gotowe ćwiczenia można połączyć i rozłączyć', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([separate]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Więcej: Raise');
+      await tapText(tester, 'Połącz z następnym w superserię');
+      await enter(tester, 'Nazwa', 'Shoulder');
+      await tapText(tester, 'Zapisz');
+      expect(await saved(), [
+        ('Squat', null),
+        ('Raise', 'Shoulder'),
+        ('Fly', 'Shoulder'),
+      ]);
+
+      await tapTooltip(tester, 'Blok: Shoulder');
+      await tapText(tester, 'Rozłącz superserię');
+      expect((await saved()).map((entry) => entry.$2), [null, null, null]);
+    });
+
+    testWidgets('całą superserię można przesunąć', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([joined]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Blok: Shoulder');
+      expect(find.text('Przesuń niżej'), findsNothing);
+      await tapText(tester, 'Przesuń wyżej');
+      expect((await saved()).map((entry) => entry.$1), [
+        'Raise',
+        'Fly',
+        'Squat',
+      ]);
+
+      await tapTooltip(tester, 'Blok: Shoulder');
+      await tapText(tester, 'Przesuń niżej');
+      expect((await saved()).map((entry) => entry.$1), [
+        'Squat',
+        'Raise',
+        'Fly',
+      ]);
+    });
+
+    testWidgets('ostatnie ćwiczenie nie ma się z czym połączyć', (
+      tester,
+    ) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([separate]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Więcej: Fly');
+      expect(find.text('Połącz z następnym w superserię'), findsNothing);
+    });
+
+    testWidgets('ćwiczenie można dopisać i wyjąć', (tester) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([joined]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (3)');
+      await tapTooltip(tester, 'Blok: Shoulder');
+      await tapText(tester, 'Dodaj do superserii');
+      expect(find.text('Ćwiczenie 3 · Shoulder'), findsOneWidget);
+      await enter(tester, 'Nazwa ćwiczenia', 'Shrug');
+      await enter(tester, 'Powtórzenia', '10');
+      await tapText(tester, 'Zapisz i zakończ');
+      expect((await saved()).last, ('Shrug', 'Shoulder'));
+
+      await tapTooltip(tester, 'Więcej: Raise');
+      await tapText(tester, 'Wyjmij z superserii');
+      expect(await saved(), [
+        ('Squat', null),
+        ('Fly', 'Shoulder'),
+        ('Shrug', 'Shoulder'),
+        ('Raise', null),
+      ]);
+    });
+
+    testWidgets('podpowiedź nie przenosi starej superserii', (tester) async {
+      final other = TrainingPlan(id: 'x', name: 'Inny', workouts: [joined]);
+      await openApp(
+        tester,
+        own: [
+          _plan([Workout(name: 'B')]),
+          other,
+        ],
+      );
+      await tapTooltip(tester, 'Edytuj: Mój plan');
+      await tapText(tester, 'B');
+      await tapText(tester, 'Część główna (0)');
+      await tap(tester, find.text('Dodaj ćwiczenie').last);
+      await enter(tester, 'Nazwa ćwiczenia', 'rai');
+      await tapText(tester, 'Raise');
+      await tapText(tester, 'Zapisz');
+      final plan = (await plans.loadAll()).firstWhere((p) => p.id == 'moj');
+      expect(plan.workouts.single.steps.single.exercise.group, isNull);
+    });
+  });
+
   testWidgets('rozgrzewkę można skopiować z innego treningu', (tester) async {
     await openApp(
       tester,

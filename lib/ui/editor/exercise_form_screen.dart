@@ -13,6 +13,12 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/number_field.dart';
 import 'clean_text_formatter.dart';
 
+/// Superseria lub blok, do którego trafi nowe ćwiczenie.
+///
+/// [position] to jego miejsce w bloku, licząc od 1. Liczba serii i przerwa są
+/// w superserii zwykle wspólne, więc formularz bierze je z [previous].
+typedef TargetBlock = ({String name, int position, Exercise? previous});
+
 /// Wynik formularza: gotowe ćwiczenie i to, czy od razu dodać następne.
 typedef ExerciseFormResult = ({Exercise exercise, bool addAnother});
 
@@ -45,6 +51,7 @@ class ExerciseFormScreen extends StatefulWidget {
     required this.phase,
     required this.library,
     this.initial,
+    this.block,
   });
 
   final WorkoutPhase phase;
@@ -52,6 +59,9 @@ class ExerciseFormScreen extends StatefulWidget {
 
   /// Zmieniane ćwiczenie; `null` przy dodawaniu nowego.
   final Exercise? initial;
+
+  /// Blok dla nowego ćwiczenia; `null`, gdy ma być samodzielne.
+  final TargetBlock? block;
 
   @override
   State<ExerciseFormScreen> createState() => _ExerciseFormScreenState();
@@ -111,6 +121,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     super.initState();
     _sets.text = _isMain ? '3' : '1';
     if (widget.initial case final exercise?) _fill(exercise);
+    _applyBlock();
     _untouched = _snapshot();
     _rampUp.addListener(_suggestBar);
     _rest.addListener(_splitRest);
@@ -124,6 +135,29 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _nameFocus.dispose();
     super.dispose();
   }
+
+  void _applyBlock() {
+    final block = widget.block;
+    if (block == null) return;
+    _group.text = block.name;
+    final previous = block.previous;
+    if (previous == null) return;
+    _sets.text = '${previous.sets}';
+    if (previous.hasRest) _rest.text = formatDuration(previous.rest);
+  }
+
+  /// Podpowiedź wypełnia formularz, ale nie przenosi ćwiczenia do superserii,
+  /// w której było w innym planie.
+  void _fillFromLibrary(Exercise exercise) => setState(() {
+    _fill(exercise);
+    if (_isMain) _group.clear();
+    _applyBlock();
+  });
+
+  String get _title => switch (widget.block) {
+    final block? => 'Ćwiczenie ${block.position} · ${block.name}',
+    null => _isNew ? 'Nowe ćwiczenie' : 'Ćwiczenie',
+  };
 
   String _snapshot() => [
     for (final controller in _controllers) controller.text,
@@ -308,7 +342,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             tooltip: 'Zamknij bez zapisu',
             icon: const Icon(Icons.close),
           ),
-          title: Text(_isNew ? 'Nowe ćwiczenie' : 'Ćwiczenie'),
+          title: Text(_title),
         ),
         // Zwykła kolumna zamiast listy: lista nie tworzy pól poza ekranem,
         // więc formularz by ich nie sprawdził.
@@ -417,11 +451,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                       number: true,
                     ),
                 ],
-                _field(
-                  _group,
-                  'Blok lub superseria (opcjonalnie)',
-                  hint: 'np. Upper Superset',
-                ),
+                // W części głównej superserię tworzy się na liście ćwiczeń.
+                if (!_isMain)
+                  _field(
+                    _group,
+                    'Blok (opcjonalnie)',
+                    hint: 'np. Dynamic Stretching',
+                  ),
                 _field(
                   _notes,
                   'Opis i uwagi (opcjonalnie)',
@@ -441,22 +477,35 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
           child: Row(
             spacing: 12,
             children: [
-              if (_isNew)
+              // Superseria ma co najmniej dwa ćwiczenia, więc po pierwszym od
+              // razu otwiera się drugie.
+              if (widget.block?.position == 1)
                 Expanded(
-                  child: OutlinedButton(
+                  child: FilledButton(
                     onPressed: () => _save(addAnother: true),
-                    child: const Text(
-                      'Zapisz i dodaj następne',
-                      textAlign: TextAlign.center,
+                    child: const Text('Zapisz i dodaj drugie ćwiczenie'),
+                  ),
+                )
+              else ...[
+                if (_isNew)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _save(addAnother: true),
+                      child: const Text(
+                        'Zapisz i dodaj następne',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _save(addAnother: false),
+                    child: Text(
+                      widget.block == null ? 'Zapisz' : 'Zapisz i zakończ',
                     ),
                   ),
                 ),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => _save(addAnother: false),
-                  child: const Text('Zapisz'),
-                ),
-              ),
+              ],
             ],
           ),
         ),
@@ -472,7 +521,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     displayStringForOption: (exercise) => exercise.name,
     optionsBuilder: (value) =>
         _isNew ? widget.library.search(value.text) : const [],
-    onSelected: (exercise) => setState(() => _fill(exercise)),
+    onSelected: _fillFromLibrary,
     fieldViewBuilder: (_, controller, focusNode, _) => TextFormField(
       key: _keyOf(controller),
       controller: controller,

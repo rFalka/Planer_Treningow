@@ -50,6 +50,12 @@ void main() {
     expect(_text(_list('A:s B:s').takenOutOfBlock(1)), 'A:s B');
   });
 
+  test('cały blok zamienia się miejscami z poprzednim', () {
+    final list = _list('A B:s C:s D:t E:t');
+    expect(_text(list.withBlockMovedUp(list.blockAt(1))), 'B:s C:s A D:t E:t');
+    expect(_text(list.withBlockMovedUp(list.blockAt(3))), 'A D:t E:t B:s C:s');
+  });
+
   group('przeniesienie', () {
     String move(String text, int from, int to) =>
         _text(_list(text).withMovedAmongBlocks(from, to));

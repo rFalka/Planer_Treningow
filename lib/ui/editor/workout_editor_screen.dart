@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
+import '../../domain/exercise_blocks.dart';
 import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
 import '../../domain/list_editing.dart';
@@ -72,14 +73,16 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   }
 
   Future<ExerciseFormResult?> _openForm(
-    WorkoutPhase phase, [
+    WorkoutPhase phase, {
     Exercise? initial,
-  ]) => Navigator.of(context).push<ExerciseFormResult>(
+    TargetBlock? block,
+  }) => Navigator.of(context).push<ExerciseFormResult>(
     MaterialPageRoute(
       builder: (_) => ExerciseFormScreen(
         phase: phase,
         library: ExerciseLibrary(widget.knownPlans(), phase),
         initial: initial,
+        block: block,
       ),
     ),
   );
@@ -97,9 +100,130 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     }
   }
 
+  Future<void> _addSuperset() async {
+    final name = await _askBlockName('Nowa superseria');
+    if (name == null) return;
+    const phase = WorkoutPhase.main;
+    final end = _workout.exercisesIn(phase).length;
+    await _addToBlock(phase, name, (start: end, end: end));
+  }
+
+  /// Dodaje kolejne ćwiczenia na końcu bloku, aż użytkownik skończy.
+  Future<void> _addToBlock(
+    WorkoutPhase phase,
+    String name,
+    BlockRange block,
+  ) async {
+    var end = block.end;
+    var addAnother = true;
+    while (addAnother && mounted) {
+      final exercises = _workout.exercisesIn(phase);
+      final result = await _openForm(
+        phase,
+        block: (
+          name: name,
+          position: end - block.start + 1,
+          previous: end > block.start ? exercises[end - 1] : null,
+        ),
+      );
+      if (result == null) return;
+      _setExercises(phase, exercises.withInserted(end, result.exercise));
+      end++;
+      addAnother = result.addAnother;
+    }
+  }
+
+  Future<String?> _askBlockName(String title, {String name = ''}) async {
+    final result = await showNameDialog(
+      context,
+      title: title,
+      nameHint: 'np. Shoulder Superset',
+      name: name,
+    );
+    return result?.name;
+  }
+
+  Future<void> _joinWithNext(WorkoutPhase phase, int index) async {
+    final exercises = _workout.exercisesIn(phase);
+    final name =
+        exercises[index].group ??
+        exercises[index + 1].group ??
+        await _askBlockName('Nazwa superserii');
+    if (name == null) return;
+    _setExercises(phase, exercises.joinedWithNext(index, name));
+  }
+
+  EditableBlock? _blockAt(WorkoutPhase phase, int index) {
+    final exercises = _workout.exercisesIn(phase);
+    final name = exercises[index].group;
+    if (name == null) return null;
+    final block = exercises.blockAt(index);
+    final isMain = phase == WorkoutPhase.main;
+    return EditableBlock(
+      title: name,
+      isFirst: index == block.start,
+      isLast: index == block.end - 1,
+      hint: isMain && block.end - block.start == 1
+          ? 'Dodaj drugie ćwiczenie, żeby wykonywać je na zmianę.'
+          : null,
+      actions: [
+        (
+          label: isMain ? 'Dodaj do superserii' : 'Dodaj do bloku',
+          onSelected: () => _addToBlock(phase, name, block),
+        ),
+        (
+          label: 'Zmień nazwę',
+          onSelected: () async {
+            final newName = await _askBlockName('Zmień nazwę', name: name);
+            if (newName == null) return;
+            _setExercises(phase, exercises.withBlockNamed(block, newName));
+          },
+        ),
+        if (block.start > 0)
+          (
+            label: 'Przesuń wyżej',
+            onSelected: () =>
+                _setExercises(phase, exercises.withBlockMovedUp(block)),
+          ),
+        if (block.end < exercises.length)
+          (
+            label: 'Przesuń niżej',
+            onSelected: () => _setExercises(
+              phase,
+              exercises.withBlockMovedUp(exercises.blockAt(block.end)),
+            ),
+          ),
+        (
+          label: isMain ? 'Rozłącz superserię' : 'Rozłącz blok',
+          onSelected: () =>
+              _setExercises(phase, exercises.withBlockNamed(block, null)),
+        ),
+      ],
+    );
+  }
+
+  List<EditableAction> _blockActionsAt(WorkoutPhase phase, int index) {
+    final exercises = _workout.exercisesIn(phase);
+    final isMain = phase == WorkoutPhase.main;
+    final endsBlock = exercises.blockAt(index).end == index + 1;
+    return [
+      if (isMain && endsBlock && index + 1 < exercises.length)
+        (
+          label: 'Połącz z następnym w superserię',
+          onSelected: () => _joinWithNext(phase, index),
+        ),
+      if (exercises[index].group != null)
+        (
+          label: isMain ? 'Wyjmij z superserii' : 'Wyjmij z bloku',
+          onSelected: () =>
+              _setExercises(phase, exercises.takenOutOfBlock(index)),
+        ),
+    ];
+  }
+
   Future<void> _edit(WorkoutPhase phase, int index) async {
     final exercises = _workout.exercisesIn(phase);
-    final result = await _openForm(phase, exercises[index]);
+    final result = await _openForm(phase, initial: exercises[index]);
     if (result == null) return;
     _setExercises(phase, exercises.withReplaced(index, result.exercise));
   }
@@ -191,6 +315,10 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     onOpen: (index) => _edit(phase, index),
     onChanged: (exercises) => _setExercises(phase, exercises),
     onRemoved: (left, name) => _remove(phase, left, name),
+    move: (from, to) =>
+        _workout.exercisesIn(phase).withMovedAmongBlocks(from, to),
+    blockAt: (index) => _blockAt(phase, index),
+    actionsAt: (index) => _blockActionsAt(phase, index),
     emptyMessage: phase == WorkoutPhase.warmUp
         ? 'Rozgrzewka jest opcjonalna.'
         : 'Dodaj co najmniej jedno ćwiczenie główne.',
@@ -203,6 +331,12 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           icon: const Icon(Icons.add),
           label: const Text('Dodaj ćwiczenie'),
         ),
+        if (phase == WorkoutPhase.main)
+          OutlinedButton.icon(
+            onPressed: _addSuperset,
+            icon: const Icon(Icons.link),
+            label: const Text('Dodaj superserię'),
+          ),
         if (phase == WorkoutPhase.warmUp) ...[
           OutlinedButton.icon(
             onPressed: _pasteList,
@@ -220,7 +354,8 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   );
 
   EditableRow _describe(Exercise exercise) => (
-    label: exercise.group,
+    // Nazwę bloku pokazuje wspólna ramka.
+    label: null,
     title: exercise.name,
     subtitle: [
       '${exercise.sets} × ${exercise.target}',

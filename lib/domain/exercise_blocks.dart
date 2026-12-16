@@ -48,6 +48,17 @@ extension ExerciseBlocks on List<Exercise> {
     ).withMoved(index, last);
   }
 
+  /// Zamienia blok miejscami z tym, co stoi tuż przed nim.
+  List<Exercise> withBlockMovedUp(BlockRange block) {
+    final previous = blockAt(block.start - 1);
+    return [
+      ...take(previous.start),
+      ...getRange(block.start, block.end),
+      ...getRange(previous.start, previous.end),
+      ...skip(block.end),
+    ];
+  }
+
   /// Przenosi ćwiczenie i dopasowuje jego blok do nowego miejsca: upuszczone
   /// w środku bloku dołącza do niego, a odstawione z dala go opuszcza.
   List<Exercise> withMovedAmongBlocks(int from, int to) {
