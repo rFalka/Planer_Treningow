@@ -23,6 +23,14 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     super.dispose();
   }
 
+  void _read(String text) => setState(() => _list = ExerciseList.parse(text));
+
+  /// Zmienia sam tekst, więc pole i podgląd zawsze mówią to samo.
+  void _endBlockBefore(int index) {
+    _text.text = _list.endBlockBefore(index);
+    _read(_text.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -38,19 +46,16 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             maxLines: 12,
             keyboardType: TextInputType.multiline,
             inputFormatters: const [CleanTextFormatter()],
-            onChanged: (text) =>
-                setState(() => _list = ExerciseList.parse(text)),
+            onChanged: _read,
             decoration: const InputDecoration(
               hintText:
                   'Arm Circles 30 seconds\n'
                   'Plank 2 x 20s\n'
-                  'Banded Shoulder Rotation:\n'
-                  'External 10 per side',
+                  'Dynamic Stretching\n'
+                  'Latissimus Dorsi 10 per side',
               helperText:
-                  'Jedno ćwiczenie w wierszu, tak jak w tabeli rozgrzewki. '
-                  'Wiersz z dwukropkiem na końcu nazywa blok aż do pustego '
-                  'wiersza.',
-              helperMaxLines: 4,
+                  'Skopiuj tabelę rozgrzewki i wklej ją tutaj w całości.',
+              helperMaxLines: 3,
             ),
           ),
           const SizedBox(height: 16),
@@ -68,13 +73,33 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
           ],
           if (exercises.isNotEmpty)
             Text('Odczytane ćwiczenia', style: theme.textTheme.titleSmall),
-          for (final exercise in exercises)
+          for (final (index, exercise) in exercises.indexed)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               title: Text(exercise.name),
-              subtitle: exercise.group == null ? null : Text(exercise.group!),
-              trailing: Text('${exercise.sets} × ${exercise.target}'),
+              subtitle: switch (exercise.group) {
+                final group? => Text('Blok: $group'),
+                null => null,
+              },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${exercise.sets} × ${exercise.target}'),
+                  if (exercise.group != null)
+                    IconButton(
+                      onPressed: () => _endBlockBefore(index),
+                      tooltip: 'Zakończ blok przed: ${exercise.name}',
+                      icon: const Icon(Icons.link_off, size: 18),
+                    ),
+                ],
+              ),
+            ),
+          if (exercises.any((exercise) => exercise.group != null))
+            Text(
+              'Jeśli ćwiczenie nie należy już do bloku, kliknij ikonę '
+              'przerwanego łącza. Blok skończy się przed nim.',
+              style: theme.textTheme.bodySmall,
             ),
         ],
       ),

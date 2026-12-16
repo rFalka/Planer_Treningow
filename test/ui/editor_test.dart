@@ -376,6 +376,35 @@ void main() {
     });
   });
 
+  testWidgets('blok na wklejonej liście kończy się jednym kliknięciem', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Rozgrzewka (0)');
+    await tapText(tester, 'Wklej listę z PDF');
+    await tester.enterText(
+      find.byType(TextField),
+      'Banded Rotation\nExternal\n10\nCuban\n10\nPushups\n6',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Blok: Banded Rotation'), findsNWidgets(3));
+
+    await tapTooltip(tester, 'Zakończ blok przed: Pushups');
+    expect(find.text('Blok: Banded Rotation'), findsNWidgets(2));
+    await tapText(tester, 'Dodaj ćwiczenia (3)');
+    final saved = (await savedPlan()).workouts.single.steps;
+    expect(saved.map((step) => step.exercise.group), [
+      'Banded Rotation',
+      'Banded Rotation',
+      null,
+    ]);
+  });
+
   testWidgets('rozgrzewkę można skopiować z innego treningu', (tester) async {
     await openApp(
       tester,

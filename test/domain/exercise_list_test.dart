@@ -7,6 +7,35 @@ List<String> _describe(ExerciseList list) => [
     '${exercise.name}: ${exercise.sets} × ${exercise.target}',
 ];
 
+/// Tabela skopiowana przez autora: każda komórka w osobnym wierszu.
+const _cells = '''
+Forearm Circles
+30 seconds
+
+Banded
+Shoulder
+Rotation
+External
+10 per side
+Internal
+10 per side
+Cuban
+10 per side
+Quadruped Wrist Stretch
+60 seconds
+
+Dynamic Stretching
+Latissimus Dorsi
+10 per side
+Chest & Trapezius
+30
+Hollow Body Hold
+ 2 x 6 seconds
+Scapula Push-up
+10
+Pushups
+6''';
+
 void main() {
   test('czyta tabelę rozgrzewki skopiowaną z PDF', () {
     final list = ExerciseList.parse('''
@@ -65,20 +94,106 @@ Jump Squats 2 x 4
     expect(list.exercises.first, isA<DistanceExercise>());
   });
 
-  test('wiersz z dwukropkiem nazywa blok aż do pustego wiersza', () {
+  group('tabela z komórkami w osobnych wierszach', () {
+    final list = ExerciseList.parse(_cells.replaceAll('\n', '\r\n'));
+
+    test('odczytuje się w całości', () {
+      expect(_describe(list), [
+        'Forearm Circles: 1 × 30 s',
+        'External: 1 × 10 powt. na stronę',
+        'Internal: 1 × 10 powt. na stronę',
+        'Cuban: 1 × 10 powt. na stronę',
+        'Quadruped Wrist Stretch: 1 × 1 min',
+        'Latissimus Dorsi: 1 × 10 powt. na stronę',
+        'Chest & Trapezius: 1 × 30 powt.',
+        'Hollow Body Hold: 2 × 6 s',
+        'Scapula Push-up: 1 × 10 powt.',
+        'Pushups: 1 × 6 powt.',
+      ]);
+      expect(list.skippedLines, isEmpty);
+    });
+
+    test('rozpoznaje bloki i miejsce, w którym się kończą', () {
+      expect(list.exercises.map((exercise) => exercise.group), [
+        null,
+        'Banded Shoulder Rotation',
+        'Banded Shoulder Rotation',
+        'Banded Shoulder Rotation',
+        null,
+        'Dynamic Stretching',
+        'Dynamic Stretching',
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    test('czyta liczbę serii w osobnej kolumnie', () {
+      final withSets = ExerciseList.parse(
+        'Exercise\nSets\nDuration / Reps\nper Set\n'
+        'Toe Touch Twist\n1\n10 per side\n'
+        'Scapula Push-up\n2\n6\n'
+        'Pushups\n6\n'
+        'Plank\n30\nseconds',
+      );
+      expect(_describe(withSets), [
+        'Toe Touch Twist: 1 × 10 powt. na stronę',
+        'Scapula Push-up: 2 × 6 powt.',
+        'Pushups: 1 × 6 powt.',
+        'Plank: 1 × 30 s',
+      ]);
+    });
+  });
+
+  group('blok', () {
+    List<String?> groups(String text) => [
+      for (final exercise in ExerciseList.parse(text).exercises) exercise.group,
+    ];
+
+    test('bierze nazwę z wiersza przed ćwiczeniem lub z dwukropkiem', () {
+      expect(groups('Stretching\nExternal 10\nInternal 10'), [
+        'Stretching',
+        'Stretching',
+      ]);
+      expect(groups('Stretching:\nExternal 10'), ['Stretching']);
+    });
+
+    test('kończy się pustym wierszem albo zmianą rodzaju ćwiczenia', () {
+      expect(groups('A:\nExternal 10\n\nPushups 6'), ['A', null]);
+      expect(groups('A:\nExternal 10\nPlank 20 s\nPushups 6'), [
+        'A',
+        null,
+        null,
+      ]);
+    });
+
+    test('można zakończyć przed wskazanym ćwiczeniem', () {
+      final list = ExerciseList.parse('A\nOne\n10\nTwo\n10\nThree\n10');
+      expect(list.exercises.map((e) => e.group), ['A', 'A', 'A']);
+      expect(groups(list.endBlockBefore(2)), ['A', 'A', null]);
+
+      final none = ExerciseList.parse(list.endBlockBefore(0));
+      expect(none.exercises.map((e) => e.group), [null, null, null]);
+      expect(none.skippedLines, ['A']);
+    });
+
+    test('tytuł oddzielony pustym wierszem nie jest nazwą bloku', () {
+      final list = ExerciseList.parse('Workout A\n\nStretching\nOne 10');
+      expect(list.exercises.single.group, 'Stretching');
+      expect(list.skippedLines, ['Workout A']);
+    });
+  });
+
+  test('skleja wiersze złamane w środku nazwy lub dopisku', () {
     final list = ExerciseList.parse(
-      'Banded Shoulder Rotation:\n'
-      'External 10 per side\n'
-      'Internal 10 per side\n'
-      '\n'
-      'Pushups 6',
+      'Side Shuffle 2 lengths (one\nlength facing each way)\n'
+      'Air Squat, 2s pause at the\nbottom 6 reps',
     );
-    expect(list.exercises.map((exercise) => exercise.group), [
-      'Banded Shoulder Rotation',
-      'Banded Shoulder Rotation',
-      null,
+    expect(_describe(list), [
+      'Side Shuffle: 1 × 2 długości (20 m)',
+      'Air Squat, 2s pause at the bottom: 1 × 6 powt.',
     ]);
-    expect(list.skippedLines, isEmpty);
+    expect(list.exercises.first.notes, ['one length facing each way']);
   });
 
   test('zakresy: powtórzenia w całości, czas do górnej granicy', () {
@@ -86,17 +201,10 @@ Jump Squats 2 x 4
     expect(_describe(list), ['Dips: 1 × 8–10 powt.', 'Plank: 1 × 30 s']);
   });
 
-  test('wiersze bez ćwiczenia trafiają do pominiętych', () {
-    final list = ExerciseList.parse(
-      'Pushups\n30 seconds\nPushups 0\nDips 10-8',
-    );
+  test('wiersze, z których nie da się zrobić ćwiczenia, są pomijane', () {
+    final list = ExerciseList.parse('30 seconds\nDips 10-8\nPushups 0');
     expect(list.exercises, isEmpty);
-    expect(list.skippedLines, [
-      'Pushups',
-      '30 seconds',
-      'Pushups 0',
-      'Dips 10-8',
-    ]);
+    expect(list.skippedLines, ['30 seconds', 'Dips 10-8', 'Pushups 0']);
   });
 
   test('czyta wiersz sklejony z dwóch wierszy z Windows', () {
