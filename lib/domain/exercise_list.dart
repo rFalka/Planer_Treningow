@@ -2,6 +2,7 @@ import 'errors.dart';
 import 'exercise.dart';
 import 'int_range.dart';
 import 'plan_notation.dart';
+import 'text_cleaning.dart';
 
 /// Lista ćwiczeń odczytana z tekstu, np. tabela rozgrzewki wklejona z PDF.
 ///
@@ -16,7 +17,8 @@ class ExerciseList {
     final exercises = <Exercise>[];
     final skipped = <String>[];
     String? group;
-    for (final line in text.split('\n').map((line) => line.trim())) {
+    final lines = cleanText(text).replaceAll(RegExp(' +'), ' ').split('\n');
+    for (final line in lines.map((line) => line.trim())) {
       if (line.isEmpty) {
         group = null;
       } else if (line.endsWith(':')) {

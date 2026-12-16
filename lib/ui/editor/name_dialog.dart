@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'clean_text_formatter.dart';
+
 typedef NameAndDescription = ({String name, String description});
 
 /// Pyta o nazwę i opis planu lub treningu; `null` oznacza rezygnację.
@@ -74,6 +76,7 @@ class _NameDialogState extends State<_NameDialog> {
           controller: _name,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [CleanTextFormatter(singleLine: true)],
           decoration: InputDecoration(
             labelText: 'Nazwa',
             hintText: widget.nameHint,
@@ -87,6 +90,7 @@ class _NameDialogState extends State<_NameDialog> {
         TextField(
           controller: _description,
           textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [CleanTextFormatter(singleLine: true)],
           decoration: InputDecoration(
             labelText: 'Opis (opcjonalnie)',
             hintText: widget.descriptionHint,

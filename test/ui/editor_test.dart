@@ -129,6 +129,31 @@ void main() {
     expect(find.text('AirBike'), findsOneWidget);
   });
 
+  testWidgets('wklejony tekst traci niewidoczne znaki, kursor zostaje', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapText(tester, 'Dodaj ćwiczenie');
+    const pasted = 'Weighted\r\nPull-up';
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: pasted,
+        selection: TextSelection.collapsed(offset: pasted.length),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<TextField>(_field('Nazwa ćwiczenia'));
+    expect(name.controller?.text, 'Weighted Pull-up');
+    expect(name.controller?.selection.extentOffset, 'Weighted Pull-up'.length);
+  });
+
   testWidgets('treningu bez ćwiczeń głównych nie da się rozpocząć', (
     tester,
   ) async {

@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'text_cleaning.dart';
 
 // Odczyt pól w takim zapisie, jaki stoi w planach PDF. Dzięki temu wartości
 // można przepisywać do kreatora dosłownie albo je wklejać.
@@ -56,7 +57,7 @@ List<int> parseReserve(String text) {
 /// poprzedniego. Gdy myślników nie ma wcale, każdy wiersz to osobny punkt.
 List<String> parseNotes(String text) {
   final lines = [
-    for (final line in text.split('\n'))
+    for (final line in cleanText(text).split('\n'))
       if (line.trim().isNotEmpty) line.trim(),
   ];
   final hasBullets = lines.any(_bullet.hasMatch);

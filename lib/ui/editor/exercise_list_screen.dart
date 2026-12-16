@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 import '../../domain/exercise_list.dart';
+import 'clean_text_formatter.dart';
 
 /// Wklejanie całej tabeli ćwiczeń, np. rozgrzewki z planu PDF. Zwraca
 /// odczytane ćwiczenia.
@@ -36,6 +37,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             minLines: 6,
             maxLines: 12,
             keyboardType: TextInputType.multiline,
+            inputFormatters: const [CleanTextFormatter()],
             onChanged: (text) =>
                 setState(() => _list = ExerciseList.parse(text)),
             decoration: const InputDecoration(

@@ -11,6 +11,7 @@ import '../../domain/tempo.dart';
 import '../../domain/workout.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/number_field.dart';
+import 'clean_text_formatter.dart';
 
 /// Wynik formularza: gotowe ćwiczenie i to, czy od razu dodać następne.
 typedef ExerciseFormResult = ({Exercise exercise, bool addAnother});
@@ -423,6 +424,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       focusNode: focusNode,
       autofocus: _isNew,
       textCapitalization: TextCapitalization.sentences,
+      inputFormatters: const [CleanTextFormatter(singleLine: true)],
       decoration: InputDecoration(
         labelText: 'Nazwa ćwiczenia',
         helperText: _isNew ? 'Podpowiada ćwiczenia z Twoich planów' : null,
@@ -459,6 +461,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         ? TextInputType.text
         : TextInputType.multiline,
     autovalidateMode: AutovalidateMode.onUnfocus,
+    inputFormatters: [CleanTextFormatter(singleLine: lines == 1)],
     decoration: InputDecoration(
       labelText: label,
       // Podpowiedź zapisu ma być widoczna, zanim ktoś kliknie pole.

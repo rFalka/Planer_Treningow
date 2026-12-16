@@ -99,6 +99,21 @@ Jump Squats 2 x 4
     ]);
   });
 
+  test('czyta wiersz sklejony z dwóch wierszy z Windows', () {
+    // Po usunięciu \n klawiszem Backspace w środku zostaje niewidoczny \r.
+    final list = ExerciseList.parse(
+      'External\rBanded Shoulder Rotation 10 per side\r\n'
+      'Latissimus Dorsi \rDynamic Stretching 10 per side\r\n'
+      'Chest & Trapezius\rDynamic Stretching 30',
+    );
+    expect(_describe(list), [
+      'External Banded Shoulder Rotation: 1 × 10 powt. na stronę',
+      'Latissimus Dorsi Dynamic Stretching: 1 × 10 powt. na stronę',
+      'Chest & Trapezius Dynamic Stretching: 1 × 30 powt.',
+    ]);
+    expect(list.skippedLines, isEmpty);
+  });
+
   test('pusty tekst daje pustą listę', () {
     final list = ExerciseList.parse(' \n');
     expect(list.exercises, isEmpty);
