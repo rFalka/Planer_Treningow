@@ -98,8 +98,14 @@ class _RestBarState extends State<RestBar> {
 
   Widget _startButton(String label, Duration rest) => FilledButton.tonalIcon(
     onPressed: () => _start(rest),
+    // Dwa przyciski obok siebie mają mniej miejsca na napis.
+    style: widget.sideRest > Duration.zero
+        ? FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          )
+        : null,
     icon: const Icon(Icons.timer_outlined),
-    label: Text(label),
+    label: Text(label, textAlign: TextAlign.center),
   );
 
   Widget _running(BuildContext context, CountdownController controller) {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
+import '../../domain/exercise_blocks.dart';
 import '../../domain/formatting.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
@@ -56,7 +57,7 @@ class ExercisePage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(step),
+        _Header(step, session.workout.blockAt(stepIndex), stepIndex),
         Expanded(child: _content(context, exercise)),
       ],
     );
@@ -163,9 +164,17 @@ class ExercisePage extends StatelessWidget {
 
 /// Nazwa ćwiczenia na tle w kolorze części treningu, tak jak w planie.
 class _Header extends StatelessWidget {
-  const _Header(this.step);
+  const _Header(this.step, this.block, this.stepIndex);
 
   final WorkoutStep step;
+  final BlockRange block;
+  final int stepIndex;
+
+  /// Np. „Shoulder Superset · 1 z 2”.
+  String _describeBlock(String name) {
+    final size = block.end - block.start;
+    return size == 1 ? name : '$name · ${stepIndex - block.start + 1} z $size';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +192,7 @@ class _Header extends StatelessWidget {
                 children: [
                   if (exercise.group case final group?)
                     Text(
-                      group,
+                      _describeBlock(group),
                       style: styles.labelLarge?.copyWith(color: Colors.black),
                     ),
                   Text(

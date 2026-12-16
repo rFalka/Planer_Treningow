@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
@@ -259,6 +261,46 @@ void main() {
     expect(history.saved, hasLength(1));
   });
 
+  testWidgets('superseria prowadzi przez ćwiczenia na zmianę', (tester) async {
+    StrengthExercise exercise(String name) => StrengthExercise(
+      name: name,
+      reps: IntRange.exactly(12),
+      sets: 2,
+      group: 'Shoulder',
+    );
+    final plan = TrainingPlan(
+      id: 'a',
+      name: 'Plan',
+      workouts: [
+        Workout(
+          name: 'Krótki trening',
+          mainExercises: [exercise('Raise'), exercise('Fly')],
+        ),
+      ],
+    );
+    _useScreen(tester, _typicalPhone);
+    await tester.pumpWidget(
+      PlannerApp(
+        plans: FakePlanRepository(),
+        samples: FakePlanRepository([plan]),
+        history: history,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Krótki trening');
+    await tapText(tester, 'Rozpocznij trening');
+
+    for (final (name, position) in [('Raise', 1), ('Fly', 2), ('Raise', 1)]) {
+      expect(find.text(name), findsOneWidget);
+      expect(find.text('Shoulder · $position z 2'), findsOneWidget);
+      await tapText(tester, 'Zapisz serię');
+      await tapText(tester, 'Następne w superserii');
+    }
+    await tapText(tester, 'Zapisz serię');
+    await tapText(tester, 'Zakończ trening');
+    expect(history.saved.single.totalSets, 4);
+  });
+
   testWidgets('pusta historia ma objaśnienie', (tester) async {
     await tester.pumpWidget(
       PlannerApp(
@@ -308,7 +350,9 @@ void main() {
       );
       // Przepełnienie układu zgłasza wyjątek, który kończy test błędem.
       for (var step = 1; step < workout.steps.length; step++) {
-        await tapText(tester, 'Następne');
+        // W superserii przycisk ma dłuższy napis.
+        await tester.tap(find.textContaining('Następne'));
+        await tester.pumpAndSettle();
       }
       expect(find.text('Zakończ trening'), findsOneWidget);
     }

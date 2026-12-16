@@ -29,8 +29,6 @@ class _SessionScreenState extends State<SessionScreen> {
 
   WorkoutSession get _session => widget.session;
 
-  bool get _isLast => _current == _session.workout.steps.length - 1;
-
   @override
   void dispose() {
     _pages.dispose();
@@ -86,6 +84,10 @@ class _SessionScreenState extends State<SessionScreen> {
   Widget build(BuildContext context) {
     final steps = _session.workout.steps;
     final step = steps[_current];
+    final next = _session.nextStepAfter(_current);
+    final block = _session.workout.blockAt(_current);
+    final staysInBlock =
+        next != null && next >= block.start && next < block.end;
     return PopScope(
       canPop: _session.completedSets == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -142,7 +144,9 @@ class _SessionScreenState extends State<SessionScreen> {
                   spacing: 12,
                   children: [
                     Expanded(
+                      flex: 2,
                       child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(padding: _compact),
                         onPressed: _current == 0
                             ? null
                             : () => _goTo(_current - 1),
@@ -151,16 +155,23 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                     ),
                     Expanded(
-                      child: _isLast
+                      flex: 3,
+                      child: next == null
                           ? FilledButton(
                               onPressed: _finish,
                               child: const Text('Zakończ trening'),
                             )
                           : FilledButton.icon(
-                              onPressed: () => _goTo(_current + 1),
+                              style: FilledButton.styleFrom(padding: _compact),
+                              onPressed: () => _goTo(next),
                               icon: const Icon(Icons.chevron_right),
                               iconAlignment: IconAlignment.end,
-                              label: const Text('Następne'),
+                              label: Text(
+                                staysInBlock && step.recordsResults
+                                    ? 'Następne w superserii'
+                                    : 'Następne',
+                                textAlign: TextAlign.center,
+                              ),
                             ),
                     ),
                   ],
@@ -173,6 +184,9 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 }
+
+/// Margines przycisków na dole, żeby napis mieścił się w jednym wierszu.
+const _compact = EdgeInsets.symmetric(horizontal: 12);
 
 class _Progress extends StatelessWidget {
   const _Progress({
