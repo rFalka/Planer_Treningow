@@ -1,116 +1,130 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/appearance.dart';
+import '../domain/app_settings.dart';
 import '../domain/errors.dart';
-import 'appearance_controller.dart';
+import 'settings_controller.dart';
 import 'palette.dart';
 import 'theme.dart';
 import 'widgets/countdown_ring.dart';
 import 'widgets/large_title_bar.dart';
 
-/// Wybór motywu i kolorów. Każda zmiana działa od razu w całej aplikacji.
-class AppearanceScreen extends StatelessWidget {
-  const AppearanceScreen(this.controller, {super.key});
+/// Ustawienia aplikacji. Każda zmiana działa od razu.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
 
-  final AppearanceController controller;
-
-  Future<void> _change(BuildContext context, Appearance appearance) async {
+  Future<void> _change(BuildContext context, AppSettings settings) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await controller.change(appearance);
+      await SettingsScope.of(context).change(settings);
     } on AppException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) {
-      final current = controller.current;
-      final shown = current.styleFor(
-        systemIsDark:
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-      );
-      void change(Appearance appearance) => _change(context, appearance);
-      return Scaffold(
-        appBar: const LargeTitleBar(title: 'Wygląd'),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            screenPadding,
-            4,
-            screenPadding,
-            24,
+  Widget build(BuildContext context) {
+    final current = SettingsScope.of(context).current;
+    final shown = current.styleFor(
+      systemIsDark: MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    );
+    void change(AppSettings settings) => _change(context, settings);
+    return Scaffold(
+      appBar: const LargeTitleBar(title: 'Ustawienia'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
+        children: [
+          const _SectionTitle('Trening'),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.only(left: 18, right: 12),
+              title: const Text('Ekran nie gaśnie'),
+              subtitle: const Text(
+                'W trakcie treningu, także w przerwie. Dzięki temu telefon '
+                'da sygnał na koniec przerwy.',
+              ),
+              value: current.keepScreenOn,
+              onChanged: (keep) => change(current.withKeepScreenOn(keep)),
+            ),
           ),
-          children: [
-            const _Sample(),
-            const _SectionTitle('Motyw'),
-            Row(
-              spacing: 8,
-              children: [
-                for (final style in AppStyle.values)
-                  Expanded(
-                    child: _StyleTile(
-                      style: style,
-                      colors: buildColors(
-                        style,
-                        actions: current.actions,
-                        timer: current.timer,
-                      ),
-                      isSelected: style == shown,
-                      onTap: () => change(current.withStyle(style)),
+          const _SectionTitle('Wygląd'),
+          const _Sample(),
+          const _Subtitle('Motyw'),
+          Row(
+            spacing: 8,
+            children: [
+              for (final style in AppStyle.values)
+                Expanded(
+                  child: _StyleTile(
+                    style: style,
+                    colors: buildColors(
+                      style,
+                      actions: current.actions,
+                      timer: current.timer,
                     ),
+                    isSelected: style == shown,
+                    onTap: () => change(current.withStyle(style)),
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.only(left: 18, right: 12),
-                title: const Text('Dopasuj do systemu'),
-                subtitle: const Text('Jasny albo czarny, tak jak telefon'),
-                value: current.followsSystem,
-                onChanged: (follows) =>
-                    change(current.withStyle(follows ? null : shown)),
-              ),
-            ),
-            const _SectionTitle(
-              'Kolor główny',
-              'Przyciski, superserie, postęp',
-            ),
-            _Palette(
-              group: 'Kolor główny',
-              selected: current.actions,
-              isDark: shown.isDark,
-              onSelected: (color) => change(current.withActions(color)),
-            ),
-            const _SectionTitle(
-              'Kolor odliczania',
-              'Przerwa, RIR, zapisane serie',
-            ),
-            _Palette(
-              group: 'Kolor odliczania',
-              selected: current.timer,
-              isDark: shown.isDark,
-              onSelected: (color) => change(current.withTimer(color)),
-            ),
-            if (current != const Appearance())
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: TextButton(
-                  onPressed: () => change(const Appearance()),
-                  child: const Text('Przywróć domyślny wygląd'),
                 ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.only(left: 18, right: 12),
+              title: const Text('Dopasuj do systemu'),
+              subtitle: const Text('Jasny albo czarny, tak jak telefon'),
+              value: current.followsSystem,
+              onChanged: (follows) =>
+                  change(current.withStyle(follows ? null : shown)),
+            ),
+          ),
+          const _Subtitle('Kolor główny', 'Przyciski, superserie, postęp'),
+          _Palette(
+            group: 'Kolor główny',
+            selected: current.actions,
+            isDark: shown.isDark,
+            onSelected: (color) => change(current.withActions(color)),
+          ),
+          const _Subtitle('Kolor odliczania', 'Przerwa, RIR, zapisane serie'),
+          _Palette(
+            group: 'Kolor odliczania',
+            selected: current.timer,
+            isDark: shown.isDark,
+            onSelected: (color) => change(current.withTimer(color)),
+          ),
+          if (!current.hasDefaultAppearance)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: TextButton(
+                onPressed: () => change(current.withDefaultAppearance()),
+                child: const Text('Przywróć domyślny wygląd'),
               ),
-          ],
-        ),
-      );
-    },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nagłówek działu ustawień.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 26, 4, 12),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
+    ),
   );
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title, [this.description]);
+/// Nagłówek części działu, z opcjonalnym opisem.
+class _Subtitle extends StatelessWidget {
+  const _Subtitle(this.title, [this.description]);
 
   final String title;
   final String? description;
@@ -119,11 +133,11 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: theme.textTheme.titleLarge),
+          Text(title, style: theme.textTheme.titleMedium),
           if (description case final description?)
             Text(
               description,

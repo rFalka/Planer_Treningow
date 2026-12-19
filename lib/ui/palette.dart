@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/appearance.dart';
+import '../domain/app_settings.dart';
 
 /// Kolory tła, kart i tekstu jednego motywu.
 typedef _Base = ({

@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:planer_treningow/domain/appearance.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/ui/app.dart';
-import 'package:planer_treningow/ui/appearance_controller.dart';
+import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/palette.dart';
 
 import 'fakes.dart';
 
 void main() {
-  late FakeAppearanceRepository saved;
+  late FakeSettingsRepository saved;
 
-  setUp(() => saved = FakeAppearanceRepository());
+  setUp(() => saved = FakeSettingsRepository());
 
   Future<void> open(
     WidgetTester tester, {
@@ -24,11 +24,11 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: FakeHistoryRepository(),
-        appearance: await AppearanceController.load(saved),
+        settings: await SettingsController.load(saved),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Wygląd'));
+    await tester.tap(find.byTooltip('Ustawienia'));
     await tester.pumpAndSettle();
   }
 
@@ -52,7 +52,7 @@ void main() {
 
     await tap(tester, find.text('Grafitowy'));
     expect(shown(tester).surface, buildColors(AppStyle.graphite).surface);
-    expect(saved.value, const Appearance(style: AppStyle.graphite));
+    expect(saved.value, const AppSettings(style: AppStyle.graphite));
   });
 
   testWidgets('kolory wybiera się osobno', (tester) async {
@@ -61,11 +61,11 @@ void main() {
     await tap(tester, find.byTooltip('Kolor odliczania: Różowy'));
     expect(
       saved.value,
-      const Appearance(actions: AccentColor.green, timer: AccentColor.pink),
+      const AppSettings(actions: AccentColor.green, timer: AccentColor.pink),
     );
 
     await tap(tester, find.text('Przywróć domyślny wygląd'));
-    expect(saved.value, const Appearance());
+    expect(saved.value, const AppSettings());
     expect(find.text('Przywróć domyślny wygląd'), findsNothing);
   });
 
@@ -86,6 +86,20 @@ void main() {
     expect(shown(tester).surface, Colors.black);
   });
 
+  testWidgets('ekran może gasnąć, a wygląd zostaje', (tester) async {
+    await open(tester);
+    await tap(tester, find.text('Ekran nie gaśnie'));
+    await tap(tester, find.byTooltip('Kolor główny: Zielony'));
+    expect(
+      saved.value,
+      const AppSettings(actions: AccentColor.green, keepScreenOn: false),
+    );
+
+    // Przywrócenie wyglądu nie zmienia ustawienia ekranu.
+    await tap(tester, find.text('Przywróć domyślny wygląd'));
+    expect(saved.value, const AppSettings(keepScreenOn: false));
+  });
+
   testWidgets('nieudany zapis pokazuje komunikat', (tester) async {
     saved.failuresLeft = 1;
     await open(tester);
@@ -104,7 +118,7 @@ void main() {
 
   test('uszkodzony plik nie blokuje startu', () async {
     saved.isBroken = true;
-    final controller = await AppearanceController.load(saved);
-    expect(controller.current, const Appearance());
+    final controller = await SettingsController.load(saved);
+    expect(controller.current, const AppSettings());
   });
 }

@@ -2,7 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/appearance.dart';
+import '../domain/app_settings.dart';
 import '../domain/workout.dart';
 import 'filled_input_border.dart';
 import 'palette.dart';

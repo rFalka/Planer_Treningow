@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
-import 'appearance_controller.dart';
 import 'home_screen.dart';
+import 'settings_controller.dart';
 import 'theme.dart';
 
 /// Korzeń aplikacji. Dostaje repozytoria z zewnątrz, dzięki czemu testy mogą
@@ -16,17 +16,17 @@ class PlannerApp extends StatelessWidget {
     required this.plans,
     required this.samples,
     required this.history,
-    required this.appearance,
+    required this.settings,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
-  final AppearanceController appearance;
+  final SettingsController settings;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: appearance,
+    listenable: settings,
     builder: (_, _) => MaterialApp(
       title: 'Planer Treningów',
       theme: _theme(systemIsDark: false),
@@ -36,18 +36,14 @@ class PlannerApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _SwipeWithMouse(),
       debugShowCheckedModeBanner: false,
-      home: HomeScreen(
-        plans: plans,
-        samples: samples,
-        history: history,
-        appearance: appearance,
-      ),
+      builder: (_, child) => SettingsScope(controller: settings, child: child!),
+      home: HomeScreen(plans: plans, samples: samples, history: history),
     ),
   );
 
   /// Gdy użytkownik wybrał motyw, obie wersje są takie same.
   ThemeData _theme({required bool systemIsDark}) {
-    final chosen = appearance.current;
+    final chosen = settings.current;
     return buildTheme(
       chosen.styleFor(systemIsDark: systemIsDark),
       actions: chosen.actions,

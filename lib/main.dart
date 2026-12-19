@@ -4,18 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'data/appearance_repository.dart';
+import 'data/settings_repository.dart';
 import 'data/history_repository.dart';
 import 'data/json_file_store.dart';
 import 'data/plan_repository.dart';
 import 'ui/app.dart';
-import 'ui/appearance_controller.dart';
+import 'ui/settings_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Wygląd wczytuje się przed pierwszym ekranem, żeby nie mignął inny motyw.
-  final appearance = await AppearanceController.load(
-    FileAppearanceRepository(JsonFileStore(() => _dataDirectory('wyglad'))),
+  final settings = await SettingsController.load(
+    FileSettingsRepository(JsonFileStore(() => _dataDirectory('wyglad'))),
   );
   runApp(
     PlannerApp(
@@ -25,7 +25,7 @@ Future<void> main() async {
         JsonFileStore(() => _dataDirectory('historia')),
         unfinished: JsonFileStore(() => _dataDirectory('trening-w-toku')),
       ),
-      appearance: appearance,
+      settings: settings,
     ),
   );
 }

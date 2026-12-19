@@ -19,7 +19,8 @@ class JsonFields {
 
   String? optionalText(String key) => _typed<String>(key);
   int? optionalNumber(String key) => _typed<int>(key);
-  bool flag(String key) => _typed<bool>(key) ?? false;
+  bool flag(String key) => optionalFlag(key) ?? false;
+  bool? optionalFlag(String key) => _typed<bool>(key);
 
   /// JSON zapisuje 60.0 jako 60, więc ciężar może przyjść jako int.
   double? optionalDecimal(String key) => _typed<num>(key)?.toDouble();

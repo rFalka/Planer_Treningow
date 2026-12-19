@@ -2,13 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
-import 'package:planer_treningow/domain/appearance.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
-import 'package:planer_treningow/ui/appearance_controller.dart';
+import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -69,7 +69,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
-        appearance: AppearanceController(FakeAppearanceRepository()),
+        settings: SettingsController(FakeSettingsRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -441,7 +441,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([plan]),
         history: history,
-        appearance: AppearanceController(FakeAppearanceRepository()),
+        settings: SettingsController(FakeSettingsRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -477,7 +477,7 @@ void main() {
         plans: FakePlanRepository(samples!),
         samples: FakePlanRepository(samples),
         history: history,
-        appearance: AppearanceController(FakeAppearanceRepository()),
+        settings: SettingsController(FakeSettingsRepository()),
       ),
     );
     await tester.pumpAndSettle();
@@ -488,6 +488,52 @@ void main() {
     }
     await tapText(tester, 'Historia');
     expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
+  });
+
+  group('ekran w trakcie treningu', () {
+    late List<bool> calls;
+
+    setUp(() => calls = []);
+
+    Future<void> listen(WidgetTester tester) async =>
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('planer_treningow/screen'),
+          (call) async {
+            calls.add(call.arguments as bool);
+            return null;
+          },
+        );
+
+    testWidgets('nie gaśnie, póki trening jest otwarty', (tester) async {
+      await listen(tester);
+      await startWorkout(tester);
+      expect(calls, [true]);
+      await tapTooltip(tester, 'Zakończ trening');
+      await tester.pumpAndSettle();
+      expect(calls, [true, false]);
+    });
+
+    testWidgets('gaśnie normalnie po wyłączeniu w ustawieniach', (
+      tester,
+    ) async {
+      await listen(tester);
+      _useScreen(tester, _typicalPhone);
+      final settings = FakeSettingsRepository()
+        ..value = const AppSettings(keepScreenOn: false);
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([shortPlan]),
+          history: history,
+          settings: await SettingsController.load(settings),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Plan testowy');
+      await tapTooltip(tester, 'Rozpocznij: Krótki trening');
+      expect(find.text('Arm Circles'), findsOneWidget);
+      expect(calls, isEmpty);
+    });
   });
 
   group('przerwany trening', () {
@@ -504,7 +550,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
-          appearance: AppearanceController(FakeAppearanceRepository()),
+          settings: SettingsController(FakeSettingsRepository()),
         ),
       );
       await tester.pumpAndSettle();
@@ -551,7 +597,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
-          appearance: AppearanceController(FakeAppearanceRepository()),
+          settings: SettingsController(FakeSettingsRepository()),
         ),
       );
       await tester.pumpAndSettle();
@@ -584,7 +630,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
-        appearance: AppearanceController(FakeAppearanceRepository()),
+        settings: SettingsController(FakeSettingsRepository()),
       ),
     );
     await tester.pumpAndSettle();

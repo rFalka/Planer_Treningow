@@ -4,12 +4,15 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/app_settings.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/set_result.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
 import 'countdown_controller.dart';
+import 'screen_awake.dart';
+import 'settings_controller.dart';
 import 'summary_screen.dart';
 import 'theme.dart';
 import 'widgets/circle_button.dart';
@@ -86,6 +89,7 @@ class _SessionScreenState extends State<SessionScreen> {
   late final _pages = PageController(initialPage: widget.initialStep);
   late int _current = widget.initialStep;
   bool _hasWarnedAboutSaving = false;
+  bool _keepsScreenOn = false;
 
   _Rest? _rest;
 
@@ -96,7 +100,21 @@ class _SessionScreenState extends State<SessionScreen> {
   List<WorkoutStep> get _steps => _session.workout.steps;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Bez ustawień, np. w teście samego ekranu, obowiązuje wartość domyślna.
+    final keep =
+        SettingsScope.maybeOf(context)?.current.keepScreenOn ??
+        const AppSettings().keepScreenOn;
+    if (keep != _keepsScreenOn) {
+      _keepsScreenOn = keep;
+      unawaited(keepScreenOn(keep));
+    }
+  }
+
+  @override
   void dispose() {
+    if (_keepsScreenOn) unawaited(keepScreenOn(false));
     _rest?.controller.dispose();
     _pages.dispose();
     super.dispose();

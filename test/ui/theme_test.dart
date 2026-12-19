@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:planer_treningow/domain/appearance.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/palette.dart';
 import 'package:planer_treningow/ui/theme.dart';

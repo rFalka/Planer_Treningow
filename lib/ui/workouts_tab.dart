@@ -5,8 +5,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/workout.dart';
-import 'appearance_controller.dart';
-import 'appearance_screen.dart';
+import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
 import 'editor/plan_editor_screen.dart';
 import 'sample_plan_screen.dart';
@@ -31,13 +30,11 @@ class WorkoutsTab extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
-    required this.appearance,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
-  final AppearanceController appearance;
 
   @override
   State<WorkoutsTab> createState() => _WorkoutsTabState();
@@ -143,12 +140,10 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
         canGoBack: false,
         actions: [
           CircleButton(
-            icon: Icons.palette_outlined,
-            tooltip: 'Wygląd',
+            icon: Icons.settings_outlined,
+            tooltip: 'Ustawienia',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AppearanceScreen(widget.appearance),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
             ),
           ),
           CircleButton(
