@@ -6,6 +6,7 @@ import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
@@ -243,12 +244,24 @@ void main() {
       'Przerwa',
       '1 minute between arms, 2 minutes between exercises',
     );
+    // Ćwiczenie jednostronne pozwala wskazać stronę początkową.
+    await tapText(tester, 'Lewej');
     await tapText(tester, 'Zapisz');
 
     final saved = (await savedPlan()).workouts.single.steps.single.exercise;
     expect(saved.perSide, isTrue);
     expect(saved.sideRest, const Duration(minutes: 1));
     expect(saved.rest, const Duration(minutes: 2));
+    expect(saved.startSide, Side.left);
+    expect(find.textContaining('od\u00A0lewej\u00A0strony'), findsOneWidget);
+
+    // Po wyłączeniu stron strona początkowa znika.
+    await tapText(tester, 'Cable Lateral Raise');
+    await tapText(tester, 'Osobno na każdą stronę');
+    await tapText(tester, 'Zapisz');
+    final changed = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(changed.startSide, isNull);
+    expect(changed.perSide, isFalse);
   });
 
   testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {

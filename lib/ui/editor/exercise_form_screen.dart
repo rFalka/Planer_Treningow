@@ -7,6 +7,7 @@ import '../../domain/formatting.dart';
 import '../../domain/int_range.dart';
 import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
+import '../../domain/set_result.dart';
 import '../../domain/tempo.dart';
 import '../../domain/workout.dart';
 import '../theme.dart';
@@ -93,6 +94,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   _Kind _kind = _Kind.strength;
   bool _perSide = false;
+
+  /// Strona, od której zaczyna się każdą serię; `null`: wybiera ćwiczący.
+  Side? _startSide;
   late bool _tracksWeight = _isMain;
 
   /// Błąd, którego nie da się przypisać do jednego pola.
@@ -167,6 +171,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     for (final controller in _controllers) controller.text,
     _kind,
     _perSide,
+    _startSide,
     _tracksWeight,
   ].join('\u0000');
 
@@ -183,6 +188,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _notes.text = exercise.notes.map((note) => '- $note').join('\n');
     _pace.text = exercise.pace ?? '';
     _perSide = exercise.perSide;
+    _startSide = exercise.startSide;
     _tracksWeight = exercise.tracksWeight;
     _rampUp.text = exercise.rampUp?.toString() ?? '';
     _bar.text = switch (exercise.rampUp?.barKg) {
@@ -253,6 +259,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     final sideRest = _perSide && _isMain
         ? _parseOptionalRest(_sideRest.text)
         : Duration.zero;
+    final startSide = _perSide && _isMain ? _startSide : null;
     final reserve = parseReserve(_reserve.text);
     final group = _group.text.trim().isEmpty ? null : _group.text.trim();
     final notes = parseNotes(_notes.text);
@@ -269,6 +276,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
+        startSide: startSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
         group: group,
@@ -281,6 +289,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
+        startSide: startSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
         group: group,
@@ -295,6 +304,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
+        startSide: startSide,
         tracksWeight: _tracksWeight,
         reserveTargets: reserve,
         group: group,
@@ -432,7 +442,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     ),
                   ],
                 ),
-                if (_isMain && _perSide)
+                if (_isMain && _perSide) ...[
                   _field(
                     _sideRest,
                     'Przerwa między stronami (opcjonalnie)',
@@ -440,6 +450,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     helper: 'Po drugiej stronie obowiązuje zwykła przerwa',
                     check: _optional(parseRest),
                   ),
+                  _startSideChoice(context),
+                ],
                 if (_hasRampUp) ...[
                   _field(
                     _rampUp,
@@ -536,6 +548,36 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   static Widget _buttonLabel(String text) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+
+  /// Strona, od której zaczyna się każdą serię, np. słabsza.
+  Widget _startSideChoice(BuildContext context) {
+    final theme = Theme.of(context);
+    const choices = [null, Side.left, Side.right];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text('Zaczynaj od strony', style: theme.textTheme.bodyMedium),
+        ),
+        SegmentedPills(
+          labels: const ['Dowolnej', 'Lewej', 'Prawej'],
+          selected: choices.indexOf(_startSide),
+          onSelected: (index) => setState(() => _startSide = choices[index]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            'Np. od słabszej, gdy strony się różnią',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   /// Nazwa z podpowiedziami. Wybranie podpowiedzi wypełnia cały formularz,
   /// dlatego pojawiają się tylko przy dodawaniu nowego ćwiczenia.

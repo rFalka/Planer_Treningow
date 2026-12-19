@@ -400,6 +400,8 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       if (exercise.hasRest) noBreak('przerwa ${formatDuration(exercise.rest)}'),
       if (exercise.hasSideRest)
         noBreak('między stronami ${formatDuration(exercise.sideRest)}'),
+      if (exercise.startSide case final side?)
+        noBreak('od ${side.genitive} strony'),
     ].join(' · '),
   );
 }
