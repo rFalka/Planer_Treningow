@@ -6,6 +6,7 @@ import '../domain/errors.dart';
 import 'file_exchange.dart';
 import 'formatting.dart';
 import 'progress_tab.dart';
+import 'tools_tab.dart';
 import 'session_screen.dart';
 import 'summary_screen.dart';
 import 'widgets/leave_workout_sheet.dart';
@@ -105,14 +106,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       // Zakładka powstaje przy każdym przełączeniu, więc historia zawsze
       // zawiera ostatnio zapisany trening.
-      body: _tab == 0
-          ? WorkoutsTab(
-              plans: widget.plans,
-              samples: widget.samples,
-              history: widget.history,
-              files: widget.files,
-            )
-          : ProgressTab(history: widget.history),
+      body: switch (_tab) {
+        0 => WorkoutsTab(
+          plans: widget.plans,
+          samples: widget.samples,
+          history: widget.history,
+          files: widget.files,
+        ),
+        1 => ProgressTab(history: widget.history),
+        _ => const ToolsTab(),
+      },
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -128,6 +131,10 @@ class _HomeScreenState extends State<HomeScreen> {
               NavigationDestination(
                 icon: Icon(Icons.show_chart_rounded),
                 label: 'Postępy',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.calculate_rounded),
+                label: 'Narzędzia',
               ),
             ],
           ),

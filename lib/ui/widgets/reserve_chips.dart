@@ -10,13 +10,15 @@ class ReserveChips extends StatelessWidget {
   const ReserveChips({
     super.key,
     required this.label,
-    required this.target,
+    this.target,
     required this.value,
     required this.onChanged,
   });
 
   final String label;
-  final int target;
+
+  /// Cel z planu; `null`, gdy go nie ma, np. w kalkulatorze.
+  final int? target;
   final int? value;
   final ValueChanged<int?> onChanged;
 
@@ -35,7 +37,7 @@ class ReserveChips extends StatelessWidget {
             ),
           ),
         ),
-        for (var option = 0; option <= max(4, target + 1); option++)
+        for (var option = 0; option <= max(4, (target ?? 0) + 1); option++)
           Expanded(child: _chip(theme, option)),
       ],
     );
