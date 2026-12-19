@@ -168,7 +168,7 @@ class _ExercisePageState extends State<ExercisePage> {
         ),
         if (_choosesSide && side != null)
           SegmentedPills(
-            labels: [for (final side in Side.values) '${side.label} strona'],
+            labels: const ['Lewa strona', 'Prawa strona'],
             selected: side.index,
             onSelected: (index) =>
                 setState(() => _chosenStart = Side.values[index]),

@@ -91,8 +91,11 @@ class _RampUpCardState extends State<RampUpCard> {
                     'Serie rozgrzewkowe',
                     style: theme.textTheme.titleMedium,
                   ),
+                  // Krótki podpis mieści się w jednym wierszu obok pola,
+                  // a jednostkę podaje podpowiedź w pustym polu.
                   NumberField(
-                    label: 'Ciężar docelowy (kg)',
+                    label: 'Ciężar docelowy',
+                    hint: 'kg',
                     controller: _target,
                     step: 2.5,
                     startValue: rampUp.barKg ?? 20,

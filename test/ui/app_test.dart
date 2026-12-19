@@ -264,7 +264,7 @@ void main() {
         ),
       );
       // Użytkownik zaczyna od prawej strony.
-      await tester.tap(find.text('prawa strona'));
+      await tester.tap(find.text('Prawa strona'));
       await tester.pump();
       await tester.enterText(_field('Powtórzenia'), '14');
       await tester.enterText(_field('Ciężar (kg)'), '7,5');
@@ -334,7 +334,7 @@ void main() {
         ),
       );
       expect(find.text('Seria 1 z 1 · lewa strona'), findsOneWidget);
-      expect(find.text('prawa strona'), findsNothing);
+      expect(find.text('Prawa strona'), findsNothing);
       // Bez przerwy między stronami formularz od razu przechodzi dalej.
       await tester.tap(find.text('Zapisz lewą stronę'));
       await tester.pump();
@@ -393,7 +393,7 @@ void main() {
     await swipeToNext(tester);
     expect(find.text('6 powt. · 70% ciężaru docelowego'), findsOneWidget);
 
-    await tester.enterText(_field('Ciężar docelowy (kg)'), '60');
+    await tester.enterText(_field('Ciężar docelowy'), '60');
     await tester.pump();
     expect(find.text('8 powt. × 20 kg'), findsOneWidget);
     expect(find.text('6 powt. × 42,5 kg'), findsOneWidget);
@@ -414,14 +414,14 @@ void main() {
   testWidgets('za mały ciężar docelowy pokazuje komunikat', (tester) async {
     await startWorkout(tester);
     await swipeToNext(tester);
-    await tester.enterText(_field('Ciężar docelowy (kg)'), '15');
+    await tester.enterText(_field('Ciężar docelowy'), '15');
     await tester.pump();
     expect(
       find.text('Ciężar docelowy jest mniejszy niż sama sztanga.'),
       findsOneWidget,
     );
 
-    await tester.enterText(_field('Ciężar docelowy (kg)'), '50');
+    await tester.enterText(_field('Ciężar docelowy'), '50');
     await tester.pump();
     expect(find.textContaining('mniejszy niż sama sztanga'), findsNothing);
     expect(find.text('6 powt. × 35 kg'), findsOneWidget);
