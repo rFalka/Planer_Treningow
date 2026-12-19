@@ -264,6 +264,39 @@ void main() {
     expect(changed.perSide, isFalse);
   });
 
+  testWidgets('skok ciężaru ustawia się przy ćwiczeniu z ciężarem', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Weighted Pull-up');
+    await enter(tester, 'Powtórzenia', '3-5');
+    expect(
+      tester.widget<TextField>(_field('Skok ciężaru (kg)')).controller!.text,
+      '2,5',
+    );
+    await enter(tester, 'Skok ciężaru (kg)', '0');
+    await tapText(tester, 'Zapisz');
+    expect(find.text('Skok ciężaru: wpisz od 0 do 50 kg.'), findsOneWidget);
+
+    await enter(tester, 'Skok ciężaru (kg)', '1,25');
+    await tapText(tester, 'Zapisz');
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(saved.weightStepKg, 1.25);
+    expect(find.textContaining('skok\u00A01,25\u00A0kg'), findsOneWidget);
+
+    // Bez ciężaru nie ma czego podbijać, więc pole znika.
+    await tapText(tester, 'Weighted Pull-up');
+    await tapText(tester, 'Zapisuj ciężar');
+    expect(_field('Skok ciężaru (kg)'), findsNothing);
+  });
+
   testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {
     await openApp(
       tester,

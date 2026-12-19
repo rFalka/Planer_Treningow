@@ -90,6 +90,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   final _group = TextEditingController();
   final _rampUp = TextEditingController();
   final _bar = TextEditingController();
+  final _weightStep = TextEditingController(
+    text: formatWeight(Exercise.defaultWeightStepKg),
+  );
   final _notes = TextEditingController();
 
   _Kind _kind = _Kind.strength;
@@ -121,6 +124,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _group,
     _rampUp,
     _bar,
+    _weightStep,
     _notes,
   ];
 
@@ -190,6 +194,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _perSide = exercise.perSide;
     _startSide = exercise.startSide;
     _tracksWeight = exercise.tracksWeight;
+    _weightStep.text = formatWeight(exercise.weightStepKg);
     _rampUp.text = exercise.rampUp?.toString() ?? '';
     _bar.text = switch (exercise.rampUp?.barKg) {
       final bar? => formatWeight(bar),
@@ -261,6 +266,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         : Duration.zero;
     final startSide = _perSide && _isMain ? _startSide : null;
     final reserve = parseReserve(_reserve.text);
+    final weightStep = _isMain && _tracksWeight
+        ? _parseWeightStep(_weightStep.text)
+        : Exercise.defaultWeightStepKg;
     final group = _group.text.trim().isEmpty ? null : _group.text.trim();
     final notes = parseNotes(_notes.text);
     final pace = _pace.text.trim();
@@ -278,6 +286,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
         notes: notes,
@@ -291,6 +300,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
         notes: notes,
@@ -306,6 +316,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
         notes: notes,
@@ -442,6 +453,16 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     ),
                   ],
                 ),
+                if (_isMain && _tracksWeight)
+                  _field(
+                    _weightStep,
+                    'Skok ciężaru (kg)',
+                    helper:
+                        'O tyle aplikacja podbije ciężar, gdy zrobisz górę '
+                        'zakresu, np. 1,25 w podciąganiu',
+                    check: _parseWeightStep,
+                    number: true,
+                  ),
                 if (_isMain && _perSide) ...[
                   _field(
                     _sideRest,
@@ -688,6 +709,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     if (text.trim().isEmpty) return null;
     return parseNumber(text) ??
         (throw const ValidationException('Ciężar sztangi: wpisz liczbę.'));
+  }
+
+  static double _parseWeightStep(String text) {
+    final step = parseNumber(text);
+    if (step == null || step <= 0 || step > 50) {
+      throw const ValidationException('Skok ciężaru: wpisz od 0 do 50 kg.');
+    }
+    return step;
   }
 
   void _checkReserve(String text) {

@@ -402,6 +402,9 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
         noBreak('między stronami ${formatDuration(exercise.sideRest)}'),
       if (exercise.startSide case final side?)
         noBreak('od ${side.genitive} strony'),
+      if (exercise.tracksWeight &&
+          exercise.weightStepKg != Exercise.defaultWeightStepKg)
+        noBreak('skok ${formatWeight(exercise.weightStepKg)} kg'),
     ].join(' · '),
   );
 }
