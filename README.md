@@ -19,6 +19,9 @@ Wersja końcowa jest opisana w
   i wibracja; osobna przerwa przy zmianie strony,
 - superserie: po zapisaniu serii aplikacja prowadzi do drugiego ćwiczenia
   i z powrotem, aż skończą się serie,
+- ćwiczenia jednostronne: każda strona ma osobny wynik; po pierwszej stronie
+  od razu rusza przerwa na zmianę strony, a druga strona podpowiada wynik
+  pierwszej; stronę początkową wybiera ćwiczący albo plan,
 - serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
 - zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
@@ -46,12 +49,12 @@ Wersja końcowa jest opisana w
   `10 bar, 6 @ 60%, 3 @ 80%`,
 - superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
   ćwiczeń i rozłączanie,
+- strona, od której zaczyna się każdą serię ćwiczenia jednostronnego,
 - wklejanie z PDF całej tabeli rozgrzewki, serii rozgrzewkowych i uwag,
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: wykresów postępów, interwałów, udostępniania kodem i wersji na iPhone'a. Serie
-ćwiczeń jednostronnych zapisuje się raz dla obu stron.
+Jeszcze nie ma: wykresów postępów, interwałów, udostępniania kodem i wersji na iPhone'a.
 
 ## Uruchomienie gotowej paczki
 
@@ -168,6 +171,8 @@ classDiagram
         +int sets
         +Duration rest
         +Duration sideRest
+        +bool perSide
+        +Side startSide
         +String group
         +List~int~ reserveTargets
         +Measure measure*
@@ -235,6 +240,9 @@ classDiagram
         +setTargetWeight(stepIndex, kilograms)
         +nextStepAfter(stepIndex) int
         +stepAfterSet(stepIndex) int
+        +setsDoneIn(stepIndex) int
+        +pendingSide(stepIndex) Side
+        +startSideFor(stepIndex) Side
         +finish(finishedAt) CompletedWorkout
     }
     class CompletedWorkout {
@@ -245,13 +253,22 @@ classDiagram
     class ExerciseLog {
         +String exerciseName
         +List~SetResult~ results
+        +int setCount
+        +setNumber(index) int
     }
     class SetResult {
         +Measure measure
         +int value
         +double weightKg
         +int reserve
+        +Side side
         +String summary
+    }
+    class Side {
+        <<enumeration>>
+        left
+        right
+        +Side other
     }
     class Countdown {
         -Duration elapsedBefore
@@ -346,6 +363,8 @@ classDiagram
     WorkoutSession ..> CompletedWorkout : tworzy
     CompletedWorkout *-- "1..*" ExerciseLog
     ExerciseLog *-- "1..*" SetResult
+    SetResult --> "0..1" Side
+    Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
     PlanRepository <|-- EditablePlanRepository
@@ -390,7 +409,7 @@ autor dopisuje na bieżąco.
 | `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. Zachowanie przerwanego treningu i kopię zapasową zaproponował Claude, a autor zdecydował o ich dodaniu. |
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
 | wygląd: `lib/ui/theme.dart`, `lib/ui/palette.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet, zdecydował o wielkości cyfr i działaniu przerwy oraz zaproponował wybór motywu i kolorów. Kontrast każdego połączenia motywu z kolorem sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
-| `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczkę v0.1.1 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami i poprawka błędu RIR. |
+| `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczki v0.1.1 i v0.1.4 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami, poprawka błędu RIR, usuwanie wszystkich ćwiczeń i osobny zapis każdej strony z wyborem strony początkowej. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
