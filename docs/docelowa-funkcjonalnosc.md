@@ -66,8 +66,9 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 ## 6. Narzędzia
 
 Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
-żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM. Pozostałe są do
-omówienia.
+żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM. Kolejne są do
+omówienia, np. kalkulator talerzy, tabela % 1RM, przelicznik RIR ↔ RPE
+i minutnik interwałów poza treningiem.
 
 ## 7. Asystent progresji
 
@@ -97,5 +98,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 |---|---|
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
-| **v1.0.0** | „Poprzednio” przy seriach, podpowiedź ciężaru, historia i wykresy ćwiczeń, usuwanie treningów z historii, interwały, udostępnianie kodem |
-| później | zakładka Narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
+| **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM |
+| **v1.0.0** | interwały, udostępnianie kodem |
+| później | kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |

@@ -27,8 +27,25 @@ Wersja końcowa jest opisana w
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
 - trening przerwany zamknięciem aplikacji można przy następnym starcie
   dokończyć, zakończyć albo porzucić,
-- ekran nie gaśnie w trakcie treningu (można to wyłączyć w ustawieniach),
-- historia ukończonych treningów zapisana na urządzeniu.
+- ekran nie gaśnie w trakcie treningu (można to wyłączyć w ustawieniach).
+
+**Postępy**
+
+- przy każdej serii wynik tej samej serii z ostatniego treningu o tym samym
+  zapisie serii („Poprzednio”), a przy innym zapisie ostatni wynik
+  z dopiskiem,
+- podpowiedź ciężaru z poprzedniego razu; gdy wtedy wszystkie serie były na
+  górnej granicy zakresu z RIR nie niższym niż w planie, ciężar rośnie
+  o skok ustawiony przy ćwiczeniu; od tego ciężaru liczy się też rozgrzewka,
+- zakładka Postępy: ukończone treningi i lista ćwiczeń; każde ćwiczenie ma
+  wykres największego ciężaru albo szacowanego 1RM (wzór Epleya z doliczonym
+  RIR) i listę treningów,
+- usuwanie treningu z historii po potwierdzeniu.
+
+**Narzędzia**
+
+- kalkulator 1RM z ciężaru, powtórzeń i RIR, z tabelą ciężarów na 1–10
+  powtórzeń.
 
 **Dane**
 
@@ -50,11 +67,12 @@ Wersja końcowa jest opisana w
 - superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
   ćwiczeń i rozłączanie,
 - strona, od której zaczyna się każdą serię ćwiczenia jednostronnego,
+- skok ciężaru ćwiczenia, np. 1,25 kg w podciąganiu (domyślnie 2,5 kg),
 - wklejanie z PDF całej tabeli rozgrzewki, serii rozgrzewkowych i uwag,
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: wykresów postępów, interwałów, udostępniania kodem i wersji na iPhone'a.
+Jeszcze nie ma: interwałów, udostępniania kodem i wersji na iPhone'a.
 
 ## Uruchomienie gotowej paczki
 
@@ -182,6 +200,9 @@ classDiagram
         +Duration countdown
         +RampUp rampUp
         +String target
+        +double weightStepKg
+        +int goalMax*
+        +hasSameSetsAs(other) bool
         +reserveForSet(index) int
         +checkResult(result)
         +withGroup(group)* Exercise
@@ -253,6 +274,7 @@ classDiagram
     class ExerciseLog {
         +String exerciseName
         +List~SetResult~ results
+        +Exercise exercise
         +int setCount
         +setNumber(index) int
     }
@@ -263,6 +285,30 @@ classDiagram
         +int reserve
         +Side side
         +String summary
+    }
+    class TrainingHistory {
+        -List~CompletedWorkout~ workouts
+        +previousFor(exercise) PreviousPerformance
+        +List~ExerciseSummary~ exercises
+        +exerciseNamed(name) ExerciseSummary
+    }
+    class PreviousPerformance {
+        +DateTime date
+        +bool isComparable
+        +double weightIncreaseKg
+        +resultFor(setIndex, side) SetResult
+        +suggestedWeight(setIndex, side) double
+    }
+    class ExerciseSummary {
+        +String name
+        +List~ExerciseEntry~ entries
+        +bool hasWeights
+    }
+    class ExerciseEntry {
+        +DateTime date
+        +String workoutName
+        +double heaviestKg
+        +double estimatedOneRepMaxKg
     }
     class Side {
         <<enumeration>>
@@ -302,6 +348,7 @@ classDiagram
         <<interface>>
         +loadAll() List~CompletedWorkout~
         +add(workout)
+        +remove(workout)
         +loadUnfinished() SavedSession
         +saveUnfinished(saved)
         +discardUnfinished()
@@ -364,6 +411,13 @@ classDiagram
     CompletedWorkout *-- "1..*" ExerciseLog
     ExerciseLog *-- "1..*" SetResult
     SetResult --> "0..1" Side
+    ExerciseLog --> "0..1" Exercise : rozpis z dnia treningu
+    TrainingHistory o-- "0..*" CompletedWorkout
+    TrainingHistory ..> PreviousPerformance : tworzy
+    TrainingHistory ..> ExerciseSummary : tworzy
+    ExerciseSummary *-- "1..*" ExerciseEntry
+    ExerciseEntry --> ExerciseLog
+    PreviousPerformance --> ExerciseLog
     Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
@@ -394,7 +448,7 @@ classDiagram
 | **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
-| **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
+| **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
 | **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia, trening w toku i ustawienia. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. |
 | **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. Trening w toku odtwarza się tymi samymi metodami co w trakcie ćwiczenia (`logSet`), więc zapis łamiący zasady treningu zostaje odrzucony ([session_json.dart](lib/data/session_json.dart)). |
 
@@ -410,6 +464,7 @@ autor dopisuje na bieżąco.
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
 | wygląd: `lib/ui/theme.dart`, `lib/ui/palette.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet, zdecydował o wielkości cyfr i działaniu przerwy oraz zaproponował wybór motywu i kolorów. Kontrast każdego połączenia motywu z kolorem sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczki v0.1.1 i v0.1.4 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami, poprawka błędu RIR, usuwanie wszystkich ćwiczeń i osobny zapis każdej strony z wyborem strony początkowej. |
+| postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
