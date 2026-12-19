@@ -61,7 +61,8 @@ class NumberField extends StatelessWidget {
     spacing: 6,
     children: [
       Expanded(
-        child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        // Ten sam krój co wiersze listy, np. serie rozgrzewkowe pod polem.
+        child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
       ),
       _less(context, 44),
       // Stała szerokość: na wąskim telefonie ma się zmieścić np. „102,5”.
