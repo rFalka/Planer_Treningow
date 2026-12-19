@@ -1,0 +1,78 @@
+import '../domain/errors.dart';
+import '../domain/workout_session.dart';
+import 'history_repository.dart';
+import 'json_fields.dart';
+import 'plan_json.dart';
+
+/// Trening w toku zapisany na wypadek zamknięcia aplikacji.
+///
+/// [stepIndex] to ćwiczenie, na którym przerwano, a [savedAt] czas ostatniej
+/// zmiany. Trening zakończony bez powrotu kończy się o tej godzinie, a nie
+/// w chwili ponownego otwarcia aplikacji.
+typedef SavedSession = ({
+  WorkoutSession session,
+  int stepIndex,
+  DateTime savedAt,
+});
+
+/// Zapisuje kopię treningu razem z wynikami, bo plan może się później zmienić.
+Map<String, Object?> sessionToJson(SavedSession saved) {
+  final session = saved.session;
+  return {
+    'workout': workoutToJson(session.workout),
+    'startedAt': session.startedAt.toUtc().toIso8601String(),
+    'savedAt': saved.savedAt.toUtc().toIso8601String(),
+    'stepIndex': saved.stepIndex,
+    'steps': [
+      for (final (index, step) in session.workout.steps.indexed)
+        {
+          'results': [
+            for (final result in session.resultsFor(index))
+              setResultToJson(result),
+          ],
+          'targetWeightKg': ?session.targetWeightFor(index),
+          'doneRampSets': [
+            for (
+              var set = 0;
+              set < (step.exercise.rampUp?.sets.length ?? 0);
+              set++
+            )
+              if (session.isRampSetDone(index, set)) set,
+          ],
+        },
+    ],
+  };
+}
+
+/// Odtwarza trening tymi samymi operacjami co w trakcie ćwiczenia, więc
+/// zapis łamiący zasady (np. serie ponad plan) zgłosi błąd.
+SavedSession sessionFromJson(Object? json) {
+  final fields = JsonFields.of(json);
+  final workout = workoutFromFields(fields.object('workout'));
+  final session = WorkoutSession(
+    workout: workout,
+    startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
+  );
+  final steps = fields.objects('steps');
+  if (steps.length != workout.steps.length) {
+    throw const StorageException(
+      'Liczba zapisanych ćwiczeń nie zgadza się z treningiem.',
+    );
+  }
+  for (final (index, step) in steps.indexed) {
+    if (step.optionalDecimal('targetWeightKg') case final kilograms?) {
+      session.setTargetWeight(index, kilograms);
+    }
+    for (final set in step.list<int>('doneRampSets')) {
+      session.toggleRampSet(index, set);
+    }
+    for (final result in step.objects('results')) {
+      session.logSet(index, setResultFrom(result));
+    }
+  }
+  return (
+    session: session,
+    stepIndex: fields.number('stepIndex').clamp(0, workout.steps.length - 1),
+    savedAt: DateTime.parse(fields.text('savedAt')).toLocal(),
+  );
+}

@@ -23,6 +23,7 @@ Future<void> main() async {
       samples: AssetPlanRepository(rootBundle),
       history: FileHistoryRepository(
         JsonFileStore(() => _dataDirectory('historia')),
+        unfinished: JsonFileStore(() => _dataDirectory('trening-w-toku')),
       ),
       appearance: appearance,
     ),

@@ -10,10 +10,10 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   'id': plan.id,
   'name': plan.name,
   if (plan.description.isNotEmpty) 'description': plan.description,
-  'workouts': [for (final workout in plan.workouts) _workoutToJson(workout)],
+  'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
 };
 
-Map<String, Object?> _workoutToJson(Workout workout) => {
+Map<String, Object?> workoutToJson(Workout workout) => {
   'name': workout.name,
   if (workout.description.isNotEmpty) 'description': workout.description,
   'warmUp': [
@@ -68,11 +68,11 @@ TrainingPlan planFromJson(Object? json) {
     id: fields.text('id'),
     name: fields.text('name'),
     description: fields.optionalText('description') ?? '',
-    workouts: fields.objects('workouts').map(_workoutFrom).toList(),
+    workouts: fields.objects('workouts').map(workoutFromFields).toList(),
   );
 }
 
-Workout _workoutFrom(JsonFields fields) => Workout(
+Workout workoutFromFields(JsonFields fields) => Workout(
   name: fields.text('name'),
   description: fields.optionalText('description') ?? '',
   warmUp: fields.objects('warmUp').map(_exerciseFrom).toList(),

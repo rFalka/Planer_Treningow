@@ -1,56 +1,72 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Co zrobić z rozpoczętym treningiem.
-enum LeaveChoice { save, discard }
+enum WorkoutChoice {
+  resume('Wróć do treningu'),
+  save('Zakończ i zapisz'),
+  discard('Porzuć bez zapisu');
 
-/// Pyta o wyjście z treningu, w którym są zapisane serie. Zamknięcie panelu
-/// oznacza powrót do treningu.
-Future<LeaveChoice?> showLeaveWorkoutSheet(
+  const WorkoutChoice(this.label);
+
+  final String label;
+}
+
+/// Pyta, co zrobić z treningiem, w którym są zapisane serie. Pierwsza
+/// z [choices] jest wyróżniona.
+///
+/// Zwraca `null`, gdy użytkownik zamknął panel bez wyboru. Panel, którego
+/// nie da się zamknąć dotknięciem obok ([isDismissible]), może tak zwrócić
+/// tylko po cofnięciu w telefonie.
+Future<WorkoutChoice?> showWorkoutChoiceSheet(
   BuildContext context, {
-  required int done,
-  required int planned,
-}) => showModalBottomSheet<LeaveChoice>(
+  required String title,
+  required String details,
+  required List<WorkoutChoice> choices,
+  bool isDismissible = true,
+}) => showModalBottomSheet<WorkoutChoice>(
   context: context,
-  showDragHandle: true,
+  showDragHandle: isDismissible,
+  isDismissible: isDismissible,
+  enableDrag: isDismissible,
   isScrollControlled: true,
   builder: (context) {
     final theme = Theme.of(context);
-    void choose(LeaveChoice? choice) => Navigator.of(context).pop(choice);
+    Widget button(WorkoutChoice choice) {
+      void choose() => Navigator.of(context).pop(choice);
+      final label = Text(choice.label);
+      if (choice == choices.first) {
+        return FilledButton(onPressed: choose, child: label);
+      }
+      return FilledButton.tonal(
+        onPressed: choose,
+        style: choice == WorkoutChoice.discard
+            ? FilledButton.styleFrom(foregroundColor: theme.colorScheme.error)
+            : null,
+        child: label,
+      );
+    }
+
     return SafeArea(
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      minimum: EdgeInsets.fromLTRB(16, isDismissible ? 0 : 24, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
           Text(
-            'Zakończyć trening?',
+            title,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge,
           ),
           Text(
-            'Zapisane serie: $done z $planned.',
+            details,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 6),
-          FilledButton(
-            onPressed: () => choose(LeaveChoice.save),
-            child: const Text('Zakończ i zapisz'),
-          ),
-          FilledButton.tonal(
-            onPressed: () => choose(LeaveChoice.discard),
-            style: FilledButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-            ),
-            child: const Text('Porzuć bez zapisu'),
-          ),
-          FilledButton.tonal(
-            onPressed: () => choose(null),
-            child: const Text('Wróć do treningu'),
-          ),
+          for (final choice in choices) button(choice),
         ],
       ),
     );

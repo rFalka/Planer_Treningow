@@ -1,0 +1,106 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/data/session_json.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
+import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/workout_session.dart';
+
+final _workout = Workout(
+  name: 'Upper',
+  warmUp: [TimedExercise(name: 'Plank', duration: const Duration(seconds: 30))],
+  mainExercises: [
+    StrengthExercise(
+      name: 'Bench',
+      reps: IntRange(6, 8),
+      sets: 3,
+      tracksWeight: true,
+      rampUp: RampUp.parse('10 bar, 6 @ 60%, 3 @ 80%', barKg: 20),
+    ),
+    StrengthExercise(name: 'Dip', reps: IntRange.exactly(8), sets: 2),
+  ],
+);
+
+/// Zapis i odczyt przez prawdziwy tekst JSON, tak jak na dysku.
+SavedSession _roundTrip(SavedSession saved) =>
+    sessionFromJson(jsonDecode(jsonEncode(sessionToJson(saved))));
+
+void main() {
+  final start = DateTime(2026, 12, 19, 17, 30);
+
+  test('odtwarza wyniki, ciężar docelowy i serie rozgrzewkowe', () {
+    final session = WorkoutSession(workout: _workout, startedAt: start)
+      ..setTargetWeight(1, 80)
+      ..toggleRampSet(1, 0)
+      ..toggleRampSet(1, 2)
+      ..logSet(
+        1,
+        SetResult(measure: Measure.reps, value: 8, weightKg: 80, reserve: 2),
+      )
+      ..logSet(2, SetResult(measure: Measure.reps, value: 8));
+    final saved = _roundTrip((
+      session: session,
+      stepIndex: 2,
+      savedAt: start.add(const Duration(minutes: 20)),
+    ));
+
+    final restored = saved.session;
+    expect(restored.workout.name, 'Upper');
+    expect(restored.startedAt, start);
+    expect(saved.savedAt, start.add(const Duration(minutes: 20)));
+    expect(saved.stepIndex, 2);
+    expect(restored.targetWeightFor(1), 80);
+    expect(
+      [for (var i = 0; i < 3; i++) restored.isRampSetDone(1, i)],
+      [true, false, true],
+    );
+    expect(restored.resultsFor(1).single.summary, '8 powt. × 80 kg · RIR 2');
+    expect(restored.resultsFor(2), hasLength(1));
+    expect(restored.completedSets, 2);
+  });
+
+  test('pusty trening zapisuje się zwięźle', () {
+    final json = sessionToJson((
+      session: WorkoutSession(workout: _workout, startedAt: start),
+      stepIndex: 0,
+      savedAt: start,
+    ));
+    final steps = json['steps']! as List<Object?>;
+    expect(steps, hasLength(3));
+    expect(steps.first, {'results': <Object?>[], 'doneRampSets': <Object?>[]});
+  });
+
+  test('zapis niezgodny z zasadami treningu zgłasza błąd', () {
+    final session = WorkoutSession(workout: _workout, startedAt: start);
+    final json = sessionToJson((
+      session: session,
+      stepIndex: 0,
+      savedAt: start,
+    ));
+    final steps = json['steps']! as List<Object?>;
+    // Trzy serie w ćwiczeniu, które ma tylko dwie.
+    (steps[2]! as Map<String, Object?>)['results'] = [
+      for (var i = 0; i < 3; i++) {'measure': 'reps', 'value': 8},
+    ];
+    expect(
+      () => sessionFromJson(jsonDecode(jsonEncode(json))),
+      throwsA(isA<SessionStateException>()),
+    );
+
+    json['steps'] = steps.take(2).toList();
+    expect(() => sessionFromJson(json), throwsA(isA<StorageException>()));
+  });
+
+  test('numer ćwiczenia spoza treningu wskazuje ostatnie', () {
+    final json = sessionToJson((
+      session: WorkoutSession(workout: _workout, startedAt: start),
+      stepIndex: 2,
+      savedAt: start,
+    ))..['stepIndex'] = 9;
+    expect(sessionFromJson(json).stepIndex, 2);
+  });
+}

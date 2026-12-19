@@ -7,6 +7,10 @@ import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/workout_session.dart';
+import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/exercise.dart';
 
 CompletedWorkout _workout(String name, DateTime startedAt) => CompletedWorkout(
   workoutName: name,
@@ -36,7 +40,48 @@ void main() {
     addTearDown(() => temporary.deleteSync(recursive: true));
     // Podkatalog jeszcze nie istnieje, tak jak przy pierwszym uruchomieniu.
     directory = Directory('${temporary.path}/historia');
-    repository = FileHistoryRepository(JsonFileStore(() async => directory));
+    repository = FileHistoryRepository(
+      JsonFileStore(() async => directory),
+      unfinished: JsonFileStore(
+        () async => Directory('${temporary.path}/w_toku'),
+      ),
+    );
+  });
+
+  group('trening w toku', () {
+    final workout = Workout(
+      name: 'A',
+      mainExercises: [
+        StrengthExercise(name: 'Squat', reps: IntRange.exactly(5), sets: 2),
+      ],
+    );
+    SavedSession saved(int sets) {
+      final session = WorkoutSession(
+        workout: workout,
+        startedAt: DateTime(2026, 12, 19),
+      );
+      for (var i = 0; i < sets; i++) {
+        session.logSet(0, SetResult(measure: Measure.reps, value: 5));
+      }
+      return (session: session, stepIndex: 0, savedAt: DateTime(2026, 12, 19));
+    }
+
+    test('ostatni zapis zastępuje poprzedni', () async {
+      expect(await repository.loadUnfinished(), isNull);
+      await repository.saveUnfinished(saved(1));
+      await repository.saveUnfinished(saved(2));
+      final loaded = await repository.loadUnfinished();
+      expect(loaded?.session.completedSets, 2);
+    });
+
+    test('nie trafia do historii i znika po usunięciu', () async {
+      await repository.saveUnfinished(saved(1));
+      expect(await repository.loadAll(), isEmpty);
+      await repository.discardUnfinished();
+      expect(await repository.loadUnfinished(), isNull);
+      // Drugie usunięcie nie jest błędem.
+      await repository.discardUnfinished();
+    });
   });
 
   test('przy pierwszym uruchomieniu historia jest pusta', () async {

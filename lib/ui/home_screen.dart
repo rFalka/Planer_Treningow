@@ -2,8 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import '../domain/errors.dart';
 import 'appearance_controller.dart';
+import 'formatting.dart';
 import 'history_tab.dart';
+import 'session_screen.dart';
+import 'summary_screen.dart';
+import 'widgets/leave_workout_sheet.dart';
 import 'workouts_tab.dart';
 
 /// Ekran główny z zakładkami: treningi i historia.
@@ -27,6 +32,73 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Panel z pytaniem potrzebuje gotowego ekranu pod spodem.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerUnfinished());
+  }
+
+  /// Pyta o trening przerwany zamknięciem aplikacji.
+  Future<void> _offerUnfinished() async {
+    final history = widget.history;
+    final SavedSession? saved;
+    try {
+      saved = await history.loadUnfinished();
+    } on AppException catch (error) {
+      // Bez usunięcia nieczytelny zapis wracałby przy każdym starcie.
+      await history.discardUnfinished().catchError((_) {});
+      _showMessage(
+        'Nie udało się wczytać przerwanego treningu. ${error.message}',
+      );
+      return;
+    }
+    if (saved == null || !mounted) return;
+    final session = saved.session;
+    final choice = await showWorkoutChoiceSheet(
+      context,
+      title: 'Niedokończony trening',
+      details:
+          '${session.workout.name} · ${formatDateTime(session.startedAt)}\n'
+          'Zapisane serie: ${session.completedSets} '
+          'z ${session.workout.workingSets}.',
+      choices: const [
+        WorkoutChoice.resume,
+        WorkoutChoice.save,
+        WorkoutChoice.discard,
+      ],
+      isDismissible: false,
+    );
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    switch (choice) {
+      case WorkoutChoice.resume:
+        await navigator.push(SessionScreen.resume(saved, history));
+      case WorkoutChoice.save:
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => SummaryScreen(
+              workout: session.finish(saved!.savedAt),
+              history: history,
+            ),
+          ),
+        );
+      case WorkoutChoice.discard:
+        try {
+          await history.discardUnfinished();
+        } on AppException catch (error) {
+          _showMessage(error.message);
+        }
+      case null:
+      // Cofnięcie w telefonie: zapis zostaje do następnego startu.
+    }
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   Widget build(BuildContext context) {

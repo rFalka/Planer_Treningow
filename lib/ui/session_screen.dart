@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/set_result.dart';
 import '../domain/workout.dart';
@@ -22,10 +25,14 @@ class SessionScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.history,
+    this.initialStep = 0,
   });
 
   final WorkoutSession session;
   final HistoryRepository history;
+
+  /// Ćwiczenie widoczne na początku, np. to, na którym przerwano trening.
+  final int initialStep;
 
   /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
   /// zmienia w treningu ćwiczenie.
@@ -35,6 +42,17 @@ class SessionScreen extends StatefulWidget {
         builder: (_) => SessionScreen(
           session: WorkoutSession(workout: workout, startedAt: clock.now()),
           history: history,
+        ),
+      );
+
+  /// Powrót do treningu przerwanego zamknięciem aplikacji.
+  static Route<void> resume(SavedSession saved, HistoryRepository history) =>
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => SessionScreen(
+          session: saved.session,
+          history: history,
+          initialStep: saved.stepIndex,
         ),
       );
 
@@ -65,8 +83,9 @@ class _Rest {
 }
 
 class _SessionScreenState extends State<SessionScreen> {
-  final _pages = PageController();
-  int _current = 0;
+  late final _pages = PageController(initialPage: widget.initialStep);
+  late int _current = widget.initialStep;
+  bool _hasWarnedAboutSaving = false;
 
   _Rest? _rest;
 
@@ -81,6 +100,41 @@ class _SessionScreenState extends State<SessionScreen> {
     _rest?.controller.dispose();
     _pages.dispose();
     super.dispose();
+  }
+
+  /// Zapisuje postęp po każdej zmianie, żeby trening przetrwał zamknięcie
+  /// aplikacji. Trening bez żadnej serii nie ma czego chronić.
+  void _persist() {
+    final history = widget.history;
+    final saving = _session.completedSets > 0
+        ? history.saveUnfinished((
+            session: _session,
+            stepIndex: _current,
+            savedAt: clock.now(),
+          ))
+        : history.discardUnfinished();
+    saving.then<void>(
+      (_) {},
+      onError: (Object error) {
+        // Jeden komunikat wystarczy, nawet jeśli każdy kolejny zapis zawiedzie.
+        if (!mounted || _hasWarnedAboutSaving) return;
+        _hasWarnedAboutSaving = true;
+        final reason = error is AppException ? ' ${error.message}' : '';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Postęp treningu nie zapisuje się na wypadek zamknięcia '
+              'aplikacji.$reason',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _changed() {
+    setState(() {});
+    _persist();
   }
 
   void _goTo(int index) => _pages.animateToPage(
@@ -118,6 +172,7 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   void _setSaved(SetResult result) {
+    _persist();
     final next = _session.stepAfterSet(_current);
     final exercise = _steps[_current].exercise;
     if (next == null || !exercise.hasRest) {
@@ -168,18 +223,24 @@ class _SessionScreenState extends State<SessionScreen> {
     final planned = _session.workout.workingSets;
     if (done == 0) return Navigator.of(context).pop();
     if (done == planned) return _finish();
-    final choice = await showLeaveWorkoutSheet(
+    final choice = await showWorkoutChoiceSheet(
       context,
-      done: done,
-      planned: planned,
+      title: 'Zakończyć trening?',
+      details: 'Zapisane serie: $done z $planned.',
+      choices: const [
+        WorkoutChoice.save,
+        WorkoutChoice.discard,
+        WorkoutChoice.resume,
+      ],
     );
     if (!mounted) return;
     switch (choice) {
-      case LeaveChoice.save:
+      case WorkoutChoice.save:
         await _finish();
-      case LeaveChoice.discard:
+      case WorkoutChoice.discard:
+        unawaited(widget.history.discardUnfinished().catchError((_) {}));
         Navigator.of(context).pop();
-      case null:
+      case WorkoutChoice.resume || null:
     }
   }
 
@@ -276,12 +337,15 @@ class _SessionScreenState extends State<SessionScreen> {
       ),
       body: PageView.builder(
         controller: _pages,
-        onPageChanged: (index) => setState(() => _current = index),
+        onPageChanged: (index) {
+          setState(() => _current = index);
+          _persist();
+        },
         itemCount: _steps.length,
         itemBuilder: (_, index) => ExercisePage(
           session: _session,
           stepIndex: index,
-          onChanged: () => setState(() {}),
+          onChanged: _changed,
           onSetSaved: _setSaved,
           onSideRest: _restBetweenSides,
         ),

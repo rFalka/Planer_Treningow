@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:planer_treningow/data/appearance_repository.dart';
 import 'package:planer_treningow/data/history_repository.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/data/session_json.dart';
 import 'package:planer_treningow/domain/appearance.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
@@ -50,6 +53,23 @@ class FakeHistoryRepository implements HistoryRepository {
     }
     saved.add(workout);
   }
+
+  /// Trening w toku jako JSON, jak na dysku: odczyt daje nową sesję, a nie
+  /// tę samą, którą zmienia ekran treningu.
+  Object? unfinishedJson;
+
+  @override
+  Future<SavedSession?> loadUnfinished() async => switch (unfinishedJson) {
+    final json? => sessionFromJson(jsonDecode(jsonEncode(json))),
+    null => null,
+  };
+
+  @override
+  Future<void> saveUnfinished(SavedSession saved) async =>
+      unfinishedJson = sessionToJson(saved);
+
+  @override
+  Future<void> discardUnfinished() async => unfinishedJson = null;
 }
 
 /// Wygląd w pamięci, który na życzenie zgłasza błędy.

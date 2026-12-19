@@ -3,6 +3,9 @@ import '../domain/errors.dart';
 import '../domain/set_result.dart';
 import 'json_fields.dart';
 import 'json_file_store.dart';
+import 'session_json.dart';
+
+export 'session_json.dart' show SavedSession;
 
 /// Historia ukończonych treningów.
 abstract interface class HistoryRepository {
@@ -10,13 +13,29 @@ abstract interface class HistoryRepository {
   Future<List<CompletedWorkout>> loadAll();
 
   Future<void> add(CompletedWorkout workout);
+
+  /// Trening w toku zapisany na wypadek zamknięcia aplikacji; `null`, gdy go
+  /// nie ma.
+  Future<SavedSession?> loadUnfinished();
+
+  /// Zastępuje poprzednio zapisany trening w toku.
+  Future<void> saveUnfinished(SavedSession saved);
+
+  /// Usuwa trening w toku, np. po jego zakończeniu.
+  Future<void> discardUnfinished();
 }
 
 /// Historia na dysku urządzenia.
+///
+/// Trening w toku leży w osobnym katalogu, żeby nie trafił do listy
+/// ukończonych.
 class FileHistoryRepository implements HistoryRepository {
-  const FileHistoryRepository(this._store);
+  const FileHistoryRepository(this._store, {required this._unfinished});
 
   final JsonFileStore _store;
+  final JsonFileStore _unfinished;
+
+  static const _unfinishedName = 'trening';
 
   @override
   Future<List<CompletedWorkout>> loadAll() async {
@@ -29,6 +48,17 @@ class FileHistoryRepository implements HistoryRepository {
     'trening-${workout.startedAt.millisecondsSinceEpoch}',
     completedWorkoutToJson(workout),
   );
+
+  @override
+  Future<SavedSession?> loadUnfinished() async =>
+      (await _unfinished.readAll(sessionFromJson)).firstOrNull;
+
+  @override
+  Future<void> saveUnfinished(SavedSession saved) =>
+      _unfinished.write(_unfinishedName, sessionToJson(saved));
+
+  @override
+  Future<void> discardUnfinished() => _unfinished.delete(_unfinishedName);
 }
 
 Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
@@ -39,12 +69,12 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
     for (final log in workout.logs)
       {
         'exerciseName': log.exerciseName,
-        'results': [for (final result in log.results) _resultToJson(result)],
+        'results': [for (final result in log.results) setResultToJson(result)],
       },
   ],
 };
 
-Map<String, Object?> _resultToJson(SetResult result) => {
+Map<String, Object?> setResultToJson(SetResult result) => {
   'measure': result.measure.name,
   'value': result.value,
   if (result.weightKg != null) 'weightKg': result.weightKg,
@@ -61,13 +91,13 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
       for (final log in fields.objects('logs'))
         ExerciseLog(
           exerciseName: log.text('exerciseName'),
-          results: log.objects('results').map(_resultFrom).toList(),
+          results: log.objects('results').map(setResultFrom).toList(),
         ),
     ],
   );
 }
 
-SetResult _resultFrom(JsonFields fields) {
+SetResult setResultFrom(JsonFields fields) {
   final name = fields.text('measure');
   final measure = Measure.values.asNameMap()[name];
   if (measure == null) {

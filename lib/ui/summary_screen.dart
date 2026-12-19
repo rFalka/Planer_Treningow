@@ -24,7 +24,11 @@ class SummaryScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: AsyncContent<void>(
-          load: () => history.add(workout),
+          // Trening w toku znika dopiero po udanym zapisie do historii.
+          load: () async {
+            await history.add(workout);
+            await history.discardUnfinished();
+          },
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

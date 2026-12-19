@@ -33,6 +33,10 @@ class JsonFields {
     ];
   }
 
+  /// Zagnieżdżony obiekt, który musi być w pliku.
+  JsonFields object(String key) =>
+      JsonFields(_required(key, _typed<Map<String, Object?>>(key)));
+
   /// Lista zagnieżdżonych obiektów; brak pola oznacza pustą listę.
   List<JsonFields> objects(String key) => [
     for (final map in list<Map<String, Object?>>(key)) JsonFields(map),

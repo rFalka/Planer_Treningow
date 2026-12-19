@@ -490,6 +490,94 @@ void main() {
     expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
   });
 
+  group('przerwany trening', () {
+    /// Zapisuje serię, a potem zamyka i otwiera aplikację, jakby telefon
+    /// wyłączył ją w tle.
+    Future<void> interrupt(WidgetTester tester) async {
+      await startWorkout(tester);
+      await swipeToNext(tester);
+      await tester.enterText(_field('Ciężar (kg)'), '60');
+      await saveSet(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([shortPlan]),
+          history: history,
+          appearance: AppearanceController(FakeAppearanceRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Niedokończony trening'), findsOneWidget);
+      expect(find.textContaining('Zapisane serie: 1 z 3.'), findsOneWidget);
+    }
+
+    testWidgets('można do niego wrócić', (tester) async {
+      await interrupt(tester);
+      await tapText(tester, 'Wróć do treningu');
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Seria 2 z 2'), findsOneWidget);
+      expect(find.text('6 powt. × 60 kg'), findsOneWidget);
+
+      // Po ostatniej serii przerwa prowadzi do następnego ćwiczenia.
+      await saveSet(tester);
+      expect(find.text('Farmers Carry'), findsOneWidget);
+      await saveSet(tester);
+      await tapText(tester, 'Zakończ trening');
+      expect(history.saved.single.totalSets, 3);
+      expect(history.unfinishedJson, isNull);
+    });
+
+    testWidgets('można go zakończyć bez powrotu', (tester) async {
+      await interrupt(tester);
+      await tapText(tester, 'Zakończ i zapisz');
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(history.saved.single.totalSets, 1);
+      expect(history.unfinishedJson, isNull);
+    });
+
+    testWidgets('można go porzucić', (tester) async {
+      await interrupt(tester);
+      await tapText(tester, 'Porzuć bez zapisu');
+      expect(find.text('Niedokończony trening'), findsNothing);
+      expect(history.unfinishedJson, isNull);
+      expect(history.saved, isEmpty);
+    });
+
+    testWidgets('nieczytelny zapis nie blokuje aplikacji', (tester) async {
+      history.unfinishedJson = {'workout': 'zepsuty'};
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([shortPlan]),
+          history: history,
+          appearance: AppearanceController(FakeAppearanceRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Nie udało się wczytać przerwanego treningu'),
+        findsOneWidget,
+      );
+      expect(history.unfinishedJson, isNull);
+    });
+  });
+
+  testWidgets('zapis trwa tylko, póki są serie', (tester) async {
+    await startWorkout(tester);
+    await swipeToNext(tester);
+    expect(history.unfinishedJson, isNull);
+    await saveSet(tester);
+    expect(history.unfinishedJson, isNotNull);
+    await tapTooltip(tester, 'Cofnij serię');
+    expect(history.unfinishedJson, isNull);
+
+    await saveSet(tester);
+    await tapTooltip(tester, 'Zakończ trening');
+    await tapText(tester, 'Porzuć bez zapisu');
+    expect(history.unfinishedJson, isNull);
+  });
+
   testWidgets('pusta historia ma objaśnienie', (tester) async {
     await tester.pumpWidget(
       PlannerApp(
