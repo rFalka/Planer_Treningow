@@ -14,6 +14,7 @@ import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
+import 'package:planer_treningow/ui/widgets/progress_chart.dart';
 import 'package:planer_treningow/ui/widgets/rest_bar.dart';
 import 'package:planer_treningow/ui/widgets/rest_view.dart';
 
@@ -135,7 +136,7 @@ void main() {
 
     await tapText(tester, 'Wróć do treningów');
     await tapTooltip(tester, 'Wstecz');
-    await tapText(tester, 'Historia');
+    await tapText(tester, 'Postępy');
     await tapText(tester, 'Krótki trening');
     expect(find.text('Seria 1: 3 długości'), findsOneWidget);
   });
@@ -588,8 +589,11 @@ void main() {
       expect(find.text('Rozpocznij trening'), findsOneWidget);
       await tapTooltip(tester, 'Wstecz');
     }
-    await tapText(tester, 'Historia');
-    expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
+    await tapText(tester, 'Postępy');
+    expect(
+      find.text('Tu pojawią się ukończone treningi i postępy w ćwiczeniach.'),
+      findsOneWidget,
+    );
   });
 
   group('ekran w trakcie treningu', () {
@@ -726,6 +730,91 @@ void main() {
     expect(history.unfinishedJson, isNull);
   });
 
+  group('postępy', () {
+    CompletedWorkout squatDay(DateTime day, double kg, {int reps = 8}) =>
+        CompletedWorkout(
+          workoutName: 'Krótki trening',
+          startedAt: day,
+          finishedAt: day.add(const Duration(hours: 1)),
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              exercise: shortWorkout.steps[1].exercise,
+              results: [
+                SetResult(
+                  measure: Measure.reps,
+                  value: reps,
+                  weightKg: kg,
+                  reserve: 2,
+                ),
+              ],
+            ),
+          ],
+        );
+
+    Future<void> openProgress(WidgetTester tester) async {
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([shortPlan]),
+          history: history,
+          settings: SettingsController(FakeSettingsRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Postępy');
+    }
+
+    testWidgets('ćwiczenie ma wykres i listę treningów', (tester) async {
+      history.saved
+        ..add(squatDay(DateTime(2026, 12, 5, 18), 60))
+        ..add(squatDay(DateTime(2026, 12, 12, 18), 62.5));
+      await openProgress(tester);
+      await tapText(tester, 'Ćwiczenia');
+      expect(find.textContaining('do\u00A062,5\u00A0kg'), findsOneWidget);
+      expect(find.textContaining('2\u00A0treningi'), findsOneWidget);
+
+      await tapText(tester, 'Squat');
+      expect(find.byType(ProgressChart), findsOneWidget);
+      expect(find.text('62,5 kg'), findsNWidgets(2));
+      expect(find.text('Plan: 2 × 6–8 powt.'), findsNWidgets(2));
+
+      await tapText(tester, 'Szacowany 1RM');
+      // 62,5 kg × (1 + (8 + 2) / 30) ≈ 83,3 kg, zaokrąglone do 0,5 kg.
+      expect(find.text('83,5 kg'), findsNWidgets(2));
+      expect(find.textContaining('Wzór Epleya'), findsOneWidget);
+    });
+
+    testWidgets('z zapisanego treningu można przejść do ćwiczenia', (
+      tester,
+    ) async {
+      history.saved.add(squatDay(DateTime(2026, 12, 12, 18), 60));
+      await openProgress(tester);
+      await tapText(tester, 'Krótki trening');
+      await tapText(tester, 'Squat');
+      expect(find.byType(ProgressChart), findsOneWidget);
+    });
+
+    testWidgets('trening można usunąć po potwierdzeniu', (tester) async {
+      history.saved.add(squatDay(DateTime(2026, 12, 12, 18), 60));
+      await openProgress(tester);
+      await tapText(tester, 'Krótki trening');
+      await tapText(tester, 'Usuń trening');
+      await tapText(tester, 'Anuluj');
+      expect(history.saved, hasLength(1));
+
+      await tapText(tester, 'Usuń trening');
+      expect(find.text('Usunąć trening?'), findsOneWidget);
+      await tapText(tester, 'Usuń');
+      expect(history.saved, isEmpty);
+      expect(
+        find.text('Tu pojawią się ukończone treningi i postępy w ćwiczeniach.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('pusta historia ma objaśnienie', (tester) async {
     await tester.pumpWidget(
       PlannerApp(
@@ -736,8 +825,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapText(tester, 'Historia');
-    expect(find.text('Tu pojawią się ukończone treningi.'), findsOneWidget);
+    await tapText(tester, 'Postępy');
+    expect(
+      find.text('Tu pojawią się ukończone treningi i postępy w ćwiczeniach.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('na wąskim ekranie w polu mieści się ciężar z ułamkiem', (

@@ -1,0 +1,251 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/history_repository.dart';
+import '../domain/completed_workout.dart';
+import '../domain/errors.dart';
+import '../domain/formatting.dart';
+import '../domain/progress.dart';
+import 'exercise_progress_screen.dart';
+import 'formatting.dart';
+import 'theme.dart';
+import 'widgets/async_content.dart';
+import 'widgets/completed_workout_details.dart';
+import 'widgets/confirm_dialog.dart';
+import 'widgets/large_title_bar.dart';
+import 'widgets/segmented_pills.dart';
+
+/// Ukończone treningi i postępy w poszczególnych ćwiczeniach.
+class ProgressTab extends StatefulWidget {
+  const ProgressTab({super.key, required this.history});
+
+  final HistoryRepository history;
+
+  @override
+  State<ProgressTab> createState() => _ProgressTabState();
+}
+
+class _ProgressTabState extends State<ProgressTab> {
+  /// 0: treningi, 1: ćwiczenia.
+  int _view = 0;
+
+  /// Zmiana wczytuje historię od nowa, np. po usunięciu treningu.
+  int _version = 0;
+
+  Future<void> _delete(CompletedWorkout workout) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Usunąć trening?',
+      message:
+          '„${workout.workoutName}” z ${formatDateTime(workout.startedAt)} '
+          'zniknie z historii i z wykresów ćwiczeń.',
+      action: 'Usuń',
+      cancel: 'Anuluj',
+    );
+    if (!confirmed) return;
+    try {
+      await widget.history.remove(workout);
+    } on AppException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
+    if (mounted) setState(() => _version++);
+  }
+
+  Future<void> _open(ExerciseSummary? summary) async {
+    if (summary == null) return;
+    await Navigator.of(context).push(ExerciseProgressScreen.route(summary));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: LargeTitleBar(
+        title: 'Postępy',
+        canGoBack: false,
+        bottom: _ViewTabs(
+          selected: _view,
+          onSelected: (view) => setState(() => _view = view),
+        ),
+      ),
+      body: AsyncContent<List<CompletedWorkout>>(
+        key: ValueKey(_version),
+        load: widget.history.loadAll,
+        builder: (context, workouts) {
+          if (workouts.isEmpty) return const _NoHistory();
+          final past = TrainingHistory(workouts);
+          return _view == 0
+              ? _WorkoutList(
+                  workouts: workouts,
+                  onDelete: _delete,
+                  onExercise: (log) =>
+                      _open(past.exerciseNamed(log.exerciseName)),
+                )
+              : _ExerciseList(exercises: past.exercises, onOpen: _open);
+        },
+      ),
+    );
+  }
+}
+
+class _ViewTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _ViewTabs({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(58);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 4),
+    child: SegmentedPills(
+      labels: const ['Treningi', 'Ćwiczenia'],
+      selected: selected,
+      onSelected: onSelected,
+    ),
+  );
+}
+
+class _NoHistory extends StatelessWidget {
+  const _NoHistory();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Icon(Icons.show_chart_rounded, size: 52, color: muted),
+            Text(
+              'Tu pojawią się ukończone treningi i postępy w ćwiczeniach.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _listPadding = EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24);
+
+class _WorkoutList extends StatelessWidget {
+  const _WorkoutList({
+    required this.workouts,
+    required this.onDelete,
+    required this.onExercise,
+  });
+
+  final List<CompletedWorkout> workouts;
+  final ValueChanged<CompletedWorkout> onDelete;
+  final ValueChanged<ExerciseLog> onExercise;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+    padding: _listPadding,
+    itemCount: workouts.length,
+    separatorBuilder: (_, _) => const SizedBox(height: 10),
+    itemBuilder: (_, index) => _WorkoutCard(
+      workouts[index],
+      onDelete: () => onDelete(workouts[index]),
+      onExercise: onExercise,
+    ),
+  );
+}
+
+/// Ukończony trening; dotknięcie rozwija wyniki.
+class _WorkoutCard extends StatelessWidget {
+  const _WorkoutCard(
+    this.workout, {
+    required this.onDelete,
+    required this.onExercise,
+  });
+
+  final CompletedWorkout workout;
+  final VoidCallback onDelete;
+  final ValueChanged<ExerciseLog> onExercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      child: ExpansionTile(
+        shape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        title: Text(
+          workout.workoutName,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        subtitle: Text(
+          '${formatDateTime(workout.startedAt)}\n'
+          'Serie: ${workout.totalSets} · '
+          'Czas: ${formatDuration(workout.duration)}',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+        children: [
+          CompletedWorkoutDetails(workout, onExercise: onExercise),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onDelete,
+              style: TextButton.styleFrom(foregroundColor: colors.error),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: const Text('Usuń trening'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExerciseList extends StatelessWidget {
+  const _ExerciseList({required this.exercises, required this.onOpen});
+
+  final List<ExerciseSummary> exercises;
+  final ValueChanged<ExerciseSummary> onOpen;
+
+  static String _describe(ExerciseSummary summary) {
+    final latest = summary.latest;
+    return [
+      'Ostatnio ${formatShortDate(latest.date)}',
+      if (latest.heaviestKg case final heaviest?)
+        noBreak('do ${formatWeight(heaviest)} kg'),
+      noBreak(
+        countOf(summary.entries.length, 'trening', 'treningi', 'treningów'),
+      ),
+    ].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+    padding: _listPadding,
+    itemCount: exercises.length,
+    separatorBuilder: (_, _) => const SizedBox(height: 10),
+    itemBuilder: (context, index) {
+      final summary = exercises[index];
+      return Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+          title: Text(
+            summary.name,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          subtitle: Text(_describe(summary)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => onOpen(summary),
+        ),
+      );
+    },
+  );
+}

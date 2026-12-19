@@ -15,3 +15,7 @@ String formatWeight(double kilograms) {
       : kilograms.toString();
   return text.replaceFirst('.', ',');
 }
+
+/// Ciężar wyliczony, zaokrąglony do 0,5 kg, np. szacowany 1RM: „116,5”.
+String formatEstimatedWeight(double kilograms) =>
+    formatWeight((kilograms * 2).round() / 2);

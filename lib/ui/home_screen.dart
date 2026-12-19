@@ -5,7 +5,7 @@ import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import 'file_exchange.dart';
 import 'formatting.dart';
-import 'history_tab.dart';
+import 'progress_tab.dart';
 import 'session_screen.dart';
 import 'summary_screen.dart';
 import 'widgets/leave_workout_sheet.dart';
@@ -112,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
               history: widget.history,
               files: widget.files,
             )
-          : HistoryTab(history: widget.history),
+          : ProgressTab(history: widget.history),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -126,8 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Treningi',
               ),
               NavigationDestination(
-                icon: Icon(Icons.history_rounded),
-                label: 'Historia',
+                icon: Icon(Icons.show_chart_rounded),
+                label: 'Postępy',
               ),
             ],
           ),

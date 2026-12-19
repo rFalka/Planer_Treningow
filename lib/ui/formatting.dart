@@ -35,6 +35,19 @@ const _months = [
   'gru',
 ];
 
+/// Liczba z rzeczownikiem w dobrej formie, np. „1 trening”, „3 treningi”,
+/// „5 treningów”.
+String countOf(int count, String one, String few, String many) {
+  final tens = count % 100;
+  final units = count % 10;
+  final word = count == 1
+      ? one
+      : units >= 2 && units <= 4 && (tens < 12 || tens > 14)
+      ? few
+      : many;
+  return '$count $word';
+}
+
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
 String noBreak(String text) => text.replaceAll(' ', '\u00A0');
 
