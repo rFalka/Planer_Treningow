@@ -37,15 +37,18 @@ Wersja końcowa jest opisana w
 - podpowiedź ciężaru z poprzedniego razu; gdy wtedy wszystkie serie były na
   górnej granicy zakresu z RIR nie niższym niż w planie, ciężar rośnie
   o skok ustawiony przy ćwiczeniu; od tego ciężaru liczy się też rozgrzewka,
-- zakładka Postępy: ukończone treningi i lista ćwiczeń; każde ćwiczenie ma
-  wykres największego ciężaru albo szacowanego 1RM (wzór Epleya z doliczonym
-  RIR) i listę treningów,
+- zakładka Postępy: ukończone treningi, lista ćwiczeń i masa ciała; każde
+  ćwiczenie ma wykres największego ciężaru albo szacowanego 1RM (wzór Epleya
+  z doliczonym RIR) i listę treningów,
+- ćwiczenia z masą ciała (podciąganie, dipy): trening z takim ćwiczeniem
+  zaczyna się od wpisania masy ciała (podpowiada się ostatnia), wpisuje się
+  samo obciążenie, a największy ciężar i 1RM liczą się z masą ciała,
 - usuwanie treningu z historii po potwierdzeniu.
 
 **Narzędzia**
 
 - kalkulator 1RM z ciężaru, powtórzeń i RIR, z tabelą ciężarów na 1–10
-  powtórzeń.
+  powtórzeń; w trybie z masą ciała tabela podaje obciążenie.
 
 **Dane**
 
@@ -68,6 +71,7 @@ Wersja końcowa jest opisana w
   ćwiczeń i rozłączanie,
 - strona, od której zaczyna się każdą serię ćwiczenia jednostronnego,
 - skok ciężaru ćwiczenia, np. 1,25 kg w podciąganiu (domyślnie 2,5 kg),
+- przełącznik „Z masą ciała” dla podciągania, dipów i podobnych ćwiczeń,
 - wklejanie z PDF całej tabeli rozgrzewki, serii rozgrzewkowych i uwag,
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
@@ -206,6 +210,7 @@ classDiagram
         +RampUp rampUp
         +String target
         +double weightStepKg
+        +bool usesBodyweight
         +int goalMax*
         +hasSameSetsAs(other) bool
         +reserveForSet(index) int
@@ -261,6 +266,8 @@ classDiagram
         -List results
         -Map targetWeights
         -bool isFinished
+        +double bodyWeightKg
+        +setBodyWeight(kilograms)
         +logSet(stepIndex, result)
         +undoLastSet(stepIndex) SetResult
         +setTargetWeight(stepIndex, kilograms)
@@ -274,6 +281,7 @@ classDiagram
     class CompletedWorkout {
         +String workoutName
         +List~ExerciseLog~ logs
+        +double bodyWeightKg
         +Duration duration
     }
     class ExerciseLog {
@@ -295,6 +303,8 @@ classDiagram
         -List~CompletedWorkout~ workouts
         +previousFor(exercise) PreviousPerformance
         +List~ExerciseSummary~ exercises
+        +bodyWeights List
+        +double latestBodyWeightKg
         +exerciseNamed(name) ExerciseSummary
     }
     class PreviousPerformance {
@@ -314,6 +324,8 @@ classDiagram
         +String workoutName
         +double heaviestKg
         +double estimatedOneRepMaxKg
+        +double bodyWeightKg
+        +loadOf(result) double
     }
     class Side {
         <<enumeration>>
@@ -469,7 +481,7 @@ autor dopisuje na bieżąco.
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
 | wygląd: `lib/ui/theme.dart`, `lib/ui/palette.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet, zdecydował o wielkości cyfr i działaniu przerwy oraz zaproponował wybór motywu i kolorów. Kontrast każdego połączenia motywu z kolorem sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczki v0.1.1 i v0.1.4 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami, poprawka błędu RIR, usuwanie wszystkich ćwiczeń i osobny zapis każdej strony z wyborem strony początkowej. |
-| postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
+| postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Autor odrzucił liczenie 1RM w podciąganiu z samego obciążenia i ustalił w trzeciej ankiecie zasady masy ciała: wpis na początku treningu z takim ćwiczeniem, ostatnia masa, gdy nie poda nowej, przełącznik w kreatorze, największy ciężar z masą ciała i wykres masy ciała. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |

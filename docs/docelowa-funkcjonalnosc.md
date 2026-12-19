@@ -62,6 +62,10 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 - Każde ćwiczenie ma swoją historię i wykres: największy ciężar w treningu
   oraz szacowany 1RM z najlepszej serii.
 - Trening zapisany w historii można usunąć.
+- W ćwiczeniach z masą ciała (podciąganie, dipy) ciężar to masa ciała plus
+  obciążenie. Masę ciała wpisuje się na początku treningu z takim
+  ćwiczeniem; bez nowego wpisu liczy się ostatnia. Postępy pokazują też
+  przebieg masy ciała.
 
 ## 6. Narzędzia
 
@@ -98,6 +102,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 |---|---|
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
-| **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM |
+| **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM |
 | **v1.0.0** | interwały, udostępnianie kodem |
 | później | kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
