@@ -50,10 +50,32 @@ serie, powtórzenia lub czas, tempo, RIR/SIR, przerwy i uwagi.
 
 ## 5. Historia i postępy
 
-Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce
-(wykresy dla wybranego ćwiczenia).
+Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 
-## 6. Publikacja
+- Przy każdej serii widać wynik „Poprzednio”: tę samą serię z tego samego
+  treningu tydzień wcześniej, czyli z najbardziej zbliżonym zakresem
+  powtórzeń i liczbą serii.
+- Ciężar podpowiada się z poprzedniego razu. Jeśli wtedy wszystkie serie były
+  na górnej granicy zakresu przy dobrym RIR, aplikacja sama proponuje
+  najmniejszy skok ciężaru, np. 1,25 kg w podciąganiu i dipach, 2,5 kg
+  w bojach ze sztangą.
+- Każde ćwiczenie ma swoją historię i wykres: największy ciężar w treningu
+  oraz szacowany 1RM z najlepszej serii.
+- Trening zapisany w historii można usunąć.
+
+## 6. Narzędzia
+
+Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
+żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM. Pozostałe są do
+omówienia.
+
+## 7. Asystent progresji
+
+Asystent podpowiada, jaki ciężar dobrać, na podstawie historii ćwiczenia,
+planowanego zakresu powtórzeń i RIR. Rozwija prostą podpowiedź z punktu 5.
+Zasady są do omówienia.
+
+## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
 
@@ -75,5 +97,5 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 |---|---|
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
-| **v1.0.0** | wykresy postępów, interwały, udostępnianie kodem |
-| później | różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
+| **v1.0.0** | „Poprzednio” przy seriach, podpowiedź ciężaru, historia i wykresy ćwiczeń, usuwanie treningów z historii, interwały, udostępnianie kodem |
+| później | zakładka Narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
