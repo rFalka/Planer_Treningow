@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -14,6 +16,10 @@ Finder _field(String label) => find.descendant(
 );
 
 void main() {
+  late FakeHistoryRepository history;
+
+  setUp(() => history = FakeHistoryRepository());
+
   Future<void> openCalculator(WidgetTester tester) async {
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
@@ -22,7 +28,7 @@ void main() {
       PlannerApp(
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
-        history: FakeHistoryRepository(),
+        history: history,
         settings: SettingsController(FakeSettingsRepository()),
       ),
     );
@@ -58,5 +64,46 @@ void main() {
     await tester.enterText(_field('Powtórzenia'), '0');
     await tester.pumpAndSettle();
     expect(find.text('Szacowany 1RM'), findsNothing);
+  });
+
+  testWidgets('z masą ciała liczy 1RM z masy i podaje obciążenia', (
+    tester,
+  ) async {
+    final day = DateTime(2026, 12, 12, 18);
+    history.saved.add(
+      CompletedWorkout(
+        workoutName: 'Dipy',
+        startedAt: day,
+        finishedAt: day.add(const Duration(hours: 1)),
+        bodyWeightKg: 79,
+        logs: [
+          ExerciseLog(
+            exerciseName: 'Dip',
+            results: [SetResult(measure: Measure.reps, value: 8)],
+          ),
+        ],
+      ),
+    );
+    await openCalculator(tester);
+    await tester.tap(find.text('Z masą ciała'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(_field('Masa ciała (kg)')).controller!.text,
+      '79',
+    );
+
+    await tester.enterText(_field('Masa ciała (kg)'), '80');
+    await tester.enterText(_field('Obciążenie (kg)'), '20');
+    await tester.enterText(_field('Powtórzenia'), '5');
+    await tester.pumpAndSettle();
+    // (80 + 20) × (1 + 5 / 30) ≈ 116,7 kg, czyli obciążenie ok. 36,5 kg.
+    expect(find.text('116,5 kg'), findsOneWidget);
+    expect(find.text('Masa ciała 80 kg, obciążenie +36,5 kg'), findsOneWidget);
+    expect(find.text('+20 kg'), findsOneWidget);
+
+    // Bez obciążenia liczy się sama masa ciała.
+    await tester.enterText(_field('Obciążenie (kg)'), '');
+    await tester.pumpAndSettle();
+    expect(find.text('Szacowany 1RM'), findsOneWidget);
   });
 }

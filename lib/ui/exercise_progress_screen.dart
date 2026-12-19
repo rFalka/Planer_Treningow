@@ -8,6 +8,7 @@ import 'widgets/completed_workout_details.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/progress_chart.dart';
 import 'widgets/segmented_pills.dart';
+import 'widgets/stat_tile.dart';
 
 /// Co pokazuje wykres ćwiczenia.
 enum _Metric {
@@ -117,13 +118,13 @@ class _ChartCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _Stat(
+                  child: StatTile(
                     label: 'Ostatnio · ${formatShortDate(points.last.date)}',
                     value: describe(points.last),
                   ),
                 ),
                 Expanded(
-                  child: _Stat(
+                  child: StatTile(
                     label: 'Najlepiej · ${formatShortDate(best.date)}',
                     value: describe(best),
                   ),
@@ -131,6 +132,11 @@ class _ChartCard extends StatelessWidget {
               ],
             ),
             ProgressChart(points: points),
+            if (entries.first.usesBodyweight)
+              Text(
+                'Ciężar to masa ciała z dnia treningu plus obciążenie.',
+                style: muted,
+              ),
             if (metric == _Metric.oneRepMax)
               Text(
                 'Wzór Epleya z doliczonym RIR: '
@@ -140,31 +146,6 @@ class _ChartCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Text(value, style: theme.textTheme.headlineSmall),
-      ],
     );
   }
 }
@@ -191,7 +172,12 @@ class _EntryCard extends StatelessWidget {
             ),
             if (planned != null)
               Text(
-                'Plan: ${planned.sets} × ${planned.target}',
+                [
+                  'Plan: ${planned.sets} × ${planned.target}',
+                  if (entry.usesBodyweight)
+                    if (entry.bodyWeightKg case final body?)
+                      'masa ciała ${formatWeight(body)} kg',
+                ].join(' · '),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

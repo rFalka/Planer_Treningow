@@ -19,3 +19,14 @@ String formatWeight(double kilograms) {
 /// Ciężar wyliczony, zaokrąglony do 0,5 kg, np. szacowany 1RM: „116,5”.
 String formatEstimatedWeight(double kilograms) =>
     formatWeight((kilograms * 2).round() / 2);
+
+/// Obciążenie ze znakiem, zaokrąglone do 0,5 kg: „+22,5 kg”, „−5 kg”, „0 kg”.
+String formatSignedWeight(double kilograms) {
+  final rounded = (kilograms * 2).round() / 2;
+  final sign = rounded > 0
+      ? '+'
+      : rounded < 0
+      ? '−'
+      : '';
+  return '$sign${formatWeight(rounded.abs())} kg';
+}

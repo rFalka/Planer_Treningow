@@ -11,8 +11,11 @@ import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/progress_chart.dart';
 import 'widgets/segmented_pills.dart';
+import 'widgets/stat_tile.dart';
 
 /// Ukończone treningi i postępy w poszczególnych ćwiczeniach.
 class ProgressTab extends StatefulWidget {
@@ -25,7 +28,7 @@ class ProgressTab extends StatefulWidget {
 }
 
 class _ProgressTabState extends State<ProgressTab> {
-  /// 0: treningi, 1: ćwiczenia.
+  /// 0: treningi, 1: ćwiczenia, 2: masa ciała.
   int _view = 0;
 
   /// Zmiana wczytuje historię od nowa, np. po usunięciu treningu.
@@ -76,14 +79,15 @@ class _ProgressTabState extends State<ProgressTab> {
         builder: (context, workouts) {
           if (workouts.isEmpty) return const _NoHistory();
           final past = TrainingHistory(workouts);
-          return _view == 0
-              ? _WorkoutList(
-                  workouts: workouts,
-                  onDelete: _delete,
-                  onExercise: (log) =>
-                      _open(past.exerciseNamed(log.exerciseName)),
-                )
-              : _ExerciseList(exercises: past.exercises, onOpen: _open);
+          return switch (_view) {
+            0 => _WorkoutList(
+              workouts: workouts,
+              onDelete: _delete,
+              onExercise: (log) => _open(past.exerciseNamed(log.exerciseName)),
+            ),
+            1 => _ExerciseList(exercises: past.exercises, onOpen: _open),
+            _ => _BodyWeightView(past.bodyWeights),
+          };
         },
       ),
     );
@@ -103,7 +107,7 @@ class _ViewTabs extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 4),
     child: SegmentedPills(
-      labels: const ['Treningi', 'Ćwiczenia'],
+      labels: const ['Treningi', 'Ćwiczenia', 'Masa ciała'],
       selected: selected,
       onSelected: onSelected,
     ),
@@ -248,4 +252,93 @@ class _ExerciseList extends StatelessWidget {
       );
     },
   );
+}
+
+/// Przebieg masy ciała wpisywanej przed treningami z ćwiczeniami z masą
+/// ciała.
+class _BodyWeightView extends StatelessWidget {
+  const _BodyWeightView(this.entries);
+
+  /// Od najnowszego.
+  final List<({DateTime date, double kilograms})> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    if (entries.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Masę ciała wpisuje się na początku treningu z ćwiczeniem '
+            'z masą ciała, np. z podciąganiem.',
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+        ),
+      );
+    }
+    final latest = entries.first;
+    final first = entries.last;
+    final change = latest.kilograms - first.kilograms;
+    final sign = change > 0
+        ? '+'
+        : change < 0
+        ? '−'
+        : '';
+    return ListView(
+      padding: _listPadding,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: StatTile(
+                        label: 'Ostatnio · ${formatShortDate(latest.date)}',
+                        value: '${formatWeight(latest.kilograms)} kg',
+                      ),
+                    ),
+                    Expanded(
+                      child: StatTile(
+                        label: 'Zmiana od ${formatShortDate(first.date)}',
+                        value: '$sign${formatWeight(change.abs())} kg',
+                      ),
+                    ),
+                  ],
+                ),
+                ProgressChart(
+                  points: [
+                    for (final entry in entries.reversed)
+                      (date: entry.date, value: entry.kilograms),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        GroupedCard(
+          children: [
+            for (final entry in entries)
+              ListTile(
+                title: Text(formatDateTime(entry.date)),
+                trailing: Text(
+                  '${formatWeight(entry.kilograms)} kg',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

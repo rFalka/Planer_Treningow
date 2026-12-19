@@ -901,6 +901,36 @@ void main() {
       expect(find.textContaining('Wzór Epleya'), findsOneWidget);
     });
 
+    testWidgets('masa ciała ma własny wykres', (tester) async {
+      CompletedWorkout day(DateTime date, double body) => CompletedWorkout(
+        workoutName: 'Dipy',
+        startedAt: date,
+        finishedAt: date.add(const Duration(hours: 1)),
+        bodyWeightKg: body,
+        logs: [
+          ExerciseLog(
+            exerciseName: 'Dip',
+            results: [SetResult(measure: Measure.reps, value: 8)],
+          ),
+        ],
+      );
+      history.saved
+        ..add(day(DateTime(2026, 12, 5, 18), 81))
+        ..add(day(DateTime(2026, 12, 12, 18), 80));
+      await openProgress(tester);
+      await tapText(tester, 'Masa ciała');
+      expect(find.byType(ProgressChart), findsOneWidget);
+      expect(find.text('80 kg'), findsNWidgets(2));
+      expect(find.text('−1 kg'), findsOneWidget);
+    });
+
+    testWidgets('bez wpisów masy ciała jest objaśnienie', (tester) async {
+      history.saved.add(squatDay(DateTime(2026, 12, 12, 18), 60));
+      await openProgress(tester);
+      await tapText(tester, 'Masa ciała');
+      expect(find.textContaining('Masę ciała wpisuje się'), findsOneWidget);
+    });
+
     testWidgets('z zapisanego treningu można przejść do ćwiczenia', (
       tester,
     ) async {
