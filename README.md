@@ -121,6 +121,11 @@ git push origin vX.Y.Z
 
 Numer wersji w nazwie paczki i w aplikacji pochodzi z tagu.
 
+Gdy przebieg padnie na pobieraniu narzędzi (np. błąd 429 Too Many Requests
+z serwerów Maven), wystarczy na stronie przebiegu wybrać **Re-run jobs →
+Re-run failed jobs**. Budowanie na Androida samo ponawia się do trzech razy,
+a pobrane narzędzia Gradle zostają w pamięci podręcznej GitHuba.
+
 ### Podpis Androida
 
 Android instaluje aktualizację tylko wtedy, gdy ma ten sam podpis co

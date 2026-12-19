@@ -74,6 +74,16 @@ jobs:
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
+      # Narzędzia Gradle pobrane raz zostają w pamięci podręcznej GitHuba,
+      # więc kolejne przebiegi rzadziej pytają serwery Maven, które potrafią
+      # odmówić (błąd 429 Too Many Requests).
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Przygotuj klucz podpisu
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -92,10 +102,19 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          flutter build apk --release \
-            --build-name="${TAG#v}" \
-            --build-number="$GITHUB_RUN_NUMBER" \
-            --dart-define=APP_VERSION="${TAG#v}"
+          # Serwery z narzędziami Gradle czasem chwilowo odmawiają, więc
+          # nieudane budowanie ponawia się po minucie, najwyżej trzy razy.
+          for attempt in 1 2 3; do
+            if flutter build apk --release \
+              --build-name="${TAG#v}" \
+              --build-number="$GITHUB_RUN_NUMBER" \
+              --dart-define=APP_VERSION="${TAG#v}"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "::warning::Budowanie nie wyszło (próba $attempt), ponawiam za minutę."
+            sleep 60
+          done
           mv build/app/outputs/flutter-apk/app-release.apk \
             "PlanerTreningow-$TAG-android.apk"
       - uses: actions/upload-artifact@v7
