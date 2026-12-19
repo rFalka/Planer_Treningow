@@ -18,6 +18,7 @@ dependencies:
   # Wersje od 2.3.0 dokładają bibliotekę JNI także do programu na Windows.
   path_provider_android: '>=2.2.23 <2.3.0'
   clock: ^1.1.2
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

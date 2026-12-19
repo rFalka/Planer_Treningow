@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/data/backup.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/palette.dart';
@@ -9,8 +15,16 @@ import 'fakes.dart';
 
 void main() {
   late FakeSettingsRepository saved;
+  late FakePlanRepository plans;
+  late FakeHistoryRepository history;
+  late FakeFileExchange files;
 
-  setUp(() => saved = FakeSettingsRepository());
+  setUp(() {
+    saved = FakeSettingsRepository();
+    plans = FakePlanRepository();
+    history = FakeHistoryRepository();
+    files = FakeFileExchange();
+  });
 
   Future<void> open(
     WidgetTester tester, {
@@ -21,10 +35,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       PlannerApp(
-        plans: FakePlanRepository(),
+        plans: plans,
         samples: FakePlanRepository([shortPlan]),
-        history: FakeHistoryRepository(),
+        history: history,
         settings: await SettingsController.load(saved),
+        files: files,
       ),
     );
     await tester.pumpAndSettle();
@@ -98,6 +113,83 @@ void main() {
     // Przywrócenie wyglądu nie zmienia ustawienia ekranu.
     await tap(tester, find.text('Przywróć domyślny wygląd'));
     expect(saved.value, const AppSettings(keepScreenOn: false));
+  });
+
+  group('kopia zapasowa', () {
+    final workout = CompletedWorkout(
+      workoutName: 'Krótki trening',
+      startedAt: DateTime(2026, 12, 18, 18),
+      finishedAt: DateTime(2026, 12, 18, 19),
+      logs: [
+        ExerciseLog(
+          exerciseName: 'Squat',
+          results: [SetResult(measure: Measure.reps, value: 6)],
+        ),
+      ],
+    );
+
+    testWidgets('przenosi plany i historię na inne urządzenie', (tester) async {
+      plans = FakePlanRepository([shortPlan.copyWith(id: 'moj')]);
+      history.saved.add(workout);
+      await open(tester);
+      await tap(tester, find.text('Zapisz kopię'));
+      expect(
+        files.savedName,
+        matches(RegExp(r'^planer-kopia-\d{4}-\d\d-\d\d\.json$')),
+      );
+      expect(
+        find.text('Zapisano kopię. Plany: 1, treningi w historii: 1.'),
+        findsOneWidget,
+      );
+
+      // Nowe urządzenie: puste plany i historia.
+      final copy = files.saved;
+      plans = FakePlanRepository();
+      history = FakeHistoryRepository();
+      files = FakeFileExchange()..toOpen = copy;
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await tap(tester, find.text('Wczytaj kopię'));
+      expect(find.text('Wczytać kopię?'), findsOneWidget);
+      await tester.tap(find.text('Wczytaj'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wczytano kopię.'), findsOneWidget);
+      expect(history.saved.single.workoutName, 'Krótki trening');
+
+      // Lista treningów od razu pokazuje wczytany plan.
+      await tester.tap(find.byTooltip('Wstecz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Plan testowy'), findsWidgets);
+      expect(find.byTooltip('Edytuj: Plan testowy'), findsOneWidget);
+    });
+
+    testWidgets('ta sama kopia drugi raz nic nie dodaje', (tester) async {
+      history.saved.add(workout);
+      files.toOpen = encodeBackup(
+        Backup(plans: [], history: [workout]),
+        createdAt: DateTime(2026, 12, 19),
+      );
+      await open(tester);
+      await tap(tester, find.text('Wczytaj kopię'));
+      expect(
+        find.text('Wszystko z tej kopii już jest w aplikacji.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('zły plik i rezygnacja niczego nie zmieniają', (tester) async {
+      await open(tester);
+      await tap(tester, find.text('Wczytaj kopię'));
+      expect(find.byType(SnackBar), findsNothing);
+
+      files.toOpen = Uint8List.fromList(utf8.encode('{}'));
+      await tap(tester, find.text('Wczytaj kopię'));
+      expect(
+        find.text('Ten plik nie jest kopią zapasową Planera Treningów.'),
+        findsOneWidget,
+      );
+      expect(await plans.loadAll(), isEmpty);
+    });
   });
 
   testWidgets('nieudany zapis pokazuje komunikat', (tester) async {

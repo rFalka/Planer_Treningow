@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import 'file_exchange.dart';
 import 'home_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -17,12 +18,14 @@ class PlannerApp extends StatelessWidget {
     required this.samples,
     required this.history,
     required this.settings,
+    this.files = const PickerFileExchange(),
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
   final SettingsController settings;
+  final FileExchange files;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -37,7 +40,12 @@ class PlannerApp extends StatelessWidget {
       scrollBehavior: const _SwipeWithMouse(),
       debugShowCheckedModeBanner: false,
       builder: (_, child) => SettingsScope(controller: settings, child: child!),
-      home: HomeScreen(plans: plans, samples: samples, history: history),
+      home: HomeScreen(
+        plans: plans,
+        samples: samples,
+        history: history,
+        files: files,
+      ),
     ),
   );
 

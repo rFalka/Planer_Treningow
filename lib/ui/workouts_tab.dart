@@ -1,12 +1,14 @@
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/backup.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/workout.dart';
 import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
+import 'file_exchange.dart';
 import 'editor/plan_editor_screen.dart';
 import 'sample_plan_screen.dart';
 import 'theme.dart';
@@ -30,11 +32,13 @@ class WorkoutsTab extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.files,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final FileExchange files;
 
   @override
   State<WorkoutsTab> createState() => _WorkoutsTabState();
@@ -123,6 +127,19 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          backup: BackupService(plans: widget.plans, history: widget.history),
+          files: widget.files,
+        ),
+      ),
+    );
+    // Wczytana kopia mogła dodać plany.
+    if (mounted) setState(() => _version++);
+  }
+
   Future<void> _openSample(TrainingPlan plan) async {
     final wantsCopy = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -142,9 +159,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
           CircleButton(
             icon: Icons.settings_outlined,
             tooltip: 'Ustawienia',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: _openSettings,
           ),
           CircleButton(
             icon: Icons.add_rounded,

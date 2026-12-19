@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:planer_treningow/data/settings_repository.dart';
 import 'package:planer_treningow/data/history_repository.dart';
@@ -12,6 +13,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/ui/file_exchange.dart';
 
 /// Plany w pamięci, które na życzenie zgłaszają błędy zapisu.
 class FakePlanRepository implements EditablePlanRepository {
@@ -90,6 +92,26 @@ class FakeSettingsRepository implements SettingsRepository {
     }
     value = settings;
   }
+}
+
+/// Pliki w pamięci zamiast okien systemu.
+class FakeFileExchange implements FileExchange {
+  /// Ostatnio zapisany plik.
+  String? savedName;
+  Uint8List? saved;
+
+  /// Plik, który „wybierze” użytkownik; `null` oznacza rezygnację.
+  Uint8List? toOpen;
+
+  @override
+  Future<bool> save(String fileName, Uint8List bytes) async {
+    savedName = fileName;
+    saved = bytes;
+    return true;
+  }
+
+  @override
+  Future<Uint8List?> open() async => toOpen;
 }
 
 /// Krótki trening: 1 ćwiczenie rozgrzewki na czas i 2 ćwiczenia główne.

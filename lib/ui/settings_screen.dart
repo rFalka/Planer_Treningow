@@ -1,16 +1,80 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:clock/clock.dart';
+
+import '../data/backup.dart';
 import '../domain/app_settings.dart';
 import '../domain/errors.dart';
-import 'settings_controller.dart';
+import 'file_exchange.dart';
 import 'palette.dart';
+import 'settings_controller.dart';
 import 'theme.dart';
+import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
 import 'widgets/large_title_bar.dart';
 
 /// Ustawienia aplikacji. Każda zmiana działa od razu.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, required this.backup, required this.files});
+
+  final BackupService backup;
+  final FileExchange files;
+
+  Future<void> _saveBackup(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final now = clock.now();
+      final copy = await backup.create();
+      final date = now.toIso8601String().substring(0, 10);
+      final saved = await files.save(
+        'planer-kopia-$date.json',
+        encodeBackup(copy, createdAt: now),
+      );
+      if (!saved) return;
+      _show(
+        messenger,
+        'Zapisano kopię. Plany: ${copy.plans.length}, '
+        'treningi w historii: ${copy.history.length}.',
+      );
+    } on AppException catch (error) {
+      _show(messenger, error.message);
+    }
+  }
+
+  Future<void> _loadBackup(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await files.open();
+      if (bytes == null) return;
+      final stamp = clock.now().microsecondsSinceEpoch;
+      final additions = await backup.additionsFrom(
+        decodeBackup(bytes),
+        newId: (index) => 'plan-$stamp-$index',
+      );
+      if (additions.plans.isEmpty && additions.history.isEmpty) {
+        return _show(messenger, 'Wszystko z tej kopii już jest w aplikacji.');
+      }
+      if (!context.mounted) return;
+      final confirmed = await confirm(
+        context,
+        title: 'Wczytać kopię?',
+        message:
+            'Nowe plany: ${additions.plans.length}\n'
+            'Nowe treningi w historii: ${additions.history.length}\n\n'
+            'To, co już jest w aplikacji, się nie zmieni.',
+        action: 'Wczytaj',
+        cancel: 'Anuluj',
+      );
+      if (!confirmed) return;
+      await backup.add(additions);
+      _show(messenger, 'Wczytano kopię.');
+    } on AppException catch (error) {
+      _show(messenger, error.message);
+    }
+  }
+
+  static void _show(ScaffoldMessengerState messenger, String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _change(BuildContext context, AppSettings settings) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -44,6 +108,28 @@ class SettingsScreen extends StatelessWidget {
               ),
               value: current.keepScreenOn,
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
+            ),
+          ),
+          const _SectionTitle('Kopia zapasowa'),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save_alt_rounded),
+                  title: const Text('Zapisz kopię'),
+                  subtitle: const Text('Plany i historia w jednym pliku'),
+                  onTap: () => _saveBackup(context),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.restore_page_outlined),
+                  title: const Text('Wczytaj kopię'),
+                  subtitle: const Text(
+                    'Dodaje to, czego brakuje. Niczego nie usuwa.',
+                  ),
+                  onTap: () => _loadBackup(context),
+                ),
+              ],
             ),
           ),
           const _SectionTitle('Wygląd'),

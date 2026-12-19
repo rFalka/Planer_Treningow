@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
+import 'file_exchange.dart';
 import 'formatting.dart';
 import 'history_tab.dart';
 import 'session_screen.dart';
@@ -17,11 +18,13 @@ class HomeScreen extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.files,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final FileExchange files;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -107,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
               plans: widget.plans,
               samples: widget.samples,
               history: widget.history,
+              files: widget.files,
             )
           : HistoryTab(history: widget.history),
       bottomNavigationBar: Column(
