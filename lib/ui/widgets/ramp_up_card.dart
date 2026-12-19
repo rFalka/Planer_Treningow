@@ -49,6 +49,19 @@ class _RampUpCardState extends State<RampUpCard> {
     _target.addListener(_updateTarget);
   }
 
+  /// Ciężar docelowy może przyjść z zewnątrz, np. podpowiedź z poprzedniego
+  /// treningu wczytana po otwarciu karty.
+  @override
+  void didUpdateWidget(RampUpCard old) {
+    super.didUpdateWidget(old);
+    final target = widget.targetWeight;
+    if (target != old.targetWeight &&
+        target != null &&
+        parseNumber(_target.text) != target) {
+      _target.text = formatWeight(target);
+    }
+  }
+
   @override
   void dispose() {
     _target.dispose();

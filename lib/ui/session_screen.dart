@@ -122,12 +122,37 @@ class _SessionScreenState extends State<SessionScreen> {
     }
     if (!mounted) return;
     final past = TrainingHistory(workouts);
-    setState(
-      () => _previous = [
-        for (final step in _steps)
-          step.recordsResults ? past.previousFor(step.exercise) : null,
-      ],
-    );
+    final previous = [
+      for (final step in _steps)
+        step.recordsResults ? past.previousFor(step.exercise) : null,
+    ];
+    for (final (index, step) in _steps.indexed) {
+      _suggestTargetWeight(index, step, previous[index]);
+    }
+    setState(() => _previous = previous);
+  }
+
+  /// Rozgrzewka liczy się od dzisiejszego ciężaru roboczego, więc ciężar
+  /// docelowy dostaje podpowiedź pierwszej serii. Użytkownik może go zmienić
+  /// albo usunąć.
+  void _suggestTargetWeight(
+    int index,
+    WorkoutStep step,
+    PreviousPerformance? previous,
+  ) {
+    if (step.exercise.rampUp == null ||
+        _session.isFinished ||
+        _session.targetWeightFor(index) != null ||
+        _session.resultsFor(index).isNotEmpty) {
+      return;
+    }
+    final weight = previous?.suggestedWeight(0, side: step.exercise.startSide);
+    if (weight == null) return;
+    try {
+      _session.setTargetWeight(index, weight);
+    } on AppException {
+      // Np. ciężar mniejszy niż sama sztanga: rozgrzewka czeka na użytkownika.
+    }
   }
 
   @override

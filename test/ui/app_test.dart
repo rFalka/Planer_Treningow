@@ -175,6 +175,11 @@ void main() {
       findsOneWidget,
     );
     expect(weight(), '62,5');
+    // Rozgrzewka liczy się od podpowiedzianego ciężaru.
+    expect(
+      tester.widget<TextField>(_field('Ciężar docelowy')).controller!.text,
+      '62,5',
+    );
 
     await tester.enterText(_field('Powtórzenia'), '8');
     await saveSet(tester);
