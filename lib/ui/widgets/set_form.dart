@@ -107,10 +107,11 @@ class SetFormState extends State<SetForm> {
         ),
         if (exercise.tracksWeight)
           NumberField.large(
-            label: 'Ciężar (kg)',
+            // W ćwiczeniu z masą ciała wpisuje się tylko obciążenie.
+            label: exercise.usesBodyweight ? 'Obciążenie (kg)' : 'Ciężar (kg)',
             controller: _weight,
-            step: 2.5,
-            startValue: 20,
+            step: exercise.weightStepKg,
+            startValue: exercise.usesBodyweight ? exercise.weightStepKg : 20,
             decimal: true,
           ),
         if (target != null) _reserveField(exercise.measure, target),

@@ -297,6 +297,25 @@ void main() {
     expect(_field('Skok ciężaru (kg)'), findsNothing);
   });
 
+  testWidgets('ćwiczenie można oznaczyć jako z masą ciała', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Dip');
+    await enter(tester, 'Powtórzenia', '5-8');
+    await tapText(tester, 'Z masą ciała');
+    await tapText(tester, 'Zapisz');
+
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(saved.usesBodyweight, isTrue);
+    expect(find.textContaining('z\u00A0masą\u00A0ciała'), findsOneWidget);
+  });
+
   testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {
     await openApp(
       tester,

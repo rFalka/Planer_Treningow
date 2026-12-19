@@ -17,6 +17,7 @@ import 'screen_awake.dart';
 import 'settings_controller.dart';
 import 'summary_screen.dart';
 import 'theme.dart';
+import 'widgets/body_weight_sheet.dart';
 import 'widgets/circle_button.dart';
 import 'widgets/exercise_notes_sheet.dart';
 import 'widgets/exercise_page.dart';
@@ -114,11 +115,11 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Bez historii trening działa jak dawniej, więc błąd odczytu nie
   /// przerywa treningu.
   Future<void> _loadPrevious() async {
-    final List<CompletedWorkout> workouts;
+    List<CompletedWorkout> workouts;
     try {
       workouts = await widget.history.loadAll();
     } on Exception {
-      return;
+      workouts = const [];
     }
     if (!mounted) return;
     final past = TrainingHistory(workouts);
@@ -130,6 +131,28 @@ class _SessionScreenState extends State<SessionScreen> {
       _suggestTargetWeight(index, step, previous[index]);
     }
     setState(() => _previous = previous);
+    if (_session.workout.usesBodyweight && _session.bodyWeightKg == null) {
+      await _askBodyWeight(past.latestBodyWeightKg, isStarting: true);
+    }
+  }
+
+  /// Masa ciała na początek treningu albo jej poprawka. Bez żadnej znanej
+  /// masy trening nie rusza: „Wróć” zamyka go.
+  Future<void> _askBodyWeight(double? known, {required bool isStarting}) async {
+    final kilograms = await showBodyWeightSheet(
+      context,
+      action: isStarting ? 'Zacznij trening' : 'Zapisz',
+      initial: known,
+      isRequired: isStarting && known == null,
+    );
+    if (!mounted) return;
+    final chosen = kilograms ?? known;
+    if (chosen == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _session.setBodyWeight(chosen);
+    _changed();
   }
 
   /// Rozgrzewka liczy się od dzisiejszego ciężaru roboczego, więc ciężar
@@ -431,6 +454,8 @@ class _SessionScreenState extends State<SessionScreen> {
           session: _session,
           stepIndex: index,
           previous: _previous.elementAtOrNull(index),
+          onChangeBodyWeight: () =>
+              _askBodyWeight(_session.bodyWeightKg, isStarting: false),
           onChanged: _changed,
           onSetSaved: _setSaved,
         ),

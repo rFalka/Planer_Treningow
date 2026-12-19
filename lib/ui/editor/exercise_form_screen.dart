@@ -101,6 +101,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   /// Strona, od której zaczyna się każdą serię; `null`: wybiera ćwiczący.
   Side? _startSide;
   late bool _tracksWeight = _isMain;
+  bool _usesBodyweight = false;
 
   /// Błąd, którego nie da się przypisać do jednego pola.
   String? _error;
@@ -177,6 +178,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _perSide,
     _startSide,
     _tracksWeight,
+    _usesBodyweight,
   ].join('\u0000');
 
   void _fill(Exercise exercise) {
@@ -194,6 +196,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _perSide = exercise.perSide;
     _startSide = exercise.startSide;
     _tracksWeight = exercise.tracksWeight;
+    _usesBodyweight = exercise.usesBodyweight;
     _weightStep.text = formatWeight(exercise.weightStepKg);
     _rampUp.text = exercise.rampUp?.toString() ?? '';
     _bar.text = switch (exercise.rampUp?.barKg) {
@@ -266,6 +269,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         : Duration.zero;
     final startSide = _perSide && _isMain ? _startSide : null;
     final reserve = parseReserve(_reserve.text);
+    final usesBodyweight =
+        _isMain && _kind == _Kind.strength && _usesBodyweight;
     final weightStep = _isMain && _tracksWeight
         ? _parseWeightStep(_weightStep.text)
         : Exercise.defaultWeightStepKg;
@@ -286,6 +291,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
@@ -300,6 +306,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
@@ -316,6 +323,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         perSide: _perSide,
         startSide: startSide,
         tracksWeight: _tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
         reserveTargets: reserve,
         group: group,
@@ -445,6 +453,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                         'Zapisuj ciężar',
                         _tracksWeight,
                         (value) => _tracksWeight = value,
+                      ),
+                    if (_isMain && _kind == _Kind.strength)
+                      _toggle(
+                        'Z masą ciała',
+                        _usesBodyweight,
+                        (value) => _usesBodyweight = value,
+                        subtitle:
+                            'Np. podciąganie, dipy. Ciężar to wtedy obciążenie, '
+                            'a 1RM liczy się z masą ciała.',
                       ),
                     _toggle(
                       'Osobno na każdą stronę',
@@ -668,13 +685,18 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     validator: check == null ? null : (text) => _messageFrom(check, text ?? ''),
   );
 
-  Widget _toggle(String label, bool value, void Function(bool) assign) =>
-      SwitchListTile(
-        contentPadding: const EdgeInsets.only(left: 18, right: 12),
-        title: Text(label),
-        value: value,
-        onChanged: (value) => setState(() => assign(value)),
-      );
+  Widget _toggle(
+    String label,
+    bool value,
+    void Function(bool) assign, {
+    String? subtitle,
+  }) => SwitchListTile(
+    contentPadding: const EdgeInsets.only(left: 18, right: 12),
+    title: Text(label),
+    subtitle: subtitle == null ? null : Text(subtitle),
+    value: value,
+    onChanged: (value) => setState(() => assign(value)),
+  );
 
   /// Uruchamia regułę z warstwy domenowej i zwraca jej komunikat o błędzie.
   static String? _messageFrom(void Function(String text) check, String text) {

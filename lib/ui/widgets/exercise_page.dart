@@ -24,6 +24,7 @@ class ExercisePage extends StatefulWidget {
     required this.onChanged,
     required this.onSetSaved,
     this.previous,
+    this.onChangeBodyWeight,
   });
 
   final WorkoutSession session;
@@ -31,6 +32,9 @@ class ExercisePage extends StatefulWidget {
 
   /// Wynik tego ćwiczenia z wcześniejszego treningu; `null`, gdy go nie ma.
   final PreviousPerformance? previous;
+
+  /// Otwiera okno masy ciała; widoczne w ćwiczeniu z masą ciała.
+  final VoidCallback? onChangeBodyWeight;
 
   /// Wywoływane po każdej zmianie w [session], żeby ekran się odświeżył.
   final VoidCallback onChanged;
@@ -194,6 +198,9 @@ class _ExercisePageState extends State<ExercisePage> {
             onSelected: (index) =>
                 setState(() => _chosenStart = Side.values[index]),
           ),
+        if (exercise.usesBodyweight)
+          if (_session.bodyWeightKg case final body?)
+            _BodyWeightRow(body, onChange: widget.onChangeBodyWeight),
         SetForm(
           // Każdy zapisany wynik daje nowy formularz, a pierwsza seria
           // odświeża się także po zmianie ciężaru docelowego.
@@ -273,6 +280,35 @@ class _ExercisePageState extends State<ExercisePage> {
       ],
     ),
   );
+}
+
+/// Masa ciała z dnia treningu, którą można poprawić.
+class _BodyWeightRow extends StatelessWidget {
+  const _BodyWeightRow(this.kilograms, {required this.onChange});
+
+  final double kilograms;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            'Masa ciała: ${formatWeight(kilograms)} kg',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const Spacer(),
+        if (onChange != null)
+          TextButton(onPressed: onChange, child: const Text('Zmień')),
+      ],
+    );
+  }
 }
 
 /// Zapisana seria; ostatnią można cofnąć i poprawić.

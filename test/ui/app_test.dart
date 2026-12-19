@@ -735,6 +735,116 @@ void main() {
     expect(history.unfinishedJson, isNull);
   });
 
+  group('masa ciała', () {
+    final dipPlan = TrainingPlan(
+      id: 'dipy',
+      name: 'Plan z dipami',
+      workouts: [
+        Workout(
+          name: 'Dipy',
+          mainExercises: [
+            StrengthExercise(
+              name: 'Dip',
+              reps: IntRange(5, 8),
+              sets: 2,
+              tracksWeight: true,
+              usesBodyweight: true,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    Future<void> startDips(WidgetTester tester) async {
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([dipPlan]),
+          history: history,
+          settings: SettingsController(FakeSettingsRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Plan z dipami');
+      await tapTooltip(tester, 'Rozpocznij: Dipy');
+    }
+
+    Finder bodyField() => _field('Masa ciała (kg)');
+
+    testWidgets('za pierwszym razem trzeba ją wpisać albo wrócić', (
+      tester,
+    ) async {
+      await startDips(tester);
+      expect(find.text('Masa ciała'), findsOneWidget);
+      final start = find.widgetWithText(FilledButton, 'Zacznij trening');
+      expect(tester.widget<FilledButton>(start).onPressed, isNull);
+
+      await tester.enterText(bodyField(), '5');
+      await tester.pump();
+      expect(find.text('Masa ciała: podaj od 20 do 400 kg.'), findsOneWidget);
+
+      await tapText(tester, 'Wróć');
+      expect(find.byType(SessionScreen), findsNothing);
+    });
+
+    testWidgets('wpisana masa trafia do treningu i historii', (tester) async {
+      await startDips(tester);
+      await tester.enterText(bodyField(), '80,5');
+      await tester.pump();
+      await tapText(tester, 'Zacznij trening');
+
+      expect(find.text('Masa ciała: 80,5 kg'), findsOneWidget);
+      expect(_field('Obciążenie (kg)'), findsOneWidget);
+      await tester.enterText(_field('Powtórzenia'), '8');
+      await tester.enterText(_field('Obciążenie (kg)'), '10');
+      await saveSet(tester);
+
+      // Masę można poprawić w trakcie treningu.
+      await tapText(tester, 'Zmień');
+      await tester.enterText(bodyField(), '81');
+      await tester.pump();
+      await tapText(tester, 'Zapisz');
+      expect(find.text('Masa ciała: 81 kg'), findsOneWidget);
+
+      await tapTooltip(tester, 'Zakończ trening');
+      await tapText(tester, 'Zakończ i zapisz');
+      expect(history.saved.single.bodyWeightKg, 81);
+    });
+
+    testWidgets('podpowiada ostatnią masę, a zamknięcie okna ją przyjmuje', (
+      tester,
+    ) async {
+      final lastWeek = DateTime(2026, 12, 12, 18);
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Dipy',
+          startedAt: lastWeek,
+          finishedAt: lastWeek.add(const Duration(hours: 1)),
+          bodyWeightKg: 79,
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Dip',
+              results: [SetResult(measure: Measure.reps, value: 8)],
+            ),
+          ],
+        ),
+      );
+      await startDips(tester);
+      expect(tester.widget<TextField>(bodyField()).controller!.text, '79');
+      await tester.tapAt(const Offset(200, 40));
+      await tester.pumpAndSettle();
+      expect(find.text('Masa ciała: 79 kg'), findsOneWidget);
+    });
+
+    testWidgets('trening bez ćwiczeń z masą ciała o nią nie pyta', (
+      tester,
+    ) async {
+      await startWorkout(tester);
+      expect(find.text('Zacznij trening'), findsNothing);
+    });
+  });
+
   group('postępy', () {
     CompletedWorkout squatDay(DateTime day, double kg, {int reps = 8}) =>
         CompletedWorkout(
