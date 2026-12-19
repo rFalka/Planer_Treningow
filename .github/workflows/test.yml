@@ -12,6 +12,8 @@ jobs:
   build:
     name: Projekt
     uses: ./.github/workflows/build.yml
+    # Klucz podpisu Androida.
+    secrets: inherit
     with:
       # Paczki z main służą tylko do sprawdzenia budowania, stąd wersja zerowa.
       tag: v0.0.0

@@ -13,6 +13,8 @@ jobs:
   build:
     name: Projekt
     uses: ./.github/workflows/build.yml
+    # Klucz podpisu Androida.
+    secrets: inherit
     with:
       tag: ${{ github.ref_name }}
 

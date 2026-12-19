@@ -29,11 +29,28 @@ android {
         versionName = flutter.versionName
     }
 
+    // Klucz podpisu przychodzi z sekretów GitHuba (pipeline zapisuje go do
+    // pliku tymczasowego). Ten sam klucz w każdej wersji pozwala instalować
+    // aktualizacje bez odinstalowania aplikacji i utraty danych.
+    val keystore = System.getenv("ANDROID_KEYSTORE_PATH")
+    if (keystore != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystore)
+                storeType = "pkcs12"
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "planer"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Bez sekretów, np. przy budowaniu u siebie, zostaje klucz testowy,
+            // który jest inny na każdym komputerze.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }
