@@ -8,6 +8,7 @@ import 'package:planer_treningow/data/plan_json.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 Map<String, Object?> _planWith(Map<String, Object?> exercise) => {
@@ -69,6 +70,7 @@ void main() {
         'sideRestSeconds': 30,
         'weight': true,
         'perSide': true,
+        'startSide': 'left',
         'group': 'Accessory Superset',
         'rampUp': '4 bar, 4 @ 70%',
         'barKg': 22.5,
@@ -80,6 +82,7 @@ void main() {
       expect(exercise.reserveTargets, [3, 2]);
       expect(exercise.rest, const Duration(minutes: 1));
       expect(exercise.sideRest, const Duration(seconds: 30));
+      expect(exercise.startSide, Side.left);
       expect(exercise.tracksWeight, isTrue);
       expect(exercise.group, 'Accessory Superset');
       expect(exercise.rampUp.toString(), '4 bar, 4 @ 70%');
@@ -98,6 +101,13 @@ void main() {
 
   group('błędny plan', () {
     final invalid = <String, Map<String, Object?>>{
+      'nieznana strona': {
+        'type': 'strength',
+        'name': 'A',
+        'reps': '5',
+        'perSide': true,
+        'startSide': 'środek',
+      },
       'nieznany typ': {'type': 'yoga', 'name': 'A'},
       'brak nazwy': {'type': 'strength', 'reps': '5'},
       'brak powtórzeń': {'type': 'strength', 'name': 'A'},

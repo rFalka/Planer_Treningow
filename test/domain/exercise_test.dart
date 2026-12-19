@@ -139,6 +139,11 @@ void main() {
         duration: const Duration(seconds: 20),
         sideRest: const Duration(seconds: 30),
       ),
+      'strona początkowa w ćwiczeniu obustronnym': () => StrengthExercise(
+        name: 'Squat',
+        reps: IntRange.exactly(5),
+        startSide: Side.left,
+      ),
       'serie rozgrzewkowe bez ciężaru': () => StrengthExercise(
         name: 'Push-up',
         reps: IntRange.exactly(5),
@@ -155,6 +160,37 @@ void main() {
     invalid.forEach((name, create) {
       test(name, () => expect(create, throwsA(isA<ValidationException>())));
     });
+  });
+
+  test('wynik ćwiczenia jednostronnego musi mieć stronę', () {
+    final oneSide = StrengthExercise(
+      name: 'Lunge',
+      reps: IntRange.exactly(8),
+      perSide: true,
+    );
+    final both = StrengthExercise(name: 'Squat', reps: IntRange.exactly(8));
+    SetResult result(Side? side) =>
+        SetResult(measure: Measure.reps, value: 8, side: side);
+
+    oneSide.checkResult(result(Side.right));
+    both.checkResult(result(null));
+    expect(
+      () => oneSide.checkResult(result(null)),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(
+      () => both.checkResult(result(Side.left)),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
+  test('strony mają formy do zdań i stronę przeciwną', () {
+    expect(Side.left.other, Side.right);
+    expect(Side.right.other, Side.left);
+    expect(
+      'zapisz ${Side.right.accusative} stronę, od ${Side.left.genitive}',
+      'zapisz prawą stronę, od lewej',
+    );
   });
 
   test('listy RIR nie można zmienić po utworzeniu ćwiczenia', () {

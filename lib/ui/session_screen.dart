@@ -124,7 +124,7 @@ class _SessionScreenState extends State<SessionScreen> {
   /// aplikacji. Trening bez żadnej serii nie ma czego chronić.
   void _persist() {
     final history = widget.history;
-    final saving = _session.completedSets > 0
+    final saving = _session.hasResults
         ? history.saveUnfinished((
             session: _session,
             stepIndex: _current,
@@ -191,8 +191,21 @@ class _SessionScreenState extends State<SessionScreen> {
 
   void _setSaved(SetResult result) {
     _persist();
-    final next = _session.stepAfterSet(_current);
     final exercise = _steps[_current].exercise;
+    // Po pierwszej stronie od razu odlicza się czas do drugiej.
+    if (_session.pendingSide(_current) != null) {
+      if (!exercise.hasSideRest) return setState(() {});
+      return _startRest(
+        _Rest(
+          duration: exercise.sideRest,
+          title: 'Zmiana strony',
+          nextStep: _current,
+          isBetweenSides: true,
+          savedSet: _describeResult(result),
+        ),
+      );
+    }
+    final next = _session.stepAfterSet(_current);
     if (next == null || !exercise.hasRest) {
       setState(() {});
       return;
@@ -202,19 +215,15 @@ class _SessionScreenState extends State<SessionScreen> {
         duration: exercise.rest,
         title: 'Przerwa po serii',
         nextStep: next,
-        savedSet: result.summary,
+        savedSet: _describeResult(result),
       ),
     );
   }
 
-  void _restBetweenSides() => _startRest(
-    _Rest(
-      duration: _steps[_current].exercise.sideRest,
-      title: 'Zmiana strony',
-      nextStep: _current,
-      isBetweenSides: true,
-    ),
-  );
+  static String _describeResult(SetResult result) => switch (result.side) {
+    final side? => '${side.label} strona, ${result.summary}',
+    null => result.summary,
+  };
 
   /// Przerwa włączona ręcznie, np. między seriami rozgrzewkowymi.
   void _restNow() => _startRest(
@@ -239,7 +248,7 @@ class _SessionScreenState extends State<SessionScreen> {
   Future<void> _leave() async {
     final done = _session.completedSets;
     final planned = _session.workout.workingSets;
-    if (done == 0) return Navigator.of(context).pop();
+    if (!_session.hasResults) return Navigator.of(context).pop();
     if (done == planned) return _finish();
     final choice = await showWorkoutChoiceSheet(
       context,
@@ -267,7 +276,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final rest = _rest;
     final showsRest = rest != null && _isRestExpanded;
     return PopScope(
-      canPop: _session.completedSets == 0 && !showsRest,
+      canPop: !_session.hasResults && !showsRest,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         showsRest ? setState(() => _isRestExpanded = false) : _leave();
@@ -306,8 +315,9 @@ class _SessionScreenState extends State<SessionScreen> {
   RestTarget _describeTarget(_Rest rest) {
     final index = rest.nextStep;
     final exercise = _steps[index].exercise;
-    final set = _session.resultsFor(index).length;
+    final set = _session.setsDoneIn(index);
     final reserve = exercise.reserveForSet(set);
+    final side = _session.pendingSide(index) ?? _session.startSideFor(index);
     final block = _session.workout.blockAt(index);
     return (
       label: switch (index) {
@@ -320,6 +330,7 @@ class _SessionScreenState extends State<SessionScreen> {
       title: exercise.name,
       subtitle: [
         'Seria ${set + 1} z ${exercise.sets}',
+        if (side != null) '${side.label} strona',
         exercise.target,
         if (reserve != null) '${exercise.measure.reserveLabel} $reserve',
       ].join(' · '),
@@ -365,7 +376,6 @@ class _SessionScreenState extends State<SessionScreen> {
           stepIndex: index,
           onChanged: _changed,
           onSetSaved: _setSaved,
-          onSideRest: _restBetweenSides,
         ),
       ),
       bottomNavigationBar: SafeArea(

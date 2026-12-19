@@ -23,7 +23,12 @@ class CompletedWorkoutDetails extends StatelessWidget {
               Text(log.exerciseName, style: theme.textTheme.titleMedium),
               for (final (index, result) in log.results.indexed)
                 Text(
-                  'Seria ${index + 1}: ${result.summary}',
+                  switch (result.side) {
+                    final side? =>
+                      'Seria ${log.setNumber(index)}, ${side.label}: '
+                          '${result.summary}',
+                    null => 'Seria ${index + 1}: ${result.summary}',
+                  },
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

@@ -2,6 +2,7 @@ import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
 import '../domain/ramp_up.dart';
+import '../domain/set_result.dart';
 import '../domain/tempo.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
@@ -53,11 +54,19 @@ Map<String, Object?> _exerciseToJson(Exercise exercise) => {
   if (exercise.hasRest) 'restSeconds': exercise.rest.inSeconds,
   if (exercise.hasSideRest) 'sideRestSeconds': exercise.sideRest.inSeconds,
   if (exercise.perSide) 'perSide': true,
+  'startSide': ?exercise.startSide?.name,
   if (exercise.tracksWeight) 'weight': true,
   if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
   'group': ?exercise.group,
   if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
 };
+
+/// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
+Side? sideFromJson(String? name) {
+  if (name == null) return null;
+  return Side.values.asNameMap()[name] ??
+      (throw StorageException('Nieznana strona „$name”.'));
+}
 
 String _rangeToText(IntRange range) =>
     range.min == range.max ? '${range.min}' : '${range.min}-${range.max}';
@@ -87,6 +96,7 @@ Exercise _exerciseFrom(JsonFields fields) {
     seconds: fields.optionalNumber('sideRestSeconds') ?? 0,
   );
   final perSide = fields.flag('perSide');
+  final startSide = sideFromJson(fields.optionalText('startSide'));
   final tracksWeight = fields.flag('weight');
   final reserveTargets = fields.list<int>('reserve');
   final group = fields.optionalText('group');
@@ -107,6 +117,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,
+        startSide: startSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,
         group: group,
@@ -120,6 +131,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,
+        startSide: startSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,
         group: group,
@@ -135,6 +147,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,
+        startSide: startSide,
         tracksWeight: tracksWeight,
         reserveTargets: reserveTargets,
         group: group,

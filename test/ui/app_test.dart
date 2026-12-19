@@ -5,6 +5,7 @@ import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
@@ -234,18 +235,90 @@ void main() {
       expect(history.saved, isEmpty);
     });
 
-    testWidgets('zmiana strony ma własny przycisk', (tester) async {
+    testWidgets('po pierwszej stronie odlicza się czas do drugiej', (
+      tester,
+    ) async {
+      final workout = Workout(
+        name: 'A',
+        mainExercises: [
+          StrengthExercise(
+            name: 'Raise',
+            reps: IntRange(12, 15),
+            sets: 2,
+            rest: const Duration(minutes: 2),
+            sideRest: const Duration(minutes: 1),
+            perSide: true,
+            tracksWeight: true,
+          ),
+          StrengthExercise(name: 'Fly', reps: IntRange.exactly(12)),
+        ],
+      );
+      final session = WorkoutSession(
+        workout: workout,
+        startedAt: DateTime(2026),
+      );
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionScreen(session: session, history: history),
+        ),
+      );
+      // Użytkownik zaczyna od prawej strony.
+      await tester.tap(find.text('prawa strona'));
+      await tester.pump();
+      await tester.enterText(_field('Powtórzenia'), '14');
+      await tester.enterText(_field('Ciężar (kg)'), '7,5');
+      await tester.tap(find.text('Zapisz prawą stronę'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('Zmiana strony'), findsOneWidget);
+      expect(find.text('0:50'), findsOneWidget);
+      expect(find.text('Druga strona'), findsOneWidget);
+      expect(
+        find.text('Seria 1 z 2 · lewa strona · 12–15 powt. na stronę'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 50));
+      await tester.tap(find.text('Dalej'));
+      await tester.pumpAndSettle();
+
+      // Druga strona podpowiada wynik pierwszej.
+      expect(find.text('Seria 1 z 2 · lewa strona'), findsOneWidget);
+      for (final (label, text) in [
+        ('Powtórzenia', '14'),
+        ('Ciężar (kg)', '7,5'),
+      ]) {
+        final field = tester.widget<TextField>(_field(label));
+        expect(field.controller?.text, text);
+      }
+      await tester.enterText(_field('Powtórzenia'), '12');
+      await tester.tap(find.text('Zapisz lewą stronę'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('Przerwa po serii'), findsOneWidget);
+      expect(find.text('1:50'), findsOneWidget);
+      expect(find.text('Następna seria'), findsOneWidget);
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+
+      // Kolejna seria zaczyna się od tej samej strony co poprzednia.
+      expect(find.text('Seria 2 z 2'), findsOneWidget);
+      expect(find.text('Zapisz prawą stronę'), findsOneWidget);
+      expect(find.text('Seria 1 · prawa strona'), findsOneWidget);
+      expect(find.text('Seria 1 · lewa strona'), findsOneWidget);
+      expect(session.resultsFor(0).map((result) => result.value), [14, 12]);
+    });
+
+    testWidgets('strona z planu nie daje wyboru', (tester) async {
       final workout = Workout(
         name: 'A',
         mainExercises: [
           StrengthExercise(
             name: 'Raise',
             reps: IntRange.exactly(12),
-            rest: const Duration(minutes: 2),
-            sideRest: const Duration(minutes: 1),
             perSide: true,
+            startSide: Side.left,
           ),
-          StrengthExercise(name: 'Fly', reps: IntRange.exactly(12)),
         ],
       );
       _useScreen(tester, _typicalPhone);
@@ -260,25 +333,12 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Zmiana strony 1 min'));
+      expect(find.text('Seria 1 z 1 · lewa strona'), findsOneWidget);
+      expect(find.text('prawa strona'), findsNothing);
+      // Bez przerwy między stronami formularz od razu przechodzi dalej.
+      await tester.tap(find.text('Zapisz lewą stronę'));
       await tester.pump();
-      await tester.pump(const Duration(seconds: 10));
-      expect(find.text('0:50'), findsOneWidget);
-      expect(find.text('Druga strona'), findsOneWidget);
-      await tester.tap(find.text('Pomiń'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Zapisz serię'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 10));
-      expect(find.text('1:50'), findsOneWidget);
-      expect(find.text('Następne ćwiczenie'), findsOneWidget);
-
-      // Karta pokazuje następne ćwiczenie, a przerwa trwa dalej.
-      await tester.tap(find.text('Fly'));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(RestBar), findsOneWidget);
-      expect(find.text('Część główna · 2 z 2'), findsOneWidget);
+      expect(find.text('Seria 1 z 1 · prawa strona'), findsOneWidget);
     });
   });
 

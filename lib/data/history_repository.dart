@@ -3,6 +3,7 @@ import '../domain/errors.dart';
 import '../domain/set_result.dart';
 import 'json_fields.dart';
 import 'json_file_store.dart';
+import 'plan_json.dart';
 import 'session_json.dart';
 
 export 'session_json.dart' show SavedSession;
@@ -79,6 +80,7 @@ Map<String, Object?> setResultToJson(SetResult result) => {
   'value': result.value,
   if (result.weightKg != null) 'weightKg': result.weightKg,
   if (result.reserve != null) 'reserve': result.reserve,
+  'side': ?result.side?.name,
 };
 
 CompletedWorkout completedWorkoutFromJson(Object? json) {
@@ -108,5 +110,6 @@ SetResult setResultFrom(JsonFields fields) {
     value: fields.number('value'),
     weightKg: fields.optionalDecimal('weightKg'),
     reserve: fields.optionalNumber('reserve'),
+    side: sideFromJson(fields.optionalText('side')),
   );
 }

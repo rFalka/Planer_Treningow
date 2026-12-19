@@ -33,8 +33,43 @@ class WorkoutSession {
 
   bool get isFinished => _isFinished;
 
-  int get completedSets =>
-      _results.fold(0, (sum, results) => sum + results.length);
+  /// Liczba pełnych serii. W ćwiczeniu jednostronnym seria to obie strony.
+  int get completedSets {
+    var sets = 0;
+    for (var index = 0; index < _results.length; index++) {
+      sets += setsDoneIn(index);
+    }
+    return sets;
+  }
+
+  /// Czy jest choć jeden wynik, także samej pierwszej strony.
+  bool get hasResults => _results.any((results) => results.isNotEmpty);
+
+  /// Pełne serie w kroku [stepIndex].
+  int setsDoneIn(int stepIndex) {
+    final results = _results[_checkedIndex(stepIndex)];
+    return workout.steps[stepIndex].exercise.perSide
+        ? results.length ~/ 2
+        : results.length;
+  }
+
+  /// Strona, której brakuje w bieżącej serii; `null`, gdy seria jest pełna
+  /// albo ćwiczenie nie ma stron.
+  Side? pendingSide(int stepIndex) {
+    final results = _results[_checkedIndex(stepIndex)];
+    return results.length.isOdd ? results.last.side?.other : null;
+  }
+
+  /// Strona, od której zaczyna się następna seria: z planu, a bez niego ta
+  /// sama co w poprzedniej serii; `null`, gdy wybór należy do użytkownika.
+  Side? startSideFor(int stepIndex) {
+    final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
+    if (!exercise.perSide) return null;
+    final results = _results[stepIndex];
+    if (exercise.startSide case final side?) return side;
+    if (results.isEmpty) return null;
+    return results[(results.length - 1) ~/ 2 * 2].side;
+  }
 
   List<SetResult> resultsFor(int stepIndex) =>
       List.unmodifiable(_results[_checkedIndex(stepIndex)]);
@@ -42,8 +77,7 @@ class WorkoutSession {
   /// Czy wszystkie serie tego kroku są już zapisane.
   bool isStepComplete(int stepIndex) {
     final step = workout.steps[_checkedIndex(stepIndex)];
-    return step.recordsResults &&
-        _results[stepIndex].length >= step.exercise.sets;
+    return step.recordsResults && setsDoneIn(stepIndex) >= step.exercise.sets;
   }
 
   /// Krok, do którego prowadzi przycisk „Następne”; `null` na końcu treningu.
@@ -71,6 +105,8 @@ class WorkoutSession {
   /// Najpierw drugie ćwiczenie z superserii, potem pozostałe serie tego samego,
   /// a na końcu następne ćwiczenie.
   int? stepAfterSet(int stepIndex) {
+    // Najpierw druga strona tej samej serii.
+    if (pendingSide(stepIndex) != null) return stepIndex;
     final next = nextStepAfter(stepIndex);
     final block = workout.blockAt(stepIndex);
     final staysInBlock = next != null && next < block.end;
@@ -88,11 +124,25 @@ class WorkoutSession {
         '${step.exercise.name}: wszystkie serie są już zapisane.',
       );
     }
-    step.exercise.checkResult(result);
+    final exercise = step.exercise;
+    exercise.checkResult(result);
+    final pending = pendingSide(stepIndex);
+    if (pending != null && result.side != pending) {
+      throw SessionStateException(
+        '${exercise.name}: teraz kolej na ${pending.accusative} stronę.',
+      );
+    }
+    final start = exercise.startSide;
+    if (pending == null && start != null && result.side != start) {
+      throw SessionStateException(
+        '${exercise.name}: plan każe zaczynać od ${start.genitive} strony.',
+      );
+    }
     _results[stepIndex].add(result);
   }
 
-  /// Usuwa ostatnią serię, np. po pomyłce, i zwraca ją do poprawienia.
+  /// Usuwa ostatni wynik, np. po pomyłce, i zwraca go do poprawienia.
+  /// W ćwiczeniu jednostronnym usuwa jedną stronę.
   SetResult undoLastSet(int stepIndex) {
     _requireActive();
     final results = _results[_checkedIndex(stepIndex)];
@@ -147,7 +197,7 @@ class WorkoutSession {
   /// trafiają do wpisu.
   CompletedWorkout finish(DateTime finishedAt) {
     _requireActive();
-    if (completedSets == 0) {
+    if (!hasResults) {
       throw const SessionStateException(
         'Zapisz przynajmniej jedną serię, żeby zakończyć trening.',
       );

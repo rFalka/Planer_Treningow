@@ -105,6 +105,80 @@ void main() {
     expect(() => _session().logSet(3, _reps(8)), _throwsState);
   });
 
+  group('ćwiczenie jednostronne', () {
+    WorkoutSession session({Side? startSide}) => WorkoutSession(
+      startedAt: _start,
+      workout: Workout(
+        name: 'A',
+        mainExercises: [
+          StrengthExercise(
+            name: 'Lunge',
+            reps: IntRange.exactly(8),
+            sets: 2,
+            perSide: true,
+            startSide: startSide,
+          ),
+          StrengthExercise(name: 'Squat', reps: IntRange.exactly(5)),
+        ],
+      ),
+    );
+    SetResult side(Side side) =>
+        SetResult(measure: Measure.reps, value: 8, side: side);
+
+    test('seria to obie strony, w dowolnej kolejności', () {
+      final current = session();
+      expect(current.startSideFor(0), isNull);
+      current.logSet(0, side(Side.right));
+      expect(current.pendingSide(0), Side.left);
+      expect(current.setsDoneIn(0), 0);
+      expect(current.completedSets, 0);
+      expect(current.hasResults, isTrue);
+      // Po pierwszej stronie następna jest druga, a nie kolejne ćwiczenie.
+      expect(current.stepAfterSet(0), 0);
+
+      current.logSet(0, side(Side.left));
+      expect(current.pendingSide(0), isNull);
+      expect(current.setsDoneIn(0), 1);
+      // Kolejna seria domyślnie od tej samej strony co poprzednia.
+      expect(current.startSideFor(0), Side.right);
+
+      current
+        ..logSet(0, side(Side.left))
+        ..logSet(0, side(Side.right));
+      expect(current.isStepComplete(0), isTrue);
+      expect(current.stepAfterSet(0), 1);
+    });
+
+    test('druga strona musi być przeciwna', () {
+      final current = session()..logSet(0, side(Side.left));
+      expect(() => current.logSet(0, side(Side.left)), _throwsState);
+    });
+
+    test('strona początkowa z planu obowiązuje w każdej serii', () {
+      final current = session(startSide: Side.left);
+      expect(current.startSideFor(0), Side.left);
+      expect(() => current.logSet(0, side(Side.right)), _throwsState);
+      current
+        ..logSet(0, side(Side.left))
+        ..logSet(0, side(Side.right));
+      expect(() => current.logSet(0, side(Side.right)), _throwsState);
+    });
+
+    test('cofnięcie usuwa jedną stronę', () {
+      final current = session()
+        ..logSet(0, side(Side.left))
+        ..logSet(0, side(Side.right));
+      expect(current.undoLastSet(0).side, Side.right);
+      expect(current.pendingSide(0), Side.right);
+    });
+
+    test('trening z samą pierwszą stroną da się zakończyć', () {
+      final done = (session()..logSet(0, side(Side.left))).finish(_start);
+      expect(done.logs.single.results.single.side, Side.left);
+      expect(done.totalSets, 1);
+    });
+  });
+
   test('nie da się rozpocząć treningu bez ćwiczeń głównych', () {
     expect(
       () => WorkoutSession(

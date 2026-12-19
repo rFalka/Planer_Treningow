@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
-import '../../domain/formatting.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
 import '../../domain/workout_session.dart';
@@ -10,6 +9,7 @@ import '../formatting.dart';
 import '../theme.dart';
 import 'countdown_dial.dart';
 import 'grouped_card.dart';
+import 'segmented_pills.dart';
 import 'ramp_up_card.dart';
 import 'set_form.dart';
 
@@ -21,7 +21,6 @@ class ExercisePage extends StatefulWidget {
     required this.stepIndex,
     required this.onChanged,
     required this.onSetSaved,
-    required this.onSideRest,
   });
 
   final WorkoutSession session;
@@ -30,11 +29,8 @@ class ExercisePage extends StatefulWidget {
   /// Wywoływane po każdej zmianie w [session], żeby ekran się odświeżył.
   final VoidCallback onChanged;
 
-  /// Wywoływane po zapisaniu serii: zaczyna się przerwa.
+  /// Wywoływane po zapisaniu serii albo jednej strony: zaczyna się przerwa.
   final ValueChanged<SetResult> onSetSaved;
-
-  /// Uruchamia przerwę przy zmianie strony.
-  final VoidCallback onSideRest;
 
   @override
   State<ExercisePage> createState() => _ExercisePageState();
@@ -54,8 +50,28 @@ class _ExercisePageState extends State<ExercisePage> {
     return _form;
   }
 
+  /// Strona wybrana przez użytkownika na początek serii.
+  Side? _chosenStart;
+
   WorkoutSession get _session => widget.session;
   int get _index => widget.stepIndex;
+
+  /// Strona, której dotyczy formularz: brakująca w bieżącej serii, z planu,
+  /// wybrana albo ta sama co w poprzedniej serii.
+  Side? get _side {
+    if (!_step.exercise.perSide) return null;
+    return _session.pendingSide(_index) ??
+        _step.exercise.startSide ??
+        _chosenStart ??
+        _session.startSideFor(_index) ??
+        Side.left;
+  }
+
+  /// Czy użytkownik może wybrać, od której strony zaczyna serię.
+  bool get _choosesSide =>
+      _step.exercise.perSide &&
+      _step.exercise.startSide == null &&
+      _session.pendingSide(_index) == null;
   WorkoutStep get _step => _session.workout.steps[_index];
   List<SetResult> get _results => _session.resultsFor(_index);
 
@@ -121,6 +137,13 @@ class _ExercisePageState extends State<ExercisePage> {
   List<Widget> _sets(BuildContext context, Exercise exercise) {
     final suggestedWeight =
         _results.lastOrNull?.weightKg ?? _session.targetWeightFor(_index);
+    final side = _side;
+    // Druga strona zaczyna od wyniku pierwszej.
+    final firstSide = _session.pendingSide(_index) == null
+        ? null
+        : _results.last;
+    final setsDone = _session.setsDoneIn(_index);
+    final styles = Theme.of(context).textTheme;
     return [
       // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce.
       if (exercise.rampUp case final rampUp? when _results.isEmpty)
@@ -136,15 +159,28 @@ class _ExercisePageState extends State<ExercisePage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            'Seria ${_results.length + 1} z ${exercise.sets}',
-            style: Theme.of(context).textTheme.titleLarge,
+            [
+              'Seria ${setsDone + 1} z ${exercise.sets}',
+              if (side != null && !_choosesSide) '${side.label} strona',
+            ].join(' · '),
+            style: styles.titleLarge,
           ),
         ),
+        if (_choosesSide && side != null)
+          SegmentedPills(
+            labels: [for (final side in Side.values) '${side.label} strona'],
+            selected: side.index,
+            onSelected: (index) =>
+                setState(() => _chosenStart = Side.values[index]),
+          ),
         SetForm(
-          // Pierwsza seria odświeża się także po zmianie ciężaru docelowego.
+          // Każdy zapisany wynik daje nowy formularz, a pierwsza seria
+          // odświeża się także po zmianie ciężaru docelowego.
           key: _formFor((_results.length, suggestedWeight)),
           exercise: exercise,
-          setIndex: _results.length,
+          setIndex: setsDone,
+          side: side,
+          suggestedValue: firstSide?.value,
           suggestedWeight: suggestedWeight,
           onSave: _saveSet,
         ),
@@ -154,7 +190,7 @@ class _ExercisePageState extends State<ExercisePage> {
           children: [
             for (final (index, result) in _results.indexed)
               _SavedSet(
-                number: index + 1,
+                number: result.side == null ? index + 1 : index ~/ 2 + 1,
                 result: result,
                 onUndo: index == _results.length - 1 ? _undoSet : null,
               ),
@@ -169,16 +205,13 @@ class _ExercisePageState extends State<ExercisePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        if (exercise.hasSideRest)
-          FilledButton.tonalIcon(
-            onPressed: widget.onSideRest,
-            icon: const Icon(Icons.timer_outlined),
-            label: Text('Zmiana strony ${formatDuration(exercise.sideRest)}'),
-          ),
         FilledButton(
           onPressed: () => _form.currentState?.save(),
           style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
-          child: const Text('Zapisz serię'),
+          child: Text(switch (_side) {
+            final side? => 'Zapisz ${side.accusative} stronę',
+            null => 'Zapisz serię',
+          }),
         ),
       ],
     ),
@@ -200,7 +233,10 @@ class _SavedSet extends StatelessWidget {
       minTileHeight: 60,
       leading: Icon(Icons.check_circle_rounded, color: colors.secondary),
       title: Text(result.summary),
-      subtitle: Text('Seria $number'),
+      subtitle: Text(switch (result.side) {
+        final side? => 'Seria $number · ${side.label} strona',
+        null => 'Seria $number',
+      }),
       trailing: onUndo == null
           ? null
           : IconButton(

@@ -15,6 +15,17 @@ class ExerciseLog {
 
   final String exerciseName;
   final List<SetResult> results;
+
+  /// Liczba serii. W ćwiczeniu jednostronnym seria to wynik obu stron,
+  /// a sama pierwsza strona też liczy się jako seria.
+  int get setCount {
+    final sided = results.where((result) => result.side != null).length;
+    return results.length - sided + (sided + 1) ~/ 2;
+  }
+
+  /// Numer serii wyniku [index], licząc od 1.
+  int setNumber(int index) =>
+      results[index].side == null ? index + 1 : index ~/ 2 + 1;
 }
 
 /// Ukończony trening w postaci, w jakiej trafia do historii.
@@ -48,5 +59,5 @@ class CompletedWorkout {
 
   Duration get duration => finishedAt.difference(startedAt);
 
-  int get totalSets => logs.fold(0, (sum, log) => sum + log.results.length);
+  int get totalSets => logs.fold(0, (sum, log) => sum + log.setCount);
 }

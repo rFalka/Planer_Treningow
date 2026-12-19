@@ -18,11 +18,20 @@ class SetForm extends StatefulWidget {
     required this.exercise,
     required this.setIndex,
     required this.onSave,
+    this.side,
+    this.suggestedValue,
     this.suggestedWeight,
   });
 
   final Exercise exercise;
   final int setIndex;
+
+  /// Strona, której dotyczy wynik; `null` w ćwiczeniu na obie strony.
+  final Side? side;
+
+  /// Wynik wpisany na start, np. z pierwszej strony; `null` oznacza cel
+  /// z planu.
+  final int? suggestedValue;
 
   /// Ciężar wpisany na start: z poprzedniej serii albo docelowy.
   final double? suggestedWeight;
@@ -36,7 +45,7 @@ class SetForm extends StatefulWidget {
 
 class SetFormState extends State<SetForm> {
   late final _value = TextEditingController(
-    text: '${widget.exercise.suggestedValue}',
+    text: '${widget.suggestedValue ?? widget.exercise.suggestedValue}',
   );
   late final _weight = TextEditingController(
     text: switch (widget.suggestedWeight) {
@@ -66,6 +75,7 @@ class SetFormState extends State<SetForm> {
           value: _read(_value, measure.label).toInt(),
           weightKg: _readOptional(_weight, 'Ciężar'),
           reserve: _readOptional(_reserve, measure.reserveLabel)?.toInt(),
+          side: widget.side,
         ),
       );
       setState(() => _error = null);

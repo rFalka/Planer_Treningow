@@ -22,13 +22,35 @@ enum Measure {
   };
 }
 
+/// Strona ciała w ćwiczeniu wykonywanym osobno na każdą stronę.
+enum Side {
+  left(label: 'lewa', accusative: 'lewą', genitive: 'lewej'),
+  right(label: 'prawa', accusative: 'prawą', genitive: 'prawej');
+
+  const Side({
+    required this.label,
+    required this.accusative,
+    required this.genitive,
+  });
+
+  /// Formy do zdań: „lewa strona”, „zapisz lewą stronę”, „od lewej strony”.
+  final String label;
+  final String accusative;
+  final String genitive;
+
+  Side get other => this == left ? right : left;
+}
+
 /// Wynik jednej wykonanej serii. Niezmienny: poprawka to nowy obiekt.
+///
+/// W ćwiczeniu jednostronnym każda strona ma osobny wynik ze stroną w [side].
 class SetResult {
   SetResult({
     required this.measure,
     required this.value,
     this.weightKg,
     this.reserve,
+    this.side,
   }) {
     if (value < 0 || value > _maxValue) {
       throw ValidationException(
@@ -63,6 +85,9 @@ class SetResult {
 
   /// RIR lub SIR; `null`, gdy użytkownik go nie podał.
   final int? reserve;
+
+  /// Strona ciała; `null` w ćwiczeniu na obie strony naraz.
+  final Side? side;
 
   /// Wynik w jednej linii, np. „8 powt. × 62,5 kg · RIR 2”.
   String get summary {

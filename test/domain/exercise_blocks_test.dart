@@ -4,6 +4,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_blocks.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/ramp_up.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
@@ -93,6 +94,7 @@ void main() {
         rest: second * 60,
         sideRest: second * 30,
         perSide: true,
+        startSide: Side.right,
         tracksWeight: true,
         reserveTargets: const [2, 1],
         group: 'stary',
@@ -105,6 +107,7 @@ void main() {
         rest: second * 60,
         sideRest: second * 30,
         perSide: true,
+        startSide: Side.right,
         tracksWeight: true,
         reserveTargets: const [5],
         group: 'stary',
@@ -119,6 +122,7 @@ void main() {
         rest: second * 60,
         sideRest: second * 30,
         perSide: true,
+        startSide: Side.right,
         tracksWeight: true,
         reserveTargets: const [1],
         group: 'stary',

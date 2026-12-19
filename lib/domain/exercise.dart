@@ -19,6 +19,7 @@ sealed class Exercise {
     this.rest = Duration.zero,
     this.sideRest = Duration.zero,
     this.perSide = false,
+    this.startSide,
     this.tracksWeight = false,
     List<int> reserveTargets = const [],
     this.group,
@@ -37,6 +38,12 @@ sealed class Exercise {
     if (hasSideRest && !perSide) {
       throw ValidationException(
         '$name: przerwa między stronami dotyczy tylko ćwiczeń '
+        'wykonywanych osobno na każdą stronę.',
+      );
+    }
+    if (startSide != null && !perSide) {
+      throw ValidationException(
+        '$name: stronę początkową podaje się tylko w ćwiczeniach '
         'wykonywanych osobno na każdą stronę.',
       );
     }
@@ -61,8 +68,13 @@ sealed class Exercise {
   /// stronie obowiązuje już [rest].
   final Duration sideRest;
 
-  /// Czy cel dotyczy każdej strony ciała osobno.
+  /// Czy cel dotyczy każdej strony ciała osobno. Wtedy każda strona ma
+  /// osobny wynik.
   final bool perSide;
+
+  /// Strona, od której zaczyna się każdą serię, np. słabsza przy różnicy
+  /// między stronami; `null`, gdy wybiera użytkownik.
+  final Side? startSide;
 
   /// Czy przy zapisie serii pytać o ciężar.
   final bool tracksWeight;
@@ -125,6 +137,12 @@ sealed class Exercise {
     if (result.weightKg != null && !tracksWeight) {
       throw ValidationException('$name: to ćwiczenie nie zapisuje ciężaru.');
     }
+    if (perSide && result.side == null) {
+      throw ValidationException('$name: wybierz stronę.');
+    }
+    if (!perSide && result.side != null) {
+      throw ValidationException('$name: to ćwiczenie robi się na obie strony.');
+    }
   }
 }
 
@@ -139,6 +157,7 @@ class StrengthExercise extends Exercise {
     super.rest,
     super.sideRest,
     super.perSide,
+    super.startSide,
     super.tracksWeight,
     super.reserveTargets,
     super.group,
@@ -182,6 +201,7 @@ class StrengthExercise extends Exercise {
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
+    startSide: startSide,
     tracksWeight: tracksWeight,
     reserveTargets: reserveTargets,
     group: group,
@@ -198,6 +218,7 @@ class TimedExercise extends Exercise {
     super.rest,
     super.sideRest,
     super.perSide,
+    super.startSide,
     super.tracksWeight,
     super.reserveTargets,
     super.group,
@@ -230,6 +251,7 @@ class TimedExercise extends Exercise {
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
+    startSide: startSide,
     tracksWeight: tracksWeight,
     reserveTargets: reserveTargets,
     group: group,
@@ -248,6 +270,7 @@ class DistanceExercise extends Exercise {
     super.rest,
     super.sideRest,
     super.perSide,
+    super.startSide,
     super.tracksWeight,
     super.reserveTargets,
     super.group,
@@ -292,6 +315,7 @@ class DistanceExercise extends Exercise {
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
+    startSide: startSide,
     tracksWeight: tracksWeight,
     reserveTargets: reserveTargets,
     group: group,

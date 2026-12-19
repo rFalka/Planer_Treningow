@@ -103,6 +103,43 @@ void main() {
     ]);
   });
 
+  test('zapamiętuje strony i liczy serię jako obie strony', () async {
+    SetResult side(Side side, int reps) => SetResult(
+      measure: Measure.reps,
+      value: reps,
+      weightKg: 12.5,
+      side: side,
+    );
+    final start = DateTime(2026, 12, 19, 18);
+    await repository.add(
+      CompletedWorkout(
+        workoutName: 'A',
+        startedAt: start,
+        finishedAt: start.add(const Duration(minutes: 40)),
+        logs: [
+          ExerciseLog(
+            exerciseName: 'Lunge',
+            results: [
+              side(Side.left, 10),
+              side(Side.right, 9),
+              side(Side.left, 8),
+            ],
+          ),
+        ],
+      ),
+    );
+    final loaded = (await repository.loadAll()).single;
+    final log = loaded.logs.single;
+    expect(log.results.map((result) => result.side), [
+      Side.left,
+      Side.right,
+      Side.left,
+    ]);
+    // Druga seria ma na razie tylko jedną stronę.
+    expect([for (var i = 0; i < 3; i++) log.setNumber(i)], [1, 1, 2]);
+    expect(loaded.totalSets, 2);
+  });
+
   test('układa treningi od najnowszego', () async {
     await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
     await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));
