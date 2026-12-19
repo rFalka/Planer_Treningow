@@ -22,7 +22,15 @@ Wersja końcowa jest opisana w
 - serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
 - zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
+- trening przerwany zamknięciem aplikacji można przy następnym starcie
+  dokończyć, zakończyć albo porzucić,
+- ekran nie gaśnie w trakcie treningu (można to wyłączyć w ustawieniach),
 - historia ukończonych treningów zapisana na urządzeniu.
+
+**Dane**
+
+- kopia zapasowa planów i historii w jednym pliku; wczytanie kopii tylko
+  dodaje brakujące plany i treningi, niczego nie zmienia ani nie usuwa.
 
 **Wygląd**
 
@@ -42,7 +50,7 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: wykresów postępów, interwałów i udostępniania kodem. Serie
+Jeszcze nie ma: wykresów postępów, interwałów, udostępniania kodem i wersji na iPhone'a. Serie
 ćwiczeń jednostronnych zapisuje się raz dla obu stron.
 
 ## Uruchomienie gotowej paczki
@@ -56,6 +64,10 @@ Paczki są w zakładce **Releases** repozytorium.
 
 Program nie jest podpisany certyfikatem, więc Windows może pokazać okno
 SmartScreen. Wybierz wtedy **Więcej informacji → Uruchom mimo to**.
+
+Paczki na Androida od wersji 0.1.5 mają stały podpis, więc nową wersję
+instaluje się na starą i dane zostają. Wersję 0.1.4 lub starszą trzeba
+odinstalować przed pierwszą instalacją wersji 0.1.5.
 
 ## Budowanie i testy
 
@@ -88,12 +100,36 @@ git push origin vX.Y.Z
 
 Numer wersji w nazwie paczki i w aplikacji pochodzi z tagu.
 
+### Podpis Androida
+
+Android instaluje aktualizację tylko wtedy, gdy ma ten sam podpis co
+zainstalowana wersja. Klucz podpisu nie trafia do repozytorium: leży
+w sekretach GitHuba (**Settings → Secrets and variables → Actions**).
+
+| Sekret | Zawartość |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | plik klucza `planer.p12` zapisany jako base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | hasło do klucza |
+
+Klucz tworzy się raz, np. w Git Bash na Windows, poza katalogiem projektu:
+
+```sh
+openssl rand -base64 24 > haslo.txt
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -nodes -keyout klucz.pem -out certyfikat.pem -days 10000 -subj "/CN=Jan Kubasiak"
+openssl pkcs12 -export -inkey klucz.pem -in certyfikat.pem -name planer -out planer.p12 -passout file:haslo.txt
+rm klucz.pem certyfikat.pem
+```
+
+Bez sekretów pipeline na `main` podpisuje paczkę kluczem testowym, a wydanie
+kończy się błędem. Utrata klucza oznacza, że następną wersję trzeba będzie
+zainstalować po odinstalowaniu starej.
+
 ## Budowa kodu
 
 | Katalog | Zawartość |
 |---|---|
 | `lib/domain/` | zasady treningu w czystym Darcie, bez zależności od Fluttera |
-| `lib/data/` | odczyt i zapis planów oraz historii w plikach JSON |
+| `lib/data/` | odczyt i zapis planów, historii, ustawień i kopii zapasowej w plikach JSON |
 | `lib/ui/` | ekrany i widżety |
 | `lib/ui/editor/` | kreator planów |
 | `assets/plans/` | przykładowe plany |
@@ -249,23 +285,37 @@ classDiagram
         <<interface>>
         +loadAll() List~CompletedWorkout~
         +add(workout)
+        +loadUnfinished() SavedSession
+        +saveUnfinished(saved)
+        +discardUnfinished()
     }
-    class Appearance {
+    class BackupService {
+        +create() Backup
+        +additionsFrom(backup, newId) BackupAdditions
+        +add(additions)
+    }
+    class Backup {
+        +List~TrainingPlan~ plans
+        +List~CompletedWorkout~ history
+    }
+    class AppSettings {
         +AppStyle style
         +AccentColor actions
         +AccentColor timer
+        +bool keepScreenOn
         +styleFor(systemIsDark) AppStyle
-        +withStyle(style) Appearance
+        +withStyle(style) AppSettings
+        +withDefaultAppearance() AppSettings
     }
-    class AppearanceController {
-        -Appearance current
-        +load(repository)$ AppearanceController
-        +change(appearance)
+    class SettingsController {
+        -AppSettings current
+        +load(repository)$ SettingsController
+        +change(settings)
     }
-    class AppearanceRepository {
+    class SettingsRepository {
         <<interface>>
-        +load() Appearance
-        +save(appearance)
+        +load() AppSettings
+        +save(settings)
     }
     class AppException {
         <<sealed>>
@@ -303,10 +353,14 @@ classDiagram
     HistoryRepository <|.. FileHistoryRepository
     FilePlanRepository *-- JsonFileStore
     FileHistoryRepository *-- JsonFileStore
-    AppearanceRepository <|.. FileAppearanceRepository
-    FileAppearanceRepository *-- JsonFileStore
-    AppearanceController o-- AppearanceRepository
-    AppearanceController *-- Appearance
+    SettingsRepository <|.. FileSettingsRepository
+    FileSettingsRepository *-- JsonFileStore
+    SettingsController o-- SettingsRepository
+    SettingsController *-- AppSettings
+    BackupService o-- EditablePlanRepository
+    BackupService o-- HistoryRepository
+    BackupService ..> Backup
+    HistoryRepository ..> WorkoutSession
     PlanRepository ..> TrainingPlan
     HistoryRepository ..> CompletedWorkout
     AppException <|-- ValidationException
@@ -319,11 +373,11 @@ classDiagram
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
 | **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
-| **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `AppearanceRepository` ([appearance_repository.dart](lib/data/appearance_repository.dart)) | Ekrany nie wiedzą, skąd są dane. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
+| **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
 | **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
-| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia i wygląd. |
-| **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. |
+| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia, trening w toku i ustawienia. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. |
+| **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. Trening w toku odtwarza się tymi samymi metodami co w trakcie ćwiczenia (`logSet`), więc zapis łamiący zasady treningu zostaje odrzucony ([session_json.dart](lib/data/session_json.dart)). |
 
 ## Rejestr użycia LLM
 
@@ -333,12 +387,12 @@ autor dopisuje na bieżąco.
 | Plik / fragment | Narzędzie | Do czego użyto i jak zweryfikowano |
 |---|---|---|
 | `lib/domain/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami jednostkowymi z `test/domain/`, w tym przypadkami brzegowymi i błędnymi danymi. |
-| `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. |
+| `lib/data/` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/data/`, w tym na uszkodzonych plikach. Zachowanie przerwanego treningu i kopię zapasową zaproponował Claude, a autor zdecydował o ich dodaniu. |
 | `lib/ui/`, `lib/main.dart` | Claude | Kod wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/` i przejściem treningu w uruchomionej aplikacji. Autor sprawdził ręcznie paczkę v0.0.1 na Windows: odliczanie, zapis serii, przerwę i historię po ponownym uruchomieniu. |
 | wygląd: `lib/ui/theme.dart`, `lib/ui/palette.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet, zdecydował o wielkości cyfr i działaniu przerwy oraz zaproponował wybór motywu i kolorów. Kontrast każdego połączenia motywu z kolorem sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczkę v0.1.1 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami i poprawka błędu RIR. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
-| `.github/workflows/` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. |
+| `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
 | `android/`, `ios/`, `windows/` | Claude | Szkielet z polecenia `flutter create`. Zmienione: nazwa aplikacji, rozmiar okna, ikona (narysowana skryptem) oraz dźwięk i wibracja w `MainActivity.kt`. |
 | `README.md`, `docs/` | Claude | Tekst wygenerowany na podstawie wymagań autora i kodu. |
