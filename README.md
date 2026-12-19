@@ -150,6 +150,17 @@ openssl pkcs12 -export -inkey klucz.pem -in certyfikat.pem -name planer -out pla
 rm klucz.pem certyfikat.pem
 ```
 
+Wartości sekretów kopiuje się do schowka i wkleja na GitHubie:
+
+```sh
+base64 -w0 planer.p12 | clip
+tr -d '\r\n' < haslo.txt | clip
+```
+
+Na Windows `openssl` kończy wiersz w `haslo.txt` znakami `\r\n`, a samo
+hasło klucza ich nie zawiera, więc trzeba usunąć oba. Pipeline sprawdza
+hasło zaraz po wczytaniu klucza i zgłasza błąd, zanim zacznie budować.
+
 Bez sekretów pipeline na `main` podpisuje paczkę kluczem testowym, a wydanie
 kończy się błędem. Utrata klucza oznacza, że następną wersję trzeba będzie
 zainstalować po odinstalowaniu starej.

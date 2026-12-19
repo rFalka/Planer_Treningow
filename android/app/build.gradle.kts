@@ -33,14 +33,18 @@ android {
     // pliku tymczasowego). Ten sam klucz w każdej wersji pozwala instalować
     // aktualizacje bez odinstalowania aplikacji i utraty danych.
     val keystore = System.getenv("ANDROID_KEYSTORE_PATH")
+    // Hasło wklejone na Windows może mieć na końcu niewidoczny znak końca
+    // wiersza, którego nie ma w samym kluczu.
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        ?.filterNot { it == '\r' || it == '\n' }
     if (keystore != null) {
         signingConfigs {
             create("release") {
                 storeFile = file(keystore)
                 storeType = "pkcs12"
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                storePassword = keystorePassword
                 keyAlias = "planer"
-                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyPassword = keystorePassword
             }
         }
     }
