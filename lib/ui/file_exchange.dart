@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 import '../domain/errors.dart';
 
@@ -20,7 +20,7 @@ class PickerFileExchange implements FileExchange {
   const PickerFileExchange();
 
   @override
-  Future<bool> save(String fileName, Uint8List bytes) => _guard(
+  Future<bool> save(String fileName, Uint8List bytes) => guardFileDialog(
     () async =>
         await FilePicker.saveFile(
           fileName: fileName,
@@ -32,22 +32,24 @@ class PickerFileExchange implements FileExchange {
   );
 
   @override
-  Future<Uint8List?> open() => _guard(() async {
+  Future<Uint8List?> open() => guardFileDialog(() async {
     final file = await FilePicker.pickFile(dialogTitle: 'Wczytaj kopię');
     return file?.xFile.readAsBytes();
   });
+}
 
-  /// Błędy systemu zamienia na komunikat, który da się pokazać.
-  static Future<T> _guard<T>(Future<T> Function() action) async {
-    try {
-      return await action();
-    } on PlatformException catch (error) {
-      throw StorageException(
-        'Nie udało się otworzyć okna wyboru pliku.',
-        cause: error,
-      );
-    } on FileSystemException catch (error) {
-      throw StorageException('Nie udało się odczytać pliku.', cause: error);
-    }
+/// Błędy systemu zamienia na komunikat, który da się pokazać.
+@visibleForTesting
+Future<T> guardFileDialog<T>(Future<T> Function() action) async {
+  try {
+    return await action();
+  } on FileSystemException catch (error) {
+    throw StorageException('Nie udało się odczytać pliku.', cause: error);
+  } on Exception catch (error) {
+    // Np. PlatformException albo brak usługi okien plików w systemie.
+    throw StorageException(
+      'Nie udało się otworzyć okna wyboru pliku.',
+      cause: error,
+    );
   }
 }
