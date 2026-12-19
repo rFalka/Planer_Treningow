@@ -155,6 +155,7 @@ void main() {
         workoutName: 'A',
         startedAt: start,
         finishedAt: start.add(const Duration(minutes: 40)),
+        bodyWeightKg: 80.5,
         logs: [
           ExerciseLog(
             exerciseName: pullUp.name,
@@ -164,7 +165,9 @@ void main() {
         ],
       ),
     );
-    final planned = (await repository.loadAll()).single.logs.single.exercise!;
+    final loaded = (await repository.loadAll()).single;
+    expect(loaded.bodyWeightKg, 80.5);
+    final planned = loaded.logs.single.exercise!;
     expect(planned.hasSameSetsAs(pullUp), isTrue);
     expect(planned.weightStepKg, 1.25);
     expect(planned.reserveTargets, [2, 2, 2, 1, 1]);

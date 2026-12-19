@@ -56,6 +56,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
   if (exercise.perSide) 'perSide': true,
   'startSide': ?exercise.startSide?.name,
   if (exercise.tracksWeight) 'weight': true,
+  if (exercise.usesBodyweight) 'bodyweight': true,
   if (exercise.tracksWeight &&
       exercise.weightStepKg != Exercise.defaultWeightStepKg)
     'weightStepKg': exercise.weightStepKg,
@@ -101,6 +102,7 @@ Exercise exerciseFromFields(JsonFields fields) {
   final perSide = fields.flag('perSide');
   final startSide = sideFromJson(fields.optionalText('startSide'));
   final tracksWeight = fields.flag('weight');
+  final usesBodyweight = fields.flag('bodyweight');
   final weightStepKg =
       fields.optionalDecimal('weightStepKg') ?? Exercise.defaultWeightStepKg;
   final reserveTargets = fields.list<int>('reserve');
@@ -124,6 +126,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,
@@ -139,6 +142,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,
@@ -156,6 +160,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,

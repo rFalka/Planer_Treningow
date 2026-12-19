@@ -70,6 +70,11 @@ class Workout {
   /// Bez ćwiczeń głównych nie byłoby czego zapisać w historii.
   bool get canStart => steps.any((step) => step.recordsResults);
 
+  /// Czy w części głównej jest ćwiczenie z masą ciała. Wtedy trening zaczyna
+  /// się od wpisania masy ciała.
+  bool get usesBodyweight =>
+      steps.any((step) => step.recordsResults && step.exercise.usesBodyweight);
+
   Workout copyWith({String? name, String? description}) => Workout(
     name: name ?? this.name,
     description: description ?? this.description,

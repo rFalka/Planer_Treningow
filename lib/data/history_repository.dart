@@ -74,6 +74,7 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
   'workoutName': workout.workoutName,
   'startedAt': workout.startedAt.toUtc().toIso8601String(),
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
+  'bodyWeightKg': ?workout.bodyWeightKg,
   'logs': [
     for (final log in workout.logs)
       {
@@ -99,6 +100,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     workoutName: fields.text('workoutName'),
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
     finishedAt: DateTime.parse(fields.text('finishedAt')).toLocal(),
+    bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
     logs: [
       for (final log in fields.objects('logs'))
         ExerciseLog(

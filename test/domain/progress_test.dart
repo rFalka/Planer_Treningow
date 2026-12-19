@@ -251,6 +251,65 @@ void main() {
     });
   });
 
+  group('ćwiczenia z masą ciała', () {
+    StrengthExercise dip({bool weight = true}) => StrengthExercise(
+      name: 'Dip',
+      reps: IntRange(5, 8),
+      tracksWeight: weight,
+      usesBodyweight: true,
+    );
+    ExerciseEntry entry(List<SetResult> results, {double? body = 80}) =>
+        TrainingHistory([
+          CompletedWorkout(
+            workoutName: 'A',
+            startedAt: _week1,
+            finishedAt: _week1.add(const Duration(hours: 1)),
+            bodyWeightKg: body,
+            logs: [
+              ExerciseLog(
+                exerciseName: 'Dip',
+                exercise: dip(),
+                results: results,
+              ),
+            ],
+          ),
+        ]).exercises.single.latest;
+
+    test('największy ciężar i 1RM liczą się z masą ciała', () {
+      final dips = entry([_set(8, 20, rir: 0), _set(5, 25, rir: 0)]);
+      expect(dips.heaviestKg, 105);
+      expect(dips.estimatedOneRepMaxKg, estimateOneRepMax(100, 8));
+    });
+
+    test('seria bez obciążenia to sama masa ciała', () {
+      expect(entry([_set(10, null, rir: 0)]).heaviestKg, 80);
+    });
+
+    test('bez masy ciała nie ma czego rysować', () {
+      expect(entry([_set(8, 20)], body: null).heaviestKg, isNull);
+    });
+
+    test('masa ciała ma własną historię', () {
+      CompletedWorkout day(DateTime date, double? body) => CompletedWorkout(
+        workoutName: 'A',
+        startedAt: date,
+        finishedAt: date.add(const Duration(hours: 1)),
+        bodyWeightKg: body,
+        logs: [
+          ExerciseLog(exerciseName: 'Dip', results: [_set(8, null)]),
+        ],
+      );
+      final history = TrainingHistory([
+        day(_week1, 81),
+        day(_week2, null),
+        day(_week2.add(const Duration(days: 2)), 80.5),
+      ]);
+      expect(history.bodyWeights.map((entry) => entry.kilograms), [80.5, 81]);
+      expect(history.latestBodyWeightKg, 80.5);
+      expect(TrainingHistory([]).latestBodyWeightKg, isNull);
+    });
+  });
+
   group('historia ćwiczenia', () {
     test('zbiera ćwiczenia od ostatnio robionego', () {
       final history = TrainingHistory([

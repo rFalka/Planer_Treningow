@@ -21,6 +21,7 @@ sealed class Exercise {
     this.perSide = false,
     this.startSide,
     this.tracksWeight = false,
+    this.usesBodyweight = false,
     this.weightStepKg = defaultWeightStepKg,
     List<int> reserveTargets = const [],
     this.group,
@@ -84,6 +85,11 @@ sealed class Exercise {
 
   /// Czy przy zapisie serii pytać o ciężar.
   final bool tracksWeight;
+
+  /// Czy ćwiczący podnosi własne ciało, np. podciąganie, dipy, pompki. Wtedy
+  /// zapisany ciężar to obciążenie dodatkowe, a do 1RM i wykresów dolicza
+  /// się masę ciała z dnia treningu.
+  final bool usesBodyweight;
 
   /// Najmniejszy skok ciężaru, o który aplikacja proponuje podbić ciężar,
   /// np. 1,25 kg w podciąganiu i 2,5 kg w bojach ze sztangą.
@@ -181,6 +187,7 @@ class StrengthExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
     super.group,
@@ -229,6 +236,7 @@ class StrengthExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,
@@ -247,6 +255,7 @@ class TimedExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
     super.group,
@@ -284,6 +293,7 @@ class TimedExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,
@@ -304,6 +314,7 @@ class DistanceExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
     super.group,
@@ -353,6 +364,7 @@ class DistanceExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,

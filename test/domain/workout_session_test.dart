@@ -320,6 +320,21 @@ void main() {
       expect(completed.logs.single.exerciseName, 'Squat');
       // Rozpis z planu pozwala potem porównać ten sam zapis serii.
       expect(completed.logs.single.exercise?.sets, 2);
+      expect(completed.bodyWeightKg, isNull);
+    });
+
+    test('zapisuje masę ciała z dnia treningu', () {
+      final session = _session()
+        ..setBodyWeight(80)
+        ..logSet(_squat, _reps(8));
+      expect(session.finish(end).bodyWeightKg, 80);
+    });
+
+    test('odrzuca nierealną masę ciała', () {
+      expect(
+        () => _session().setBodyWeight(5),
+        throwsA(isA<ValidationException>()),
+      );
     });
 
     test('wymaga co najmniej jednej serii', () {

@@ -35,6 +35,7 @@ void main() {
   test('odtwarza wyniki, ciężar docelowy i serie rozgrzewkowe', () {
     final session = WorkoutSession(workout: _workout, startedAt: start)
       ..setTargetWeight(1, 80)
+      ..setBodyWeight(81.5)
       ..toggleRampSet(1, 0)
       ..toggleRampSet(1, 2)
       ..logSet(
@@ -54,6 +55,7 @@ void main() {
     expect(saved.savedAt, start.add(const Duration(minutes: 20)));
     expect(saved.stepIndex, 2);
     expect(restored.targetWeightFor(1), 80);
+    expect(restored.bodyWeightKg, 81.5);
     expect(
       [for (var i = 0; i < 3; i++) restored.isRampSetDone(1, i)],
       [true, false, true],

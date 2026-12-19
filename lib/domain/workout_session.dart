@@ -30,8 +30,17 @@ class WorkoutSession {
   final Map<int, double> _targetWeights = {};
   final Map<int, Set<int>> _doneRampSets = {};
   bool _isFinished = false;
+  double? _bodyWeightKg;
 
   bool get isFinished => _isFinished;
+
+  /// Masa ciała z dnia treningu; `null`, dopóki jej nie podano.
+  double? get bodyWeightKg => _bodyWeightKg;
+
+  void setBodyWeight(double kilograms) {
+    _requireActive();
+    _bodyWeightKg = checkBodyWeight(kilograms);
+  }
 
   /// Liczba pełnych serii. W ćwiczeniu jednostronnym seria to obie strony.
   int get completedSets {
@@ -206,6 +215,7 @@ class WorkoutSession {
       workoutName: workout.name,
       startedAt: startedAt,
       finishedAt: finishedAt,
+      bodyWeightKg: _bodyWeightKg,
       logs: [
         for (final (index, results) in _results.indexed)
           if (results.isNotEmpty)

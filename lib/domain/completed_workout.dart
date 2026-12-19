@@ -37,6 +37,14 @@ class ExerciseLog {
       results[index].side == null ? index + 1 : index ~/ 2 + 1;
 }
 
+/// Sprawdza masę ciała wpisaną przez użytkownika.
+double checkBodyWeight(double kilograms) {
+  if (!(kilograms >= 20 && kilograms <= 400)) {
+    throw const ValidationException('Masa ciała: podaj od 20 do 400 kg.');
+  }
+  return kilograms;
+}
+
 /// Ukończony trening w postaci, w jakiej trafia do historii.
 ///
 /// Zawiera nazwy, a nie odwołania do planu, dlatego późniejsza zmiana planu
@@ -47,7 +55,9 @@ class CompletedWorkout {
     required this.startedAt,
     required this.finishedAt,
     required List<ExerciseLog> logs,
+    this.bodyWeightKg,
   }) : logs = List.unmodifiable(logs) {
+    if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
       throw const ValidationException('Wpis musi mieć nazwę treningu.');
     }
@@ -65,6 +75,10 @@ class CompletedWorkout {
   final DateTime startedAt;
   final DateTime finishedAt;
   final List<ExerciseLog> logs;
+
+  /// Masa ciała wpisana przed treningiem z ćwiczeniem z masą ciała; `null`,
+  /// gdy trening jej nie wymagał.
+  final double? bodyWeightKg;
 
   Duration get duration => finishedAt.difference(startedAt);
 

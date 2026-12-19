@@ -51,6 +51,20 @@ void main() {
       expect(workout.canStart, isTrue);
     });
 
+    test('masa ciała liczy się tylko w części głównej', () {
+      StrengthExercise pullUp() => StrengthExercise(
+        name: 'Pull-up',
+        reps: IntRange.exactly(5),
+        usesBodyweight: true,
+      );
+      expect(workout.usesBodyweight, isFalse);
+      expect(Workout(name: 'A', warmUp: [pullUp()]).usesBodyweight, isFalse);
+      expect(
+        Workout(name: 'A', mainExercises: [pullUp()]).usesBodyweight,
+        isTrue,
+      );
+    });
+
     test('zmiana nazwy nie rusza ćwiczeń', () {
       final renamed = workout.copyWith(name: 'B', description: 'Opis');
       expect(renamed.name, 'B');

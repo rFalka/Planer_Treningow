@@ -104,17 +104,32 @@ class ExerciseEntry {
     required this.date,
     required this.workoutName,
     required this.log,
+    this.bodyWeightKg,
   });
 
   final DateTime date;
   final String workoutName;
   final ExerciseLog log;
 
+  /// Masa ciała z dnia treningu; `null`, gdy jej nie wpisano.
+  final double? bodyWeightKg;
+
+  /// Czy ciężar serii to masa ciała plus obciążenie.
+  bool get usesBodyweight => log.exercise?.usesBodyweight ?? false;
+
+  /// Ciężar, który podniesiono w serii: w ćwiczeniu z masą ciała masa ciała
+  /// plus obciążenie. `null`, gdy go nie znamy.
+  double? loadOf(SetResult result) {
+    if (!usesBodyweight) return result.weightKg;
+    final body = bodyWeightKg;
+    return body == null ? null : body + (result.weightKg ?? 0);
+  }
+
   /// Największy ciężar w tym treningu; `null`, gdy serie były bez ciężaru.
   double? get heaviestKg {
     double? heaviest;
     for (final result in log.results) {
-      final weight = result.weightKg;
+      final weight = loadOf(result);
       if (weight != null && (heaviest == null || weight > heaviest)) {
         heaviest = weight;
       }
@@ -127,7 +142,7 @@ class ExerciseEntry {
   double? get estimatedOneRepMaxKg {
     double? best;
     for (final result in log.results) {
-      final weight = result.weightKg;
+      final weight = loadOf(result);
       if (weight == null ||
           result.measure != Measure.reps ||
           result.value < 1) {
@@ -233,6 +248,7 @@ class TrainingHistory {
                 date: workout.startedAt,
                 workoutName: workout.workoutName,
                 log: log,
+                bodyWeightKg: workout.bodyWeightKg,
               ),
             );
       }
@@ -242,6 +258,16 @@ class TrainingHistory {
         ExerciseSummary(name: entries.first.log.exerciseName, entries: entries),
     ];
   }
+
+  /// Wpisy masy ciała, od najnowszego.
+  List<({DateTime date, double kilograms})> get bodyWeights => [
+    for (final workout in _workouts)
+      if (workout.bodyWeightKg case final kilograms?)
+        (date: workout.startedAt, kilograms: kilograms),
+  ];
+
+  /// Ostatnio wpisana masa ciała; `null`, gdy nie było jeszcze wpisu.
+  double? get latestBodyWeightKg => bodyWeights.firstOrNull?.kilograms;
 
   /// Historia ćwiczenia o nazwie [name]; `null`, gdy go nie ma.
   ExerciseSummary? exerciseNamed(String name) {

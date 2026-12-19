@@ -23,6 +23,7 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
     'startedAt': session.startedAt.toUtc().toIso8601String(),
     'savedAt': saved.savedAt.toUtc().toIso8601String(),
     'stepIndex': saved.stepIndex,
+    'bodyWeightKg': ?session.bodyWeightKg,
     'steps': [
       for (final (index, step) in session.workout.steps.indexed)
         {
@@ -53,6 +54,9 @@ SavedSession sessionFromJson(Object? json) {
     workout: workout,
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
   );
+  if (fields.optionalDecimal('bodyWeightKg') case final kilograms?) {
+    session.setBodyWeight(kilograms);
+  }
   final steps = fields.objects('steps');
   if (steps.length != workout.steps.length) {
     throw const StorageException(
