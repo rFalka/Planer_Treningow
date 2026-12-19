@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
@@ -137,6 +138,47 @@ void main() {
     await tapText(tester, 'Historia');
     await tapText(tester, 'Krótki trening');
     expect(find.text('Seria 1: 3 długości'), findsOneWidget);
+  });
+
+  testWidgets('poprzedni trening podpowiada ciężar ze skokiem', (tester) async {
+    final squat = shortWorkout.steps[1].exercise;
+    SetResult set(int reserve) => SetResult(
+      measure: Measure.reps,
+      value: 8,
+      weightKg: 60,
+      reserve: reserve,
+    );
+    final lastWeek = DateTime(2026, 12, 12, 18);
+    history.saved.add(
+      CompletedWorkout(
+        workoutName: 'Krótki trening',
+        startedAt: lastWeek,
+        finishedAt: lastWeek.add(const Duration(hours: 1)),
+        logs: [
+          ExerciseLog(
+            exerciseName: 'Squat',
+            exercise: squat,
+            results: [set(2), set(1)],
+          ),
+        ],
+      ),
+    );
+    String weight() =>
+        tester.widget<TextField>(_field('Ciężar (kg)')).controller!.text;
+
+    await startWorkout(tester);
+    await swipeToNext(tester);
+    expect(find.textContaining('): 8 powt. × 60 kg · RIR 2'), findsOneWidget);
+    expect(
+      find.text('+2,5 kg: poprzednio wszystkie serie na górze zakresu'),
+      findsOneWidget,
+    );
+    expect(weight(), '62,5');
+
+    await tester.enterText(_field('Powtórzenia'), '8');
+    await saveSet(tester);
+    expect(find.textContaining('): 8 powt. × 60 kg · RIR 1'), findsOneWidget);
+    expect(weight(), '62,5');
   });
 
   testWidgets('ćwiczenie na czas odlicza po kliknięciu', (tester) async {

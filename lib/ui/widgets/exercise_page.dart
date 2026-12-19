@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
+import '../../domain/formatting.dart';
+import '../../domain/progress.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
 import '../../domain/workout_session.dart';
@@ -21,10 +23,14 @@ class ExercisePage extends StatefulWidget {
     required this.stepIndex,
     required this.onChanged,
     required this.onSetSaved,
+    this.previous,
   });
 
   final WorkoutSession session;
   final int stepIndex;
+
+  /// Wynik tego ćwiczenia z wcześniejszego treningu; `null`, gdy go nie ma.
+  final PreviousPerformance? previous;
 
   /// Wywoływane po każdej zmianie w [session], żeby ekran się odświeżył.
   final VoidCallback onChanged;
@@ -135,14 +141,21 @@ class _ExercisePageState extends State<ExercisePage> {
   }
 
   List<Widget> _sets(BuildContext context, Exercise exercise) {
-    final suggestedWeight =
-        _results.lastOrNull?.weightKg ?? _session.targetWeightFor(_index);
     final side = _side;
     // Druga strona zaczyna od wyniku pierwszej.
     final firstSide = _session.pendingSide(_index) == null
         ? null
         : _results.last;
     final setsDone = _session.setsDoneIn(_index);
+    final suggestedWeight =
+        firstSide?.weightKg ??
+        suggestWeight(
+          today: _results,
+          setIndex: setsDone,
+          previous: widget.previous,
+          side: side,
+          targetWeightKg: _session.targetWeightFor(_index),
+        );
     final styles = Theme.of(context).textTheme;
     return [
       // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce.
@@ -158,12 +171,20 @@ class _ExercisePageState extends State<ExercisePage> {
       if (_canLogSet) ...[
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            [
-              'Seria ${setsDone + 1} z ${exercise.sets}',
-              if (side != null && !_choosesSide) '${side.label} strona',
-            ].join(' · '),
-            style: styles.titleLarge,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                [
+                  'Seria ${setsDone + 1} z ${exercise.sets}',
+                  if (side != null && !_choosesSide) '${side.label} strona',
+                ].join(' · '),
+                style: styles.titleLarge,
+              ),
+              if (widget.previous case final previous?)
+                ..._previousLines(context, previous, setsDone, side),
+            ],
           ),
         ),
         if (_choosesSide && side != null)
@@ -195,6 +216,42 @@ class _ExercisePageState extends State<ExercisePage> {
                 onUndo: index == _results.length - 1 ? _undoSet : null,
               ),
           ],
+        ),
+    ];
+  }
+
+  /// Wynik tej samej serii z poprzedniego razu i powód podbicia ciężaru.
+  List<Widget> _previousLines(
+    BuildContext context,
+    PreviousPerformance previous,
+    int setIndex,
+    Side? side,
+  ) {
+    final result = previous.resultFor(setIndex, side: side);
+    if (result == null) return const [];
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final planned = previous.log.exercise;
+    final label = previous.isComparable
+        ? 'Poprzednio'
+        : planned == null
+        ? 'Ostatnio'
+        : 'Ostatnio przy ${planned.sets} × ${planned.target}';
+    return [
+      Text(
+        '$label (${formatShortDate(previous.date)}): ${result.summary}',
+        style: muted,
+      ),
+      if (previous.weightIncreaseKg case final step?)
+        Text(
+          '+${formatWeight(step)} kg: poprzednio wszystkie serie '
+          'na górze zakresu',
+          style: muted?.copyWith(
+            color: theme.colorScheme.secondary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
     ];
   }

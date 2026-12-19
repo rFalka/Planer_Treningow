@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 /// Czas na tarczy odliczania, np. „1:05”.
 ///
 /// Zaokrągla w górę, żeby zero pojawiło się dopiero na koniec odliczania.
@@ -10,6 +12,28 @@ String formatClock(Duration duration) {
 String formatDateTime(DateTime date) =>
     '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}, '
     '${date.hour}:${_twoDigits(date.minute)}';
+
+/// Krótka data, np. „15 gru”, a z innego roku „15 gru 2025”.
+String formatShortDate(DateTime date, {DateTime? today}) {
+  final year = (today ?? clock.now()).year;
+  final text = '${date.day} ${_months[date.month - 1]}';
+  return date.year == year ? text : '$text ${date.year}';
+}
+
+const _months = [
+  'sty',
+  'lut',
+  'mar',
+  'kwi',
+  'maj',
+  'cze',
+  'lip',
+  'sie',
+  'wrz',
+  'paź',
+  'lis',
+  'gru',
+];
 
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
 String noBreak(String text) => text.replaceAll(' ', '\u00A0');

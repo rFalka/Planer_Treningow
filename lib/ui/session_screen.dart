@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/app_settings.dart';
+import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
+import '../domain/progress.dart';
 import '../domain/set_result.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
@@ -96,8 +98,37 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Czy przerwa zajmuje cały ekran, czy tylko pasek na dole.
   bool _isRestExpanded = false;
 
+  /// Wyniki kolejnych ćwiczeń z wcześniejszych treningów. Pusta lista,
+  /// dopóki historia się nie wczyta albo gdy nie da się jej odczytać.
+  List<PreviousPerformance?> _previous = const [];
+
   WorkoutSession get _session => widget.session;
   List<WorkoutStep> get _steps => _session.workout.steps;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPrevious());
+  }
+
+  /// Bez historii trening działa jak dawniej, więc błąd odczytu nie
+  /// przerywa treningu.
+  Future<void> _loadPrevious() async {
+    final List<CompletedWorkout> workouts;
+    try {
+      workouts = await widget.history.loadAll();
+    } on Exception {
+      return;
+    }
+    if (!mounted) return;
+    final past = TrainingHistory(workouts);
+    setState(
+      () => _previous = [
+        for (final step in _steps)
+          step.recordsResults ? past.previousFor(step.exercise) : null,
+      ],
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -374,6 +405,7 @@ class _SessionScreenState extends State<SessionScreen> {
         itemBuilder: (_, index) => ExercisePage(
           session: _session,
           stepIndex: index,
+          previous: _previous.elementAtOrNull(index),
           onChanged: _changed,
           onSetSaved: _setSaved,
         ),
