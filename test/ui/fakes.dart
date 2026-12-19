@@ -56,6 +56,10 @@ class FakeHistoryRepository implements HistoryRepository {
     saved.add(workout);
   }
 
+  @override
+  Future<void> remove(CompletedWorkout workout) async =>
+      saved.removeWhere((entry) => entry.startedAt == workout.startedAt);
+
   /// Trening w toku jako JSON, jak na dysku: odczyt daje nową sesję, a nie
   /// tę samą, którą zmienia ekran treningu.
   Object? unfinishedJson;

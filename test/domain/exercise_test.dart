@@ -149,6 +149,12 @@ void main() {
         reps: IntRange.exactly(5),
         rampUp: RampUp.parse('4 BW'),
       ),
+      'zerowy skok ciężaru': () => StrengthExercise(
+        name: 'Squat',
+        reps: IntRange.exactly(5),
+        tracksWeight: true,
+        weightStepKg: 0,
+      ),
       'zerowy czas': () =>
           TimedExercise(name: 'Plank', duration: Duration.zero),
       'zerowa długość toru': () => DistanceExercise(
@@ -160,6 +166,23 @@ void main() {
     invalid.forEach((name, create) {
       test(name, () => expect(create, throwsA(isA<ValidationException>())));
     });
+  });
+
+  test('ten sam zapis serii to ta sama liczba serii i ten sam cel', () {
+    StrengthExercise squat({int sets = 3, int max = 5, bool perSide = false}) =>
+        StrengthExercise(
+          name: 'Squat',
+          reps: IntRange(3, max),
+          sets: sets,
+          perSide: perSide,
+          rest: Duration(seconds: sets * 10),
+        );
+    // Przerwa i inne szczegóły nie mają znaczenia.
+    expect(squat().hasSameSetsAs(squat()), isTrue);
+    expect(squat().hasSameSetsAs(squat(sets: 4)), isFalse);
+    expect(squat().hasSameSetsAs(squat(max: 6)), isFalse);
+    expect(squat().hasSameSetsAs(squat(perSide: true)), isFalse);
+    expect(squat().goalMax, 5);
   });
 
   test('wynik ćwiczenia jednostronnego musi mieć stronę', () {

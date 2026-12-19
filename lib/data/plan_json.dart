@@ -19,17 +19,17 @@ Map<String, Object?> workoutToJson(Workout workout) => {
   if (workout.description.isNotEmpty) 'description': workout.description,
   'warmUp': [
     for (final exercise in workout.exercisesIn(WorkoutPhase.warmUp))
-      _exerciseToJson(exercise),
+      exerciseToJson(exercise),
   ],
   'main': [
     for (final exercise in workout.exercisesIn(WorkoutPhase.main))
-      _exerciseToJson(exercise),
+      exerciseToJson(exercise),
   ],
 };
 
 /// Zapisuje tylko to, co plan podaje. Pominięte pola mają przy odczycie
 /// wartości domyślne.
-Map<String, Object?> _exerciseToJson(Exercise exercise) => {
+Map<String, Object?> exerciseToJson(Exercise exercise) => {
   ...switch (exercise) {
     StrengthExercise(:final reps, :final tempo, :final rampUp) => {
       'type': 'strength',
@@ -56,6 +56,9 @@ Map<String, Object?> _exerciseToJson(Exercise exercise) => {
   if (exercise.perSide) 'perSide': true,
   'startSide': ?exercise.startSide?.name,
   if (exercise.tracksWeight) 'weight': true,
+  if (exercise.tracksWeight &&
+      exercise.weightStepKg != Exercise.defaultWeightStepKg)
+    'weightStepKg': exercise.weightStepKg,
   if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
   'group': ?exercise.group,
   if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
@@ -84,11 +87,11 @@ TrainingPlan planFromJson(Object? json) {
 Workout workoutFromFields(JsonFields fields) => Workout(
   name: fields.text('name'),
   description: fields.optionalText('description') ?? '',
-  warmUp: fields.objects('warmUp').map(_exerciseFrom).toList(),
-  mainExercises: fields.objects('main').map(_exerciseFrom).toList(),
+  warmUp: fields.objects('warmUp').map(exerciseFromFields).toList(),
+  mainExercises: fields.objects('main').map(exerciseFromFields).toList(),
 );
 
-Exercise _exerciseFrom(JsonFields fields) {
+Exercise exerciseFromFields(JsonFields fields) {
   final name = fields.text('name');
   final sets = fields.optionalNumber('sets') ?? 1;
   final rest = Duration(seconds: fields.optionalNumber('restSeconds') ?? 0);
@@ -98,6 +101,8 @@ Exercise _exerciseFrom(JsonFields fields) {
   final perSide = fields.flag('perSide');
   final startSide = sideFromJson(fields.optionalText('startSide'));
   final tracksWeight = fields.flag('weight');
+  final weightStepKg =
+      fields.optionalDecimal('weightStepKg') ?? Exercise.defaultWeightStepKg;
   final reserveTargets = fields.list<int>('reserve');
   final group = fields.optionalText('group');
   final notes = fields.list<String>('notes');
@@ -119,6 +124,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,
         notes: notes,
@@ -133,6 +139,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,
         notes: notes,
@@ -149,6 +156,7 @@ Exercise _exerciseFrom(JsonFields fields) {
         perSide: perSide,
         startSide: startSide,
         tracksWeight: tracksWeight,
+        weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         group: group,
         notes: notes,

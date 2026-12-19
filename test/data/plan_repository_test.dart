@@ -69,6 +69,7 @@ void main() {
         'restSeconds': 60,
         'sideRestSeconds': 30,
         'weight': true,
+        'weightStepKg': 1.25,
         'perSide': true,
         'startSide': 'left',
         'group': 'Accessory Superset',
@@ -84,6 +85,7 @@ void main() {
       expect(exercise.sideRest, const Duration(seconds: 30));
       expect(exercise.startSide, Side.left);
       expect(exercise.tracksWeight, isTrue);
+      expect(exercise.weightStepKg, 1.25);
       expect(exercise.group, 'Accessory Superset');
       expect(exercise.rampUp.toString(), '4 bar, 4 @ 70%');
       expect(exercise.rampUp?.barKg, 22.5);
@@ -95,6 +97,7 @@ void main() {
       expect(exercise.sets, 1);
       expect(exercise.hasRest, isFalse);
       expect(exercise.tracksWeight, isFalse);
+      expect(exercise.weightStepKg, Exercise.defaultWeightStepKg);
       expect(exercise.notes, isEmpty);
     });
   });

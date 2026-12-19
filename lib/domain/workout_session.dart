@@ -212,6 +212,7 @@ class WorkoutSession {
             ExerciseLog(
               exerciseName: workout.steps[index].exercise.name,
               results: results,
+              exercise: workout.steps[index].exercise,
             ),
       ],
     );

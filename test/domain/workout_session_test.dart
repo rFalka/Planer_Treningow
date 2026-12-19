@@ -318,6 +318,8 @@ void main() {
       expect(completed.duration, const Duration(minutes: 50));
       expect(completed.totalSets, 1);
       expect(completed.logs.single.exerciseName, 'Squat');
+      // Rozpis z planu pozwala potem porównać ten sam zapis serii.
+      expect(completed.logs.single.exercise?.sets, 2);
     });
 
     test('wymaga co najmniej jednej serii', () {

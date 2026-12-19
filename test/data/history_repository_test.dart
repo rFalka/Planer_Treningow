@@ -140,6 +140,48 @@ void main() {
     expect(loaded.totalSets, 2);
   });
 
+  test('zapamiętuje rozpis ćwiczenia z dnia treningu', () async {
+    final start = DateTime(2026, 12, 19, 18);
+    final pullUp = StrengthExercise(
+      name: 'Weighted Pull-up',
+      reps: IntRange(3, 5),
+      sets: 5,
+      tracksWeight: true,
+      weightStepKg: 1.25,
+      reserveTargets: const [2, 2, 2, 1, 1],
+    );
+    await repository.add(
+      CompletedWorkout(
+        workoutName: 'A',
+        startedAt: start,
+        finishedAt: start.add(const Duration(minutes: 40)),
+        logs: [
+          ExerciseLog(
+            exerciseName: pullUp.name,
+            exercise: pullUp,
+            results: [SetResult(measure: Measure.reps, value: 5, weightKg: 20)],
+          ),
+        ],
+      ),
+    );
+    final planned = (await repository.loadAll()).single.logs.single.exercise!;
+    expect(planned.hasSameSetsAs(pullUp), isTrue);
+    expect(planned.weightStepKg, 1.25);
+    expect(planned.reserveTargets, [2, 2, 2, 1, 1]);
+  });
+
+  test('usuwa wybrany trening z historii', () async {
+    await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
+    await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));
+
+    final older = (await repository.loadAll()).last;
+    await repository.remove(older);
+
+    expect((await repository.loadAll()).map((workout) => workout.workoutName), [
+      'nowszy',
+    ]);
+  });
+
   test('układa treningi od najnowszego', () async {
     await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
     await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));

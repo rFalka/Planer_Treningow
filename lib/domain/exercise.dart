@@ -21,6 +21,7 @@ sealed class Exercise {
     this.perSide = false,
     this.startSide,
     this.tracksWeight = false,
+    this.weightStepKg = defaultWeightStepKg,
     List<int> reserveTargets = const [],
     this.group,
     List<String> notes = const [],
@@ -45,6 +46,11 @@ sealed class Exercise {
       throw ValidationException(
         '$name: stronę początkową podaje się tylko w ćwiczeniach '
         'wykonywanych osobno na każdą stronę.',
+      );
+    }
+    if (!(weightStepKg > 0 && weightStepKg <= _maxWeightStepKg)) {
+      throw ValidationException(
+        '$name: skok ciężaru musi wynosić od 0 do $_maxWeightStepKg kg.',
       );
     }
     if (reserveTargets.any((reserve) => reserve < 0)) {
@@ -79,6 +85,13 @@ sealed class Exercise {
   /// Czy przy zapisie serii pytać o ciężar.
   final bool tracksWeight;
 
+  /// Najmniejszy skok ciężaru, o który aplikacja proponuje podbić ciężar,
+  /// np. 1,25 kg w podciąganiu i 2,5 kg w bojach ze sztangą.
+  final double weightStepKg;
+
+  static const defaultWeightStepKg = 2.5;
+  static const _maxWeightStepKg = 50;
+
   /// Docelowy RIR/SIR: pusta lista (brak), jedna wartość dla wszystkich serii
   /// albo osobna wartość dla każdej serii.
   final List<int> reserveTargets;
@@ -97,6 +110,10 @@ sealed class Exercise {
 
   /// Wartość, od której zaczyna się formularz wyniku.
   int get suggestedValue;
+
+  /// Górna granica celu serii w jednostkach [measure], np. 10 dla „8–10
+  /// powt.”.
+  int get goalMax;
 
   /// Tempo lub sposób ruchu; `null`, gdy plan go nie określa.
   String? get pace => null;
@@ -122,6 +139,11 @@ sealed class Exercise {
     1 => reserveTargets.single,
     _ => index >= 0 && index < sets ? reserveTargets[index] : null,
   };
+
+  /// Czy seria ma ten sam zapis co w [other]: ta sama liczba serii i ten sam
+  /// cel. Tylko wtedy wyniki obu da się uczciwie porównać.
+  bool hasSameSetsAs(Exercise other) =>
+      measure == other.measure && sets == other.sets && target == other.target;
 
   /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
   Exercise withGroup(String? group);
@@ -159,6 +181,7 @@ class StrengthExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.weightStepKg,
     super.reserveTargets,
     super.group,
     super.notes,
@@ -186,6 +209,9 @@ class StrengthExercise extends Exercise {
   int get suggestedValue => reps.min;
 
   @override
+  int get goalMax => reps.max;
+
+  @override
   String? get pace => tempo?.toString();
 
   @override
@@ -203,6 +229,7 @@ class StrengthExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,
     notes: notes,
@@ -220,6 +247,7 @@ class TimedExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.weightStepKg,
     super.reserveTargets,
     super.group,
     super.notes,
@@ -241,6 +269,9 @@ class TimedExercise extends Exercise {
   int get suggestedValue => duration.inSeconds;
 
   @override
+  int get goalMax => duration.inSeconds;
+
+  @override
   Duration? get countdown => duration;
 
   @override
@@ -253,6 +284,7 @@ class TimedExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,
     notes: notes,
@@ -272,6 +304,7 @@ class DistanceExercise extends Exercise {
     super.perSide,
     super.startSide,
     super.tracksWeight,
+    super.weightStepKg,
     super.reserveTargets,
     super.group,
     super.notes,
@@ -303,6 +336,9 @@ class DistanceExercise extends Exercise {
   int get suggestedValue => lengths.min;
 
   @override
+  int get goalMax => lengths.max;
+
+  @override
   String? get pace => movement;
 
   @override
@@ -317,6 +353,7 @@ class DistanceExercise extends Exercise {
     perSide: perSide,
     startSide: startSide,
     tracksWeight: tracksWeight,
+    weightStepKg: weightStepKg,
     reserveTargets: reserveTargets,
     group: group,
     notes: notes,

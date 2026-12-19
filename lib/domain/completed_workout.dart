@@ -1,10 +1,14 @@
 import 'errors.dart';
+import 'exercise.dart';
 import 'set_result.dart';
 
 /// Zapisane serie jednego ćwiczenia.
 class ExerciseLog {
-  ExerciseLog({required this.exerciseName, required List<SetResult> results})
-    : results = List.unmodifiable(results) {
+  ExerciseLog({
+    required this.exerciseName,
+    required List<SetResult> results,
+    this.exercise,
+  }) : results = List.unmodifiable(results) {
     if (exerciseName.trim().isEmpty) {
       throw const ValidationException('Wpis musi mieć nazwę ćwiczenia.');
     }
@@ -15,6 +19,11 @@ class ExerciseLog {
 
   final String exerciseName;
   final List<SetResult> results;
+
+  /// Ćwiczenie tak, jak było rozpisane w planie w dniu treningu. Pozwala
+  /// porównywać tylko serie o tym samym zapisie. `null` we wpisach sprzed
+  /// wersji 0.1.6, które go nie zapisywały.
+  final Exercise? exercise;
 
   /// Liczba serii. W ćwiczeniu jednostronnym seria to wynik obu stron,
   /// a sama pierwsza strona też liczy się jako seria.

@@ -38,6 +38,13 @@ class JsonFields {
   JsonFields object(String key) =>
       JsonFields(_required(key, _typed<Map<String, Object?>>(key)));
 
+  /// Zagnieżdżony obiekt, którego może nie być; `null`, gdy go brak.
+  JsonFields? optionalObject(String key) =>
+      switch (_typed<Map<String, Object?>>(key)) {
+        final map? => JsonFields(map),
+        null => null,
+      };
+
   /// Lista zagnieżdżonych obiektów; brak pola oznacza pustą listę.
   List<JsonFields> objects(String key) => [
     for (final map in list<Map<String, Object?>>(key)) JsonFields(map),

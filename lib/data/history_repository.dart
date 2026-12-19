@@ -15,6 +15,9 @@ abstract interface class HistoryRepository {
 
   Future<void> add(CompletedWorkout workout);
 
+  /// Usuwa trening z historii, np. zapisany przez pomyłkę.
+  Future<void> remove(CompletedWorkout workout);
+
   /// Trening w toku zapisany na wypadek zamknięcia aplikacji; `null`, gdy go
   /// nie ma.
   Future<SavedSession?> loadUnfinished();
@@ -45,10 +48,15 @@ class FileHistoryRepository implements HistoryRepository {
   }
 
   @override
-  Future<void> add(CompletedWorkout workout) => _store.write(
-    'trening-${workout.startedAt.millisecondsSinceEpoch}',
-    completedWorkoutToJson(workout),
-  );
+  Future<void> add(CompletedWorkout workout) =>
+      _store.write(_fileName(workout), completedWorkoutToJson(workout));
+
+  @override
+  Future<void> remove(CompletedWorkout workout) =>
+      _store.delete(_fileName(workout));
+
+  static String _fileName(CompletedWorkout workout) =>
+      'trening-${workout.startedAt.millisecondsSinceEpoch}';
 
   @override
   Future<SavedSession?> loadUnfinished() async =>
@@ -71,6 +79,8 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
       {
         'exerciseName': log.exerciseName,
         'results': [for (final result in log.results) setResultToJson(result)],
+        if (log.exercise case final exercise?)
+          'exercise': exerciseToJson(exercise),
       },
   ],
 };
@@ -94,6 +104,10 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
         ExerciseLog(
           exerciseName: log.text('exerciseName'),
           results: log.objects('results').map(setResultFrom).toList(),
+          exercise: switch (log.optionalObject('exercise')) {
+            final fields? => exerciseFromFields(fields),
+            null => null,
+          },
         ),
     ],
   );
