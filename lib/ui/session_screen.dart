@@ -553,8 +553,12 @@ class _Progress extends StatelessWidget {
               Expanded(
                 child: Container(
                   height: 6,
+                  // Bieżące ćwiczenie ma kolor odliczania, żeby od razu było
+                  // widać, gdzie się jest; zrobione mają kolor części.
                   decoration: BoxDecoration(
-                    color: index <= position
+                    color: index == position
+                        ? colors.secondary
+                        : index < position
                         ? phase == WorkoutPhase.main
                               ? colors.primary
                               : colors.onSurfaceVariant
