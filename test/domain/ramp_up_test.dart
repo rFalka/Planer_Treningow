@@ -16,6 +16,24 @@ void main() {
       expect(rampUp.weightsFor(25), [null, 10, 20]);
     });
 
+    test('przy masie ciała procent liczy się od masy z obciążeniem', () {
+      final rampUp = RampUp.parse('5 BW, 4 @ 70%, 3 @ 85%, 2 @ 95%');
+      // 80,5 + 23,75 = 104,25 kg; 70% to mniej niż sama masa ciała.
+      expect(rampUp.addedWeightsFor(23.75, bodyWeightKg: 80.5, stepKg: 1.25), [
+        null,
+        null,
+        7.5,
+        18.75,
+      ]);
+    });
+
+    test('obciążenie docelowe przy masie ciała nie może być ujemne', () {
+      expect(
+        () => RampUp.parse('4 @ 80%').addedWeightsFor(-5, bodyWeightKg: 80),
+        _throwsValidation,
+      );
+    });
+
     test('zaokrągla do najbliższego kroku 2,5 kg', () {
       final rampUp = RampUp.parse('6 @ 70%');
       expect(rampUp.weightsFor(51), [35]); // 35,7

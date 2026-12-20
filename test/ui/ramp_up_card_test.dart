@@ -29,4 +29,34 @@ void main() {
     );
     expect(find.text('6 powt. × 42,5 kg'), findsOneWidget);
   });
+
+  testWidgets('przy masie ciała podaje obciążenie, a niżej samą masę ciała', (
+    tester,
+  ) async {
+    final rampUp = RampUp.parse('5 BW, 4 @ 70%, 3 @ 85%');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RampUpCard(
+            rampUp: rampUp,
+            perSide: false,
+            targetWeight: 23.75,
+            bodyWeightKg: 80.5,
+            stepKg: 1.25,
+            isDone: (_) => false,
+            onTargetChanged: (_) {},
+            onToggle: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Obciążenie docelowe'), findsOneWidget);
+    expect(
+      find.text('Procenty od masy ciała (80,5 kg) razem z obciążeniem.'),
+      findsOneWidget,
+    );
+    expect(find.text('5 powt. · masa ciała'), findsOneWidget);
+    expect(find.text('4 powt. · masa ciała'), findsOneWidget);
+    expect(find.text('3 powt. · masa ciała + 7,5 kg'), findsOneWidget);
+  });
 }

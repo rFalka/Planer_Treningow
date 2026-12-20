@@ -19,6 +19,8 @@ class RampUpCard extends StatefulWidget {
     required this.isDone,
     required this.onTargetChanged,
     required this.onToggle,
+    this.bodyWeightKg,
+    this.stepKg = 2.5,
   });
 
   final RampUp rampUp;
@@ -29,6 +31,13 @@ class RampUpCard extends StatefulWidget {
   /// Zapisuje ciężar docelowy. Może zgłosić [AppException], który karta pokaże.
   final void Function(double? kilograms) onTargetChanged;
   final void Function(int setIndex) onToggle;
+
+  /// Masa ciała w ćwiczeniu z masą ciała: wtedy cel to obciążenie, a procenty
+  /// liczą się od masy ciała z obciążeniem. `null` w zwykłym ćwiczeniu.
+  final double? bodyWeightKg;
+
+  /// Skok, do którego zaokrągla się obciążenie przy masie ciała.
+  final double stepKg;
 
   @override
   State<RampUpCard> createState() => _RampUpCardState();
@@ -87,7 +96,16 @@ class _RampUpCardState extends State<RampUpCard> {
     final theme = Theme.of(context);
     final rampUp = widget.rampUp;
     final target = widget.targetWeight;
-    final weights = target == null ? null : rampUp.weightsFor(target);
+    final body = widget.bodyWeightKg;
+    final weights = target == null
+        ? null
+        : body == null
+        ? rampUp.weightsFor(target)
+        : rampUp.addedWeightsFor(
+            target,
+            bodyWeightKg: body,
+            stepKg: widget.stepKg,
+          );
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
@@ -107,13 +125,23 @@ class _RampUpCardState extends State<RampUpCard> {
                   // Krótki podpis mieści się w jednym wierszu obok pola,
                   // a jednostkę podaje podpowiedź w pustym polu.
                   NumberField(
-                    label: 'Ciężar docelowy',
+                    label: body == null
+                        ? 'Ciężar docelowy'
+                        : 'Obciążenie docelowe',
                     hint: 'kg',
                     controller: _target,
-                    step: 2.5,
-                    startValue: rampUp.barKg ?? 20,
+                    step: body == null ? 2.5 : widget.stepKg,
+                    startValue: body == null ? rampUp.barKg ?? 20 : 0,
                     decimal: true,
                   ),
+                  if (body != null)
+                    Text(
+                      'Procenty od masy ciała (${formatWeight(body)} kg) '
+                      'razem z obciążeniem.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   if (_error case final error?)
                     Text(
                       error,
@@ -130,7 +158,7 @@ class _RampUpCardState extends State<RampUpCard> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 visualDensity: const VisualDensity(vertical: -3),
                 title: Text(
-                  _describe(set, weights?[index]),
+                  _describe(set, weights?[index], computed: weights != null),
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
@@ -141,12 +169,18 @@ class _RampUpCardState extends State<RampUpCard> {
   }
 
   /// Np. „6 powt. × 35 kg”, a bez wyliczonego ciężaru „4 powt. · masa ciała”.
-  String _describe(RampSet set, double? weight) {
+  /// W ćwiczeniu z masą ciała „3 powt. · masa ciała + 12,5 kg”.
+  String _describe(RampSet set, double? weight, {required bool computed}) {
     final reps = Measure.reps.format(set.reps);
     final perSide = widget.perSide ? ' na stronę' : '';
-    final load = weight == null
-        ? ' · ${set.load.label}'
-        : ' × ${formatWeight(weight)} kg';
+    final withBody = widget.bodyWeightKg != null && computed;
+    final load = switch (weight) {
+      null when withBody => ' · masa ciała',
+      null => ' · ${set.load.label}',
+      final double kilograms when withBody =>
+        ' · masa ciała + ${formatWeight(kilograms)} kg',
+      final double kilograms => ' × ${formatWeight(kilograms)} kg',
+    };
     return '$reps$perSide$load';
   }
 }

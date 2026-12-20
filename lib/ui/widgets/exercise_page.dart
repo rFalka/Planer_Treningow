@@ -171,6 +171,8 @@ class _ExercisePageState extends State<ExercisePage> {
           isDone: (index) => _session.isRampSetDone(_index, index),
           onTargetChanged: _setTargetWeight,
           onToggle: _toggleRampSet,
+          bodyWeightKg: exercise.usesBodyweight ? _session.bodyWeightKg : null,
+          stepKg: exercise.weightStepKg,
         ),
       if (_canLogSet) ...[
         Padding(

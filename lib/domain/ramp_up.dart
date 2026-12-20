@@ -179,6 +179,40 @@ class RampUp {
     return [for (final set in sets) set.load.weightFor(targetKg, barKg: barKg)];
   }
 
+  /// Obciążenia serii w ćwiczeniu z masą ciała, np. w podciąganiu.
+  ///
+  /// Procent liczy się od masy ciała razem z obciążeniem docelowym
+  /// [addedKg], a wynik jest znów obciążeniem, zaokrąglonym do [stepKg].
+  /// `null` to sama masa ciała: seria „BW” albo procent, który wypada
+  /// poniżej masy ciała.
+  List<double?> addedWeightsFor(
+    double addedKg, {
+    required double bodyWeightKg,
+    double stepKg = PercentLoad._stepKg,
+  }) {
+    if (!(addedKg >= 0 && addedKg <= 1000)) {
+      throw const ValidationException(
+        'Obciążenie docelowe: podaj od 0 do 1000 kg.',
+      );
+    }
+    final total = bodyWeightKg + addedKg;
+    return [
+      for (final set in sets)
+        switch (set.load) {
+          PercentLoad(:final percent) => _added(
+            total * percent / 100 - bodyWeightKg,
+            stepKg,
+          ),
+          _ => null,
+        },
+    ];
+  }
+
+  static double? _added(double kilograms, double stepKg) {
+    final steps = (kilograms / stepKg).round();
+    return steps <= 0 ? null : steps * stepKg;
+  }
+
   /// Skrócony zapis, który [RampUp.parse] odczyta z powrotem.
   @override
   String toString() => sets.join(', ');
