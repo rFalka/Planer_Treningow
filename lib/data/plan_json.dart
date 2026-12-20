@@ -12,6 +12,12 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   'name': plan.name,
   if (plan.description.isNotEmpty) 'description': plan.description,
   'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
+  if (plan.source case final source?)
+    'source': {
+      'originId': source.originId,
+      'sharedAt': source.sharedAt.toUtc().toIso8601String(),
+      if (source.author.isNotEmpty) 'author': source.author,
+    },
 };
 
 Map<String, Object?> workoutToJson(Workout workout) => {
@@ -75,13 +81,22 @@ Side? sideFromJson(String? name) {
 String _rangeToText(IntRange range) =>
     range.min == range.max ? '${range.min}' : '${range.min}-${range.max}';
 
-TrainingPlan planFromJson(Object? json) {
-  final fields = JsonFields.of(json);
+TrainingPlan planFromJson(Object? json) => planFromFields(JsonFields.of(json));
+
+TrainingPlan planFromFields(JsonFields fields) {
   return TrainingPlan(
     id: fields.text('id'),
     name: fields.text('name'),
     description: fields.optionalText('description') ?? '',
     workouts: fields.objects('workouts').map(workoutFromFields).toList(),
+    source: switch (fields.optionalObject('source')) {
+      final source? => PlanSource(
+        originId: source.text('originId'),
+        sharedAt: source.dateTime('sharedAt'),
+        author: source.optionalText('author') ?? '',
+      ),
+      null => null,
+    },
   );
 }
 

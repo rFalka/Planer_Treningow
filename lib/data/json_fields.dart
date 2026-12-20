@@ -22,6 +22,15 @@ class JsonFields {
   bool flag(String key) => optionalFlag(key) ?? false;
   bool? optionalFlag(String key) => _typed<bool>(key);
 
+  /// Data zapisana jako tekst ISO 8601, zwracana w czasie lokalnym.
+  DateTime dateTime(String key) {
+    final value = DateTime.tryParse(text(key));
+    if (value == null) {
+      throw StorageException('Pole „$key” nie jest datą.');
+    }
+    return value.toLocal();
+  }
+
   /// JSON zapisuje 60.0 jako 60, więc ciężar może przyjść jako int.
   double? optionalDecimal(String key) => _typed<num>(key)?.toDouble();
 

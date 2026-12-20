@@ -40,6 +40,7 @@ class AppSettings {
     this.actions = AccentColor.orange,
     this.timer = AccentColor.blue,
     this.keepScreenOn = true,
+    this.authorName = '',
   });
 
   /// Wybrany motyw; `null` oznacza dopasowanie do ustawienia systemu.
@@ -54,6 +55,10 @@ class AppSettings {
   /// Czy ekran ma nie gasnąć w trakcie treningu. Domyślnie tak, bo przy
   /// zgaszonym ekranie telefon może nie dać sygnału końca przerwy.
   final bool keepScreenOn;
+
+  /// Podpis w udostępnianych planach, np. „Jan Kubasiak”; pusty, dopóki
+  /// użytkownik go nie poda.
+  final String authorName;
 
   bool get followsSystem => style == null;
 
@@ -72,9 +77,11 @@ class AppSettings {
 
   AppSettings withKeepScreenOn(bool keep) => _copy(keepScreenOn: keep);
 
+  AppSettings withAuthorName(String name) => _copy(authorName: name.trim());
+
   /// Domyślny wygląd bez zmiany pozostałych ustawień.
   AppSettings withDefaultAppearance() =>
-      AppSettings(keepScreenOn: keepScreenOn);
+      AppSettings(keepScreenOn: keepScreenOn, authorName: authorName);
 
   /// Motyw przychodzi jako funkcja, bo `null` też jest wyborem.
   AppSettings _copy({
@@ -82,11 +89,13 @@ class AppSettings {
     AccentColor? actions,
     AccentColor? timer,
     bool? keepScreenOn,
+    String? authorName,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
     timer: timer ?? this.timer,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+    authorName: authorName ?? this.authorName,
   );
 
   @override
@@ -95,8 +104,10 @@ class AppSettings {
       other.style == style &&
       other.actions == actions &&
       other.timer == timer &&
-      other.keepScreenOn == keepScreenOn;
+      other.keepScreenOn == keepScreenOn &&
+      other.authorName == authorName;
 
   @override
-  int get hashCode => Object.hash(style, actions, timer, keepScreenOn);
+  int get hashCode =>
+      Object.hash(style, actions, timer, keepScreenOn, authorName);
 }

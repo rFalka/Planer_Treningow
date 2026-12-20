@@ -31,6 +31,14 @@ void main() {
     },
   );
 
+  test('podpis bez odstępów na brzegach przetrwa przywrócenie wyglądu', () {
+    final settings = const AppSettings()
+        .withAuthorName('  Jan Kubasiak ')
+        .withStyle(AppStyle.sand);
+    expect(settings.authorName, 'Jan Kubasiak');
+    expect(settings.withDefaultAppearance().authorName, 'Jan Kubasiak');
+  });
+
   test('zmiana jednego wyboru nie rusza pozostałych', () {
     final settings = const AppSettings()
         .withStyle(AppStyle.graphite)

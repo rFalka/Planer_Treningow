@@ -27,6 +27,7 @@ void main() {
       actions: AccentColor.violet,
       timer: AccentColor.mint,
       keepScreenOn: false,
+      authorName: 'Jan Kubasiak',
     );
     await repository.save(const AppSettings(style: AppStyle.black));
     await repository.save(chosen);

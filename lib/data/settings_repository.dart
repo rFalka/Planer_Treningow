@@ -33,6 +33,7 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   'actions': settings.actions.name,
   'timer': settings.timer.name,
   'keepScreenOn': settings.keepScreenOn,
+  if (settings.authorName.isNotEmpty) 'authorName': settings.authorName,
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -46,5 +47,6 @@ AppSettings settingsFromJson(Object? json) {
     actions: color('actions', standard.actions),
     timer: color('timer', standard.timer),
     keepScreenOn: fields.optionalFlag('keepScreenOn') ?? standard.keepScreenOn,
+    authorName: fields.optionalText('authorName') ?? standard.authorName,
   );
 }

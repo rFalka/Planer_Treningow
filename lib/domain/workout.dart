@@ -97,12 +97,32 @@ class Workout {
 }
 
 /// Plan treningowy, czyli zestaw jednostek dla jednej osoby lub celu.
+/// Skąd pochodzi plan udostępniony przez trenera.
+class PlanSource {
+  const PlanSource({
+    required this.originId,
+    required this.sharedAt,
+    this.author = '',
+  });
+
+  /// Identyfikator planu u trenera. Po nim kolejna wersja zastępuje
+  /// poprzednią.
+  final String originId;
+
+  /// Kiedy trener utworzył kod; nowszy kod to nowsza wersja planu.
+  final DateTime sharedAt;
+
+  /// Podpis trenera, np. „Jan Kubasiak”; pusty, gdy się nie podpisał.
+  final String author;
+}
+
 class TrainingPlan {
   TrainingPlan({
     required this.id,
     required this.name,
     this.description = '',
     List<Workout> workouts = const [],
+    this.source,
   }) : workouts = List.unmodifiable(workouts) {
     if (!_idPattern.hasMatch(id)) {
       throw ValidationException('Nieprawidłowy identyfikator planu „$id”.');
@@ -120,6 +140,12 @@ class TrainingPlan {
   final String description;
   final List<Workout> workouts;
 
+  /// Trener, od którego pochodzi plan; `null` dla własnych planów.
+  /// Planu od trenera nie edytuje się, ale można zrobić jego własną kopię.
+  final PlanSource? source;
+
+  bool get isFromTrainer => source != null;
+
   /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan.
   TrainingPlan copyWith({
     String? id,
@@ -131,5 +157,15 @@ class TrainingPlan {
     name: name ?? this.name,
     description: description ?? this.description,
     workouts: workouts ?? this.workouts,
+    source: source,
   );
+
+  /// Własna kopia, którą można dowolnie zmieniać, także planu od trenera.
+  TrainingPlan ownCopy({required String id, required String name}) =>
+      TrainingPlan(
+        id: id,
+        name: name,
+        description: description,
+        workouts: workouts,
+      );
 }
