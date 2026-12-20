@@ -263,6 +263,27 @@ void main() {
       expect(order, [1, 2, 1, 2, 1]);
     });
 
+    test('mniej serii na początku superserii nie psuje kolejności', () {
+      final current = WorkoutSession(
+        startedAt: _start,
+        workout: Workout(
+          name: 'Superseria',
+          mainExercises: [
+            exercise('B', sets: 2, group: 'S'),
+            exercise('A', sets: 3, group: 'S'),
+          ],
+        ),
+      );
+      final names = <String>[];
+      int? step = 0;
+      while (step != null) {
+        names.add(current.workout.steps[step].exercise.name);
+        current.logSet(step, _reps(5));
+        step = current.nextStepAfter(step);
+      }
+      expect(names, ['A', 'B', 'A', 'B', 'A']);
+    });
+
     test('bez zapisanych serii idzie po kolei', () {
       final current = session();
       expect(

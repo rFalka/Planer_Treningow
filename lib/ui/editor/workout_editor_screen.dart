@@ -51,8 +51,34 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     widget.onChanged(workout);
   }
 
-  void _setExercises(WorkoutPhase phase, List<Exercise> exercises) =>
+  /// W części głównej pilnuje zasad superserii: różnica serii najwyżej 1,
+  /// a ćwiczenie z większą liczbą serii idzie pierwsze, o czym mówi
+  /// komunikat. Zwraca, czy zmiana weszła.
+  bool _setExercises(WorkoutPhase phase, List<Exercise> exercises) {
+    if (phase == WorkoutPhase.main) {
+      if (exercises.supersetSetsProblem case final problem?) {
+        showMessage(problem);
+        return false;
+      }
+      final ordered = exercises.withSupersetsOrdered();
+      final moved = [
+        for (final (index, exercise) in ordered.indexed)
+          if (!identical(exercise, exercises[index]) &&
+              index == ordered.blockAt(index).start)
+            exercise,
+      ];
       _update(_workout.withExercises(phase, exercises));
+      if (moved.isNotEmpty) {
+        showMessage(
+          '„${moved.first.name}” ma więcej serii, więc w superserii idzie '
+          'pierwsze.',
+        );
+      }
+      return true;
+    }
+    _update(_workout.withExercises(phase, exercises));
+    return true;
+  }
 
   /// Zmiana kilku ćwiczeń naraz albo usunięcie: od razu można ją cofnąć.
   void _setWithUndo(
@@ -61,7 +87,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     String message,
   ) {
     final before = _workout;
-    _setExercises(phase, exercises);
+    if (!_setExercises(phase, exercises)) return;
     showMessage(message, action: 'Cofnij', onAction: () => _update(before));
   }
 
@@ -84,6 +110,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     WorkoutPhase phase, {
     Exercise? initial,
     TargetBlock? block,
+    List<Exercise> partners = const [],
   }) => Navigator.of(context).push<ExerciseFormResult>(
     MaterialPageRoute(
       fullscreenDialog: true,
@@ -92,6 +119,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
         library: ExerciseLibrary(widget.knownPlans(), phase),
         initial: initial,
         block: block,
+        partners: partners,
       ),
     ),
   );
@@ -134,9 +162,12 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           position: end - block.start + 1,
           previous: end > block.start ? exercises[end - 1] : null,
         ),
+        partners: exercises.sublist(block.start, end),
       );
       if (result == null) return;
-      _setExercises(phase, exercises.withInserted(end, result.exercise));
+      if (!_setExercises(phase, exercises.withInserted(end, result.exercise))) {
+        return;
+      }
       end++;
       addAnother = result.addAnother;
     }
@@ -240,7 +271,17 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
 
   Future<void> _edit(WorkoutPhase phase, int index) async {
     final exercises = _workout.exercisesIn(phase);
-    final result = await _openForm(phase, initial: exercises[index]);
+    final block = exercises[index].group == null
+        ? (start: index, end: index + 1)
+        : exercises.blockAt(index);
+    final result = await _openForm(
+      phase,
+      initial: exercises[index],
+      partners: [
+        for (var other = block.start; other < block.end; other++)
+          if (other != index) exercises[other],
+      ],
+    );
     if (result == null) return;
     _setExercises(phase, exercises.withReplaced(index, result.exercise));
   }

@@ -35,7 +35,7 @@ class Workout {
   }) : steps = List.unmodifiable([
          for (final exercise in warmUp)
            WorkoutStep(WorkoutPhase.warmUp, exercise),
-         for (final exercise in mainExercises)
+         for (final exercise in mainExercises.withSupersetsOrdered())
            WorkoutStep(WorkoutPhase.main, exercise),
        ]) {
     if (name.trim().isEmpty) {

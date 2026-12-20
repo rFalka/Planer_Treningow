@@ -1,4 +1,5 @@
 import '../domain/errors.dart';
+import '../domain/workout.dart';
 import '../domain/workout_session.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
@@ -49,7 +50,22 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
 /// zapis łamiący zasady (np. serie ponad plan) zgłosi błąd.
 SavedSession sessionFromJson(Object? json) {
   final fields = JsonFields.of(json);
-  final workout = workoutFromFields(fields.object('workout'));
+  final workoutFields = fields.object('workout');
+  final workout = workoutFromFields(workoutFields);
+  // Superseria ustawia się według liczby serii, więc zapis z innej
+  // kolejności ćwiczeń nie pasowałby do kroków treningu.
+  final savedOrder = [
+    for (final exercise in workoutFields.objects('main')) exercise.text('name'),
+  ];
+  final order = [
+    for (final exercise in workout.exercisesIn(WorkoutPhase.main))
+      exercise.name,
+  ];
+  if (savedOrder.join('\u0000') != order.join('\u0000')) {
+    throw const StorageException(
+      'Kolejność ćwiczeń zmieniła się od zapisu treningu.',
+    );
+  }
   final session = WorkoutSession(
     workout: workout,
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),

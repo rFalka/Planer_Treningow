@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'exercise.dart';
 import 'list_editing.dart';
 
@@ -22,6 +24,44 @@ extension ExerciseBlocks on List<Exercise> {
       }
     }
     return (start: start, end: end);
+  }
+
+  /// Superserie z ćwiczeniem o większej liczbie serii na początku. Przy
+  /// nierównych seriach kolejność wychodzi wtedy A, B, A, B, A; odwrotnie
+  /// drugie ćwiczenie zostałoby na koniec samo. Ćwiczenia o tej samej
+  /// liczbie serii zostają w swojej kolejności.
+  List<Exercise> withSupersetsOrdered() {
+    final ordered = <Exercise>[];
+    var index = 0;
+    while (index < length) {
+      final block = blockAt(index);
+      final members = [...getRange(block.start, block.end).indexed]
+        ..sort((a, b) {
+          final bySets = b.$2.sets.compareTo(a.$2.sets);
+          return bySets != 0 ? bySets : a.$1.compareTo(b.$1);
+        });
+      ordered.addAll(members.map((member) => member.$2));
+      index = block.end;
+    }
+    return ordered;
+  }
+
+  /// Opis superserii, w której liczba serii różni się o więcej niż 1;
+  /// `null`, gdy takiej nie ma. Przy większej różnicy jedno ćwiczenie
+  /// zostawałoby na koniec samo przez kilka serii.
+  String? get supersetSetsProblem {
+    var index = 0;
+    while (index < length) {
+      final block = blockAt(index);
+      final members = getRange(block.start, block.end).toList();
+      final sets = members.map((exercise) => exercise.sets);
+      if (sets.reduce(max) - sets.reduce(min) > 1) {
+        return 'Superseria „${members.first.group}”: liczba serii może się '
+            'różnić najwyżej o 1 (${[for (final exercise in members) '${exercise.name}: ${exercise.sets}'].join(', ')}).';
+      }
+      index = block.end;
+    }
+    return null;
   }
 
   /// Nadaje nazwę całemu blokowi; `null` rozłącza go na osobne ćwiczenia.

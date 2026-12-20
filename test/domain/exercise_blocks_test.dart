@@ -142,4 +142,61 @@ void main() {
       expect(json([changed.withGroup('stary')]), json([exercise]));
     }
   });
+
+  group('kolejność w superserii', () {
+    StrengthExercise exercise(String name, int sets, {String? group = 'S'}) =>
+        StrengthExercise(
+          name: name,
+          reps: IntRange.exactly(5),
+          sets: sets,
+          group: group,
+        );
+
+    test('więcej serii idzie pierwsze, równe zostają w miejscu', () {
+      final ordered = [
+        exercise('Solo', 2, group: null),
+        exercise('Lateral', 2),
+        exercise('Reverse Fly', 3),
+        exercise('Face Pull', 3, group: 'T'),
+        exercise('Curl', 3, group: 'T'),
+      ].withSupersetsOrdered();
+      expect(ordered.map((exercise) => exercise.name), [
+        'Solo',
+        'Reverse Fly',
+        'Lateral',
+        'Face Pull',
+        'Curl',
+      ]);
+    });
+
+    test('trening ustawia superserie sam, rozgrzewki nie rusza', () {
+      final workout = Workout(
+        name: 'A',
+        warmUp: [exercise('Krótka', 1), exercise('Długa', 2)],
+        mainExercises: [exercise('Lateral', 2), exercise('Reverse Fly', 3)],
+      );
+      expect(workout.steps.map((step) => step.exercise.name), [
+        'Krótka',
+        'Długa',
+        'Reverse Fly',
+        'Lateral',
+      ]);
+    });
+
+    test('różnica serii większa niż 1 jest zgłaszana', () {
+      expect([exercise('A', 3), exercise('B', 2)].supersetSetsProblem, isNull);
+      expect(
+        [exercise('A', 4), exercise('B', 2)].supersetSetsProblem,
+        'Superseria „S”: liczba serii może się różnić najwyżej o 1 '
+        '(A: 4, B: 2).',
+      );
+      expect(
+        [
+          exercise('A', 4, group: null),
+          exercise('B', 1, group: null),
+        ].supersetSetsProblem,
+        isNull,
+      );
+    });
+  });
 }

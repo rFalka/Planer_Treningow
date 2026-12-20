@@ -97,6 +97,52 @@ void main() {
     expect(() => sessionFromJson(json), throwsA(isA<StorageException>()));
   });
 
+  test('zapis z inną kolejnością superserii nie wraca', () {
+    final superset = Workout(
+      name: 'Barki',
+      mainExercises: [
+        StrengthExercise(
+          name: 'Reverse Fly',
+          reps: IntRange.exactly(12),
+          sets: 3,
+          group: 'S',
+        ),
+        StrengthExercise(
+          name: 'Lateral',
+          reps: IntRange.exactly(12),
+          sets: 2,
+          group: 'S',
+        ),
+      ],
+    );
+    final json = jsonDecode(
+      jsonEncode(
+        sessionToJson((
+          session: WorkoutSession(workout: superset, startedAt: start),
+          stepIndex: 0,
+          savedAt: start,
+        )),
+      ),
+    ) as Map<String, Object?>;
+    // Tak zapisałaby to wersja, która nie ustawiała superserii.
+    final main =
+        (json['workout']! as Map<String, Object?>)['main']! as List<Object?>;
+    json['workout'] = {
+      ...json['workout']! as Map<String, Object?>,
+      'main': main.reversed.toList(),
+    };
+    expect(
+      () => sessionFromJson(json),
+      throwsA(
+        isA<StorageException>().having(
+          (error) => error.message,
+          'message',
+          contains('Kolejność ćwiczeń'),
+        ),
+      ),
+    );
+  });
+
   test('numer ćwiczenia spoza treningu wskazuje ostatnie', () {
     final json = sessionToJson((
       session: WorkoutSession(workout: _workout, startedAt: start),

@@ -57,6 +57,7 @@ class ExerciseFormScreen extends StatefulWidget {
     required this.library,
     this.initial,
     this.block,
+    this.partners = const [],
   });
 
   final WorkoutPhase phase;
@@ -67,6 +68,10 @@ class ExerciseFormScreen extends StatefulWidget {
 
   /// Blok dla nowego ćwiczenia; `null`, gdy ma być samodzielne.
   final TargetBlock? block;
+
+  /// Pozostałe ćwiczenia superserii. Liczba serii może się od nich różnić
+  /// najwyżej o 1.
+  final List<Exercise> partners;
 
   @override
   State<ExerciseFormScreen> createState() => _ExerciseFormScreenState();
@@ -262,7 +267,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   Exercise _build() {
     final name = _name.text.trim();
-    final sets = _parseCount(_sets.text);
+    final sets = _checkSets(_sets.text);
     final rest = _parseOptionalRest(_rest.text);
     final sideRest = _perSide && _isMain
         ? _parseOptionalRest(_sideRest.text)
@@ -404,7 +409,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   onSelected: (index) => _changeKind(_Kind.values[index]),
                 ),
                 _pair(
-                  _field(_sets, 'Serie', check: _parseCount, number: true),
+                  _field(_sets, 'Serie', check: _checkSets, number: true),
                   _field(
                     _amount,
                     _kind.amountLabel,
@@ -718,6 +723,21 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       text.trim().isEmpty || text.trim() == '-'
       ? Duration.zero
       : parseRest(text).rest;
+
+  int _checkSets(String text) {
+    final sets = _parseCount(text);
+    if (_isMain) {
+      for (final partner in widget.partners) {
+        if ((sets - partner.sets).abs() > 1) {
+          throw ValidationException(
+            'W superserii liczba serii może się różnić najwyżej o 1, '
+            'a „${partner.name}” ma ${partner.sets}.',
+          );
+        }
+      }
+    }
+    return sets;
+  }
 
   static int _parseCount(String text) {
     final count = int.tryParse(text.trim());

@@ -316,6 +316,55 @@ void main() {
     expect(find.textContaining('z\u00A0masą\u00A0ciała'), findsOneWidget);
   });
 
+  testWidgets('w superserii więcej serii idzie pierwsze, różnica do 1', (
+    tester,
+  ) async {
+    StrengthExercise exercise(String name, int sets) => StrengthExercise(
+      name: name,
+      reps: IntRange(12, 15),
+      sets: sets,
+      group: 'Shoulder Superset',
+    );
+    await openApp(
+      tester,
+      own: [
+        _plan([
+          Workout(
+            name: 'A',
+            mainExercises: [exercise('Lateral', 2), exercise('Reverse Fly', 2)],
+          ),
+        ]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (2)');
+
+    await tapText(tester, 'Reverse Fly');
+    await enter(tester, 'Serie', '3');
+    await tapText(tester, 'Zapisz');
+    expect(
+      find.text(
+        '„Reverse Fly” ma więcej serii, więc w superserii idzie '
+        'pierwsze.',
+      ),
+      findsOneWidget,
+    );
+    final saved = (await savedPlan()).workouts.single.exercisesIn(
+      WorkoutPhase.main,
+    );
+    expect(saved.map((exercise) => exercise.name), ['Reverse Fly', 'Lateral']);
+
+    await tapText(tester, 'Lateral');
+    await enter(tester, 'Serie', '5');
+    await tapText(tester, 'Zapisz');
+    expect(
+      find.text(
+        'W superserii liczba serii może się różnić najwyżej o 1, '
+        'a „Reverse Fly” ma 3.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('kliknięcie w liczbę serii zaznacza ją całą', (tester) async {
     await openApp(
       tester,
