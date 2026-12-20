@@ -122,7 +122,10 @@ class ExerciseEntry {
   double? loadOf(SetResult result) {
     if (!usesBodyweight) return result.weightKg;
     final body = bodyWeightKg;
-    return body == null ? null : body + (result.weightKg ?? 0);
+    // Zaokrąglenie usuwa ogony sumy liczb zmiennoprzecinkowych (80,3 + 22,5).
+    return body == null
+        ? null
+        : ((body + (result.weightKg ?? 0)) * 100).round() / 100;
   }
 
   /// Największy ciężar w tym treningu; `null`, gdy serie były bez ciężaru.

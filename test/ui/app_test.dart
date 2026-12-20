@@ -892,12 +892,15 @@ void main() {
 
       await tapText(tester, 'Squat');
       expect(find.byType(ProgressChart), findsOneWidget);
+      // Dotknięcie punktu rysuje podpowiedź na wykresie.
+      await tester.tap(find.byType(ProgressChart));
+      await tester.pump();
       expect(find.text('62,5 kg'), findsNWidgets(2));
       expect(find.text('Plan: 2 × 6–8 powt.'), findsNWidgets(2));
 
       await tapText(tester, 'Szacowany 1RM');
-      // 62,5 kg × (1 + (8 + 2) / 30) ≈ 83,3 kg, zaokrąglone do 0,5 kg.
-      expect(find.text('83,5 kg'), findsNWidgets(2));
+      // 62,5 kg × (1 + (8 + 2) / 30) ≈ 83,3 kg.
+      expect(find.text('83,3 kg'), findsNWidgets(2));
       expect(find.textContaining('Wzór Epleya'), findsOneWidget);
     });
 

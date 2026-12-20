@@ -106,8 +106,11 @@ class _ChartCard extends StatelessWidget {
           (date: entry.date, value: value),
     ];
     final best = points.reduce((a, b) => b.value > a.value ? b : a);
-    String describe(ChartPoint point) =>
-        '${formatEstimatedWeight(point.value)} kg';
+    // Największy ciężar jest dokładny, a szacunek podaje się do 0,1 kg.
+    String describeValue(double value) => metric == _Metric.oneRepMax
+        ? '${formatWeight((value * 10).round() / 10)} kg'
+        : '${formatWeight(value)} kg';
+    String describe(ChartPoint point) => describeValue(point.value);
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -131,7 +134,7 @@ class _ChartCard extends StatelessWidget {
                 ),
               ],
             ),
-            ProgressChart(points: points),
+            ProgressChart(points: points, describe: describeValue),
             if (entries.first.usesBodyweight)
               Text(
                 'Ciężar to masa ciała z dnia treningu plus obciążenie.',
