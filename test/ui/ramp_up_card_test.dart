@@ -50,9 +50,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Obciążenie docelowe'), findsOneWidget);
+    expect(find.text('Obciążenie'), findsOneWidget);
     expect(
-      find.text('Procenty od masy ciała (80,5 kg) razem z obciążeniem.'),
+      find.text(
+        'Procenty liczą się od masy ciała (80,5 kg) razem z obciążeniem.',
+      ),
       findsOneWidget,
     );
     expect(find.text('5 powt. · masa ciała'), findsOneWidget);

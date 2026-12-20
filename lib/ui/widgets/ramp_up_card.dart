@@ -125,9 +125,8 @@ class _RampUpCardState extends State<RampUpCard> {
                   // Krótki podpis mieści się w jednym wierszu obok pola,
                   // a jednostkę podaje podpowiedź w pustym polu.
                   NumberField(
-                    label: body == null
-                        ? 'Ciężar docelowy'
-                        : 'Obciążenie docelowe',
+                    // Oba podpisy mieszczą się w jednym wierszu obok pola.
+                    label: body == null ? 'Ciężar docelowy' : 'Obciążenie',
                     hint: 'kg',
                     controller: _target,
                     step: body == null ? 2.5 : widget.stepKg,
@@ -136,8 +135,8 @@ class _RampUpCardState extends State<RampUpCard> {
                   ),
                   if (body != null)
                     Text(
-                      'Procenty od masy ciała (${formatWeight(body)} kg) '
-                      'razem z obciążeniem.',
+                      'Procenty liczą się od masy ciała '
+                      '(${formatWeight(body)} kg) razem z obciążeniem.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

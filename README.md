@@ -18,7 +18,10 @@ Wersja końcowa jest opisana w
   przedłużyć, pominąć albo zwinąć do paska, a koniec sygnalizuje dźwięk
   i wibracja; osobna przerwa przy zmianie strony,
 - superserie: po zapisaniu serii aplikacja prowadzi do drugiego ćwiczenia
-  i z powrotem, aż skończą się serie,
+  i z powrotem, aż skończą się serie; ćwiczenie z większą liczbą serii
+  zawsze idzie pierwsze (A, B, A, B, A), a liczba serii może się różnić
+  najwyżej o 1,
+- pasek nad ćwiczeniem pokazuje bieżące ćwiczenie w kolorze odliczania,
 - ćwiczenia jednostronne: każda strona ma osobny wynik; po pierwszej stronie
   od razu rusza przerwa na zmianę strony, a druga strona podpowiada wynik
   pierwszej; stronę początkową wybiera ćwiczący albo plan,
@@ -42,7 +45,10 @@ Wersja końcowa jest opisana w
   z doliczonym RIR) i listę treningów,
 - ćwiczenia z masą ciała (podciąganie, dipy): trening z takim ćwiczeniem
   zaczyna się od wpisania masy ciała (podpowiada się ostatnia), wpisuje się
-  samo obciążenie, a największy ciężar i 1RM liczą się z masą ciała,
+  samo obciążenie, a największy ciężar i 1RM liczą się z masą ciała; procenty
+  rozgrzewki liczą się od masy ciała z obciążeniem, a seria poniżej masy
+  ciała to „masa ciała”,
+- najechanie albo dotknięcie punktu wykresu pokazuje datę i dokładną wartość,
 - usuwanie treningu z historii po potwierdzeniu.
 
 **Udostępnianie planów**
@@ -525,6 +531,7 @@ autor dopisuje na bieżąco.
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczki v0.1.1 i v0.1.4 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami, poprawka błędu RIR, usuwanie wszystkich ćwiczeń i osobny zapis każdej strony z wyborem strony początkowej. |
 | postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Autor odrzucił liczenie 1RM w podciąganiu z samego obciążenia i ustalił w trzeciej ankiecie zasady masy ciała: wpis na początku treningu z takim ćwiczeniem, ostatnia masa, gdy nie poda nowej, przełącznik w kreatorze, największy ciężar z masą ciała i wykres masy ciała. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
 | udostępnianie: `lib/data/plan_share.dart`, `lib/ui/share_plan_screen.dart`, `lib/ui/import_plan_screen.dart`, `lib/ui/text_sharing.dart` | Claude | Autor wybrał w ankiecie długi kod do wklejenia zamiast krótkiego kodu z serwerem, plan od trenera bez edycji z aktualizacją do nowszej wersji, udostępnianie całego planu i podpis trenera. Format kodu (zlib, base64url, kropka na końcu) zaproponował Claude po zmierzeniu przykładowych planów; kod QR odrzucono, bo większy plan ledwo mieści się w największym kodzie. Sprawdzone testami z `test/data/plan_share_test.dart` i `test/ui/sharing_test.dart` oraz w dwóch uruchomionych aplikacjach przez prawdziwy schowek. |
+| uwagi z testów 0.1.6 i 0.1.7: `lib/domain/exercise_blocks.dart`, `lib/domain/ramp_up.dart`, `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/ramp_up_card.dart` | Claude | Autor przetestował 54 z 61 punktów listy testów (resztę na telefonie) i zgłosił: kolor bieżącego ćwiczenia na pasku, kolejność i różnicę serii w superserii, procenty rozgrzewki od masy ciała z obciążeniem (poniżej masy ciała „masa ciała” wybrał w ankiecie) i dokładną wartość punktu na wykresie. Claude dodał odrzucanie treningu w toku zapisanego w starej kolejności superserii. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
