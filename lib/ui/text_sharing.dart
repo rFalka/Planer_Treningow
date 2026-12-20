@@ -1,0 +1,41 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Schowek i systemowe „Udostępnij”. Osobny interfejs pozwala testom
+/// podstawić atrapę.
+abstract interface class TextSharing {
+  /// Czy jest systemowe okno udostępniania, np. do WhatsAppa; na komputerze
+  /// zostaje schowek.
+  bool get canSend;
+
+  Future<void> copy(String text);
+
+  /// Tekst ze schowka; `null`, gdy schowek jest pusty.
+  Future<String?> paste();
+
+  Future<void> send(String text, {required String subject});
+}
+
+class SystemTextSharing implements TextSharing {
+  const SystemTextSharing();
+
+  @override
+  bool get canSend =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  @override
+  Future<void> copy(String text) =>
+      Clipboard.setData(ClipboardData(text: text));
+
+  @override
+  Future<String?> paste() async =>
+      (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+
+  @override
+  Future<void> send(String text, {required String subject}) async {
+    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  }
+}

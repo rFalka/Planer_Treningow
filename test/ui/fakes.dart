@@ -14,6 +14,7 @@ import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/file_exchange.dart';
+import 'package:planer_treningow/ui/text_sharing.dart';
 
 /// Plany w pamięci, które na życzenie zgłaszają błędy zapisu.
 class FakePlanRepository implements EditablePlanRepository {
@@ -151,3 +152,28 @@ final shortPlan = TrainingPlan(
   name: 'Plan testowy',
   workouts: [shortWorkout],
 );
+
+/// Schowek i udostępnianie w pamięci.
+class FakeTextSharing implements TextSharing {
+  /// Zawartość schowka.
+  String? clipboard;
+
+  /// Ostatnio wysłana wiadomość i jej temat.
+  String? sent;
+  String? sentSubject;
+
+  @override
+  bool canSend = true;
+
+  @override
+  Future<void> copy(String text) async => clipboard = text;
+
+  @override
+  Future<String?> paste() async => clipboard;
+
+  @override
+  Future<void> send(String text, {required String subject}) async {
+    sent = text;
+    sentSubject = subject;
+  }
+}

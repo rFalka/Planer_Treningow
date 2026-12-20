@@ -9,6 +9,10 @@ import '../domain/workout.dart';
 import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
 import 'file_exchange.dart';
+import 'formatting.dart';
+import 'import_plan_screen.dart';
+import 'share_plan_screen.dart';
+import 'text_sharing.dart';
 import 'editor/plan_editor_screen.dart';
 import 'sample_plan_screen.dart';
 import 'theme.dart';
@@ -33,12 +37,14 @@ class WorkoutsTab extends StatefulWidget {
     required this.samples,
     required this.history,
     required this.files,
+    required this.sharing,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
   final FileExchange files;
+  final TextSharing sharing;
 
   @override
   State<WorkoutsTab> createState() => _WorkoutsTabState();
@@ -91,7 +97,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   }
 
   Future<void> _copy(TrainingPlan plan, {required String name}) async {
-    final copy = plan.copyWith(id: _newId(), name: name);
+    final copy = plan.ownCopy(id: _newId(), name: name);
     if (await _change(() => widget.plans.save(copy))) {
       _showMessage('Dodano do Twoich planów: $name');
     }
@@ -108,6 +114,30 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
       cancel: 'Anuluj',
     );
     if (confirmed) await _change(() => widget.plans.delete(plan));
+  }
+
+  Future<void> _share(TrainingPlan plan) async {
+    if (plan.workouts.isEmpty) {
+      _showMessage('Plan nie ma jeszcze treningów. Dodaj je przed wysłaniem.');
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SharePlanScreen(plan: plan, sharing: widget.sharing),
+      ),
+    );
+  }
+
+  Future<void> _import() async {
+    final name = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ImportPlanScreen(plans: widget.plans, sharing: widget.sharing),
+      ),
+    );
+    if (name == null || !mounted) return;
+    setState(() => _version++);
+    _showMessage('Plan „$name” jest w Twoich planach.');
   }
 
   /// Wykonuje zmianę i odświeża listę. Zwraca, czy się udało.
@@ -162,6 +192,11 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             onPressed: _openSettings,
           ),
           CircleButton(
+            icon: Icons.move_to_inbox_rounded,
+            tooltip: 'Dodaj plan z kodu',
+            onPressed: _import,
+          ),
+          CircleButton(
             icon: Icons.add_rounded,
             tooltip: 'Nowy plan',
             color: Theme.of(context).colorScheme.tertiary,
@@ -180,7 +215,8 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             builder: (_, plans) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (plans.isEmpty) _NoPlans(onCreate: _create),
+                if (plans.isEmpty)
+                  _NoPlans(onCreate: _create, onImport: _import),
                 for (final plan in plans) _ownPlan(plan),
               ],
             ),
@@ -223,23 +259,37 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
       children: [
         Row(
           children: [
-            Expanded(child: _SectionTitle(plan.name, plan.description)),
-            Tooltip(
-              message: 'Edytuj: ${plan.name}',
-              child: TextButton(
-                onPressed: () => _edit(plan),
-                child: const Text('Edytuj'),
+            Expanded(child: _SectionTitle(plan.name, _describe(plan))),
+            // Planu od trenera się nie zmienia: nowa wersja przychodzi
+            // w kodzie, a do zmian służy własna kopia.
+            if (!plan.isFromTrainer)
+              Tooltip(
+                message: 'Edytuj: ${plan.name}',
+                child: TextButton(
+                  onPressed: () => _edit(plan),
+                  child: const Text('Edytuj'),
+                ),
               ),
-            ),
             PopupMenuButton<VoidCallback>(
               tooltip: 'Więcej: ${plan.name}',
               icon: const Icon(Icons.more_horiz_rounded),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: () => _copy(plan, name: '${plan.name} (kopia)'),
-                  child: const Text('Powiel'),
-                ),
+                if (plan.isFromTrainer)
+                  PopupMenuItem(
+                    value: () => _copy(plan, name: '${plan.name} (moja kopia)'),
+                    child: const Text('Zrób własną kopię'),
+                  )
+                else ...[
+                  PopupMenuItem(
+                    value: () => _share(plan),
+                    child: const Text('Udostępnij'),
+                  ),
+                  PopupMenuItem(
+                    value: () => _copy(plan, name: '${plan.name} (kopia)'),
+                    child: const Text('Powiel'),
+                  ),
+                ],
                 PopupMenuItem(
                   value: () => _delete(plan),
                   child: const Text('Usuń'),
@@ -253,6 +303,16 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     ),
   );
 }
+
+/// Opis planu, a przy planie od trenera także, od kogo i z kiedy jest.
+String _describe(TrainingPlan plan) => [
+  if (plan.source case final source?)
+    [
+      if (source.author.isNotEmpty) 'od ${source.author}',
+      'wersja z ${formatShortDate(source.sharedAt)}',
+    ].join(' · '),
+  if (plan.description.isNotEmpty) plan.description,
+].join('\n');
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.title, [this.description = '']);
@@ -286,9 +346,10 @@ class _SectionTitle extends StatelessWidget {
 
 /// Zachęta na początek, gdy nie ma jeszcze własnych planów.
 class _NoPlans extends StatelessWidget {
-  const _NoPlans({required this.onCreate});
+  const _NoPlans({required this.onCreate, required this.onImport});
 
   final VoidCallback onCreate;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +363,8 @@ class _NoPlans extends StatelessWidget {
           children: [
             Text('Zacznij od planu', style: theme.textTheme.headlineSmall),
             Text(
-              'Wpisz własny plan albo skopiuj przykładowy i zmień go.',
+              'Wpisz własny plan, skopiuj przykładowy albo dodaj plan '
+              'od trenera z kodu.',
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -312,6 +374,11 @@ class _NoPlans extends StatelessWidget {
               onPressed: onCreate,
               icon: const Icon(Icons.add_rounded),
               label: const Text('Utwórz plan'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onImport,
+              icon: const Icon(Icons.move_to_inbox_rounded),
+              label: const Text('Mam kod od trenera'),
             ),
           ],
         ),

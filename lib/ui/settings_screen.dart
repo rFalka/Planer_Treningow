@@ -11,6 +11,7 @@ import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
+import 'widgets/author_dialog.dart';
 import 'widgets/large_title_bar.dart';
 
 /// Ustawienia aplikacji. Każda zmiana działa od razu.
@@ -108,6 +109,27 @@ class SettingsScreen extends StatelessWidget {
               ),
               value: current.keepScreenOn,
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
+            ),
+          ),
+          const _SectionTitle('Udostępnianie planów'),
+          Card(
+            child: ListTile(
+              title: const Text('Podpis w planach'),
+              subtitle: Text(
+                current.authorName.isEmpty
+                    ? 'Brak: klient nie zobaczy, od kogo jest plan'
+                    : current.authorName,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final name = await showAuthorDialog(
+                  context,
+                  initial: current.authorName,
+                );
+                if (name != null && context.mounted) {
+                  await _change(context, current.withAuthorName(name));
+                }
+              },
             ),
           ),
           const _SectionTitle('Kopia zapasowa'),

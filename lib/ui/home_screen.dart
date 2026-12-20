@@ -4,6 +4,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import 'file_exchange.dart';
+import 'text_sharing.dart';
 import 'formatting.dart';
 import 'progress_tab.dart';
 import 'tools_tab.dart';
@@ -20,12 +21,14 @@ class HomeScreen extends StatefulWidget {
     required this.samples,
     required this.history,
     required this.files,
+    required this.sharing,
   });
 
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
   final FileExchange files;
+  final TextSharing sharing;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -112,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
           samples: widget.samples,
           history: widget.history,
           files: widget.files,
+          sharing: widget.sharing,
         ),
         1 => ProgressTab(history: widget.history),
         _ => ToolsTab(history: widget.history),

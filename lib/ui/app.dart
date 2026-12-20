@@ -6,6 +6,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import 'file_exchange.dart';
 import 'home_screen.dart';
+import 'text_sharing.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 
@@ -19,6 +20,7 @@ class PlannerApp extends StatelessWidget {
     required this.history,
     required this.settings,
     this.files = const PickerFileExchange(),
+    this.sharing = const SystemTextSharing(),
   });
 
   final EditablePlanRepository plans;
@@ -26,6 +28,7 @@ class PlannerApp extends StatelessWidget {
   final HistoryRepository history;
   final SettingsController settings;
   final FileExchange files;
+  final TextSharing sharing;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -45,6 +48,7 @@ class PlannerApp extends StatelessWidget {
         samples: samples,
         history: history,
         files: files,
+        sharing: sharing,
       ),
     ),
   );
