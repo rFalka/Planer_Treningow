@@ -48,6 +48,11 @@ serie, powtórzenia lub czas, tempo, RIR/SIR, przerwy i uwagi.
 2. Zapisuje trening, a aplikacja generuje dla niego kod.
 3. Podopieczny wpisuje kod u siebie i dostaje dostęp do treningu.
 
+Pierwsza wersja (v0.3.0) działa bez serwera: kod to cały plan zapisany
+w wiadomości, którą podopieczny wkleja. Plan od trenera nie ma edycji,
+a nowsza wersja z kolejnego kodu zastępuje poprzednią. Krótki kod do
+przepisania wymagałby serwera, który przechowuje plany.
+
 ## 5. Historia i postępy
 
 Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
@@ -102,6 +107,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 |---|---|
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
-| **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM |
-| **v1.0.0** | interwały, udostępnianie kodem |
-| później | kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
+| **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
+| **v1.0.0** | interwały, wersja w przeglądarce na iPhone'a |
+| później | krótki kod do przepisania (serwer), kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |

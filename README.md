@@ -45,6 +45,20 @@ Wersja końcowa jest opisana w
   samo obciążenie, a największy ciężar i 1RM liczą się z masą ciała,
 - usuwanie treningu z historii po potwierdzeniu.
 
+**Udostępnianie planów**
+
+- własny plan ma w menu „Udostępnij”: aplikacja przygotowuje wiadomość
+  z kodem planu i podpisem trenera do skopiowania albo wysłania
+  (na telefonie systemowym „Wyślij…”),
+- klient wybiera „Dodaj plan z kodu” (albo „Mam kod od trenera”), wkleja
+  całą wiadomość, widzi podgląd i dodaje plan; kod działa także złamany
+  przez komunikator na wiersze, a ucięty daje czytelny komunikat,
+- plan od trenera nie ma edycji; nowsza wersja z kolejnego kodu zastępuje
+  poprzednią (historia zostaje), a do własnych zmian służy „Zrób własną
+  kopię”,
+- kod nie potrzebuje serwera: to plan skompresowany zlibem i zapisany
+  w base64url, z sumą kontrolną.
+
 **Narzędzia**
 
 - kalkulator 1RM z ciężaru, powtórzeń i RIR, z tabelą ciężarów na 1–10
@@ -76,7 +90,7 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: interwałów, udostępniania kodem i wersji na iPhone'a.
+Jeszcze nie ma: interwałów, krótkiego kodu do przepisania (wymagałby serwera) i wersji na iPhone'a.
 
 ## Uruchomienie gotowej paczki
 
@@ -187,7 +201,21 @@ classDiagram
         +String id
         +String name
         +List~Workout~ workouts
+        +PlanSource source
+        +bool isFromTrainer
         +copyWith() TrainingPlan
+        +ownCopy(id, name) TrainingPlan
+    }
+    class PlanSource {
+        +String originId
+        +DateTime sharedAt
+        +String author
+    }
+    class PlanImport {
+        +TrainingPlan plan
+        +TrainingPlan existing
+        +PlanImportKind kind
+        +of(shared, ownPlans, newId)$ PlanImport
     }
     class Workout {
         +String name
@@ -395,6 +423,7 @@ classDiagram
         +AccentColor actions
         +AccentColor timer
         +bool keepScreenOn
+        +String authorName
         +styleFor(systemIsDark) AppStyle
         +withStyle(style) AppSettings
         +withDefaultAppearance() AppSettings
@@ -415,6 +444,8 @@ classDiagram
     }
 
     TrainingPlan *-- "0..*" Workout
+    TrainingPlan --> "0..1" PlanSource : od trenera
+    PlanImport --> TrainingPlan : nowa i poprzednia wersja
     Workout *-- "0..*" WorkoutStep
     WorkoutStep *-- Exercise
     Exercise <|-- StrengthExercise
@@ -493,6 +524,7 @@ autor dopisuje na bieżąco.
 | wygląd: `lib/ui/theme.dart`, `lib/ui/palette.dart`, `lib/ui/widgets/` | Claude | Autor wybrał kierunek z trzech zestawów makiet, zdecydował o wielkości cyfr i działaniu przerwy oraz zaproponował wybór motywu i kolorów. Kontrast każdego połączenia motywu z kolorem sprawdza `test/ui/theme_test.dart`, a układ na małym ekranie `test/ui/app_test.dart`. |
 | `lib/ui/editor/` | Claude | Kreator wygenerowany w całości, użyty bez zmian. Sprawdzony testami z `test/ui/editor_test.dart` i wpisaniem treningu z prawdziwego planu w uruchomionej aplikacji. Autor testował ręcznie paczki v0.1.1 i v0.1.4 i zgłosił uwagi, z których powstały: odczyt tabeli wklejonej wprost z planu, superserie, przerwa między stronami, poprawka błędu RIR, usuwanie wszystkich ćwiczeń i osobny zapis każdej strony z wyborem strony początkowej. |
 | postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Autor odrzucił liczenie 1RM w podciąganiu z samego obciążenia i ustalił w trzeciej ankiecie zasady masy ciała: wpis na początku treningu z takim ćwiczeniem, ostatnia masa, gdy nie poda nowej, przełącznik w kreatorze, największy ciężar z masą ciała i wykres masy ciała. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
+| udostępnianie: `lib/data/plan_share.dart`, `lib/ui/share_plan_screen.dart`, `lib/ui/import_plan_screen.dart`, `lib/ui/text_sharing.dart` | Claude | Autor wybrał w ankiecie długi kod do wklejenia zamiast krótkiego kodu z serwerem, plan od trenera bez edycji z aktualizacją do nowszej wersji, udostępnianie całego planu i podpis trenera. Format kodu (zlib, base64url, kropka na końcu) zaproponował Claude po zmierzeniu przykładowych planów; kod QR odrzucono, bo większy plan ledwo mieści się w największym kodzie. Sprawdzone testami z `test/data/plan_share_test.dart` i `test/ui/sharing_test.dart` oraz w dwóch uruchomionych aplikacjach przez prawdziwy schowek. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |

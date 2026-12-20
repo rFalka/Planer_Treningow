@@ -44,6 +44,7 @@ class _AuthorDialogState extends State<_AuthorDialog> {
         labelText: 'Imię i nazwisko',
         hintText: 'np. Jan Kubasiak',
         helperText: 'Klient zobaczy podpis przy planie.',
+        helperMaxLines: 2,
       ),
       onSubmitted: (_) => _save(),
     ),

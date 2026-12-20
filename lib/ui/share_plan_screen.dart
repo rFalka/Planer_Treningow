@@ -158,7 +158,8 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Kod ma ${countOf(_message.length, 'znak', 'znaki', 'znaków')}.',
+            'Wiadomość ma '
+            '${countOf(_message.length, 'znak', 'znaki', 'znaków')}.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -179,12 +180,22 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
                 icon: const Icon(Icons.ios_share_rounded),
                 label: const Text('Wyślij…'),
               ),
-            FilledButton.tonalIcon(
-              onPressed: _copy,
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Kopiuj wiadomość'),
-            ),
+            // Na komputerze kopiowanie jest jedynym sposobem, więc jest
+            // głównym przyciskiem.
+            if (widget.sharing.canSend)
+              FilledButton.tonalIcon(
+                onPressed: _copy,
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Kopiuj wiadomość'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _copy,
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Kopiuj wiadomość'),
+              ),
           ],
         ),
       ),
