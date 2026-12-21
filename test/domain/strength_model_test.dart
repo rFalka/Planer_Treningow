@@ -156,9 +156,27 @@ void main() {
         reportedReserve: 1,
       );
 
+      final state = const ClassicModel().stateAt(before, next.date)!;
+
       // 1RM = 100 × 1,2 = 120, a 30 × (120 / 80 − 1) = 15.
-      expect(const ClassicModel().predictReportedReps(before, next), 15);
+      expect(state.oneRepMaxKg, 120);
+      expect(state.reportedRepsAt(next.loadKg), 15);
+      expect(state.loadFor(14, 1), 80);
     });
+  });
+
+  test('stan eksperymentalny liczy ciężar i powtórzenia z poprawką RIR', () {
+    const state = StrengthState(
+      oneRepMaxKg: 121.4,
+      k: 23.3,
+      reserveCorrection: 1,
+    );
+
+    final load = state.loadFor(8, 1);
+
+    // 8 powt. + RIR 1 + poprawka 1 = 10 do upadku.
+    expect(load, closeTo(121.4 / (1 + 9 / 23.3), 1e-9));
+    expect(state.reportedRepsAt(load), closeTo(9, 1e-9));
   });
 
   group('krzywa w modelu eksperymentalnym', () {

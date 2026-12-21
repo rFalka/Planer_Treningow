@@ -105,15 +105,43 @@ class OneRepMaxEstimate {
   bool get hasRange => lowKg != null && highKg != null;
 }
 
+/// Siła w ćwiczeniu w danym dniu według modelu: 1RM i krzywa powtórzeń
+/// 1RM = ciężar × (1 + (powt. + RIR + poprawka − przesunięcie) / k).
+class StrengthState {
+  const StrengthState({
+    required this.oneRepMaxKg,
+    required this.k,
+    this.reserveCorrection = 0,
+    this.offset = 1,
+  });
+
+  final double oneRepMaxKg;
+  final double k;
+
+  /// Powtórzenia doliczane do wpisanego RIR.
+  final double reserveCorrection;
+
+  /// 1 w modelu eksperymentalnym (1 powtórzenie to sam 1RM), 0 we wzorze
+  /// Epleya.
+  final double offset;
+
+  /// Ciężar, przy którym wyjdzie [reps] powtórzeń z wpisanym RIR [reserve].
+  double loadFor(int reps, int reserve) =>
+      oneRepMaxKg / (1 + (reps + reserve + reserveCorrection - offset) / k);
+
+  /// Ile powtórzeń razem z wpisanym RIR wyjdzie przy [loadKg].
+  double reportedRepsAt(double loadKg) =>
+      offset + k * (oneRepMaxKg / loadKg - 1) - reserveCorrection;
+}
+
 /// Sposób szacowania 1RM z historii ćwiczenia.
 abstract interface class OneRepMaxModel {
   /// Szacunek po każdym treningu, od najstarszego.
   List<OneRepMaxEstimate> estimates(List<StrengthSample> samples);
 
-  /// Ile powtórzeń razem z wpisanym RIR model przewiduje w serii [next]
-  /// na podstawie samych wcześniejszych treningów [before]; `null`, gdy
-  /// nie ma z czego przewidywać.
-  double? predictReportedReps(List<StrengthSample> before, StrengthSample next);
+  /// Siła w dniu [date] na podstawie treningów [samples] sprzed tego dnia;
+  /// `null` bez treningów.
+  StrengthState? stateAt(List<StrengthSample> samples, DateTime date);
 }
 
 /// Wzór Epleya z wpisanym RIR, z najlepszej serii treningu.
@@ -132,15 +160,12 @@ class ClassicModel implements OneRepMaxModel {
       OneRepMaxEstimate(date: sample.date, kilograms: _estimate(sample)),
   ];
 
+  /// Szacunek z ostatniego treningu i krzywa Epleya.
   @override
-  double? predictReportedReps(
-    List<StrengthSample> before,
-    StrengthSample next,
-  ) {
-    if (before.isEmpty) return null;
-    final oneRepMax = _estimate(before.last);
-    return 30 * (oneRepMax / next.loadKg - 1);
-  }
+  StrengthState? stateAt(List<StrengthSample> samples, DateTime date) =>
+      samples.isEmpty
+      ? null
+      : StrengthState(oneRepMaxKg: _estimate(samples.last), k: 30, offset: 0);
 }
 
 /// Jak bardzo można ufać szacunkowi eksperymentalnemu.
@@ -317,16 +342,16 @@ class ExperimentalModel implements OneRepMaxModel {
   }
 
   @override
-  double? predictReportedReps(
-    List<StrengthSample> before,
-    StrengthSample next,
-  ) {
-    if (before.isEmpty) return null;
-    final k = curveOf(before).k;
+  StrengthState? stateAt(List<StrengthSample> samples, DateTime date) {
+    if (samples.isEmpty) return null;
+    final k = curveOf(samples).k;
     final filter = _Filter(this, k);
-    before.forEach(filter.add);
-    final oneRepMax = math.exp(filter.levelAt(next.date));
-    return 1 + k * (oneRepMax / next.loadKg - 1) - reserveCorrection;
+    samples.forEach(filter.add);
+    return StrengthState(
+      oneRepMaxKg: math.exp(filter.levelAt(date)),
+      k: k,
+      reserveCorrection: reserveCorrection,
+    );
   }
 }
 
@@ -458,12 +483,13 @@ class ModelComparison {
       final next = samples[index];
       if (next.source != ReserveSource.reported) continue;
       final before = samples.sublist(0, index);
-      final fromClassic = classic.predictReportedReps(before, next);
-      final fromExperimental = experimental.predictReportedReps(before, next);
+      final fromClassic = classic.stateAt(before, next.date);
+      final fromExperimental = experimental.stateAt(before, next.date);
       if (fromClassic == null || fromExperimental == null) continue;
       final actual = next.reportedToFailure;
-      classicSum += (fromClassic - actual).abs();
-      experimentalSum += (fromExperimental - actual).abs();
+      classicSum += (fromClassic.reportedRepsAt(next.loadKg) - actual).abs();
+      experimentalSum += (fromExperimental.reportedRepsAt(next.loadKg) - actual)
+          .abs();
       count++;
     }
     return ModelComparison(
