@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:clock/clock.dart';
@@ -110,7 +111,7 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('Ekran nie gaśnie'),
               subtitle: const Text(
                 'W trakcie treningu, także w przerwie. Dzięki temu telefon '
-                'da sygnał na koniec przerwy.',
+                'da sygnał na koniec przerwy.$_browserSignalNote',
               ),
               value: current.keepScreenOn,
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
@@ -194,6 +195,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (kIsWeb) const _BrowserDataNote(),
           const _SectionTitle('Wygląd'),
           const _Sample(),
           const _Subtitle('Motyw'),
@@ -389,6 +391,32 @@ class _SectionTitle extends StatelessWidget {
 }
 
 /// Nagłówek części działu, z opcjonalnym opisem.
+/// Safari nie wibruje, a wyciszony iPhone nie gra dźwięków ze stron.
+const _browserSignalNote = kIsWeb
+    ? ' Na iPhonie tylko dźwięk, gdy telefon nie jest wyciszony.'
+    : '';
+
+/// W przeglądarce kopia to jedyna droga, żeby dane nie przepadły.
+class _BrowserDataNote extends StatelessWidget {
+  const _BrowserDataNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+      child: Text(
+        'Plany i historia są tylko w tej przeglądarce, na tym urządzeniu. '
+        'Zapisz kopię, zanim wyczyścisz dane Safari albo zmienisz telefon. '
+        'Kopię wczytasz też w aplikacji na Androida, i odwrotnie.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 class _Subtitle extends StatelessWidget {
   const _Subtitle(this.title, [this.description]);
 

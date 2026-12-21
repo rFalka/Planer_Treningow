@@ -8,6 +8,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/workout.dart';
+import 'browser.dart';
 import 'settings_controller.dart';
 import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
@@ -23,6 +24,7 @@ import 'widgets/async_content.dart';
 import 'widgets/circle_button.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/grouped_card.dart';
+import 'widgets/install_hint.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
 import 'widgets/test_card.dart';
@@ -58,6 +60,7 @@ class WorkoutsTab extends StatefulWidget {
 class _WorkoutsTabState extends State<WorkoutsTab> {
   /// Zwiększenie numeru wczytuje własne plany od nowa.
   int _version = 0;
+  bool _installHint = showsInstallHint;
 
   static String _newId() => 'plan-${clock.now().microsecondsSinceEpoch}';
 
@@ -214,6 +217,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
+          if (_installHint) InstallHint(onHide: _hideInstallHint),
           ?_lighterWeek(context),
           AsyncContent<List<TrainingPlan>>(
             key: ValueKey(_version),
@@ -256,6 +260,11 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
         ],
       ),
     );
+  }
+
+  void _hideInstallHint() {
+    dismissInstallHint();
+    setState(() => _installHint = false);
   }
 
   /// Informacja o lżejszym tygodniu, gdy trwa.

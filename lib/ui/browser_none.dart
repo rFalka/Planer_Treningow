@@ -1,0 +1,25 @@
+import 'dart:typed_data';
+
+// Odpowiedniki funkcji z `browser_web.dart` poza przeglądarką. Opisy są tam.
+
+bool get runsFromHomeScreen => false;
+
+bool get isAppleTouchDevice => false;
+
+bool get installHintDismissed => true;
+
+void dismissInstallHint() {}
+
+Future<void> keepBrowserScreenOn(bool keepOn) async {}
+
+void prepareBrowserSignal() {}
+
+Future<void> playBrowserSignal() async {}
+
+bool get browserCanShareText => false;
+
+Future<bool> saveBrowserFile(
+  String fileName,
+  Uint8List bytes, {
+  required String mimeType,
+}) async => false;

@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/errors.dart';
+import 'browser.dart';
 
 /// Zapis i odczyt plików wskazanych przez użytkownika w oknie systemu.
 abstract interface class FileExchange {
@@ -15,20 +16,22 @@ abstract interface class FileExchange {
 }
 
 /// Okna systemowe: na Androidzie wybór miejsca, np. Pobrane albo Dysk Google,
-/// a na komputerze zwykłe okno zapisu i otwarcia pliku.
+/// a na komputerze zwykłe okno zapisu i otwarcia pliku. W przeglądarce zapis
+/// to okno „Udostępnij” na telefonie albo pobranie pliku na komputerze.
 class PickerFileExchange implements FileExchange {
   const PickerFileExchange();
 
   @override
   Future<bool> save(String fileName, Uint8List bytes) => guardFileDialog(
-    () async =>
-        await FilePicker.saveFile(
-          fileName: fileName,
-          bytes: bytes,
-          mimeType: 'application/json',
-          dialogTitle: 'Zapisz kopię',
-        ) !=
-        null,
+    () async => kIsWeb
+        ? await saveBrowserFile(fileName, bytes, mimeType: 'application/json')
+        : await FilePicker.saveFile(
+                fileName: fileName,
+                bytes: bytes,
+                mimeType: 'application/json',
+                dialogTitle: 'Zapisz kopię',
+              ) !=
+              null,
   );
 
   @override
