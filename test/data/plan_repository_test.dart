@@ -289,7 +289,7 @@ void main() {
     setUp(() {
       final directory = Directory.systemTemp.createTempSync('plany_');
       addTearDown(() => directory.deleteSync(recursive: true));
-      repository = FilePlanRepository(JsonFileStore(() async => directory));
+      repository = StoredPlanRepository(JsonFileStore(() async => directory));
     });
 
     test('zapisany plan odczytuje się bez żadnej zmiany', () async {

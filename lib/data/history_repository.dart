@@ -2,7 +2,7 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/set_result.dart';
 import 'json_fields.dart';
-import 'json_file_store.dart';
+import 'json_store.dart';
 import 'plan_json.dart';
 import 'session_json.dart';
 import '../domain/workout_variant.dart';
@@ -30,15 +30,15 @@ abstract interface class HistoryRepository {
   Future<void> discardUnfinished();
 }
 
-/// Historia na dysku urządzenia.
+/// Historia zapisana w [JsonStore]: w plikach albo w bazie przeglądarki.
 ///
-/// Trening w toku leży w osobnym katalogu, żeby nie trafił do listy
+/// Trening w toku leży w osobnym miejscu zapisu, żeby nie trafił do listy
 /// ukończonych.
-class FileHistoryRepository implements HistoryRepository {
-  const FileHistoryRepository(this._store, {required this._unfinished});
+class StoredHistoryRepository implements HistoryRepository {
+  const StoredHistoryRepository(this._store, {required this._unfinished});
 
-  final JsonFileStore _store;
-  final JsonFileStore _unfinished;
+  final JsonStore _store;
+  final JsonStore _unfinished;
 
   static const _unfinishedName = 'trening';
 

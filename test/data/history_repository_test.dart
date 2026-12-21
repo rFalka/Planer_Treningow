@@ -41,7 +41,7 @@ void main() {
     addTearDown(() => temporary.deleteSync(recursive: true));
     // Podkatalog jeszcze nie istnieje, tak jak przy pierwszym uruchomieniu.
     directory = Directory('${temporary.path}/historia');
-    repository = FileHistoryRepository(
+    repository = StoredHistoryRepository(
       JsonFileStore(() async => directory),
       unfinished: JsonFileStore(
         () async => Directory('${temporary.path}/w_toku'),

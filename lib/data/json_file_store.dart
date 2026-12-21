@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../domain/errors.dart';
+import 'json_store.dart';
 
-/// Katalog z plikami JSON, po jednym na zapisany obiekt.
+/// Katalog z plikami JSON, po jednym na zapisany obiekt. Tak zapisują dane
+/// Android i Windows; przeglądarka ma `IndexedDbStore`.
 ///
 /// Osobne pliki sprawiają, że zapis jednego obiektu nie dotyka pozostałych,
 /// więc przerwany zapis nie może ich uszkodzić.
-class JsonFileStore {
+class JsonFileStore implements JsonStore {
   JsonFileStore(this._openDirectory);
 
   /// Katalog podaje się jako funkcję, bo system udostępnia go asynchronicznie.
@@ -19,7 +21,7 @@ class JsonFileStore {
 
   static const _extension = '.json';
 
-  /// Czyta wszystkie pliki. [decode] zamienia JSON na obiekt.
+  @override
   Future<List<T>> readAll<T>(T Function(Object? json) decode) =>
       _enqueue('Nie udało się odczytać zapisanych danych.', () async {
         final directory = await _openDirectory();
@@ -32,6 +34,7 @@ class JsonFileStore {
         return Future.wait(files.map((file) => _read(file, decode)));
       });
 
+  @override
   Future<void> write(String name, Object? json) =>
       _enqueue('Nie udało się zapisać danych.', () async {
         final directory = await _openDirectory();
@@ -44,7 +47,7 @@ class JsonFileStore {
         await temporary.rename(path);
       });
 
-  /// Usuwa plik. Brak pliku nie jest błędem, bo cel i tak jest osiągnięty.
+  @override
   Future<void> delete(String name) =>
       _enqueue('Nie udało się usunąć danych.', () async {
         final directory = await _openDirectory();

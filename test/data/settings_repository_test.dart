@@ -14,7 +14,7 @@ void main() {
     final temporary = Directory.systemTemp.createTempSync('wyglad_');
     addTearDown(() => temporary.deleteSync(recursive: true));
     directory = Directory('${temporary.path}/wyglad');
-    repository = FileSettingsRepository(JsonFileStore(() async => directory));
+    repository = StoredSettingsRepository(JsonFileStore(() async => directory));
   });
 
   test('przed pierwszym wyborem wygląd jest domyślny', () async {

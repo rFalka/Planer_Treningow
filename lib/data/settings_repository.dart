@@ -1,6 +1,6 @@
 import '../domain/app_settings.dart';
 import 'json_fields.dart';
-import 'json_file_store.dart';
+import 'json_store.dart';
 
 /// Zapamiętane ustawienia aplikacji.
 abstract interface class SettingsRepository {
@@ -8,14 +8,14 @@ abstract interface class SettingsRepository {
   Future<void> save(AppSettings settings);
 }
 
-/// Ustawienia zapisane na dysku urządzenia.
+/// Ustawienia zapisane w [JsonStore].
 ///
-/// Plik nazywa się „wyglad”, bo w wersji 0.1.4 zapisywał się w nim tylko
+/// Wpis nazywa się „wyglad”, bo w wersji 0.1.4 zapisywał się w nim tylko
 /// wygląd. Dzięki temu po aktualizacji wybrane kolory zostają.
-class FileSettingsRepository implements SettingsRepository {
-  const FileSettingsRepository(this._store);
+class StoredSettingsRepository implements SettingsRepository {
+  const StoredSettingsRepository(this._store);
 
-  final JsonFileStore _store;
+  final JsonStore _store;
 
   @override
   Future<AppSettings> load() async {

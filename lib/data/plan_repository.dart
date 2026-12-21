@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../domain/errors.dart';
 import '../domain/workout.dart';
-import 'json_file_store.dart';
+import 'json_store.dart';
 import 'plan_json.dart';
 
 /// Źródło planów treningowych.
@@ -49,11 +49,11 @@ abstract interface class EditablePlanRepository implements PlanRepository {
   Future<void> delete(TrainingPlan plan);
 }
 
-/// Własne plany użytkownika na dysku urządzenia, ułożone według nazwy.
-class FilePlanRepository implements EditablePlanRepository {
-  const FilePlanRepository(this._store);
+/// Własne plany użytkownika zapisane w [JsonStore], ułożone według nazwy.
+class StoredPlanRepository implements EditablePlanRepository {
+  const StoredPlanRepository(this._store);
 
-  final JsonFileStore _store;
+  final JsonStore _store;
 
   @override
   Future<List<TrainingPlan>> loadAll() async {
