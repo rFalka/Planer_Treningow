@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/progress.dart';
+import '../domain/strength_model.dart';
 import 'exercise_progress_screen.dart';
 import 'formatting.dart';
+import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/model_comparison_card.dart';
 import 'widgets/progress_chart.dart';
 import 'widgets/segmented_pills.dart';
 import 'widgets/stat_tile.dart';
@@ -232,26 +236,44 @@ class _ExerciseList extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.separated(
-    padding: _listPadding,
-    itemCount: exercises.length,
-    separatorBuilder: (_, _) => const SizedBox(height: 10),
-    itemBuilder: (context, index) {
-      final summary = exercises[index];
-      return Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-          title: Text(
-            summary.name,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: Text(_describe(summary)),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => onOpen(summary),
+  Widget build(BuildContext context) {
+    final settings =
+        SettingsScope.maybeOf(context)?.current ?? const AppSettings();
+    final comparison = ModelComparison.combine([
+      for (final summary in exercises)
+        ModelComparison.measure(
+          StrengthSample.fromSummary(summary),
+          experimental: settings.experimentalModel,
         ),
-      );
-    },
-  );
+    ]);
+    final offset = comparison == null ? 0 : 1;
+    return ListView.separated(
+      padding: _listPadding,
+      itemCount: exercises.length + offset,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        if (comparison != null && index == 0) {
+          return ModelComparisonCard(
+            comparison: comparison,
+            scope: 'we wszystkich ćwiczeniach',
+          );
+        }
+        final summary = exercises[index - offset];
+        return Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+            title: Text(
+              summary.name,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Text(_describe(summary)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => onOpen(summary),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Przebieg masy ciała wpisywanej przed treningami z ćwiczeniami z masą

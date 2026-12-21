@@ -867,14 +867,17 @@ void main() {
           ],
         );
 
-    Future<void> openProgress(WidgetTester tester) async {
+    Future<void> openProgress(
+      WidgetTester tester, {
+      AppSettings settings = const AppSettings(),
+    }) async {
       _useScreen(tester, _typicalPhone);
       await tester.pumpWidget(
         PlannerApp(
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
-          settings: SettingsController(FakeSettingsRepository()),
+          settings: SettingsController(FakeSettingsRepository(), settings),
         ),
       );
       await tester.pumpAndSettle();
@@ -902,6 +905,58 @@ void main() {
       // 62,5 kg × (1 + (8 + 2) / 30) ≈ 83,3 kg.
       expect(find.text('83,3 kg'), findsNWidgets(2));
       expect(find.textContaining('Wzór Epleya'), findsOneWidget);
+    });
+
+    /// Sześć treningów co 3–4 dni na zmianę: 5 i 10 powtórzeń z RIR 2.
+    void addMixedBlock() {
+      for (var index = 0; index < 6; index++) {
+        final heavy = index.isEven;
+        history.saved.add(
+          squatDay(
+            DateTime(2026, 11, 2, 18).add(Duration(days: index * 7 ~/ 2)),
+            heavy ? 100 : 85,
+            reps: heavy ? 5 : 10,
+          ),
+        );
+      }
+    }
+
+    testWidgets('model eksperymentalny pokazuje przedział i krzywą', (
+      tester,
+    ) async {
+      addMixedBlock();
+      await openProgress(
+        tester,
+        settings: const AppSettings(
+          estimateMethod: EstimateMethod.experimental,
+        ),
+      );
+      await tapText(tester, 'Ćwiczenia');
+      await tapText(tester, 'Squat');
+      await tapText(tester, 'Szacowany 1RM');
+
+      expect(find.text('Przedział 80%'), findsOneWidget);
+      expect(find.textContaining('z Twoich treningów'), findsOneWidget);
+      expect(find.textContaining('dolicza +1 powt.'), findsOneWidget);
+      expect(find.textContaining('Wzór Epleya'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.textContaining('Trafność modeli'),
+        80,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Trafność modeli w tym ćwiczeniu'), findsOneWidget);
+    });
+
+    testWidgets('porównanie modeli jest też nad listą ćwiczeń', (tester) async {
+      addMixedBlock();
+      await openProgress(tester);
+      await tapText(tester, 'Ćwiczenia');
+
+      expect(
+        find.text('Trafność modeli we wszystkich ćwiczeniach'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Średni błąd z 5 treningów'), findsOneWidget);
     });
 
     testWidgets('masa ciała ma własny wykres', (tester) async {

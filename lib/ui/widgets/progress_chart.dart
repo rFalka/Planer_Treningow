@@ -8,6 +8,9 @@ import '../formatting.dart';
 /// Jeden punkt wykresu: wartość z jednego treningu.
 typedef ChartPoint = ({DateTime date, double value});
 
+/// Przedział wokół punktu, np. przedział 80% szacunku 1RM.
+typedef ChartRange = ({double low, double high});
+
 /// Wykres liniowy ciężaru w czasie. Odległości między punktami odpowiadają
 /// odstępom między treningami.
 ///
@@ -19,7 +22,8 @@ class ProgressChart extends StatefulWidget {
     required this.points,
     this.height = 200,
     this.describe = _kilograms,
-  });
+    this.ranges,
+  }) : assert(ranges == null || ranges.length == points.length);
 
   /// Punkty od najstarszego.
   final List<ChartPoint> points;
@@ -27,6 +31,9 @@ class ProgressChart extends StatefulWidget {
 
   /// Wartość punktu w podpowiedzi, np. „139,4 kg”.
   final String Function(double value) describe;
+
+  /// Przedział dla każdego punktu, rysowany jako pasmo; `null` bez pasma.
+  final List<ChartRange>? ranges;
 
   static String _kilograms(double value) => '${formatWeight(value)} kg';
 
@@ -45,7 +52,7 @@ class _ProgressChartState extends State<ProgressChart> {
   }
 
   void _pointAt(Offset position, Size size, TextStyle labels) {
-    final layout = _ChartLayout(widget.points, size, labels);
+    final layout = _ChartLayout(widget.points, widget.ranges, size, labels);
     var nearest = 0;
     for (var index = 1; index < widget.points.length; index++) {
       if ((layout.offsetOf(index).dx - position.dx).abs() <
@@ -67,6 +74,14 @@ class _ProgressChartState extends State<ProgressChart> {
     final first = points.first;
     final last = points.last;
     final selected = _selected;
+    final ranges = widget.ranges;
+    String describePoint(int index) => [
+      formatShortDate(points[index].date),
+      widget.describe(points[index].value),
+      if (ranges != null)
+        '${formatWeight(ranges[index].low.roundToDouble())}–'
+            '${formatWeight(ranges[index].high.roundToDouble())} kg',
+    ].join(' · ');
     return Semantics(
       label:
           'Wykres od ${formatShortDate(first.date)} '
@@ -92,6 +107,7 @@ class _ProgressChartState extends State<ProgressChart> {
                     size: size,
                     painter: _ChartPainter(
                       points: points,
+                      ranges: ranges,
                       line: colors.primary,
                       grid: colors.outlineVariant,
                       surface: colors.surfaceContainer,
@@ -101,8 +117,7 @@ class _ProgressChartState extends State<ProgressChart> {
                       selected: selected,
                       selectedLabel: selected == null
                           ? null
-                          : '${formatShortDate(points[selected].date)} · '
-                                '${widget.describe(points[selected].value)}',
+                          : describePoint(selected),
                       dateLabels: [
                         formatShortDate(first.date),
                         if (points.length > 1) formatShortDate(last.date),
@@ -121,8 +136,14 @@ class _ProgressChartState extends State<ProgressChart> {
 
 /// Podziałka i położenie punktów; wspólne dla rysowania i wskazywania.
 class _ChartLayout {
-  _ChartLayout(this.points, Size size, TextStyle labels) {
-    final values = points.map((point) => point.value);
+  _ChartLayout(this.points, this.ranges, Size size, TextStyle labels) {
+    final values = [
+      for (final point in points) point.value,
+      for (final range in ranges ?? const <ChartRange>[]) ...[
+        range.low,
+        range.high,
+      ],
+    ];
     scale = _scale(values.reduce(math.min), values.reduce(math.max));
     axisLabels = [
       for (
@@ -140,6 +161,7 @@ class _ChartLayout {
   }
 
   final List<ChartPoint> points;
+  final List<ChartRange>? ranges;
   late final ({double low, double high, double step}) scale;
   late final List<(double, TextPainter)> axisLabels;
   late final Rect area;
@@ -176,20 +198,22 @@ class _ChartLayout {
       area.bottom -
       (value - scale.low) / (scale.high - scale.low) * area.height;
 
-  Offset offsetOf(int index) {
+  double xOf(int index) {
     final start = points.first.date.millisecondsSinceEpoch;
     final span = points.last.date.millisecondsSinceEpoch - start;
     final date = points[index].date.millisecondsSinceEpoch;
-    final x = span == 0
+    return span == 0
         ? area.center.dx
         : area.left + (date - start) / span * area.width;
-    return Offset(x, yOf(points[index].value));
   }
+
+  Offset offsetOf(int index) => Offset(xOf(index), yOf(points[index].value));
 }
 
 class _ChartPainter extends CustomPainter {
   _ChartPainter({
     required this.points,
+    required this.ranges,
     required this.line,
     required this.grid,
     required this.surface,
@@ -202,6 +226,7 @@ class _ChartPainter extends CustomPainter {
   });
 
   final List<ChartPoint> points;
+  final List<ChartRange>? ranges;
   final Color line;
   final Color grid;
   final Color surface;
@@ -214,7 +239,7 @@ class _ChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layout = _ChartLayout(points, size, labels);
+    final layout = _ChartLayout(points, ranges, size, labels);
     final area = layout.area;
 
     final gridPaint = Paint()
@@ -234,6 +259,16 @@ class _ChartPainter extends CustomPainter {
       final index? => offsets[index],
       null => null,
     };
+    if (ranges case final ranges? when points.length > 1) {
+      final band = Path()
+        ..addPolygon([
+          for (var index = 0; index < points.length; index++)
+            Offset(layout.xOf(index), layout.yOf(ranges[index].high)),
+          for (var index = points.length - 1; index >= 0; index--)
+            Offset(layout.xOf(index), layout.yOf(ranges[index].low)),
+        ], true);
+      canvas.drawPath(band, Paint()..color = line.withValues(alpha: 0.16));
+    }
     if (selectedOffset != null) {
       canvas.drawLine(
         Offset(selectedOffset.dx, area.top),
@@ -297,6 +332,7 @@ class _ChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ChartPainter old) =>
       old.points != points ||
+      old.ranges != ranges ||
       old.selected != selected ||
       old.selectedLabel != selectedLabel ||
       old.line != line ||
