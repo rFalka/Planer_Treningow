@@ -8,7 +8,9 @@ import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
+import '../domain/exercise.dart';
 import '../domain/progress.dart';
+import '../domain/progression.dart';
 import '../domain/set_result.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
@@ -42,14 +44,24 @@ class SessionScreen extends StatefulWidget {
 
   /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
   /// zmienia w treningu ćwiczenie.
-  static Route<void> route(Workout workout, HistoryRepository history) =>
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => SessionScreen(
-          session: WorkoutSession(workout: workout, startedAt: clock.now()),
-          history: history,
-        ),
-      );
+  ///
+  /// [assistantEnabled] przychodzi z planu: trener może wyłączyć w nim
+  /// podpowiedzi zmian.
+  static Route<void> route(
+    Workout workout,
+    HistoryRepository history, {
+    bool assistantEnabled = true,
+  }) => MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => SessionScreen(
+      session: WorkoutSession(
+        workout: workout,
+        startedAt: clock.now(),
+        assistantEnabled: assistantEnabled,
+      ),
+      history: history,
+    ),
+  );
 
   /// Powrót do treningu przerwanego zamknięciem aplikacji.
   static Route<void> resume(SavedSession saved, HistoryRepository history) =>
@@ -93,6 +105,7 @@ class _SessionScreenState extends State<SessionScreen> {
   late int _current = widget.initialStep;
   bool _hasWarnedAboutSaving = false;
   bool _keepsScreenOn = false;
+  AppSettings _settings = const AppSettings();
 
   _Rest? _rest;
 
@@ -125,7 +138,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final past = TrainingHistory(workouts);
     final previous = [
       for (final step in _steps)
-        step.recordsResults ? past.previousFor(step.exercise) : null,
+        step.recordsResults ? _previousFor(past, step.exercise) : null,
     ];
     for (final (index, step) in _steps.indexed) {
       _suggestTargetWeight(index, step, previous[index]);
@@ -134,6 +147,18 @@ class _SessionScreenState extends State<SessionScreen> {
     if (_session.workout.usesBodyweight && _session.bodyWeightKg == null) {
       await _askBodyWeight(past.latestBodyWeightKg, isStarting: true);
     }
+  }
+
+  /// Poprzedni wynik z podpowiedzią asystenta, z prostym skokiem, gdy
+  /// asystent jest wyłączony w ustawieniach, albo bez żadnej zmiany, gdy
+  /// wyłączył go plan.
+  PreviousPerformance? _previousFor(TrainingHistory past, Exercise exercise) {
+    final previous = past.previousFor(exercise);
+    if (!_session.assistantEnabled) return previous?.withAdvice(null);
+    final settings = _settings;
+    if (!settings.suggestsWeights) return previous;
+    return ProgressionAdvisor(settings.oneRepMaxModel)
+        .previousFor(past, exercise, today: _session.startedAt);
   }
 
   /// Masa ciała na początek treningu albo jej poprawka. Bez żadnej znanej
@@ -181,10 +206,9 @@ class _SessionScreenState extends State<SessionScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Bez ustawień, np. w teście samego ekranu, obowiązuje wartość domyślna.
-    final keep =
-        SettingsScope.maybeOf(context)?.current.keepScreenOn ??
-        const AppSettings().keepScreenOn;
+    // Bez ustawień, np. w teście samego ekranu, obowiązują wartości domyślne.
+    _settings = SettingsScope.maybeOf(context)?.current ?? const AppSettings();
+    final keep = _settings.keepScreenOn;
     if (keep != _keepsScreenOn) {
       _keepsScreenOn = keep;
       unawaited(keepScreenOn(keep));

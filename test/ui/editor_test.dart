@@ -316,6 +316,45 @@ void main() {
     expect(find.textContaining('z\u00A0masą\u00A0ciała'), findsOneWidget);
   });
 
+  testWidgets('tryb asystenta wybiera się przy ćwiczeniu z ciężarem', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Back Squat');
+    await enter(tester, 'Powtórzenia', '8-10');
+    expect(find.text('Asystent progresji'), findsOneWidget);
+
+    await tapText(tester, 'Do RIR');
+    await tapText(tester, 'Zapisz');
+
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(
+      (saved as StrengthExercise).progression,
+      ProgressionMode.loadToReserve,
+    );
+  });
+
+  testWidgets('asystenta można wyłączyć dla całego planu', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+
+    await tapText(tester, 'Podpowiedzi asystenta');
+
+    expect((await savedPlan()).assistantEnabled, isFalse);
+  });
+
   testWidgets('w superserii więcej serii idzie pierwsze, różnica do 1', (
     tester,
   ) async {

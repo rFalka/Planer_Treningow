@@ -20,16 +20,25 @@ class WorkoutCards extends StatelessWidget {
     spacing: 10,
     children: [
       for (final workout in plan.workouts)
-        _WorkoutCard(workout: workout, history: history),
+        _WorkoutCard(
+          workout: workout,
+          history: history,
+          assistantEnabled: plan.assistantEnabled,
+        ),
     ],
   );
 }
 
 class _WorkoutCard extends StatelessWidget {
-  const _WorkoutCard({required this.workout, required this.history});
+  const _WorkoutCard({
+    required this.workout,
+    required this.history,
+    required this.assistantEnabled,
+  });
 
   final Workout workout;
   final HistoryRepository history;
+  final bool assistantEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +48,11 @@ class _WorkoutCard extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                WorkoutPreviewScreen(workout: workout, history: history),
+            builder: (_) => WorkoutPreviewScreen(
+              workout: workout,
+              history: history,
+              assistantEnabled: assistantEnabled,
+            ),
           ),
         ),
         child: Padding(
@@ -75,9 +87,13 @@ class _WorkoutCard extends StatelessWidget {
                   ),
                   IconButton.filled(
                     onPressed: workout.canStart
-                        ? () =>
-                              Navigator.of(context)
-                                  .push(SessionScreen.route(workout, history))
+                        ? () => Navigator.of(context).push(
+                            SessionScreen.route(
+                              workout,
+                              history,
+                              assistantEnabled: assistantEnabled,
+                            ),
+                          )
                         : null,
                     tooltip: 'Rozpocznij: ${workout.name}',
                     iconSize: 34,

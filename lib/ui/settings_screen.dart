@@ -114,6 +114,20 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
             ),
           ),
+          const _SectionTitle('Asystent progresji'),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.only(left: 18, right: 12),
+              title: const Text('Podpowiedź ciężaru'),
+              subtitle: const Text(
+                'Ciężar i cel powtórzeń na dziś z historii i szacunku 1RM. '
+                'Wyłączona: ciężar z poprzedniego razu, a skok tylko po '
+                'wszystkich seriach na górze zakresu.',
+              ),
+              value: current.suggestsWeights,
+              onChanged: (value) => change(current.withSuggestsWeights(value)),
+            ),
+          ),
           const _SectionTitle('Szacunek 1RM'),
           _EstimateSettings(current: current, onChanged: change),
           const _SectionTitle('Udostępnianie planów'),

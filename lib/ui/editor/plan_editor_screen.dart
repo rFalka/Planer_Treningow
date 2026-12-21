@@ -133,6 +133,23 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
           onChanged: _setWorkouts,
           onRemoved: _remove,
           emptyMessage: 'Plan nie ma jeszcze treningów.',
+          footer: Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Card(
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.only(left: 18, right: 12),
+                title: const Text('Podpowiedzi asystenta'),
+                subtitle: const Text(
+                  'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, jeśli '
+                  'plan ma być wykonywany dokładnie tak, jak jest napisany, '
+                  'także u osób, którym go udostępnisz.',
+                ),
+                value: _plan.assistantEnabled,
+                onChanged: (value) =>
+                    _update(_plan.copyWith(assistantEnabled: value)),
+              ),
+            ),
+          ),
         ),
         bottomNavigationBar: EditorActions(
           children: [

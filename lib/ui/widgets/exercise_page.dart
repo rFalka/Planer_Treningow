@@ -229,7 +229,7 @@ class _ExercisePageState extends State<ExercisePage> {
     ];
   }
 
-  /// Wynik tej samej serii z poprzedniego razu i powód podbicia ciężaru.
+  /// Wynik tej samej serii z poprzedniego razu i podpowiedź na dziś.
   List<Widget> _previousLines(
     BuildContext context,
     PreviousPerformance previous,
@@ -237,10 +237,13 @@ class _ExercisePageState extends State<ExercisePage> {
     Side? side,
   ) {
     final result = previous.resultFor(setIndex, side: side);
-    if (result == null) return const [];
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
+    );
+    final accent = muted?.copyWith(
+      color: theme.colorScheme.secondary,
+      fontWeight: FontWeight.w600,
     );
     final planned = previous.log.exercise;
     final label = previous.isComparable
@@ -248,19 +251,26 @@ class _ExercisePageState extends State<ExercisePage> {
         : planned == null
         ? 'Ostatnio'
         : 'Ostatnio przy ${planned.sets} × ${planned.target}';
+    final advice = previous.advice;
+    final repTarget = result == null ? null : advice?.repTarget(result.value);
     return [
-      Text(
-        '$label (${formatShortDate(previous.date)}): ${result.summary}',
-        style: muted,
-      ),
-      if (previous.weightIncreaseKg case final step?)
+      if (result != null)
+        Text(
+          '$label (${formatShortDate(previous.date)}): ${result.summary}',
+          style: muted,
+        ),
+      if (advice?.note case final note?)
+        Text(note, style: accent)
+      else if (previous.weightIncreaseKg case final step?)
         Text(
           '+${formatWeight(step)} kg: poprzednio wszystkie serie '
           'na górze zakresu',
-          style: muted?.copyWith(
-            color: theme.colorScheme.secondary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: accent,
+        ),
+      if (repTarget != null)
+        Text(
+          'Ten sam ciężar, cel: $repTarget powt.',
+          style: advice?.note == null ? accent : muted,
         ),
     ];
   }

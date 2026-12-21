@@ -107,6 +107,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   Side? _startSide;
   late bool _tracksWeight = _isMain;
   bool _usesBodyweight = false;
+  ProgressionMode _progression = ProgressionMode.auto;
 
   /// Błąd, którego nie da się przypisać do jednego pola.
   String? _error;
@@ -184,6 +185,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _startSide,
     _tracksWeight,
     _usesBodyweight,
+    _progression,
   ].join('\u0000');
 
   void _fill(Exercise exercise) {
@@ -209,8 +211,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       null => '',
     };
     switch (exercise) {
-      case StrengthExercise(:final reps):
+      case StrengthExercise(:final reps, :final progression):
         _amount.text = reps.toString();
+        _progression = progression;
       case TimedExercise(:final duration):
         _amount.text = formatDuration(duration);
       case DistanceExercise(:final lengths, :final lengthMeters):
@@ -299,6 +302,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
         reserveTargets: reserve,
+        progression: _isMain && _tracksWeight
+            ? _progression
+            : ProgressionMode.auto,
         group: group,
         notes: notes,
       ),
@@ -485,6 +491,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     check: _parseWeightStep,
                     number: true,
                   ),
+                if (_isMain && _tracksWeight && _kind == _Kind.strength)
+                  _progressionChoice(context),
                 if (_isMain && _perSide) ...[
                   _field(
                     _sideRest,
@@ -593,6 +601,45 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       FittedBox(fit: BoxFit.scaleDown, child: Text(text));
 
   /// Strona, od której zaczyna się każdą serię, np. słabsza.
+  Widget _progressionChoice(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text('Asystent progresji', style: theme.textTheme.bodyMedium),
+        ),
+        SegmentedPills(
+          labels: const ['Auto', 'Podwójna', 'Do RIR'],
+          selected: _progression.index,
+          onSelected: (index) =>
+              setState(() => _progression = ProgressionMode.values[index]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            switch (_progression) {
+              ProgressionMode.auto =>
+                'Przy zakresie, np. 8–12: najpierw powtórzenia, potem ciężar. '
+                    'Przy np. 5 z RIR: ciężar z szacunku 1RM.',
+              ProgressionMode.doubleProgression =>
+                'Najpierw powtórzenia do górnej granicy zakresu, potem '
+                    'ciężar.',
+              ProgressionMode.loadToReserve =>
+                'Ciężar z szacunku 1RM na górną granicę zakresu przy RIR '
+                    'z planu.',
+            },
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _startSideChoice(BuildContext context) {
     final theme = Theme.of(context);
     const choices = [null, Side.left, Side.right];

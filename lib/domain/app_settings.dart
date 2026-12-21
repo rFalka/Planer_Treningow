@@ -55,6 +55,7 @@ class AppSettings {
     this.authorName = '',
     this.estimateMethod = EstimateMethod.classic,
     this.reserveCorrection = defaultReserveCorrection,
+    this.suggestsWeights = true,
   });
 
   /// Poprawka RIR z metaanalizy Halperina 2022: ludzie średnio zaniżają
@@ -87,6 +88,12 @@ class AppSettings {
   /// Ile powtórzeń model eksperymentalny dolicza do wpisanego RIR.
   final double reserveCorrection;
 
+  /// Czy asystent podpowiada ciężar i cel powtórzeń na trening. Gdy jest
+  /// wyłączony, ciężar idzie z poprzedniego razu, a skok tylko wtedy, gdy
+  /// poprzednio wszystkie serie były na górze zakresu, jak przed wersją
+  /// 0.2.1.
+  final bool suggestsWeights;
+
   /// Model eksperymentalny z poprawką z ustawień, także gdy wybrany jest
   /// klasyczny: służy do porównania trafności.
   ExperimentalModel get experimentalModel =>
@@ -117,6 +124,8 @@ class AppSettings {
 
   AppSettings withAuthorName(String name) => _copy(authorName: name.trim());
 
+  AppSettings withSuggestsWeights(bool value) => _copy(suggestsWeights: value);
+
   AppSettings withEstimateMethod(EstimateMethod method) =>
       _copy(estimateMethod: method);
 
@@ -133,6 +142,7 @@ class AppSettings {
     authorName: authorName,
     estimateMethod: estimateMethod,
     reserveCorrection: reserveCorrection,
+    suggestsWeights: suggestsWeights,
   );
 
   /// Motyw przychodzi jako funkcja, bo `null` też jest wyborem.
@@ -144,6 +154,7 @@ class AppSettings {
     String? authorName,
     EstimateMethod? estimateMethod,
     double? reserveCorrection,
+    bool? suggestsWeights,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -152,6 +163,7 @@ class AppSettings {
     authorName: authorName ?? this.authorName,
     estimateMethod: estimateMethod ?? this.estimateMethod,
     reserveCorrection: reserveCorrection ?? this.reserveCorrection,
+    suggestsWeights: suggestsWeights ?? this.suggestsWeights,
   );
 
   @override
@@ -163,7 +175,8 @@ class AppSettings {
       other.keepScreenOn == keepScreenOn &&
       other.authorName == authorName &&
       other.estimateMethod == estimateMethod &&
-      other.reserveCorrection == reserveCorrection;
+      other.reserveCorrection == reserveCorrection &&
+      other.suggestsWeights == suggestsWeights;
 
   @override
   int get hashCode => Object.hash(
@@ -174,5 +187,6 @@ class AppSettings {
     authorName,
     estimateMethod,
     reserveCorrection,
+    suggestsWeights,
   );
 }

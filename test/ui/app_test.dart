@@ -65,14 +65,18 @@ void main() {
   Future<void> startWorkout(
     WidgetTester tester, {
     Size screen = _typicalPhone,
+    AppSettings settings = const AppSettings(),
+    bool assistantEnabled = true,
   }) async {
     _useScreen(tester, screen);
     await tester.pumpWidget(
       PlannerApp(
         plans: FakePlanRepository(),
-        samples: FakePlanRepository([shortPlan]),
+        samples: FakePlanRepository([
+          shortPlan.copyWith(assistantEnabled: assistantEnabled),
+        ]),
         history: history,
-        settings: SettingsController(FakeSettingsRepository()),
+        settings: SettingsController(FakeSettingsRepository(), settings),
       ),
     );
     await tester.pumpAndSettle();
@@ -185,6 +189,97 @@ void main() {
     await saveSet(tester);
     expect(find.textContaining('): 8 powt. × 60 kg · RIR 1'), findsOneWidget);
     expect(weight(), '62,5');
+  });
+
+  group('asystent progresji', () {
+    /// Tydzień temu przysiad 2 × 7 przy 60 kg, poniżej górnej granicy 8.
+    void addShortOfTop() {
+      final lastWeek = DateTime(2026, 12, 12, 18);
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Krótki trening',
+          startedAt: lastWeek,
+          finishedAt: lastWeek.add(const Duration(hours: 1)),
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              exercise: shortWorkout.steps[1].exercise,
+              results: [
+                for (final reserve in [2, 1])
+                  SetResult(
+                    measure: Measure.reps,
+                    value: 7,
+                    weightKg: 60,
+                    reserve: reserve,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    String weight(WidgetTester tester) =>
+        tester.widget<TextField>(_field('Ciężar (kg)')).controller!.text;
+
+    testWidgets('poniżej góry zakresu podpowiada cel powtórzeń', (
+      tester,
+    ) async {
+      addShortOfTop();
+      await startWorkout(tester);
+      await swipeToNext(tester);
+
+      expect(find.text('Ten sam ciężar, cel: 8 powt.'), findsOneWidget);
+      expect(weight(tester), '60');
+    });
+
+    testWidgets(
+      'wyłączony w ustawieniach daje sam ciężar z poprzedniego razu',
+      (tester) async {
+        addShortOfTop();
+        await startWorkout(
+          tester,
+          settings: const AppSettings(suggestsWeights: false),
+        );
+        await swipeToNext(tester);
+
+        expect(find.textContaining('cel:'), findsNothing);
+        expect(weight(tester), '60');
+      },
+    );
+
+    testWidgets('plan z wyłączonym asystentem nie podpowiada skoku', (
+      tester,
+    ) async {
+      final lastWeek = DateTime(2026, 12, 12, 18);
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Krótki trening',
+          startedAt: lastWeek,
+          finishedAt: lastWeek.add(const Duration(hours: 1)),
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              exercise: shortWorkout.steps[1].exercise,
+              results: [
+                for (final reserve in [2, 1])
+                  SetResult(
+                    measure: Measure.reps,
+                    value: 8,
+                    weightKg: 60,
+                    reserve: reserve,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await startWorkout(tester, assistantEnabled: false);
+      await swipeToNext(tester);
+
+      expect(find.textContaining('na górze zakresu'), findsNothing);
+      expect(weight(tester), '60');
+    });
   });
 
   testWidgets('ćwiczenie na czas odlicza po kliknięciu', (tester) async {

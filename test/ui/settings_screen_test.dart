@@ -70,6 +70,14 @@ void main() {
     expect(saved.value, const AppSettings(style: AppStyle.graphite));
   });
 
+  testWidgets('podpowiedź ciężaru można wyłączyć', (tester) async {
+    await open(tester);
+
+    await tap(tester, find.text('Podpowiedź ciężaru'));
+
+    expect(saved.value.suggestsWeights, isFalse);
+  });
+
   testWidgets('model 1RM i poprawkę RIR wybiera się w ustawieniach', (
     tester,
   ) async {

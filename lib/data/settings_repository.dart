@@ -36,6 +36,7 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   if (settings.authorName.isNotEmpty) 'authorName': settings.authorName,
   'estimateMethod': settings.estimateMethod.name,
   'reserveCorrection': settings.reserveCorrection,
+  'suggestsWeights': settings.suggestsWeights,
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -55,6 +56,8 @@ AppSettings settingsFromJson(Object? json) {
           'estimateMethod',
         )] ??
         standard.estimateMethod,
+    suggestsWeights:
+        fields.optionalFlag('suggestsWeights') ?? standard.suggestsWeights,
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );

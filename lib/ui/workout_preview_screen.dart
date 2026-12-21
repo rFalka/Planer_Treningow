@@ -15,10 +15,14 @@ class WorkoutPreviewScreen extends StatelessWidget {
     super.key,
     required this.workout,
     required this.history,
+    this.assistantEnabled = true,
   });
 
   final Workout workout;
   final HistoryRepository history;
+
+  /// Czy plan pozwala asystentowi podpowiadać zmiany.
+  final bool assistantEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -39,9 +43,13 @@ class WorkoutPreviewScreen extends StatelessWidget {
         minimum: const EdgeInsets.all(screenPadding),
         child: FilledButton.icon(
           onPressed: workout.canStart
-              ? () =>
-                    Navigator.of(context)
-                        .pushReplacement(SessionScreen.route(workout, history))
+              ? () => Navigator.of(context).pushReplacement(
+                  SessionScreen.route(
+                    workout,
+                    history,
+                    assistantEnabled: assistantEnabled,
+                  ),
+                )
               : null,
           style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
           icon: const Icon(Icons.play_arrow_rounded),
