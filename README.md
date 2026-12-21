@@ -2,8 +2,10 @@
 
 Aplikacja, która prowadzi przez trening rozpisany przez trenera: pokazuje
 kolejne ćwiczenia, odlicza czas i przerwy, zapisuje wyniki serii. Napisana we
-Flutterze (język Dart). Wydania zawierają paczki na Windows i Androida. Projekt
-ma też platformę iOS, ale ta wersja nie była jeszcze budowana.
+Flutterze (język Dart). Wydania zawierają paczki na Windows i Androida, a na
+iPhone'a jest wersja w przeglądarce na GitHub Pages, którą dodaje się do ekranu
+początkowego. Projekt ma też platformę iOS, ale ta wersja nie była jeszcze
+budowana.
 
 Wersja końcowa jest opisana w
 [docs/docelowa-funkcjonalnosc.md](docs/docelowa-funkcjonalnosc.md).
@@ -170,7 +172,22 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: wersji w przeglądarce na iPhone'a (następna), interwałów i krótkiego kodu do przepisania (wymagałby serwera).
+W przeglądarce (wersja na iPhone'a):
+
+- te same ekrany i dane co na Androidzie, zapisane w bazie IndexedDB
+  przeglądarki,
+- praca bez internetu po pierwszym otwarciu (service worker z plikami
+  aplikacji); nowa wersja pobiera się w tle i działa od następnego otwarcia,
+- ekran nie gaśnie w trakcie treningu (Screen Wake Lock),
+- dźwięk na koniec odliczania (Web Audio), wibracja tam, gdzie przeglądarka
+  ją ma,
+- kopia zapasowa przez okno „Udostępnij” na telefonie (np. „Zachowaj
+  w Plikach”) albo jako pobrany plik na komputerze; ta sama kopia wczytuje
+  się na Androidzie i w przeglądarce,
+- kod planu przez okno „Udostępnij” albo schowek,
+- wskazówka w Safari, jak dodać Planer do ekranu początkowego.
+
+Jeszcze nie ma: interwałów i krótkiego kodu do przepisania (wymagałby serwera).
 
 ## Uruchomienie gotowej paczki
 
@@ -180,9 +197,28 @@ Paczki są w zakładce **Releases** repozytorium.
 |---|---|---|
 | Windows 10/11 (64-bit) | `PlanerTreningow-vX.Y.Z-windows-x64.zip` | rozpakuj całe archiwum i uruchom `planer_treningow.exe` |
 | Android 7.0 lub nowszy | `PlanerTreningow-vX.Y.Z-android.apk` | pobierz na telefon, otwórz i zezwól na instalację z tego źródła |
+| iPhone, iOS 16.4 lub nowszy | strona `https://<konto>.github.io/Planer_Treningow/` | otwórz w Safari, potem **Udostępnij → Do ekranu początkowego** |
 
 Program nie jest podpisany certyfikatem, więc Windows może pokazać okno
 SmartScreen. Wybierz wtedy **Więcej informacji → Uruchom mimo to**.
+
+### iPhone: wersja w przeglądarce
+
+Planer dodany do ekranu początkowego otwiera się na całym ekranie, bez paska
+Safari, i działa bez internetu. Dane leżą tylko w tej przeglądarce na tym
+telefonie, więc warto robić kopię zapasową (**Ustawienia → Kopia zapasowa**).
+Otwierany jako zwykła strona w Safari, Planer może stracić dane, gdy Safari
+używa się przez 7 dni bez otwierania tej strony; aplikacja z ekranu
+początkowego liczy tylko dni, w które się jej używa.
+
+Ograniczenia iPhone'a w porównaniu z Androidem:
+
+- brak wibracji (Safari jej nie obsługuje),
+- dźwięk końca przerwy gra tylko przy wyłączonym wyciszeniu telefonu i tylko
+  wtedy, gdy Planer jest na ekranie; po powrocie do zablokowanego telefonu
+  odliczanie pokazuje właściwy czas, ale sygnał już nie zagra,
+- niewygaszanie ekranu działa od iOS 16.4, a w aplikacji z ekranu
+  początkowego od iOS 18.4.
 
 Paczki na Androida od wersji 0.1.5 mają stały podpis, więc nową wersję
 instaluje się na starą i dane zostają. Wersję 0.1.4 lub starszą trzeba
@@ -197,9 +233,18 @@ aplikacji klasycznych w języku C++”, a do wersji na Androida Android SDK.
 ```sh
 flutter pub get               # pobranie zależności
 flutter run -d windows        # uruchomienie na komputerze
+flutter run -d chrome         # uruchomienie w przeglądarce
 flutter test                  # wszystkie testy
+flutter test --platform chrome test/browser   # testy funkcji przeglądarki
 flutter build windows         # program w build/windows/x64/runner/Release
 flutter build apk             # aplikacja na Androida
+```
+
+Wersja w przeglądarce, tak jak buduje ją pipeline:
+
+```sh
+flutter build web --base-href /Planer_Treningow/ --no-web-resources-cdn --web-content-hash
+dart run tool/service_worker.dart build/web   # sw.js: praca bez internetu
 ```
 
 ## Pipeline'y
@@ -207,7 +252,7 @@ flutter build apk             # aplikacja na Androida
 | Plik | Kiedy się uruchamia | Co robi |
 |---|---|---|
 | [test.yml](.github/workflows/test.yml) | push na `main` | analiza, testy, próbne paczki |
-| [release.yml](.github/workflows/release.yml) | tag `vX.Y.Z` | to samo, a potem wydanie w GitHub Releases |
+| [release.yml](.github/workflows/release.yml) | tag `vX.Y.Z` | to samo, a potem wydanie w GitHub Releases i strona na GitHub Pages |
 | [build.yml](.github/workflows/build.yml) | wywoływany przez oba powyższe | wspólne kroki budowania |
 
 Wydanie nowej wersji:
@@ -223,6 +268,22 @@ Gdy przebieg padnie na pobieraniu narzędzi (np. błąd 429 Too Many Requests
 z serwerów Maven), wystarczy na stronie przebiegu wybrać **Re-run jobs →
 Re-run failed jobs**. Budowanie na Androida samo ponawia się do trzech razy,
 a pobrane narzędzia Gradle zostają w pamięci podręcznej GitHuba.
+
+### GitHub Pages: jednorazowe włączenie
+
+Pipeline wydania publikuje wersję w przeglądarce, ale GitHub wymaga dwóch
+ustawień, które może zmienić tylko administrator repozytorium:
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Settings → Environments → github-pages → Deployment branches and tags →
+   Add deployment branch or tag rule**: rodzaj **Tag**, wzorzec `v*`.
+   Bez tej reguły GitHub pozwala publikować stronę tylko z gałęzi `main`,
+   a wydanie powstaje z tagu.
+
+Strona ma adres `https://<konto>.github.io/<repozytorium>/`. Gdy Pages nie
+są włączone, zadanie „Strona na GitHub Pages” kończy się błędem, ale paczki
+na Windows i Androida i tak trafiają do wydania. Po włączeniu wystarczy na
+stronie przebiegu wybrać **Re-run failed jobs**.
 
 ### Podpis Androida
 
@@ -264,9 +325,11 @@ zainstalować po odinstalowaniu starej.
 | Katalog | Zawartość |
 |---|---|
 | `lib/domain/` | zasady treningu w czystym Darcie, bez zależności od Fluttera |
-| `lib/data/` | odczyt i zapis planów, historii, ustawień i kopii zapasowej w plikach JSON |
+| `lib/data/` | odczyt i zapis planów, historii, ustawień i kopii zapasowej w JSON: w plikach na Androidzie i Windows, w bazie IndexedDB w przeglądarce |
 | `lib/ui/` | ekrany i widżety |
 | `lib/ui/editor/` | kreator planów |
+| `web/` | strona wersji w przeglądarce: `index.html`, manifest, ikony |
+| `tool/` | `service_worker.dart`, który po budowaniu tworzy `sw.js` |
 | `assets/plans/` | przykładowe plany |
 | `assets/fonts/` | krój Inter na licencji SIL Open Font License |
 | `test/` | testy w takim samym układzie katalogów |
@@ -671,11 +734,28 @@ classDiagram
         +save(plan)
         +delete(plan)
     }
-    class JsonFileStore {
-        -Future last
+    class JsonStore {
+        <<interface>>
         +readAll(decode) List
         +write(name, json)
         +delete(name)
+    }
+    class JsonFileStore {
+        -Future last
+    }
+    class IndexedDbStore {
+        -String storeName
+    }
+    class BrowserDatabase {
+        +String name
+        +List~String~ storeNames
+        +open() IDBDatabase
+    }
+    class AppStores {
+        +JsonStore plans
+        +JsonStore history
+        +JsonStore unfinished
+        +JsonStore settings
     }
     class HistoryRepository {
         <<interface>>
@@ -802,12 +882,16 @@ classDiagram
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
     PlanRepository <|-- EditablePlanRepository
-    EditablePlanRepository <|.. FilePlanRepository
-    HistoryRepository <|.. FileHistoryRepository
-    FilePlanRepository *-- JsonFileStore
-    FileHistoryRepository *-- JsonFileStore
-    SettingsRepository <|.. FileSettingsRepository
-    FileSettingsRepository *-- JsonFileStore
+    EditablePlanRepository <|.. StoredPlanRepository
+    HistoryRepository <|.. StoredHistoryRepository
+    JsonStore <|.. JsonFileStore
+    JsonStore <|.. IndexedDbStore
+    IndexedDbStore o-- BrowserDatabase
+    AppStores *-- JsonStore
+    StoredPlanRepository o-- JsonStore
+    StoredHistoryRepository o-- JsonStore
+    SettingsRepository <|.. StoredSettingsRepository
+    StoredSettingsRepository o-- JsonStore
     SettingsController o-- SettingsRepository
     SettingsController *-- AppSettings
     BackupService o-- EditablePlanRepository
@@ -826,10 +910,10 @@ classDiagram
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
 | **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)), `TestDay` ([strength_test.dart](lib/domain/strength_test.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Dzień testu sam wie, w jakiej fazie taperu jest dany dzień (`phaseAt`), więc ekrany nie liczą dni do testu na własną rękę. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
-| **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
+| **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `JsonStore` ([json_store.dart](lib/data/json_store.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Repozytoria nie wiedzą, czy zapisują do plików, czy do bazy przeglądarki: znają tylko `JsonStore`. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
-| **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)); `Exercise.copyWith` w `LighterWeek.lighten` ([lighter_week.dart](lib/domain/lighter_week.dart)) | Porównanie trafności pyta oba modele o stan siły (`stateAt`) przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Lżejszy tydzień zmienia liczbę serii i RIR przez `copyWith`, a każda klasa pochodna sama tworzy swoją kopię z powtórzeniami, czasem albo długościami toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
-| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)), `ProgressionAdvisor` → `OneRepMaxModel` ([progression.dart](lib/domain/progression.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia, trening w toku i ustawienia. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. Asystent progresji dostaje model 1RM z ustawień zamiast go wybierać, więc te same reguły działają z modelem klasycznym i eksperymentalnym, a w testach z modelem o znanych wynikach. |
+| **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)); `Exercise.copyWith` w `LighterWeek.lighten` ([lighter_week.dart](lib/domain/lighter_week.dart)) | Porównanie trafności pyta oba modele o stan siły (`stateAt`) przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Lżejszy tydzień zmienia liczbę serii i RIR przez `copyWith`, a każda klasa pochodna sama tworzy swoją kopię z powtórzeniami, czasem albo długościami toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. `JsonStore` ma dwie klasy: `JsonFileStore` na Androidzie i Windows oraz `IndexedDbStore` w przeglądarce ([indexed_db_store.dart](lib/data/indexed_db_store.dart)); obie przechodzą te same testy ([json_store_contract.dart](test/data/json_store_contract.dart)), a właściwą wybiera import warunkowy w [app_stores.dart](lib/data/app_stores.dart), bez sprawdzania platformy w kodzie. |
+| **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria → `JsonStore` ([json_store.dart](lib/data/json_store.dart)), `IndexedDbStore` → `BrowserDatabase`, `ProgressionAdvisor` → `OneRepMaxModel` ([progression.dart](lib/domain/progression.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis jest w jednej klasie na platformę, z której korzystają plany, historia, trening w toku i ustawienia; w przeglądarce cztery magazyny dzielą jedną bazę. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. Asystent progresji dostaje model 1RM z ustawień zamiast go wybierać, więc te same reguły działają z modelem klasycznym i eksperymentalnym, a w testach z modelem o znanych wynikach. |
 | **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. Trening w toku odtwarza się tymi samymi metodami co w trakcie ćwiczenia (`logSet`), więc zapis łamiący zasady treningu zostaje odrzucony ([session_json.dart](lib/data/session_json.dart)). |
 
 ## Rejestr użycia LLM
@@ -851,8 +935,9 @@ autor dopisuje na bieżąco.
 | asystent progresji: `lib/domain/progression.dart`, tryb w `lib/domain/exercise.dart`, przełączniki w `lib/ui/settings_screen.dart` i `lib/ui/editor/plan_editor_screen.dart`, podpowiedź w `lib/ui/widgets/exercise_page.dart` | Claude | Zasady opisał Claude w dokumencie z badaniami, a autor ustalił 21 grudnia: tryb z szerokości zakresu z wyborem w kreatorze, dwa skoki tylko przy dużym zapasie, osobny przełącznik każdego asystenta w ustawieniach i decyzja trenera w planie. Sprawdzone testami z `test/domain/progression_test.dart`, `test/ui/app_test.dart`, `test/ui/editor_test.dart` i `test/ui/settings_screen_test.dart` oraz w uruchomionej aplikacji na historii z czterech tygodni. |
 | asystent 0.2.2: `lib/domain/set_correction.dart`, `lib/domain/assistant_signals.dart`, `lib/domain/lighter_week.dart`, `lib/domain/training_break.dart`, AMRAP i izolacja w `lib/domain/exercise.dart`, `lib/ui/widgets/signal_card.dart`, `lib/ui/widgets/lighter_week_note.dart` | Claude | Zasady ustalił autor w dwóch ankietach 21 grudnia: próg korekty (po 1. serii różnica RIR co najmniej 1, potem co najmniej 2), korekta jako przycisk bez wpisywania, AMRAP jako „A” w zapisie RIR, cztery sygnały tylko na podsumowaniu, własna zasada powrotu po przerwie (5% po tygodniu, +2,5% za każdy kolejny tydzień, liczone od ostatniego treningu w ogóle) i lżejszy tydzień z przycisku (serie o połowę, najmniej 2, RIR +2, bez izolacji). Claude dobrał progi zastoju (4 tygodnie, poniżej 1%), spadku (dwa treningi, 5%) i kalibracji (co najmniej 3 serie do upadku, zmiana o co najmniej 1), górną granicę 30% po przerwie i to, że lżejszy tydzień nie zmienia planu od trenera. Sprawdzone testami z `test/domain/set_correction_test.dart`, `assistant_signals_test.dart`, `lighter_week_test.dart`, `training_break_test.dart`, `progression_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. Przy tym Claude znalazł i poprawił błąd: strona treningu i podsumowania tworzyła trening przy każdym przebudowaniu, np. po zmianie ustawień. |
 | data testu i taper 0.2.3: `lib/domain/strength_test.dart`, `lib/domain/taper.dart`, `lib/domain/test_prediction.dart`, `lib/domain/workout_variant.dart`, prognoza w `lib/domain/strength_model.dart`, `lib/ui/widgets/test_card.dart`, `lib/ui/editor/test_day_form_screen.dart` | Claude | Autor ustalił w dwóch ankietach: taper wbudowany do wyboru przez trenera (7 albo 14 dni) albo własny, osobno od przełącznika asystenta, kilka dat testu w planie, cztery rodzaje testu, ekran podejść w dniu testu i prognozę z kierunkiem na karcie planu i w Postępach. Przed pisaniem autor poprosił o sprawdzenie taperu w badaniach: Claude przejrzał przegląd badań nad trójbojem, przegląd systematyczny praktyk zawodników, badania eksperymentalne i dane z zawodów ([docs/taper-przeglad-badan.md](docs/taper-przeglad-badan.md) i sekcja w dokumencie „Model 1RM i asystent progresji”), co zmieniło projekt: od razu ok. połowa serii także w 14 dniach, ten sam RIR zamiast +2, ostatnie 2 dni wolne. Claude dobrał rozgrzewkę przed podejściami, korektę podejść po wpisanym RIR i próg kierunku (4%, z wyboru autora). Sprawdzone testami z `test/domain/strength_test_test.dart`, `taper_test.dart`, `test_prediction_test.dart`, `test/data/plan_repository_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji. |
+| wersja w przeglądarce: `lib/data/json_store.dart`, `lib/data/indexed_db_store.dart`, `lib/data/app_stores*.dart`, `lib/ui/browser*.dart`, `lib/ui/widgets/install_hint.dart`, `web/`, `tool/service_worker.dart`, zadania `web` i `pages` w `.github/workflows/` | Claude | Wersję w przeglądarce na iPhone'a jako następny krok po asystencie ustalił autor, gdy testował 0.2.3. Claude dobrał rozwiązania: zapis w IndexedDB za wspólnym interfejsem z plikami, własny service worker (Flutter od 3.41 nie tworzy go sam), silnik w paczce zamiast z serwerów Google, dźwięk odblokowywany dotknięciem (wymóg Safari), kopia przez okno „Udostępnij” i hosting na GitHub Pages. Ograniczenia Safari (wibracja, wyciszenie, niewygaszanie ekranu w aplikacji z ekranu początkowego, 7 dni przechowywania danych strony) sprawdził w zgłoszeniach WebKit i dokumentacji MDN. Sprawdzone testami z `test/data/json_store_contract.dart` (te same dla plików i IndexedDB), `test/browser/` w Chrome, `test/tool/service_worker_test.dart` i `test/ui/install_hint_test.dart` oraz w Chrome bez okna, w rozmiarze iPhone'a: zapis planu, ponowne uruchomienie, otwarcie z wyłączonym serwerem, trening z odliczaniem (trzy piknięcia, blokada ekranu), powrót do treningu po odświeżeniu, kopia zapasowa pobrana i wczytana w drugim profilu, kod planu przez schowek i aktualizacja do nowej wersji przy drugim otwarciu. Na prawdziwym iPhonie nie była sprawdzana. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
-| `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
+| `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint; zadania `web` i `pages` z wersji 0.3.0 tylko parserem YAML, a ich działanie sprawdza się przy pierwszym wydaniu. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
 | `android/`, `ios/`, `windows/` | Claude | Szkielet z polecenia `flutter create`. Zmienione: nazwa aplikacji, rozmiar okna, ikona (narysowana skryptem) oraz dźwięk i wibracja w `MainActivity.kt`. |
 | `README.md`, `docs/` | Claude | Tekst wygenerowany na podstawie wymagań autora i kodu. |

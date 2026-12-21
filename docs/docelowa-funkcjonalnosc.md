@@ -143,7 +143,13 @@ Ustalenia do wersji 0.2.3 (data testu):
 - gotowość (prognoza z przedziałem i kierunek, zmiany do ok. 4% to szum)
   na karcie planu i na ekranie ćwiczenia w Postępach.
 
-Wersja 0.2.3 ma to wszystko. Następna jest wersja w przeglądarce.
+Wersja 0.2.3 ma to wszystko.
+
+Wersja 0.3.0 dodaje wersję w przeglądarce na iPhone'a: dane w bazie
+przeglądarki, praca bez internetu, niewygaszanie ekranu, dźwięk końca
+przerwy, kopia zapasowa przez okno „Udostępnij” i strona na GitHub Pages.
+Ograniczenia iPhone'a opisuje README, w części „iPhone: wersja
+w przeglądarce”.
 
 ## 8. Publikacja
 
@@ -168,5 +174,5 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
 | **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
-| **v1.0.0** | interwały, wersja w przeglądarce na iPhone'a |
+| **v1.0.0** | interwały, wersja w przeglądarce na iPhone'a sprawdzona na telefonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania (serwer), kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
