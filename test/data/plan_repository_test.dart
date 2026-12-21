@@ -8,6 +8,7 @@ import 'package:planer_treningow/data/plan_json.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
@@ -128,6 +129,32 @@ void main() {
       expect(exerciseToJson(chosen)['progression'], 'loadToReserve');
       expect((unknown as StrengthExercise).progression, ProgressionMode.auto);
       expect(exerciseToJson(unknown).containsKey('progression'), isFalse);
+    });
+
+    test('AMRAP i izolacja zapisują się osobnymi polami', () {
+      final exercise = StrengthExercise(
+        name: 'Bench Press',
+        reps: IntRange.exactly(5),
+        sets: 3,
+        reserveTargets: const [2, 2, 0],
+        amrapSets: const {2},
+        isIsolation: true,
+      );
+      final json = exerciseToJson(exercise);
+
+      // Starsza wersja przeczyta samo „reserve”: 2-2-0.
+      expect(json['reserve'], [2, 2, 0]);
+      expect(json['amrap'], [2]);
+      expect(json['isolation'], isTrue);
+      final restored = _parse(json);
+      expect(restored.reserveText, '2-2-A');
+      expect(restored.isIsolation, isTrue);
+
+      final plain = exerciseToJson(
+        StrengthExercise(name: 'A', reps: IntRange.exactly(5)),
+      );
+      expect(plain.containsKey('amrap'), isFalse);
+      expect(plain.containsKey('isolation'), isFalse);
     });
 
     test('bez pól opcjonalnych przyjmuje wartości domyślne', () {

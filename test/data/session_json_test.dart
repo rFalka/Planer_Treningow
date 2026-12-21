@@ -47,6 +47,29 @@ void main() {
     expect(_roundTrip(saved(true)).session.assistantEnabled, isTrue);
   });
 
+  test('pamięta plan od trenera i lżejszy tydzień', () {
+    final restored = _roundTrip((
+      session: WorkoutSession(
+        workout: _workout,
+        startedAt: start,
+        fromTrainer: true,
+        isLighter: true,
+      ),
+      stepIndex: 0,
+      savedAt: start,
+    )).session;
+    final plain = _roundTrip((
+      session: WorkoutSession(workout: _workout, startedAt: start),
+      stepIndex: 0,
+      savedAt: start,
+    )).session;
+
+    expect(restored.fromTrainer, isTrue);
+    expect(restored.isLighter, isTrue);
+    expect(plain.fromTrainer, isFalse);
+    expect(plain.isLighter, isFalse);
+  });
+
   test('odtwarza wyniki, ciężar docelowy i serie rozgrzewkowe', () {
     final session = WorkoutSession(workout: _workout, startedAt: start)
       ..setTargetWeight(1, 80)

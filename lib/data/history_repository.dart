@@ -75,6 +75,7 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
   'startedAt': workout.startedAt.toUtc().toIso8601String(),
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
   'bodyWeightKg': ?workout.bodyWeightKg,
+  if (workout.isLighter) 'lighter': true,
   'logs': [
     for (final log in workout.logs)
       {
@@ -91,6 +92,7 @@ Map<String, Object?> setResultToJson(SetResult result) => {
   'value': result.value,
   if (result.weightKg != null) 'weightKg': result.weightKg,
   if (result.reserve != null) 'reserve': result.reserve,
+  if (result.toFailure) 'amrap': true,
   'side': ?result.side?.name,
 };
 
@@ -101,6 +103,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
     finishedAt: DateTime.parse(fields.text('finishedAt')).toLocal(),
     bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
+    isLighter: fields.flag('lighter'),
     logs: [
       for (final log in fields.objects('logs'))
         ExerciseLog(
@@ -127,5 +130,6 @@ SetResult setResultFrom(JsonFields fields) {
     weightKg: fields.optionalDecimal('weightKg'),
     reserve: fields.optionalNumber('reserve'),
     side: sideFromJson(fields.optionalText('side')),
+    toFailure: fields.flag('amrap'),
   );
 }

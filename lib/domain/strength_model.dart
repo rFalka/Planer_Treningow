@@ -5,6 +5,9 @@ import 'set_result.dart';
 
 /// Skąd model wie, ile powtórzeń zostało w zapasie.
 enum ReserveSource {
+  /// Seria do upadku (AMRAP): RIR 0 bez szacowania.
+  exact,
+
   /// Użytkownik wpisał RIR.
   reported,
 
@@ -24,6 +27,7 @@ class StrengthSample {
     required this.reps,
     this.reportedReserve,
     this.plannedReserve,
+    this.toFailure = false,
   });
 
   final DateTime date;
@@ -38,7 +42,12 @@ class StrengthSample {
   /// RIR z planu dla tej serii.
   final int? plannedReserve;
 
-  ReserveSource get source => reportedReserve != null
+  /// Seria do upadku (AMRAP).
+  final bool toFailure;
+
+  ReserveSource get source => toFailure
+      ? ReserveSource.exact
+      : reportedReserve != null
       ? ReserveSource.reported
       : plannedReserve != null
       ? ReserveSource.planned
@@ -48,12 +57,15 @@ class StrengthSample {
   int get reportedToFailure => reps + (reportedReserve ?? 0);
 
   /// Reprezentatywna seria treningu; `null`, gdy nie było serii powtórzeń
-  /// ze znanym ciężarem.
+  /// ze znanym ciężarem. Seria do upadku ma pierwszeństwo, bo jej wynik nie
+  /// zależy od szacowania zapasu.
   static StrengthSample? of(ExerciseEntry entry) {
     StrengthSample? best;
     double? bestEstimate;
     final log = entry.log;
+    final onlyToFailure = log.results.any((result) => result.toFailure);
     for (final (index, result) in log.results.indexed) {
+      if (onlyToFailure && !result.toFailure) continue;
       final load = entry.loadOf(result);
       if (load == null ||
           load <= 0 ||
@@ -74,6 +86,7 @@ class StrengthSample {
           reps: result.value,
           reportedReserve: result.reserve,
           plannedReserve: log.exercise?.reserveForSet(log.setNumber(index) - 1),
+          toFailure: result.toFailure,
         );
       }
     }
@@ -132,6 +145,36 @@ class StrengthState {
   /// Ile powtórzeń razem z wpisanym RIR wyjdzie przy [loadKg].
   double reportedRepsAt(double loadKg) =>
       offset + k * (oneRepMaxKg / loadKg - 1) - reserveCorrection;
+
+  /// Ile powtórzeń do upadku naprawdę wyjdzie przy [loadKg].
+  double repsToFailureAt(double loadKg) =>
+      offset + k * (oneRepMaxKg / loadKg - 1);
+
+  /// Przewidywany wynik [sample] w tej samej postaci co zapis: powtórzenia
+  /// z wpisanym RIR, a w serii do upadku same powtórzenia.
+  double repsAt(StrengthSample sample) => sample.toFailure
+      ? repsToFailureAt(sample.loadKg)
+      : reportedRepsAt(sample.loadKg);
+
+  /// Siła z jednej serii: [loadKg] na [reps] powtórzeń przy RIR [reserve]
+  /// (`null` w serii do upadku), z krzywą i poprawką z [curve].
+  factory StrengthState.fromSet(
+    double loadKg,
+    int reps, {
+    required int? reserve,
+    required StrengthState curve,
+  }) {
+    final toFailure =
+        reps +
+        (reserve == null ? 0 : reserve + curve.reserveCorrection) -
+        curve.offset;
+    return StrengthState(
+      oneRepMaxKg: loadKg * (1 + toFailure / curve.k),
+      k: curve.k,
+      reserveCorrection: curve.reserveCorrection,
+      offset: curve.offset,
+    );
+  }
 }
 
 /// Sposób szacowania 1RM z historii ćwiczenia.
@@ -241,6 +284,7 @@ class ExperimentalModel implements OneRepMaxModel {
   /// Powtórzenia do upadku w oczach modelu i niepewność tej liczby.
   ({double reps, double sd}) _toFailure(StrengthSample sample) =>
       switch (sample.source) {
+        ReserveSource.exact => (reps: sample.reps.toDouble(), sd: 0.3),
         ReserveSource.reported => (
           reps: sample.reps + sample.reportedReserve! + reserveCorrection,
           sd: 0.5 + 0.4 * sample.reportedReserve!,
@@ -481,15 +525,16 @@ class ModelComparison {
     var experimentalSum = 0.0;
     for (var index = 1; index < samples.length; index++) {
       final next = samples[index];
-      if (next.source != ReserveSource.reported) continue;
+      if (next.source case ReserveSource.planned || ReserveSource.unknown) {
+        continue;
+      }
       final before = samples.sublist(0, index);
       final fromClassic = classic.stateAt(before, next.date);
       final fromExperimental = experimental.stateAt(before, next.date);
       if (fromClassic == null || fromExperimental == null) continue;
       final actual = next.reportedToFailure;
-      classicSum += (fromClassic.reportedRepsAt(next.loadKg) - actual).abs();
-      experimentalSum += (fromExperimental.reportedRepsAt(next.loadKg) - actual)
-          .abs();
+      classicSum += (fromClassic.repsAt(next) - actual).abs();
+      experimentalSum += (fromExperimental.repsAt(next) - actual).abs();
       count++;
     }
     return ModelComparison(

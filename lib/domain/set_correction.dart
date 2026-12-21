@@ -1,0 +1,144 @@
+import 'dart:math' as math;
+
+import 'exercise.dart';
+import 'formatting.dart';
+import 'set_result.dart';
+import 'strength_model.dart';
+
+/// Propozycja na następną serię po serii, która wyszła wyraźnie lżej albo
+/// ciężej niż w planie. Użytkownik ją przyjmuje przyciskiem; sama nic nie
+/// wpisuje.
+class SetCorrection {
+  const SetCorrection({required this.reason, this.weightKg, this.reps});
+
+  /// Ciężar do wpisania (w ćwiczeniu z masą ciała samo obciążenie); `null`,
+  /// gdy zmienia się tylko cel powtórzeń.
+  final double? weightKg;
+
+  /// Cel powtórzeń na następną serię; `null`, gdy zostaje jak w formularzu.
+  final int? reps;
+
+  /// Dlaczego, np. „Seria 1: RIR 4 zamiast 2”.
+  final String reason;
+
+  /// Napis na przycisku, np. „Następna seria: 82,5 kg?”.
+  String get label {
+    final parts = [
+      if (weightKg case final kg?) '${formatWeight(kg)} kg',
+      if (reps case final reps?) '$reps powt.',
+    ];
+    return 'Następna seria: ${parts.join(', ')}?';
+  }
+}
+
+/// Korekta ciężaru w trakcie treningu.
+///
+/// Po pierwszej serii reaguje na różnicę RIR o co najmniej 1, po kolejnych
+/// o co najmniej 2, a zawsze na serię poniżej dolnej granicy zakresu.
+/// Dzisiejszą siłę liczy z ostatniej serii i krzywej powtórzeń z historii,
+/// a ciężar podnosi najwyżej o jeden skok.
+class SetCorrector {
+  const SetCorrector();
+
+  static const _firstSetThreshold = 1;
+  static const _laterSetThreshold = 2;
+
+  /// Propozycja na serię [nextSetIndex] (od zera) po wynikach [today];
+  /// `null`, gdy seria poszła zgodnie z planem albo nie ma podstaw.
+  ///
+  /// [curve] to krzywa z historii ćwiczenia (bez niej krzywa Epleya),
+  /// a [bodyWeightKg] dzisiejsza masa ciała w ćwiczeniu z masą ciała.
+  SetCorrection? after({
+    required StrengthExercise exercise,
+    required List<SetResult> today,
+    required int nextSetIndex,
+    StrengthState? curve,
+    double? bodyWeightKg,
+  }) {
+    final done = nextSetIndex - 1;
+    if (done < 0 || nextSetIndex >= exercise.sets || today.isEmpty) {
+      return null;
+    }
+    if (!exercise.tracksWeight || exercise.isAmrapSet(nextSetIndex)) {
+      return null;
+    }
+    final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
+    if (body == null) return null;
+    final set = _weakestOfLastSet(today, exercise);
+    if (set == null) return null;
+    final weight = set.weightKg;
+    if (weight == null || set.value < 1) return null;
+
+    final planned = exercise.reserveForSet(done);
+    final reported = set.toFailure ? 0 : set.reserve;
+    final belowRange =
+        set.value < exercise.reps.min &&
+        (planned == null || reported == null || reported <= planned);
+    final difference = planned == null || reported == null
+        ? 0
+        : reported - planned;
+    final threshold = done == 0 ? _firstSetThreshold : _laterSetThreshold;
+    if (!belowRange && difference.abs() < threshold) return null;
+
+    final shape =
+        curve ?? const StrengthState(oneRepMaxKg: 1, k: 30, offset: 0);
+    final todayState = StrengthState.fromSet(
+      weight + body,
+      set.value,
+      reserve: set.toFailure ? null : reported,
+      curve: shape,
+    );
+    final nextReserve = exercise.reserveForSet(nextSetIndex) ?? planned ?? 0;
+    final targetReps =
+        exercise.effectiveProgression == ProgressionMode.loadToReserve
+        ? exercise.reps.max
+        : set.value.clamp(exercise.reps.min, exercise.reps.max);
+    final step = exercise.weightStepKg;
+    final ideal = todayState.loadFor(targetReps, nextReserve) - body;
+    final rounded = math.max(0.0, (ideal / step).roundToDouble() * step);
+    final next = math.min(rounded, weight + step);
+    final reason = _reason(done, set, planned, reported, belowRange);
+
+    if ((next - weight).abs() >= step - 1e-9) {
+      return SetCorrection(
+        reason: reason,
+        weightKg: next,
+        reps: targetReps == set.value ? null : targetReps,
+      );
+    }
+    // Zmiana mniejsza niż skok: zostaje ciężar, zmienia się cel powtórzeń.
+    // Odrobina zapasu, żeby 9,9999… z ułamków nie dało 9.
+    final reps = (todayState.reportedRepsAt(weight + body) - nextReserve + 1e-9)
+        .floor()
+        .clamp(1, exercise.reps.max);
+    if (reps == set.value) return null;
+    return SetCorrection(reason: reason, reps: reps);
+  }
+
+  /// Wynik ostatniej pełnej serii; w ćwiczeniu jednostronnym słabsza
+  /// strona.
+  static SetResult? _weakestOfLastSet(
+    List<SetResult> today,
+    StrengthExercise exercise,
+  ) {
+    if (!exercise.perSide) return today.last;
+    if (today.length.isOdd) return null;
+    final pair = today.sublist(today.length - 2);
+    return pair.reduce(
+      (a, b) =>
+          a.value + (a.reserve ?? 0) <= b.value + (b.reserve ?? 0) ? a : b,
+    );
+  }
+
+  static String _reason(
+    int done,
+    SetResult set,
+    int? planned,
+    int? reported,
+    bool belowRange,
+  ) {
+    final number = 'Seria ${done + 1}';
+    if (belowRange) return '$number: ${set.value} powt., poniżej zakresu';
+    return '$number: RIR $reported zamiast $planned';
+  }
+}

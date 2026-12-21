@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'completed_workout.dart';
 import 'exercise.dart';
 import 'progress.dart';
+import 'set_result.dart';
 import 'strength_model.dart';
+import 'training_break.dart';
 
 /// Asystent ciężaru na kolejny trening: podwójna progresja albo ciężar
 /// dobierany do RIR z szacunku 1RM wybranego modelu.
@@ -16,14 +18,20 @@ class ProgressionAdvisor {
   ///
   /// [comparable] to wcześniejsze wykonania o tym samym zapisie serii, od
   /// najnowszego, [samples] historia ćwiczenia od najstarszego, a
-  /// [bodyWeightKg] ostatnia znana masa ciała. `null`, gdy nie ma podstaw
-  /// do podpowiedzi.
+  /// [bodyWeightKg] ostatnia znana masa ciała. [pause] to przerwa przed
+  /// dzisiejszym treningiem, a [lighter] mówi, że trwa lżejszy tydzień
+  /// i [exercise] ma już mniej serii i wyższy RIR, a [latest] to ostatnie
+  /// wykonanie ćwiczenia w dowolnym zapisie. `null`, gdy nie ma podstaw do
+  /// podpowiedzi.
   WeightAdvice? adviseFor(
     StrengthExercise exercise, {
     required List<ExerciseLog> comparable,
     required List<StrengthSample> samples,
     required DateTime today,
     double? bodyWeightKg,
+    TrainingBreak? pause,
+    bool lighter = false,
+    ExerciseLog? latest,
   }) {
     if (!exercise.tracksWeight) return null;
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
@@ -31,20 +39,40 @@ class ProgressionAdvisor {
     final step = exercise.weightStepKg;
     final reserve = exercise.reserveForSet(0);
 
+    if (lighter) {
+      return _lighter(
+        exercise,
+        samples,
+        state,
+        body,
+        comparable.firstOrNull ?? latest,
+      );
+    }
+
     if (exercise.effectiveProgression == ProgressionMode.loadToReserve &&
         state != null &&
         reserve != null) {
-      final total = state.loadFor(exercise.reps.max, reserve);
+      final total =
+          state.loadFor(exercise.reps.max, reserve) *
+          (1 - (pause?.reduction ?? 0));
       final added = _floorToStep(total - body!, step);
       return WeightAdvice.load(
         math.max(0, added),
         reps: exercise.reps.max,
         reserve: reserve,
         isBodyweightOnly: exercise.usesBodyweight && added <= 0,
+        pause: pause,
       );
     }
 
     if (comparable.isEmpty) return null;
+    if (pause != null) {
+      return WeightAdvice.comeback(
+        pause,
+        stepKg: step,
+        bodyKg: exercise.usesBodyweight ? bodyWeightKg ?? 0 : 0,
+      );
+    }
     final last = comparable.first;
     if (last.results.any((result) => result.weightKg == null)) return null;
     if (_allAtTop(last, exercise)) {
@@ -70,12 +98,56 @@ class ProgressionAdvisor {
     return WeightAdvice.addReps(exercise.reps.max);
   }
 
+  /// Lżejszy tydzień: ciężar z szacunku 1RM na podwyższony RIR, a bez
+  /// szacunku najwyższy ciężar z ostatniego treningu [latest]. Powtórzenia
+  /// jak ostatnio, w granicach zakresu.
+  WeightAdvice? _lighter(
+    StrengthExercise exercise,
+    List<StrengthSample> samples,
+    StrengthState? state,
+    double? body,
+    ExerciseLog? latest,
+  ) {
+    final reserve = exercise.reserveForSet(0);
+    final last = samples.lastOrNull;
+    if (last != null && state != null && body != null) {
+      final reps =
+          exercise.effectiveProgression == ProgressionMode.loadToReserve
+          ? exercise.reps.max
+          : last.reps.clamp(exercise.reps.min, exercise.reps.max);
+      final added = _floorToStep(
+        state.loadFor(reps, reserve ?? 0) - body,
+        exercise.weightStepKg,
+      );
+      return WeightAdvice.lighter(
+        math.max(0, added),
+        reps: reps,
+        reserve: reserve,
+        isBodyweightOnly: exercise.usesBodyweight && added <= 0,
+      );
+    }
+    final weights = [
+      for (final result in latest?.results ?? const <SetResult>[])
+        ?result.weightKg,
+    ];
+    if (weights.isEmpty) return null;
+    final heaviest = weights.reduce(math.max);
+    return WeightAdvice.lighter(
+      heaviest,
+      reps: null,
+      reserve: reserve,
+      isBodyweightOnly: exercise.usesBodyweight && heaviest <= 0,
+    );
+  }
+
   /// Wynik [exercise] z poprzedniego razu z podpowiedzią asystenta zamiast
-  /// prostego skoku; `null`, gdy ćwiczenia nie ma w historii.
+  /// prostego skoku; `null`, gdy ćwiczenia nie ma w historii. Przerwę
+  /// liczy się od ostatniego treningu w [history].
   PreviousPerformance? previousFor(
     TrainingHistory history,
     Exercise exercise, {
     required DateTime today,
+    bool lighter = false,
   }) {
     final previous = history.previousFor(exercise);
     if (previous == null ||
@@ -93,6 +165,9 @@ class ProgressionAdvisor {
             : StrengthSample.fromSummary(summary),
         today: today,
         bodyWeightKg: history.latestBodyWeightKg,
+        pause: TrainingBreak.between(history.lastWorkoutAt, today),
+        lighter: lighter,
+        latest: previous.log,
       ),
     );
   }

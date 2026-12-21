@@ -76,6 +76,8 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
       exercise.weightStepKg != Exercise.defaultWeightStepKg)
     'weightStepKg': exercise.weightStepKg,
   if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
+  if (exercise.hasAmrap) 'amrap': exercise.amrapSets.toList()..sort(),
+  if (exercise.isIsolation) 'isolation': true,
   'group': ?exercise.group,
   if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
 };
@@ -131,6 +133,8 @@ Exercise exerciseFromFields(JsonFields fields) {
   final weightStepKg =
       fields.optionalDecimal('weightStepKg') ?? Exercise.defaultWeightStepKg;
   final reserveTargets = fields.list<int>('reserve');
+  final amrapSets = fields.list<int>('amrap').toSet();
+  final isIsolation = fields.flag('isolation');
   final group = fields.optionalText('group');
   final notes = fields.list<String>('notes');
 
@@ -160,6 +164,8 @@ Exercise exerciseFromFields(JsonFields fields) {
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
+        amrapSets: amrapSets,
+        isIsolation: isIsolation,
         group: group,
         notes: notes,
       );
@@ -176,6 +182,8 @@ Exercise exerciseFromFields(JsonFields fields) {
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
+        amrapSets: amrapSets,
+        isIsolation: isIsolation,
         group: group,
         notes: notes,
       );
@@ -194,6 +202,8 @@ Exercise exerciseFromFields(JsonFields fields) {
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
+        amrapSets: amrapSets,
+        isIsolation: isIsolation,
         group: group,
         notes: notes,
       );

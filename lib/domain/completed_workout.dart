@@ -56,6 +56,7 @@ class CompletedWorkout {
     required this.finishedAt,
     required List<ExerciseLog> logs,
     this.bodyWeightKg,
+    this.isLighter = false,
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
@@ -79,6 +80,10 @@ class CompletedWorkout {
   /// Masa ciała wpisana przed treningiem z ćwiczeniem z masą ciała; `null`,
   /// gdy trening jej nie wymagał.
   final double? bodyWeightKg;
+
+  /// Trening z lżejszego tygodnia: mniej serii i wyższy RIR. Sygnały
+  /// asystenta go pomijają.
+  final bool isLighter;
 
   Duration get duration => finishedAt.difference(startedAt);
 

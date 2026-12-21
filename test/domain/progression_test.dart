@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/lighter_week.dart';
 import 'package:planer_treningow/domain/progress.dart';
 import 'package:planer_treningow/domain/progression.dart';
 import 'package:planer_treningow/domain/set_result.dart';
@@ -60,7 +61,13 @@ PreviousPerformance? _previous(
   Exercise exercise,
   List<CompletedWorkout> workouts, {
   ProgressionAdvisor advisor = _advisor,
-}) => advisor.previousFor(TrainingHistory(workouts), exercise, today: _today);
+  bool lighter = false,
+}) => advisor.previousFor(
+  TrainingHistory(workouts),
+  exercise,
+  today: _today,
+  lighter: lighter,
+);
 
 void main() {
   group('tryb progresji', () {
@@ -281,5 +288,107 @@ void main() {
 
   test('bez historii nie ma podpowiedzi', () {
     expect(_previous(_exercise(), const []), isNull);
+  });
+
+  group('powrót po przerwie', () {
+    test('po 10 dniach ciężary o 5% niżej, powtórzenia jak ostatnio', () {
+      final squat = _exercise();
+      final previous = _previous(squat, [
+        _done(10, squat, [(9, 100, 2), (9, 100, 2), (8, 102.5, 2)]),
+      ])!;
+
+      expect(previous.advice!.kind, AdviceKind.comeback);
+      expect(previous.advice!.note, contains('−5% po 10 dniach przerwy'));
+      expect(previous.suggestedWeight(0), 95);
+      // 102,5 × 0,95 = 97,375, w dół do skoku.
+      expect(previous.suggestedWeight(2), 95);
+      expect(previous.advice!.note, endsWith('powtórzenia jak ostatnio'));
+      expect(previous.advice!.repTarget(9), isNull);
+    });
+
+    test('po trzech tygodniach przerwy 10%', () {
+      final squat = _exercise();
+      final previous = _previous(squat, [
+        _done(23, squat, [(9, 100, 2), (9, 100, 2), (9, 100, 2)]),
+      ])!;
+
+      expect(previous.advice!.note, contains('−10%'));
+      expect(previous.suggestedWeight(0), 90);
+    });
+
+    test('przerwę liczy od ostatniego treningu w ogóle', () {
+      final squat = _exercise();
+      final bench = _exercise(name: 'Bench Press');
+      final previous = _previous(squat, [
+        _done(12, squat, [(10, 100, 2), (10, 100, 2), (10, 100, 2)]),
+        _done(3, bench, [(8, 70, 2), (8, 70, 2), (8, 70, 2)]),
+      ])!;
+
+      expect(previous.advice!.kind, AdviceKind.increase);
+    });
+
+    test('w ćwiczeniu z masą ciała procent od masy ciała z obciążeniem', () {
+      final pullUp = _exercise(
+        name: 'Pull-up',
+        reps: IntRange(5, 8),
+        usesBodyweight: true,
+        weightStepKg: 1.25,
+      );
+      final previous = _previous(pullUp, [
+        _done(9, pullUp, [
+          (6, 20, 2),
+          (6, 20, 2),
+          (6, 20, 2),
+        ], bodyWeightKg: 80),
+      ])!;
+
+      // (80 + 20) × 0,95 − 80 = 15.
+      expect(previous.suggestedWeight(0), 15);
+    });
+
+    test('ciężar do RIR też jest niższy', () {
+      final heavy = _exercise(reps: IntRange(5, 5));
+      final normal = _previous(heavy, [
+        _done(7, heavy, [(5, 100, 2), (5, 100, 2), (5, 100, 2)]),
+      ])!;
+      final afterBreak = _previous(heavy, [
+        _done(16, heavy, [(5, 100, 2), (5, 100, 2), (5, 100, 2)]),
+      ])!;
+
+      expect(afterBreak.advice!.kind, AdviceKind.load);
+      expect(afterBreak.advice!.note, contains('po 16 dniach przerwy'));
+      expect(
+        afterBreak.suggestedWeight(0)!,
+        lessThan(normal.suggestedWeight(0)!),
+      );
+    });
+  });
+
+  group('lżejszy tydzień', () {
+    test('ciężar z szacunku 1RM na RIR o 2 wyższy', () {
+      final squat = _exercise(reserve: const [2, 2, 1]);
+      final lighter = LighterWeek.lighten(squat) as StrengthExercise;
+      final previous = _previous(lighter, [
+        _done(4, squat, [(10, 100, 2), (10, 100, 2), (10, 100, 1)]),
+      ], lighter: true)!;
+
+      expect(previous.advice!.kind, AdviceKind.load);
+      expect(previous.advice!.note, startsWith('Lżejszy tydzień:'));
+      expect(previous.advice!.note, contains('na 10 powt. przy RIR 4'));
+      expect(previous.suggestedWeight(0)!, lessThan(100));
+    });
+
+    test('bez szacunku ciężar z ostatniego treningu', () {
+      final pullUp = _exercise(name: 'Pull-up', usesBodyweight: true);
+      final lighter = LighterWeek.lighten(pullUp) as StrengthExercise;
+      final previous = _previous(lighter, [
+        _done(4, pullUp, [(8, 10, 2), (8, 10, 2), (8, 10, 2)]),
+      ], lighter: true)!;
+
+      expect(
+        previous.advice!.note,
+        'Lżejszy tydzień: 10 kg jak ostatnio, RIR 4',
+      );
+    });
   });
 }

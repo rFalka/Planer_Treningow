@@ -68,16 +68,34 @@ final _betweenSets = RegExp(
 
 /// Czyta RIR/SIR: „2-2-1” (osobno dla każdej serii), „2” (dla wszystkich)
 /// albo pusty tekst (brak celu).
-List<int> parseReserve(String text) {
+List<int> parseReserve(String text) => parseReservePlan(text).targets;
+
+/// RIR/SIR z zaznaczonymi seriami AMRAP.
+typedef ReservePlan = ({List<int> targets, Set<int> amrap});
+
+/// Odczytuje RIR/SIR, np. „2-2-1”; „A” (albo „AMRAP”) oznacza serię do
+/// upadku, która ma RIR 0.
+ReservePlan parseReservePlan(String text) {
   final normalized = text.replaceAll('~', '').trim();
-  if (normalized.isEmpty || normalized == '-') return const [];
-  return [
-    for (final part in normalized.split(RegExp(r'\s*[-–,/\s]\s*')))
+  if (normalized.isEmpty || normalized == '-') {
+    return (targets: const [], amrap: const {});
+  }
+  final targets = <int>[];
+  final amrap = <int>{};
+  for (final part in normalized.split(RegExp(r'\s*[-–,/\s]\s*'))) {
+    if (RegExp(r'^(a|amrap)$', caseSensitive: false).hasMatch(part)) {
+      amrap.add(targets.length);
+      targets.add(0);
+      continue;
+    }
+    targets.add(
       int.tryParse(part) ??
           (throw ValidationException(
-            'Nie rozumiem RIR/SIR „$text”. Wpisz np. 2-2-1 albo 2.',
+            'Nie rozumiem RIR/SIR „$text”. Wpisz np. 2-2-1, 2 albo 2-2-A.',
           )),
-  ];
+    );
+  }
+  return (targets: targets, amrap: amrap);
 }
 
 /// Dzieli uwagi na osobne punkty.

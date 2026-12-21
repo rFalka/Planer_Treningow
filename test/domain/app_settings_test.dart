@@ -96,4 +96,38 @@ void main() {
       expect(restored.hasDefaultAppearance, isTrue);
     });
   });
+
+  group('asystent', () {
+    test('korekta w trakcie i sygnały domyślnie włączone', () {
+      const settings = AppSettings();
+
+      expect(settings.correctsSets, isTrue);
+      expect(settings.showsSignals, isTrue);
+      expect(settings.withCorrectsSets(false).correctsSets, isFalse);
+      expect(settings.withShowsSignals(false).showsSignals, isFalse);
+    });
+
+    test('lżejszy tydzień trwa 7 dni od włączenia', () {
+      final from = DateTime(2026, 12, 21, 10);
+      final settings = const AppSettings().withLighterWeekFrom(from);
+
+      expect(settings.lighterWeekUntil, DateTime(2026, 12, 28, 10));
+      expect(settings.isLighterWeek(from), isTrue);
+      expect(settings.isLighterWeek(DateTime(2026, 12, 28, 9)), isTrue);
+      expect(settings.isLighterWeek(DateTime(2026, 12, 28, 10)), isFalse);
+      expect(settings.isLighterWeek(DateTime(2026, 12, 20)), isFalse);
+      expect(settings.withLighterWeekFrom(null).isLighterWeek(from), isFalse);
+    });
+
+    test('przywrócenie wyglądu nie kończy lżejszego tygodnia', () {
+      final settings = const AppSettings(style: AppStyle.sand)
+          .withShowsSignals(false)
+          .withLighterWeekFrom(DateTime(2026, 12, 21));
+
+      final restored = settings.withDefaultAppearance();
+
+      expect(restored.showsSignals, isFalse);
+      expect(restored.lighterWeekFrom, DateTime(2026, 12, 21));
+    });
+  });
 }

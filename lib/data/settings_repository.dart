@@ -37,6 +37,9 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   'estimateMethod': settings.estimateMethod.name,
   'reserveCorrection': settings.reserveCorrection,
   'suggestsWeights': settings.suggestsWeights,
+  'correctsSets': settings.correctsSets,
+  'showsSignals': settings.showsSignals,
+  'lighterWeekFrom': ?settings.lighterWeekFrom?.toUtc().toIso8601String(),
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -58,6 +61,12 @@ AppSettings settingsFromJson(Object? json) {
         standard.estimateMethod,
     suggestsWeights:
         fields.optionalFlag('suggestsWeights') ?? standard.suggestsWeights,
+    correctsSets: fields.optionalFlag('correctsSets') ?? standard.correctsSets,
+    showsSignals: fields.optionalFlag('showsSignals') ?? standard.showsSignals,
+    lighterWeekFrom: switch (fields.optionalText('lighterWeekFrom')) {
+      final text? => DateTime.tryParse(text)?.toLocal(),
+      null => null,
+    },
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );

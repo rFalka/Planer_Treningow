@@ -14,6 +14,8 @@ class WorkoutSession {
     required this.workout,
     required this.startedAt,
     this.assistantEnabled = true,
+    this.fromTrainer = false,
+    this.isLighter = false,
   }) : _results = [for (final _ in workout.steps) <SetResult>[]] {
     if (!workout.canStart) {
       throw SessionStateException(
@@ -28,6 +30,13 @@ class WorkoutSession {
   /// Czy plan, z którego pochodzi trening, pozwala asystentowi podpowiadać
   /// zmiany ([TrainingPlan.assistantEnabled]).
   final bool assistantEnabled;
+
+  /// Czy plan pochodzi od trenera. Wtedy sygnały po treningu są do
+  /// omówienia z trenerem, a aplikacja sama nie zmienia planu.
+  final bool fromTrainer;
+
+  /// Czy to trening z lżejszego tygodnia; [workout] jest już zmieniony.
+  final bool isLighter;
 
   /// Wyniki kolejnych kroków, w kolejności [Workout.steps].
   final List<List<SetResult>> _results;
@@ -223,6 +232,7 @@ class WorkoutSession {
       startedAt: startedAt,
       finishedAt: finishedAt,
       bodyWeightKg: _bodyWeightKg,
+      isLighter: isLighter,
       logs: [
         for (final (index, results) in _results.indexed)
           if (results.isNotEmpty)

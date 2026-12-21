@@ -49,9 +49,15 @@ class SetResult {
     required this.measure,
     required this.value,
     this.weightKg,
-    this.reserve,
+    int? reserve,
     this.side,
-  }) {
+    this.toFailure = false,
+  }) : reserve = toFailure ? 0 : reserve {
+    if (toFailure && measure != Measure.reps) {
+      throw const ValidationException(
+        'Serię do upadku (AMRAP) zapisuje się tylko w powtórzeniach.',
+      );
+    }
     if (value < 0 || value > _maxValue) {
       throw ValidationException(
         '${measure.label}: podaj liczbę od 0 do $_maxValue.',
@@ -83,8 +89,13 @@ class SetResult {
   /// Ciężar; `null`, gdy seria była bez obciążenia.
   final double? weightKg;
 
-  /// RIR lub SIR; `null`, gdy użytkownik go nie podał.
+  /// RIR lub SIR; `null`, gdy użytkownik go nie podał. W serii do upadku
+  /// zawsze 0.
   final int? reserve;
+
+  /// Seria do upadku (AMRAP): RIR 0 bez szacowania, więc najpewniejsza dla
+  /// modelu 1RM.
+  final bool toFailure;
 
   /// Strona ciała; `null` w ćwiczeniu na obie strony naraz.
   final Side? side;
@@ -96,7 +107,10 @@ class SetResult {
       weight == null
           ? measure.format(value)
           : '${measure.format(value)} × ${formatWeight(weight)} kg',
-      if (reserve != null) '${measure.reserveLabel} $reserve',
+      if (toFailure)
+        'do upadku'
+      else if (reserve != null)
+        '${measure.reserveLabel} $reserve',
     ].join(' · ');
   }
 }

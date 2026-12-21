@@ -115,6 +115,28 @@ void main() {
       expect(sample.loadKg, 100);
     });
 
+    test('seria do upadku ma pierwszeństwo i jest dokładna', () {
+      final summary = _summary([
+        _workout(_start, [
+          _set(5, 100, rir: 1),
+          _set(5, 100, rir: 1),
+          SetResult(
+            measure: Measure.reps,
+            value: 7,
+            weightKg: 90,
+            toFailure: true,
+          ),
+        ], exercise: _squat()),
+      ]);
+
+      final sample = StrengthSample.of(summary.latest)!;
+
+      expect(sample.loadKg, 90);
+      expect(sample.reps, 7);
+      expect(sample.toFailure, isTrue);
+      expect(sample.source, ReserveSource.exact);
+    });
+
     test('pomija treningi bez ciężaru i bez serii powtórzeń', () {
       final summary = _summary([
         _workout(_start, [_set(12, null, rir: 2)]),
@@ -128,6 +150,24 @@ void main() {
 
       expect(samples, hasLength(1));
       expect(samples.single.loadKg, 60);
+    });
+  });
+
+  group('siła z jednej serii', () {
+    test('odwraca krzywą: z tego 1RM wychodzą te same powtórzenia', () {
+      const curve = StrengthState(oneRepMaxKg: 1, k: 30, reserveCorrection: 1);
+      final state = StrengthState.fromSet(100, 8, reserve: 2, curve: curve);
+
+      expect(state.reportedRepsAt(100), closeTo(10, 1e-9));
+      expect(state.repsToFailureAt(100), closeTo(11, 1e-9));
+      expect(state.loadFor(8, 2), closeTo(100, 1e-9));
+    });
+
+    test('seria do upadku nie dostaje poprawki RIR', () {
+      const curve = StrengthState(oneRepMaxKg: 1, k: 30, reserveCorrection: 1);
+      final state = StrengthState.fromSet(100, 8, reserve: null, curve: curve);
+
+      expect(state.repsToFailureAt(100), closeTo(8, 1e-9));
     });
   });
 

@@ -24,9 +24,12 @@ sealed class Exercise {
     this.usesBodyweight = false,
     this.weightStepKg = defaultWeightStepKg,
     List<int> reserveTargets = const [],
+    Set<int> amrapSets = const {},
+    this.isIsolation = false,
     this.group,
     List<String> notes = const [],
   }) : reserveTargets = List.unmodifiable(reserveTargets),
+       amrapSets = Set.unmodifiable(amrapSets),
        notes = List.unmodifiable(notes) {
     if (name.trim().isEmpty) {
       throw const ValidationException('Ćwiczenie musi mieć nazwę.');
@@ -62,6 +65,14 @@ sealed class Exercise {
         '$name: podano ${reserveTargets.length} wartości RIR/SIR '
         'na $sets serii.',
       );
+    }
+    for (final position in amrapSets) {
+      if (position < 0 || position >= reserveTargets.length) {
+        throw ValidationException('$name: AMRAP poza listą RIR.');
+      }
+      if (reserveTargets[position] != 0) {
+        throw ValidationException('$name: seria AMRAP ma RIR 0.');
+      }
     }
   }
 
@@ -101,6 +112,14 @@ sealed class Exercise {
   /// Docelowy RIR/SIR: pusta lista (brak), jedna wartość dla wszystkich serii
   /// albo osobna wartość dla każdej serii.
   final List<int> reserveTargets;
+
+  /// Pozycje w [reserveTargets] oznaczone w planie jako AMRAP (seria do
+  /// upadku, zapis „A”, np. 2-2-A). Mają RIR 0.
+  final Set<int> amrapSets;
+
+  /// Ćwiczenie izolowane, np. wznosy bokiem. Na lżejszym tygodniu się je
+  /// pomija.
+  final bool isIsolation;
 
   /// Nazwa bloku, np. superserii; `null` dla ćwiczenia samodzielnego.
   final String? group;
@@ -146,13 +165,37 @@ sealed class Exercise {
     _ => index >= 0 && index < sets ? reserveTargets[index] : null,
   };
 
+  /// Czy seria o numerze [index] (od zera) to AMRAP.
+  bool isAmrapSet(int index) => switch (reserveTargets.length) {
+    0 => false,
+    1 => amrapSets.contains(0),
+    _ => amrapSets.contains(index),
+  };
+
+  bool get hasAmrap => amrapSets.isNotEmpty;
+
+  /// RIR/SIR jak w planie, np. „2-2-A”.
+  String get reserveText => [
+    for (final (position, reserve) in reserveTargets.indexed)
+      amrapSets.contains(position) ? 'A' : '$reserve',
+  ].join('-');
+
   /// Czy seria ma ten sam zapis co w [other]: ta sama liczba serii i ten sam
   /// cel. Tylko wtedy wyniki obu da się uczciwie porównać.
   bool hasSameSetsAs(Exercise other) =>
       measure == other.measure && sets == other.sets && target == other.target;
 
+  /// Kopia ze zmienioną liczbą serii, RIR, AMRAP albo blokiem; [group]
+  /// podaje się jako funkcję, bo `null` też jest wartością.
+  Exercise copyWith({
+    int? sets,
+    List<int>? reserveTargets,
+    Set<int>? amrapSets,
+    String? Function()? group,
+  });
+
   /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
-  Exercise withGroup(String? group);
+  Exercise withGroup(String? group) => copyWith(group: () => group);
 
   /// Pilnuje, żeby do ćwiczenia nie trafił wynik innego rodzaju.
   void checkResult(SetResult result) {
@@ -209,6 +252,8 @@ class StrengthExercise extends Exercise {
     super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
+    super.amrapSets,
+    super.isIsolation,
     super.group,
     super.notes,
   }) {
@@ -257,13 +302,18 @@ class StrengthExercise extends Exercise {
   String? get paceDescription => tempo?.description;
 
   @override
-  StrengthExercise withGroup(String? group) => StrengthExercise(
+  StrengthExercise copyWith({
+    int? sets,
+    List<int>? reserveTargets,
+    Set<int>? amrapSets,
+    String? Function()? group,
+  }) => StrengthExercise(
     name: name,
     reps: reps,
     tempo: tempo,
     rampUp: rampUp,
     progression: progression,
-    sets: sets,
+    sets: sets ?? this.sets,
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
@@ -271,8 +321,10 @@ class StrengthExercise extends Exercise {
     tracksWeight: tracksWeight,
     usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
-    reserveTargets: reserveTargets,
-    group: group,
+    reserveTargets: reserveTargets ?? this.reserveTargets,
+    amrapSets: amrapSets ?? this.amrapSets,
+    isIsolation: isIsolation,
+    group: group == null ? this.group : group(),
     notes: notes,
   );
 }
@@ -291,6 +343,8 @@ class TimedExercise extends Exercise {
     super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
+    super.amrapSets,
+    super.isIsolation,
     super.group,
     super.notes,
   }) {
@@ -317,10 +371,15 @@ class TimedExercise extends Exercise {
   Duration? get countdown => duration;
 
   @override
-  TimedExercise withGroup(String? group) => TimedExercise(
+  TimedExercise copyWith({
+    int? sets,
+    List<int>? reserveTargets,
+    Set<int>? amrapSets,
+    String? Function()? group,
+  }) => TimedExercise(
     name: name,
     duration: duration,
-    sets: sets,
+    sets: sets ?? this.sets,
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
@@ -328,8 +387,10 @@ class TimedExercise extends Exercise {
     tracksWeight: tracksWeight,
     usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
-    reserveTargets: reserveTargets,
-    group: group,
+    reserveTargets: reserveTargets ?? this.reserveTargets,
+    amrapSets: amrapSets ?? this.amrapSets,
+    isIsolation: isIsolation,
+    group: group == null ? this.group : group(),
     notes: notes,
   );
 }
@@ -350,6 +411,8 @@ class DistanceExercise extends Exercise {
     super.usesBodyweight,
     super.weightStepKg,
     super.reserveTargets,
+    super.amrapSets,
+    super.isIsolation,
     super.group,
     super.notes,
   }) {
@@ -386,12 +449,17 @@ class DistanceExercise extends Exercise {
   String? get pace => movement;
 
   @override
-  DistanceExercise withGroup(String? group) => DistanceExercise(
+  DistanceExercise copyWith({
+    int? sets,
+    List<int>? reserveTargets,
+    Set<int>? amrapSets,
+    String? Function()? group,
+  }) => DistanceExercise(
     name: name,
     lengths: lengths,
     lengthMeters: lengthMeters,
     movement: movement,
-    sets: sets,
+    sets: sets ?? this.sets,
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
@@ -399,8 +467,10 @@ class DistanceExercise extends Exercise {
     tracksWeight: tracksWeight,
     usesBodyweight: usesBodyweight,
     weightStepKg: weightStepKg,
-    reserveTargets: reserveTargets,
-    group: group,
+    reserveTargets: reserveTargets ?? this.reserveTargets,
+    amrapSets: amrapSets ?? this.amrapSets,
+    isIsolation: isIsolation,
+    group: group == null ? this.group : group(),
     notes: notes,
   );
 }

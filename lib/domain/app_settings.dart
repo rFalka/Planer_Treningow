@@ -56,7 +56,13 @@ class AppSettings {
     this.estimateMethod = EstimateMethod.classic,
     this.reserveCorrection = defaultReserveCorrection,
     this.suggestsWeights = true,
+    this.correctsSets = true,
+    this.showsSignals = true,
+    this.lighterWeekFrom,
   });
+
+  /// Lżejszy tydzień trwa 7 dni od włączenia.
+  static const lighterWeekLength = Duration(days: 7);
 
   /// Poprawka RIR z metaanalizy Halperina 2022: ludzie średnio zaniżają
   /// zapas o ok. 1 powtórzenie.
@@ -94,6 +100,28 @@ class AppSettings {
   /// 0.2.1.
   final bool suggestsWeights;
 
+  /// Czy po serii wyraźnie lżejszej albo cięższej niż w planie pojawia się
+  /// propozycja na następną serię.
+  final bool correctsSets;
+
+  /// Czy podsumowanie po treningu pokazuje sygnały asystenta: zastój,
+  /// spadek, kalibrację RIR i powrót po przerwie.
+  final bool showsSignals;
+
+  /// Kiedy włączono lżejszy tydzień; `null`, gdy nie trwa.
+  final DateTime? lighterWeekFrom;
+
+  /// Koniec lżejszego tygodnia; `null`, gdy nie był włączony.
+  DateTime? get lighterWeekUntil => lighterWeekFrom?.add(lighterWeekLength);
+
+  /// Czy w chwili [now] trwa lżejszy tydzień.
+  bool isLighterWeek(DateTime now) {
+    final until = lighterWeekUntil;
+    return until != null &&
+        !now.isBefore(lighterWeekFrom!) &&
+        now.isBefore(until);
+  }
+
   /// Model eksperymentalny z poprawką z ustawień, także gdy wybrany jest
   /// klasyczny: służy do porównania trafności.
   ExperimentalModel get experimentalModel =>
@@ -126,6 +154,14 @@ class AppSettings {
 
   AppSettings withSuggestsWeights(bool value) => _copy(suggestsWeights: value);
 
+  AppSettings withCorrectsSets(bool value) => _copy(correctsSets: value);
+
+  AppSettings withShowsSignals(bool value) => _copy(showsSignals: value);
+
+  /// Lżejszy tydzień od [from]; `null` go kończy.
+  AppSettings withLighterWeekFrom(DateTime? from) =>
+      _copy(lighterWeekFrom: () => from);
+
   AppSettings withEstimateMethod(EstimateMethod method) =>
       _copy(estimateMethod: method);
 
@@ -143,9 +179,13 @@ class AppSettings {
     estimateMethod: estimateMethod,
     reserveCorrection: reserveCorrection,
     suggestsWeights: suggestsWeights,
+    correctsSets: correctsSets,
+    showsSignals: showsSignals,
+    lighterWeekFrom: lighterWeekFrom,
   );
 
-  /// Motyw przychodzi jako funkcja, bo `null` też jest wyborem.
+  /// Motyw i początek lżejszego tygodnia przychodzą jako funkcje, bo `null`
+  /// też jest wyborem.
   AppSettings _copy({
     AppStyle? Function()? style,
     AccentColor? actions,
@@ -155,6 +195,9 @@ class AppSettings {
     EstimateMethod? estimateMethod,
     double? reserveCorrection,
     bool? suggestsWeights,
+    bool? correctsSets,
+    bool? showsSignals,
+    DateTime? Function()? lighterWeekFrom,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -164,6 +207,11 @@ class AppSettings {
     estimateMethod: estimateMethod ?? this.estimateMethod,
     reserveCorrection: reserveCorrection ?? this.reserveCorrection,
     suggestsWeights: suggestsWeights ?? this.suggestsWeights,
+    correctsSets: correctsSets ?? this.correctsSets,
+    showsSignals: showsSignals ?? this.showsSignals,
+    lighterWeekFrom: lighterWeekFrom == null
+        ? this.lighterWeekFrom
+        : lighterWeekFrom(),
   );
 
   @override
@@ -176,7 +224,10 @@ class AppSettings {
       other.authorName == authorName &&
       other.estimateMethod == estimateMethod &&
       other.reserveCorrection == reserveCorrection &&
-      other.suggestsWeights == suggestsWeights;
+      other.suggestsWeights == suggestsWeights &&
+      other.correctsSets == correctsSets &&
+      other.showsSignals == showsSignals &&
+      other.lighterWeekFrom == lighterWeekFrom;
 
   @override
   int get hashCode => Object.hash(
@@ -188,5 +239,8 @@ class AppSettings {
     estimateMethod,
     reserveCorrection,
     suggestsWeights,
+    correctsSets,
+    showsSignals,
+    lighterWeekFrom,
   );
 }

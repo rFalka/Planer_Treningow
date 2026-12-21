@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,7 +154,7 @@ void main() {
       weightKg: 60,
       reserve: reserve,
     );
-    final lastWeek = DateTime(2026, 12, 12, 18);
+    final lastWeek = _daysAgo(7);
     history.saved.add(
       CompletedWorkout(
         workoutName: 'Krótki trening',
@@ -194,7 +195,7 @@ void main() {
   group('asystent progresji', () {
     /// Tydzień temu przysiad 2 × 7 przy 60 kg, poniżej górnej granicy 8.
     void addShortOfTop() {
-      final lastWeek = DateTime(2026, 12, 12, 18);
+      final lastWeek = _daysAgo(7);
       history.saved.add(
         CompletedWorkout(
           workoutName: 'Krótki trening',
@@ -251,7 +252,7 @@ void main() {
     testWidgets('plan z wyłączonym asystentem nie podpowiada skoku', (
       tester,
     ) async {
-      final lastWeek = DateTime(2026, 12, 12, 18);
+      final lastWeek = _daysAgo(7);
       history.saved.add(
         CompletedWorkout(
           workoutName: 'Krótki trening',
@@ -910,7 +911,7 @@ void main() {
     testWidgets('podpowiada ostatnią masę, a zamknięcie okna ją przyjmuje', (
       tester,
     ) async {
-      final lastWeek = DateTime(2026, 12, 12, 18);
+      final lastWeek = _daysAgo(7);
       history.saved.add(
         CompletedWorkout(
           workoutName: 'Dipy',
@@ -1174,4 +1175,11 @@ void main() {
       expect(find.text('Zakończ trening'), findsOneWidget);
     }
   });
+}
+
+/// Wieczór [days] dni temu. Podpowiedzi zależą od przerwy od ostatniego
+/// treningu, więc historia w testach nie może mieć stałej daty.
+DateTime _daysAgo(int days) {
+  final now = clock.now();
+  return DateTime(now.year, now.month, now.day - days, 18);
 }

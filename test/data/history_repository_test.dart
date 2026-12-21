@@ -173,6 +173,39 @@ void main() {
     expect(planned.reserveTargets, [2, 2, 2, 1, 1]);
   });
 
+  test('zapamiętuje serię do upadku i lżejszy tydzień', () async {
+    final start = DateTime(2026, 12, 19, 18);
+    await repository.add(
+      CompletedWorkout(
+        workoutName: 'A · lżejszy tydzień',
+        startedAt: start,
+        finishedAt: start.add(const Duration(minutes: 40)),
+        isLighter: true,
+        logs: [
+          ExerciseLog(
+            exerciseName: 'Bench Press',
+            results: [
+              SetResult(
+                measure: Measure.reps,
+                value: 9,
+                weightKg: 80,
+                toFailure: true,
+              ),
+              SetResult(measure: Measure.reps, value: 5, weightKg: 80),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final loaded = (await repository.loadAll()).single;
+    expect(loaded.isLighter, isTrue);
+    final results = loaded.logs.single.results;
+    expect(results.first.toFailure, isTrue);
+    expect(results.first.reserve, 0);
+    expect(results.last.toFailure, isFalse);
+  });
+
   test('usuwa wybrany trening z historii', () async {
     await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
     await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));

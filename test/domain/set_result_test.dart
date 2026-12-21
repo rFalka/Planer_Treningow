@@ -31,6 +31,28 @@ void main() {
     });
   });
 
+  group('seria do upadku', () {
+    test('ma RIR 0 i opis „do upadku”', () {
+      final result = SetResult(
+        measure: Measure.reps,
+        value: 9,
+        weightKg: 80,
+        reserve: 2,
+        toFailure: true,
+      );
+      expect(result.reserve, 0);
+      expect(result.summary, contains('do upadku'));
+      expect(result.summary, isNot(contains('RIR')));
+    });
+
+    test('tylko w powtórzeniach', () {
+      expect(
+        () => SetResult(measure: Measure.seconds, value: 30, toFailure: true),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+  });
+
   group('walidacja', () {
     test('przyjmuje wartości graniczne', () {
       expect(_reps(0).value, 0);

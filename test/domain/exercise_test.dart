@@ -89,6 +89,51 @@ void main() {
     });
   });
 
+  group('AMRAP i izolacja', () {
+    StrengthExercise press({
+      int sets = 3,
+      List<int> reserve = const [2, 2, 0],
+      Set<int> amrap = const {2},
+      bool isolation = false,
+    }) => StrengthExercise(
+      name: 'Bench Press',
+      reps: IntRange(5, 5),
+      sets: sets,
+      reserveTargets: reserve,
+      amrapSets: amrap,
+      isIsolation: isolation,
+    );
+
+    test('zapis RIR pokazuje „A” w serii do upadku', () {
+      final exercise = press();
+      expect(exercise.reserveText, '2-2-A');
+      expect(exercise.isAmrapSet(2), isTrue);
+      expect(exercise.isAmrapSet(1), isFalse);
+      expect(exercise.hasAmrap, isTrue);
+      expect(press(reserve: [0], amrap: {0}).isAmrapSet(1), isTrue);
+    });
+
+    test('seria do upadku musi mieć RIR 0 i istnieć w planie', () {
+      expect(
+        () => press(reserve: [2, 2, 1]),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(() => press(amrap: {3}), throwsA(isA<ValidationException>()));
+    });
+
+    test('kopia zmienia serie i RIR, a zachowuje izolację i blok', () {
+      final copy = press(isolation: true)
+          .withGroup('A')
+          .copyWith(sets: 2, reserveTargets: [4, 3], amrapSets: {});
+      expect(copy.sets, 2);
+      expect(copy.reserveTargets, [4, 3]);
+      expect(copy.hasAmrap, isFalse);
+      expect(copy.isIsolation, isTrue);
+      expect(copy.group, 'A');
+      expect(copy.withGroup(null).group, isNull);
+    });
+  });
+
   group('sprawdzanie wyniku', () {
     test('przyjmuje wynik właściwego rodzaju', () {
       press.checkResult(

@@ -1,0 +1,262 @@
+import 'dart:math' as math;
+
+import 'app_settings.dart';
+import 'completed_workout.dart';
+import 'exercise.dart';
+import 'formatting.dart';
+import 'progress.dart';
+import 'strength_model.dart';
+import 'training_break.dart';
+
+enum SignalKind {
+  plateau('Zastój'),
+  decline('Spadek'),
+  calibration('Kalibracja RIR'),
+  comeback('Powrót po przerwie');
+
+  const SignalKind(this.label);
+
+  final String label;
+}
+
+/// Sygnał asystenta na podsumowaniu po treningu.
+class AssistantSignal {
+  const AssistantSignal({
+    required this.kind,
+    required this.message,
+    this.suggestsLighterWeek = false,
+    this.suggestedCorrection,
+  });
+
+  final SignalKind kind;
+  final String message;
+
+  /// Czy pod sygnałem pokazać przycisk „Lżejszy tydzień”.
+  final bool suggestsLighterWeek;
+
+  /// Poprawka RIR do ustawienia jednym przyciskiem; `null` poza kalibracją.
+  final double? suggestedCorrection;
+}
+
+/// Szuka sygnałów po zapisanym treningu: zastoju, spadku, kalibracji RIR
+/// i powrotu po przerwie.
+///
+/// Zastój i spadek liczy z filtra modelu eksperymentalnego, bez treningów
+/// z lżejszego tygodnia i bez ćwiczeń izolowanych. Przy planie od trenera
+/// sygnał jest do omówienia z trenerem i nie proponuje lżejszego tygodnia.
+class SignalFinder {
+  const SignalFinder({
+    this.reserveCorrection = AppSettings.defaultReserveCorrection,
+    this.fromTrainer = false,
+  });
+
+  final double reserveCorrection;
+  final bool fromTrainer;
+
+  static const plateauDays = 28;
+  static const plateauMinSessions = 4;
+  static const plateauGrowth = 0.01;
+  static const declineDrop = 0.05;
+  static const declineReserve = -1.0;
+  static const calibrationMinSets = 3;
+  static const calibrationMinShift = 1.0;
+
+  static const _trainerNote = ' Do omówienia z trenerem.';
+
+  ExperimentalModel get _model =>
+      ExperimentalModel(reserveCorrection: reserveCorrection);
+
+  /// Sygnały po [workout]; [history] zawiera już ten trening.
+  List<AssistantSignal> after(
+    CompletedWorkout workout,
+    TrainingHistory history,
+  ) {
+    final calibration = _calibration(workout, history);
+    if (workout.isLighter) return [?calibration];
+    final pause = TrainingBreak.between(
+      history.before(workout.startedAt).lastWorkoutAt,
+      workout.startedAt,
+    );
+    if (pause != null) {
+      return [
+        AssistantSignal(
+          kind: SignalKind.comeback,
+          message:
+              'Pierwszy trening po ${pause.days} dniach przerwy: asystent '
+              'proponował ciężary o ${pause.percentText}% niższe niż '
+              'ostatnio. Od następnego treningu wraca zwykła progresja.',
+        ),
+        ?calibration,
+      ];
+    }
+    final signals = <AssistantSignal>[];
+    for (final log in workout.logs) {
+      final exercise = log.exercise;
+      if (exercise is! StrengthExercise ||
+          !exercise.tracksWeight ||
+          exercise.isIsolation) {
+        continue;
+      }
+      final summary = history.exerciseNamed(log.exerciseName);
+      if (summary == null) continue;
+      final entries = summary.entries.reversed
+          .where((entry) => !entry.isLighter)
+          .toList();
+      final signal =
+          _decline(log.exerciseName, entries) ??
+          _plateau(log.exerciseName, entries);
+      if (signal != null) signals.add(signal);
+    }
+    return [...signals, ?calibration];
+  }
+
+  String _withTrainer(String message) =>
+      fromTrainer ? '$message$_trainerNote' : message;
+
+  AssistantSignal _forPlan(SignalKind kind, String message) => AssistantSignal(
+    kind: kind,
+    message: _withTrainer(message),
+    suggestsLighterWeek: !fromTrainer,
+  );
+
+  /// Spadek: dwa ostatnie treningi ponad 5% poniżej szacunku sprzed nich
+  /// albo w obu RIR średnio co najmniej o 1 niżej niż w planie.
+  AssistantSignal? _decline(String name, List<ExerciseEntry> entries) {
+    if (entries.length < 2) return null;
+    final lastTwo = entries.sublist(entries.length - 2);
+    final shortfalls = [for (final entry in lastTwo) _reserveShortfall(entry)];
+    if (shortfalls.every((value) => value != null && value <= declineReserve)) {
+      final mean = (shortfalls[0]! + shortfalls[1]!) / 2;
+      return _forPlan(
+        SignalKind.decline,
+        '$name: w dwóch ostatnich treningach RIR średnio o '
+        '${_oneDecimal(-mean)} niższy niż w planie.',
+      );
+    }
+
+    final samples = [for (final entry in entries) ?StrengthSample.of(entry)];
+    if (samples.length < 3) return null;
+    final before = samples.sublist(0, samples.length - 2);
+    final reference = _model.stateAt(before, samples[samples.length - 2].date);
+    if (reference == null) return null;
+    final drops = [
+      for (final sample in samples.sublist(samples.length - 2))
+        _singleEstimate(sample, reference) / reference.oneRepMaxKg - 1,
+    ];
+    if (drops.every((drop) => drop < -declineDrop)) {
+      final worst = drops.reduce(math.min);
+      return _forPlan(
+        SignalKind.decline,
+        '$name: dwa ostatnie treningi poniżej Twojego szacunku 1RM '
+        '(do ${_percent(-worst)}% mniej).',
+      );
+    }
+    return null;
+  }
+
+  /// Zastój: co najmniej 4 treningi w ostatnich 4 tygodniach, a szacunek
+  /// z filtra wzrósł o mniej niż 1%.
+  AssistantSignal? _plateau(String name, List<ExerciseEntry> entries) {
+    final samples = [for (final entry in entries) ?StrengthSample.of(entry)];
+    if (samples.length < plateauMinSessions + 1) return null;
+    final estimates = _model.estimates(samples);
+    final latest = estimates.last;
+    final cutoff = latest.date.subtract(const Duration(days: plateauDays));
+    final referenceIndex = estimates.lastIndexWhere(
+      (estimate) => !estimate.date.isAfter(cutoff),
+    );
+    if (referenceIndex < 0) return null;
+    if (estimates.length - 1 - referenceIndex < plateauMinSessions) {
+      return null;
+    }
+    final reference = estimates[referenceIndex];
+    final growth = latest.kilograms / reference.kilograms - 1;
+    if (growth >= plateauGrowth) return null;
+    final weeks = latest.date.difference(reference.date).inDays ~/ 7;
+    return _forPlan(
+      SignalKind.plateau,
+      '$name: szacunek 1RM bez wyraźnego wzrostu od $weeks tygodni '
+      '(${growth >= 0 ? '+' : '−'}${_percent(growth.abs())}%).',
+    );
+  }
+
+  /// Kalibracja RIR po treningu z serią do upadku: o ile serie do upadku
+  /// różnią się od przewidywań z Twoich RIR, we wszystkich ćwiczeniach.
+  AssistantSignal? _calibration(
+    CompletedWorkout workout,
+    TrainingHistory history,
+  ) {
+    final hadToFailure = workout.logs.any(
+      (log) => log.results.any((result) => result.toFailure),
+    );
+    if (!hadToFailure) return null;
+    final residuals = <double>[];
+    for (final summary in history.exercises) {
+      final samples = StrengthSample.fromSummary(summary);
+      for (final (index, sample) in samples.indexed) {
+        if (!sample.toFailure) continue;
+        final reported = [
+          for (final earlier in samples.take(index))
+            if (earlier.source == ReserveSource.reported) earlier,
+        ];
+        if (reported.length < 2) continue;
+        final state = _model.stateAt(reported, sample.date);
+        if (state == null) continue;
+        residuals.add(sample.reps - state.repsToFailureAt(sample.loadKg));
+      }
+    }
+    if (residuals.length < calibrationMinSets) return null;
+    final mean = residuals.reduce((a, b) => a + b) / residuals.length;
+    final suggested = const AppSettings()
+        .withReserveCorrection(reserveCorrection + mean)
+        .reserveCorrection;
+    if ((suggested - reserveCorrection).abs() < calibrationMinShift) {
+      return null;
+    }
+    final direction = mean > 0 ? 'więcej' : 'mniej';
+    return AssistantSignal(
+      kind: SignalKind.calibration,
+      message:
+          'W ${residuals.length} seriach do upadku robiłeś średnio o '
+          '${_oneDecimal(mean.abs())} powt. $direction, niż wynika z Twoich '
+          'RIR. Poprawka RIR ${_signed(suggested)} zamiast '
+          '${_signed(reserveCorrection)} lepiej by pasowała.',
+      suggestedCorrection: suggested,
+    );
+  }
+
+  /// Średnia różnica wpisanego RIR i RIR z planu w treningu; `null`, gdy
+  /// mniej niż 2 serie mają obie wartości.
+  static double? _reserveShortfall(ExerciseEntry entry) {
+    final log = entry.log;
+    final exercise = log.exercise;
+    if (exercise == null) return null;
+    final differences = [
+      for (final (index, result) in log.results.indexed)
+        if (!result.toFailure)
+          if ((result.reserve, exercise.reserveForSet(log.setNumber(index) - 1))
+              case (final reported?, final planned?))
+            reported - planned,
+    ];
+    if (differences.length < 2) return null;
+    return differences.reduce((a, b) => a + b) / differences.length;
+  }
+
+  /// 1RM z samej serii [sample], z krzywą i poprawką z [curve].
+  static double _singleEstimate(StrengthSample sample, StrengthState curve) =>
+      StrengthState.fromSet(
+        sample.loadKg,
+        sample.reps,
+        reserve: sample.toFailure
+            ? null
+            : sample.reportedReserve ?? sample.plannedReserve ?? 0,
+        curve: curve,
+      ).oneRepMaxKg;
+
+  static String _oneDecimal(double value) =>
+      formatWeight((value * 10).round() / 10);
+
+  static String _percent(double fraction) => _oneDecimal(fraction * 100);
+
+  static String _signed(double correction) => '+${formatWeight(correction)}';
+}

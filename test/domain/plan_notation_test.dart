@@ -89,7 +89,16 @@ void main() {
       expect(parseReserve('-'), isEmpty);
     });
 
-    for (final text in ['dwa', '2-x', '2-', '1.5']) {
+    test('„A” oznacza serię do upadku z RIR 0', () {
+      final plan = parseReservePlan('2-2-A');
+      expect(plan.targets, [2, 2, 0]);
+      expect(plan.amrap, {2});
+      expect(parseReservePlan('amrap').amrap, {0});
+      expect(parseReservePlan('2-1').amrap, isEmpty);
+      expect(parseReserve('3-a'), [3, 0]);
+    });
+
+    for (final text in ['dwa', '2-x', '2-', '1.5', '2-AM']) {
       test('odrzuca „$text”', () {
         expect(() => parseReserve(text), _throwsValidation);
       });

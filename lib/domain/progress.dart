@@ -5,6 +5,7 @@ import 'errors.dart';
 import 'exercise.dart';
 import 'formatting.dart';
 import 'set_result.dart';
+import 'training_break.dart';
 
 /// Szacowany ciężar na jedno powtórzenie (1RM) wzorem Epleya.
 ///
@@ -42,6 +43,10 @@ enum AdviceKind {
 
   /// Ciężar wyliczony z szacunku 1RM.
   load,
+
+  /// Pierwszy trening po przerwie: ciężary z poprzedniego razu pomniejszone
+  /// o procent.
+  comeback,
 }
 
 /// Podpowiedź asystenta dla jednego ćwiczenia.
@@ -52,6 +57,9 @@ class WeightAdvice {
     this.loadKg,
     this.goalMax,
     this.note,
+    this.reduction = 0,
+    this.stepKg = Exercise.defaultWeightStepKg,
+    this.bodyKg = 0,
   });
 
   /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny.
@@ -87,19 +95,61 @@ class WeightAdvice {
   );
 
   /// Ciężar [kg] do wpisania w formularz (w ćwiczeniu z masą ciała samo
-  /// obciążenie) na [reps] powtórzeń przy RIR [reserve].
+  /// obciążenie) na [reps] powtórzeń przy RIR [reserve]. Z [pause] ciężar
+  /// jest już pomniejszony po przerwie.
   factory WeightAdvice.load(
     double kg, {
     required int reps,
     required int reserve,
     bool isBodyweightOnly = false,
+    TrainingBreak? pause,
   }) => WeightAdvice._(
     AdviceKind.load,
     loadKg: kg,
-    note:
-        '${isBodyweightOnly ? 'Masa ciała' : '${formatWeight(kg)} kg'} '
-        'z szacunku 1RM: $reps powt. przy RIR $reserve',
+    note: [
+      '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
+          'przy RIR $reserve',
+      if (pause != null) _pauseText(pause),
+    ].join(' · '),
   );
+
+  /// Ciężar na lżejszy tydzień: z szacunku 1RM na wyższy RIR albo, bez
+  /// szacunku ([reps] `null`), ciężar z ostatniego treningu.
+  factory WeightAdvice.lighter(
+    double kg, {
+    required int? reps,
+    required int? reserve,
+    bool isBodyweightOnly = false,
+  }) => WeightAdvice._(
+    AdviceKind.load,
+    loadKg: kg,
+    note: reps == null
+        ? 'Lżejszy tydzień: ${_loadText(kg, isBodyweightOnly)} jak ostatnio'
+              '${reserve == null ? '' : ', RIR $reserve'}'
+        : 'Lżejszy tydzień: ${_loadText(kg, isBodyweightOnly)} na $reps '
+              'powt.${reserve == null ? '' : ' przy RIR $reserve'}',
+  );
+
+  /// Ciężary z poprzedniego razu pomniejszone po przerwie, zaokrąglone
+  /// w dół do [stepKg]. W ćwiczeniu z masą ciała procent liczy się od masy
+  /// ciała [bodyKg] z obciążeniem.
+  factory WeightAdvice.comeback(
+    TrainingBreak pause, {
+    required double stepKg,
+    double bodyKg = 0,
+  }) => WeightAdvice._(
+    AdviceKind.comeback,
+    reduction: pause.reduction,
+    stepKg: stepKg,
+    bodyKg: bodyKg,
+    note: '${_pauseText(pause)}, powtórzenia jak ostatnio',
+  );
+
+  static String _loadText(double kg, bool isBodyweightOnly) =>
+      isBodyweightOnly ? 'Masa ciała' : '${formatWeight(kg)} kg';
+
+  static String _pauseText(TrainingBreak pause) =>
+      '−${pause.percentText}% po ${pause.days} dniach przerwy';
 
   final AdviceKind kind;
 
@@ -115,11 +165,24 @@ class WeightAdvice {
   /// Zdanie wyjaśnienia pod „Poprzednio”; `null`, gdy wystarczy cel serii.
   final String? note;
 
+  /// Ułamek, o który zmniejsza się ciężary po przerwie.
+  final double reduction;
+  final double stepKg;
+  final double bodyKg;
+
   /// Cel powtórzeń w serii, w której poprzednio było [previousReps].
+  /// Po przerwie powtórzenia są jak ostatnio, co mówi już [note].
   int? repTarget(int previousReps) => switch (goalMax) {
     final max? => math.min(max, previousReps + 1),
     null => null,
   };
+
+  /// Ciężar na dziś w serii, w której poprzednio było [previousKg].
+  double weightAfter(double previousKg) {
+    if (kind != AdviceKind.comeback) return math.max(0, previousKg + changeKg);
+    final total = (previousKg + bodyKg) * (1 - reduction) - bodyKg;
+    return math.max(0, ((total + 1e-9) / stepKg).floorToDouble() * stepKg);
+  }
 }
 
 /// Wynik ćwiczenia z wcześniejszego treningu, z którym porównuje się
@@ -177,8 +240,8 @@ class PreviousPerformance {
     if (!isComparable) return null;
     final weight = resultFor(setIndex, side: side)?.weightKg;
     if (weight == null) return null;
-    final change = advice?.changeKg ?? weightIncreaseKg ?? 0;
-    return math.max(0, weight + change);
+    if (advice case final advice?) return advice.weightAfter(weight);
+    return math.max(0, weight + (weightIncreaseKg ?? 0));
   }
 }
 
@@ -216,11 +279,15 @@ class ExerciseEntry {
     required this.workoutName,
     required this.log,
     this.bodyWeightKg,
+    this.isLighter = false,
   });
 
   final DateTime date;
   final String workoutName;
   final ExerciseLog log;
+
+  /// Wpis z lżejszego tygodnia.
+  final bool isLighter;
 
   /// Masa ciała z dnia treningu; `null`, gdy jej nie wpisano.
   final double? bodyWeightKg;
@@ -376,6 +443,7 @@ class TrainingHistory {
                 workoutName: workout.workoutName,
                 log: log,
                 bodyWeightKg: workout.bodyWeightKg,
+                isLighter: workout.isLighter,
               ),
             );
       }
@@ -392,6 +460,14 @@ class TrainingHistory {
       if (workout.bodyWeightKg case final kilograms?)
         (date: workout.startedAt, kilograms: kilograms),
   ];
+
+  /// Początek ostatniego treningu; `null`, gdy historia jest pusta.
+  DateTime? get lastWorkoutAt => _workouts.firstOrNull?.startedAt;
+
+  /// Historia bez treningów zaczętych w chwili [moment] i później.
+  TrainingHistory before(DateTime moment) => TrainingHistory(
+    _workouts.where((workout) => workout.startedAt.isBefore(moment)),
+  );
 
   /// Ostatnio wpisana masa ciała; `null`, gdy nie było jeszcze wpisu.
   double? get latestBodyWeightKg => bodyWeights.firstOrNull?.kilograms;

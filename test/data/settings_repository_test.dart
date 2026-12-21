@@ -22,7 +22,7 @@ void main() {
   });
 
   test('pamięta ostatni wybór', () async {
-    const chosen = AppSettings(
+    final chosen = AppSettings(
       style: AppStyle.sand,
       actions: AccentColor.violet,
       timer: AccentColor.mint,
@@ -31,6 +31,9 @@ void main() {
       estimateMethod: EstimateMethod.experimental,
       reserveCorrection: 1.5,
       suggestsWeights: false,
+      correctsSets: false,
+      showsSignals: false,
+      lighterWeekFrom: DateTime(2026, 12, 21, 10),
     );
     await repository.save(const AppSettings(style: AppStyle.black));
     await repository.save(chosen);
@@ -60,6 +63,9 @@ void main() {
     expect(settings.estimateMethod, EstimateMethod.classic);
     expect(settings.reserveCorrection, 1.0);
     expect(settings.suggestsWeights, isTrue);
+    expect(settings.correctsSets, isTrue);
+    expect(settings.showsSignals, isTrue);
+    expect(settings.lighterWeekFrom, isNull);
   });
 
   test('poprawka spoza zakresu wraca do granicy', () {
