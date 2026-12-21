@@ -1,5 +1,6 @@
 import 'exercise.dart';
 import 'workout.dart';
+import 'workout_variant.dart';
 
 /// Lżejszy tydzień (deload): mniej serii i więcej zapasu przy tych samych
 /// powtórzeniach, bez przerwy w treningach.
@@ -14,17 +15,37 @@ abstract final class LighterWeek {
 
   /// Trening na lżejszy tydzień. Rozgrzewka zostaje bez zmian. Gdy
   /// w części głównej są same izolacje, zostają wszystkie.
-  static Workout apply(Workout workout) {
+  static Workout apply(Workout workout) =>
+      reshape(workout, WorkoutVariant.lighter, lighten);
+
+  /// Trening z [variant] w nazwie, bez izolacji i z ćwiczeniami głównymi
+  /// zmienionymi przez [change].
+  static Workout reshape(
+    Workout workout,
+    WorkoutVariant variant,
+    Exercise Function(Exercise) change,
+  ) {
     final main = workout.exercisesIn(WorkoutPhase.main);
     final kept = main.where((exercise) => !exercise.isIsolation).toList();
     return Workout(
-      name: '${workout.name}$nameSuffix',
+      name: '${workout.name} · ${variant.label}',
       description: workout.description,
       warmUp: workout.exercisesIn(WorkoutPhase.warmUp),
       mainExercises: [
-        for (final exercise in kept.isEmpty ? main : kept) lighten(exercise),
+        for (final exercise in kept.isEmpty ? main : kept) change(exercise),
       ],
     );
+  }
+
+  /// Pozycje RIR na [sets] serii: pierwsza z planu i ostatnie, z informacją,
+  /// czy pozycja była serią do upadku.
+  static List<({int reserve, bool amrap})> pick(Exercise exercise, int sets) {
+    final targets = [
+      for (final (position, reserve) in exercise.reserveTargets.indexed)
+        (reserve: reserve, amrap: exercise.amrapSets.contains(position)),
+    ];
+    if (targets.length <= 1) return targets;
+    return [targets.first, ...targets.sublist(targets.length - (sets - 1))];
   }
 
   /// Liczba serii na lżejszy tydzień, np. 5 → 3, 4 → 2, 1 → 1.

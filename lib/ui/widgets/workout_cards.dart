@@ -1,6 +1,8 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
+import '../../domain/strength_test.dart';
 import '../../domain/workout.dart';
 import '../session_screen.dart';
 import '../settings_controller.dart';
@@ -26,6 +28,7 @@ class WorkoutCards extends StatelessWidget {
           history: history,
           assistantEnabled: plan.assistantEnabled,
           fromTrainer: plan.isFromTrainer,
+          taper: plan.taperPhaseAt(clock.now()),
         ),
     ],
   );
@@ -37,12 +40,14 @@ class _WorkoutCard extends StatelessWidget {
     required this.history,
     required this.assistantEnabled,
     required this.fromTrainer,
+    this.taper,
   });
 
   final Workout workout;
   final HistoryRepository history;
   final bool assistantEnabled;
   final bool fromTrainer;
+  final TaperPhase? taper;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +62,7 @@ class _WorkoutCard extends StatelessWidget {
               history: history,
               assistantEnabled: assistantEnabled,
               fromTrainer: fromTrainer,
+              taper: taper,
             ),
           ),
         ),
@@ -99,6 +105,7 @@ class _WorkoutCard extends StatelessWidget {
                               assistantEnabled: assistantEnabled,
                               fromTrainer: fromTrainer,
                               settings: SettingsScope.read(context),
+                              taper: taper,
                             ),
                           )
                         : null,

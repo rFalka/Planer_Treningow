@@ -5,6 +5,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/progress.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/workout_variant.dart';
 
 final _start = DateTime(2026, 10, 5, 18);
 
@@ -39,7 +40,7 @@ CompletedWorkout _day(
     workoutName: 'Nogi',
     startedAt: date,
     finishedAt: date.add(const Duration(hours: 1)),
-    isLighter: lighter,
+    variant: lighter ? WorkoutVariant.lighter : null,
     logs: [
       ExerciseLog(
         exerciseName: planned.name,

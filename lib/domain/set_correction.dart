@@ -9,7 +9,12 @@ import 'strength_model.dart';
 /// ciężej niż w planie. Użytkownik ją przyjmuje przyciskiem; sama nic nie
 /// wpisuje.
 class SetCorrection {
-  const SetCorrection({required this.reason, this.weightKg, this.reps});
+  const SetCorrection({
+    required this.reason,
+    this.weightKg,
+    this.reps,
+    this.next = 'Następna seria',
+  });
 
   /// Ciężar do wpisania (w ćwiczeniu z masą ciała samo obciążenie); `null`,
   /// gdy zmienia się tylko cel powtórzeń.
@@ -21,13 +26,16 @@ class SetCorrection {
   /// Dlaczego, np. „Seria 1: RIR 4 zamiast 2”.
   final String reason;
 
+  /// Początek napisu na przycisku, np. „Następne podejście”.
+  final String next;
+
   /// Napis na przycisku, np. „Następna seria: 82,5 kg?”.
   String get label {
     final parts = [
       if (weightKg case final kg?) '${formatWeight(kg)} kg',
       if (reps case final reps?) '$reps powt.',
     ];
-    return 'Następna seria: ${parts.join(', ')}?';
+    return '$next: ${parts.join(', ')}?';
   }
 }
 

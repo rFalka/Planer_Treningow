@@ -1,9 +1,11 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/app_settings.dart';
 import '../domain/formatting.dart';
 import '../domain/progress.dart';
 import '../domain/strength_model.dart';
+import '../domain/test_prediction.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -26,13 +28,23 @@ enum _Metric {
 
 /// Historia jednego ćwiczenia: wykres i wszystkie treningi, od najnowszego.
 class ExerciseProgressScreen extends StatefulWidget {
-  const ExerciseProgressScreen({super.key, required this.summary});
+  const ExerciseProgressScreen({
+    super.key,
+    required this.summary,
+    this.outlook,
+  });
 
   final ExerciseSummary summary;
 
-  static Route<void> route(ExerciseSummary summary) => MaterialPageRoute(
-    builder: (_) => ExerciseProgressScreen(summary: summary),
-  );
+  /// Najbliższy test ćwiczenia z prognozą; `null`, gdy żaden go nie
+  /// obejmuje.
+  final TestOutlook? outlook;
+
+  static Route<void> route(ExerciseSummary summary, {TestOutlook? outlook}) =>
+      MaterialPageRoute(
+        builder: (_) =>
+            ExerciseProgressScreen(summary: summary, outlook: outlook),
+      );
 
   @override
   State<ExerciseProgressScreen> createState() => _ExerciseProgressScreenState();
@@ -59,6 +71,7 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
         children: [
+          if (widget.outlook case final outlook?) _TestOutlookCard(outlook),
           if (_summary.hasWeights) ...[
             if (hasOneRepMax)
               Padding(
@@ -314,6 +327,70 @@ class _EntryCard extends StatelessWidget {
             const SizedBox(height: 2),
             ExerciseLogLines(entry.log),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Najbliższy test ćwiczenia: data, rodzaj i prognoza z kierunkiem.
+class _TestOutlookCard extends StatelessWidget {
+  const _TestOutlookCard(this.outlook);
+
+  final TestOutlook outlook;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final prediction = outlook.prediction;
+    final days = outlook.test.daysUntil(clock.now());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Row(
+                spacing: 8,
+                children: [
+                  Icon(Icons.flag_outlined, color: colors.primary, size: 22),
+                  Expanded(
+                    child: Text(
+                      'Test ${outlook.tested.label} · '
+                      '${formatShortDate(outlook.test.date)}'
+                      '${days == 0 ? ' (dziś)' : ' (za $days dni)'}',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              if (prediction == null)
+                Text(
+                  'Za mało treningów na prognozę.',
+                  style: theme.textTheme.bodyMedium,
+                )
+              else ...[
+                Text(
+                  'Prognoza na dzień testu: ${prediction.valueText}',
+                  style: theme.textTheme.titleSmall,
+                ),
+                Text(
+                  [
+                    if (prediction.direction case final direction?)
+                      'Szacunek w ostatnich 3 tygodniach: ${direction.label}.',
+                    'Zmiany do ok. 4% to szum dnia; w nawiasie przedział 80%.',
+                  ].join(' '),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

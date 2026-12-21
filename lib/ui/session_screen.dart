@@ -10,6 +10,10 @@ import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/exercise.dart';
 import '../domain/lighter_week.dart';
+import '../domain/strength_test.dart';
+import '../domain/test_prediction.dart';
+import '../domain/taper.dart';
+import '../domain/workout_variant.dart';
 import '../domain/progress.dart';
 import '../domain/progression.dart';
 import '../domain/set_correction.dart';
@@ -55,25 +59,88 @@ class SessionScreen extends StatefulWidget {
   ///
   /// Trening powstaje tu, a nie w budowaniu strony, bo strona buduje się na
   /// nowo np. po zmianie motywu i nie może wtedy zacząć treningu od zera.
+  ///
+  /// [taper] to faza przygotowania do testu z planu. Taper nie zależy od
+  /// asystenta i ma pierwszeństwo przed lżejszym tygodniem.
   static Route<void> route(
     Workout workout,
     HistoryRepository history, {
     bool assistantEnabled = true,
     bool fromTrainer = false,
     AppSettings? settings,
+    TaperPhase? taper,
   }) {
     final now = clock.now();
+    final taperVariant = taper == null ? null : Taper.variantFor(taper);
     final lighter =
+        taperVariant == null &&
         assistantEnabled &&
         !fromTrainer &&
         (settings?.isLighterWeek(now) ?? false);
     final session = WorkoutSession(
-      workout: lighter ? LighterWeek.apply(workout) : workout,
+      workout: taperVariant != null
+          ? Taper.apply(workout, taper!)
+          : lighter
+          ? LighterWeek.apply(workout)
+          : workout,
       startedAt: now,
       assistantEnabled: assistantEnabled,
       fromTrainer: fromTrainer,
-      isLighter: lighter,
+      variant: taperVariant ?? (lighter ? WorkoutVariant.lighter : null),
     );
+    return MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => SessionScreen(session: session, history: history),
+    );
+  }
+
+  /// Dzień testu [test] z planu [plan]: podejścia z podpowiedzią ciężaru
+  /// z prognozy [predictions] albo seria do upadku. `null`, gdy w planie nie
+  /// ma żadnego ćwiczenia z testu.
+  static Route<void>? test(
+    TestDay test,
+    TrainingPlan plan,
+    HistoryRepository history, {
+    Map<String, TestPrediction> predictions = const {},
+    double? bodyWeightKg,
+  }) {
+    final workout = TestWorkout.build(test, plan, predictions: predictions);
+    if (workout == null) return null;
+    final targets = <int, double>{};
+    final firstWeights = <int, double>{};
+    for (final (index, step) in workout.steps.indexed) {
+      final exercise = step.exercise;
+      if (!step.recordsResults || exercise is! StrengthExercise) continue;
+      final tested = test.exerciseNamed(exercise.name);
+      final prediction = predictions[exercise.name];
+      if (tested == null || prediction == null) continue;
+      final body = exercise.usesBodyweight ? bodyWeightKg ?? 0 : 0.0;
+      if (tested.hasAttempts) {
+        final total = prediction.value + body;
+        targets[index] = total;
+        firstWeights[index] =
+            Attempts.planned(0, total, stepKg: exercise.weightStepKg) - body;
+      } else if (prediction.loadKg case final load?) {
+        firstWeights[index] = load;
+      }
+    }
+    final session = WorkoutSession(
+      workout: workout,
+      startedAt: clock.now(),
+      fromTrainer: plan.isFromTrainer,
+      assistantEnabled: plan.assistantEnabled,
+      variant: WorkoutVariant.test,
+      attemptTargets: targets,
+    );
+    for (final MapEntry(key: index, value: kilograms) in firstWeights.entries) {
+      if (kilograms <= 0) continue;
+      try {
+        session.setTargetWeight(index, kilograms);
+      } on AppException {
+        // Bez ciężaru docelowego test działa, tylko bez wyliczonej
+        // rozgrzewki.
+      }
+    }
     return MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => SessionScreen(session: session, history: history),
@@ -137,6 +204,9 @@ class _SessionScreenState extends State<SessionScreen> {
   /// treningu; `null`, gdy ćwiczenia nie było w historii.
   List<StrengthState?> _curves = const [];
 
+  /// Krzywa z modelu eksperymentalnego do podejść w teście.
+  List<StrengthState?> _testCurves = const [];
+
   WorkoutSession get _session => widget.session;
   List<WorkoutStep> get _steps => _session.workout.steps;
 
@@ -175,9 +245,23 @@ class _SessionScreenState extends State<SessionScreen> {
           _ => null,
         },
     ];
+    final experimental = _settings.experimentalModel;
+    final testCurves = _session.variant != WorkoutVariant.test
+        ? const <StrengthState?>[]
+        : [
+            for (final step in _steps)
+              switch (past.exerciseNamed(step.exercise.name)) {
+                final summary? when step.recordsResults => experimental.stateAt(
+                  StrengthSample.fromSummary(summary),
+                  _session.startedAt,
+                ),
+                _ => null,
+              },
+          ];
     setState(() {
       _previous = previous;
       _curves = curves;
+      _testCurves = testCurves;
     });
     if (_session.workout.usesBodyweight && _session.bodyWeightKg == null) {
       await _askBodyWeight(past.latestBodyWeightKg, isStarting: true);
@@ -189,25 +273,76 @@ class _SessionScreenState extends State<SessionScreen> {
   /// wyłączył go plan.
   PreviousPerformance? _previousFor(TrainingHistory past, Exercise exercise) {
     final previous = past.previousFor(exercise);
-    if (!_session.assistantEnabled) return previous?.withAdvice(null);
+    final variant = _session.variant;
+    if (variant == WorkoutVariant.test) return previous?.withAdvice(null);
     final settings = _settings;
-    if (!settings.suggestsWeights) return previous;
+    if (!_session.assistantEnabled || !settings.suggestsWeights) {
+      // Taper nie zależy od asystenta: ciężar zostaje jak ostatnio, choć
+      // serii jest mniej niż w poprzednim zapisie.
+      if (variant != null && variant.isReduced && previous != null) {
+        return previous.withAdvice(_sameWeight(variant, exercise, previous));
+      }
+      return _session.assistantEnabled ? previous : previous?.withAdvice(null);
+    }
     return ProgressionAdvisor(settings.oneRepMaxModel).previousFor(
       past,
       exercise,
       today: _session.startedAt,
-      lighter: _session.isLighter,
+      variant: _session.variant,
     );
   }
 
-  /// Czy po serii pokazywać propozycję na następną: tylko gdy plan i
-  /// ustawienia pozwalają asystentowi.
-  bool get _correctsSets => _session.assistantEnabled && _settings.correctsSets;
+  /// Ciężar jak ostatnio w taperze bez asystenta; `null`, gdy ostatnio był
+  /// bez ciężaru.
+  static WeightAdvice? _sameWeight(
+    WorkoutVariant variant,
+    Exercise exercise,
+    PreviousPerformance previous,
+  ) {
+    final weights = previous.log.results.map((result) => result.weightKg);
+    final heaviest = weights.nonNulls.fold<double?>(
+      null,
+      (heaviest, kg) => heaviest == null || kg > heaviest ? kg : heaviest,
+    );
+    if (heaviest == null) return null;
+    return WeightAdvice.reduced(
+      variant,
+      heaviest,
+      reps: null,
+      reserve: exercise.reserveForSet(0),
+      isBodyweightOnly: exercise.usesBodyweight && heaviest <= 0,
+    );
+  }
 
-  /// Korekta następnej serii ćwiczenia z kroku [index].
+  /// Czy po serii pokazywać propozycję na następną: w teście zawsze (to
+  /// podpowiedź kolejnego podejścia), a poza nim, gdy plan i ustawienia
+  /// pozwalają asystentowi.
+  bool get _correctsSets =>
+      _session.variant == WorkoutVariant.test ||
+      (_session.assistantEnabled && _settings.correctsSets);
+
+  /// Korekta następnej serii ćwiczenia z kroku [index], a w teście
+  /// następne podejście.
   CorrectionFor? _correctionFor(int index) {
     final exercise = _steps[index].exercise;
     if (exercise is! StrengthExercise || !exercise.tracksWeight) return null;
+    if (_session.variant == WorkoutVariant.test) {
+      final target = _session.attemptTargets[index];
+      if (target == null) return null;
+      final corrector = AttemptCorrector(
+        targetKg: target,
+        curve:
+            _testCurves.elementAtOrNull(index) ??
+            StrengthState(
+              oneRepMaxKg: target,
+              k: ExperimentalModel.startK,
+              reserveCorrection: _settings.reserveCorrection,
+            ),
+        bodyWeightKg: _session.bodyWeightKg,
+      );
+      return (today, nextSetIndex) =>
+          corrector.after(exercise, today, nextSetIndex);
+    }
     return (today, nextSetIndex) => const SetCorrector().after(
       exercise: exercise,
       today: today,

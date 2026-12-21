@@ -5,6 +5,7 @@ import 'json_fields.dart';
 import 'json_file_store.dart';
 import 'plan_json.dart';
 import 'session_json.dart';
+import '../domain/workout_variant.dart';
 
 export 'session_json.dart' show SavedSession;
 
@@ -75,7 +76,7 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
   'startedAt': workout.startedAt.toUtc().toIso8601String(),
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
   'bodyWeightKg': ?workout.bodyWeightKg,
-  if (workout.isLighter) 'lighter': true,
+  'variant': ?workout.variant?.name,
   'logs': [
     for (final log in workout.logs)
       {
@@ -103,7 +104,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
     finishedAt: DateTime.parse(fields.text('finishedAt')).toLocal(),
     bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
-    isLighter: fields.flag('lighter'),
+    variant: variantFromJson(fields),
     logs: [
       for (final log in fields.objects('logs'))
         ExerciseLog(
@@ -133,3 +134,9 @@ SetResult setResultFrom(JsonFields fields) {
     toFailure: fields.flag('amrap'),
   );
 }
+
+/// Odmiana treningu z pliku. Wersja 0.2.2 zapisywała lżejszy tydzień jako
+/// `lighter: true`; nieznana nazwa z nowszej wersji to zwykły trening.
+WorkoutVariant? variantFromJson(JsonFields fields) =>
+    WorkoutVariant.values.asNameMap()[fields.optionalText('variant')] ??
+    (fields.flag('lighter') ? WorkoutVariant.lighter : null);

@@ -8,6 +8,7 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
@@ -547,6 +548,154 @@ void main() {
       await finishSameAsBefore(tester);
       expect(find.text('Trening ukończony'), findsOneWidget);
       expect(find.text('Zastój'), findsNothing);
+    });
+  });
+
+  group('data testu', () {
+    final squat = StrengthExercise(
+      name: 'Squat',
+      reps: IntRange(5, 5),
+      sets: 4,
+      tracksWeight: true,
+      reserveTargets: const [2, 2, 1, 1],
+    );
+    final curl = StrengthExercise(
+      name: 'Curl',
+      reps: IntRange(10, 12),
+      sets: 3,
+      tracksWeight: true,
+      reserveTargets: const [1],
+      isIsolation: true,
+    );
+
+    TrainingPlan planWithTest(
+      int daysToTest, {
+      TaperMode taper = TaperMode.days7,
+    }) {
+      final now = clock.now();
+      return TrainingPlan(
+        id: 'sila',
+        name: 'Siła',
+        workouts: [
+          Workout(name: 'Nogi', mainExercises: [squat, curl]),
+        ],
+        tests: [
+          TestDay(
+            date: DateTime(now.year, now.month, now.day + daysToTest),
+            taper: taper,
+            exercises: [
+              TestedExercise(name: 'Squat', kind: TestKind.oneRepMax),
+            ],
+          ),
+        ],
+      );
+    }
+
+    /// Pięć tygodni przysiadów na zmianę po 5 i 8 powtórzeń.
+    void addSquatHistory() {
+      for (var index = 0; index < 10; index++) {
+        final day = _daysAgo(36 - index * 7 ~/ 2);
+        final heavy = index.isEven;
+        history.saved.add(
+          CompletedWorkout(
+            workoutName: 'Nogi',
+            startedAt: day,
+            finishedAt: day.add(const Duration(hours: 1)),
+            logs: [
+              ExerciseLog(
+                exerciseName: 'Squat',
+                exercise: squat,
+                results: [
+                  for (var set = 0; set < 4; set++)
+                    SetResult(
+                      measure: Measure.reps,
+                      value: heavy ? 5 : 8,
+                      weightKg: heavy ? 100 : 87.5,
+                      reserve: 2,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    Future<void> openPlans(WidgetTester tester, TrainingPlan plan) async {
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository([plan]),
+          samples: FakePlanRepository(),
+          history: history,
+          settings: SettingsController(FakeSettingsRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('karta testu: odliczanie, taper i prognoza', (tester) async {
+      addSquatHistory();
+      await openPlans(tester, planWithTest(10, taper: TaperMode.days14));
+
+      expect(find.textContaining('· za 10 dni'), findsOneWidget);
+      expect(find.textContaining('Trwa taper'), findsOneWidget);
+      expect(find.textContaining('kg ('), findsOneWidget);
+      expect(find.text('Rozpocznij test'), findsNothing);
+    });
+
+    testWidgets('w taperze mniej serii, ten sam RIR i bez izolacji', (
+      tester,
+    ) async {
+      await openPlans(tester, planWithTest(5));
+      await tapText(tester, 'Nogi');
+      expect(find.text('Taper przed testem'), findsOneWidget);
+      expect(find.text('Curl'), findsNothing);
+      await tapText(tester, 'Rozpocznij trening');
+
+      expect(find.text('2 × 5 powt. · RIR\u00A02-1'), findsOneWidget);
+    });
+
+    testWidgets('dzień testu: podejścia z podpowiedzią ciężaru', (
+      tester,
+    ) async {
+      addSquatHistory();
+      await openPlans(tester, planWithTest(0));
+      expect(find.textContaining('Dziś test'), findsOneWidget);
+      await tapText(tester, 'Rozpocznij test');
+
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.textContaining('Prognoza:'), findsNothing);
+      double weight() => double.parse(
+        tester
+            .widget<TextField>(_field('Ciężar (kg)'))
+            .controller!
+            .text
+            .replaceAll(',', '.'),
+      );
+      final opener = weight();
+      expect(opener, greaterThan(90));
+      await tester.enterText(_field('Powtórzenia'), '1');
+      await tapTooltip(tester, 'RIR 2 (cel)');
+      await saveSet(tester);
+
+      expect(find.text('Podejście 1 udane, RIR 2'), findsOneWidget);
+      final next = find.textContaining('Następne podejście: ');
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(weight(), greaterThan(opener));
+    });
+
+    testWidgets('ekran ćwiczenia pokazuje prognozę na test', (tester) async {
+      addSquatHistory();
+      await openPlans(tester, planWithTest(20));
+      await tapText(tester, 'Postępy');
+      await tapText(tester, 'Ćwiczenia');
+      await tapText(tester, 'Squat');
+
+      expect(find.textContaining('Test 1RM ·'), findsOneWidget);
+      expect(find.textContaining('Prognoza na dzień testu:'), findsOneWidget);
     });
   });
 

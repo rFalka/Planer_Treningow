@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
+import '../../domain/exercise.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
+import '../formatting.dart';
 import '../widgets/circle_button.dart';
 import '../widgets/large_title_bar.dart';
 import 'editable_list.dart';
 import 'editor_actions.dart';
 import 'name_dialog.dart';
+import 'test_day_form_screen.dart';
 import 'undo_messenger.dart';
 import 'workout_editor_screen.dart';
 
@@ -34,6 +37,86 @@ class PlanEditorScreen extends StatefulWidget {
 class _PlanEditorScreenState extends State<PlanEditorScreen>
     with UndoMessenger {
   late TrainingPlan _plan = widget.plan;
+
+  /// Ćwiczenia siłowe z ciężarem albo z masą ciała, każde raz, do testu.
+  List<StrengthExercise> get _testable {
+    final seen = <String>{};
+    return [
+      for (final workout in _plan.workouts)
+        for (final exercise in workout.exercisesIn(WorkoutPhase.main))
+          if (exercise is StrengthExercise &&
+              (exercise.tracksWeight || exercise.usesBodyweight) &&
+              seen.add(exercise.name.trim().toLowerCase()))
+            exercise,
+    ];
+  }
+
+  Future<void> _editTest(int? index) async {
+    final test = await TestDayFormScreen.open(
+      context,
+      exercises: _testable,
+      initial: index == null ? null : _plan.tests[index],
+    );
+    if (test == null) return;
+    final tests = [..._plan.tests];
+    if (index == null) {
+      tests.add(test);
+    } else {
+      tests[index] = test;
+    }
+    _update(_plan.copyWith(tests: tests));
+  }
+
+  void _removeTest(int index) {
+    _update(_plan.copyWith(tests: [..._plan.tests]..removeAt(index)));
+  }
+
+  /// Daty testu planu z taperem i przyciskiem dodania.
+  Widget _testsCard(BuildContext context) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ListTile(
+          contentPadding: EdgeInsets.only(left: 18, right: 12),
+          title: Text('Daty testu'),
+          subtitle: Text(
+            'Test 1RM, xRM, maks. powtórzeń albo AMRAP. Przed testem '
+            'aplikacja robi taper albo zostawia własny taper planu.',
+          ),
+        ),
+        for (final (index, test) in _plan.tests.indexed)
+          ListTile(
+            contentPadding: const EdgeInsets.only(left: 18, right: 4),
+            title: Text(
+              '${formatShortDate(test.date)} · taper ${test.taper.label.toLowerCase()}',
+            ),
+            subtitle: Text(
+              [
+                for (final exercise in test.exercises)
+                  '${exercise.name} ${exercise.label}',
+              ].join(', '),
+            ),
+            onTap: () => _editTest(index),
+            trailing: IconButton(
+              tooltip: 'Usuń test ${formatShortDate(test.date)}',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => _removeTest(index),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _editTest(null),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Dodaj datę testu'),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   void _update(TrainingPlan plan) {
     hideMessage();
@@ -135,19 +218,26 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
           emptyMessage: 'Plan nie ma jeszcze treningów.',
           footer: Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Card(
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.only(left: 18, right: 12),
-                title: const Text('Podpowiedzi asystenta'),
-                subtitle: const Text(
-                  'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, jeśli '
-                  'plan ma być wykonywany dokładnie tak, jak jest napisany, '
-                  'także u osób, którym go udostępnisz.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                Card(
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.only(left: 18, right: 12),
+                    title: const Text('Podpowiedzi asystenta'),
+                    subtitle: const Text(
+                      'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, '
+                      'jeśli plan ma być wykonywany dokładnie tak, jak jest '
+                      'napisany, także u osób, którym go udostępnisz.',
+                    ),
+                    value: _plan.assistantEnabled,
+                    onChanged: (value) =>
+                        _update(_plan.copyWith(assistantEnabled: value)),
+                  ),
                 ),
-                value: _plan.assistantEnabled,
-                onChanged: (value) =>
-                    _update(_plan.copyWith(assistantEnabled: value)),
-              ),
+                _testsCard(context),
+              ],
             ),
           ),
         ),

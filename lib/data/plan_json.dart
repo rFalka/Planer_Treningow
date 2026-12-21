@@ -6,6 +6,7 @@ import '../domain/set_result.dart';
 import '../domain/tempo.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
+import 'test_json.dart';
 
 Map<String, Object?> planToJson(TrainingPlan plan) => {
   'id': plan.id,
@@ -13,6 +14,8 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   if (plan.description.isNotEmpty) 'description': plan.description,
   'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
   if (!plan.assistantEnabled) 'assistant': false,
+  if (plan.tests.isNotEmpty)
+    'tests': [for (final test in plan.tests) testDayToJson(test)],
   if (plan.source case final source?)
     'source': {
       'originId': source.originId,
@@ -101,6 +104,9 @@ TrainingPlan planFromFields(JsonFields fields) {
     description: fields.optionalText('description') ?? '',
     workouts: fields.objects('workouts').map(workoutFromFields).toList(),
     assistantEnabled: fields.optionalFlag('assistant') ?? true,
+    tests: [
+      for (final test in fields.objects('tests')) ?testDayFromFields(test),
+    ],
     source: switch (fields.optionalObject('source')) {
       final source? => PlanSource(
         originId: source.text('originId'),

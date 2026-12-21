@@ -6,6 +6,7 @@ import 'progress.dart';
 import 'set_result.dart';
 import 'strength_model.dart';
 import 'training_break.dart';
+import 'workout_variant.dart';
 
 /// Asystent ciężaru na kolejny trening: podwójna progresja albo ciężar
 /// dobierany do RIR z szacunku 1RM wybranego modelu.
@@ -19,7 +20,8 @@ class ProgressionAdvisor {
   /// [comparable] to wcześniejsze wykonania o tym samym zapisie serii, od
   /// najnowszego, [samples] historia ćwiczenia od najstarszego, a
   /// [bodyWeightKg] ostatnia znana masa ciała. [pause] to przerwa przed
-  /// dzisiejszym treningiem, a [lighter] mówi, że trwa lżejszy tydzień
+  /// dzisiejszym treningiem, a [variant] mówi, że trwa lżejszy tydzień albo
+  /// taper
   /// i [exercise] ma już mniej serii i wyższy RIR, a [latest] to ostatnie
   /// wykonanie ćwiczenia w dowolnym zapisie. `null`, gdy nie ma podstaw do
   /// podpowiedzi.
@@ -30,7 +32,7 @@ class ProgressionAdvisor {
     required DateTime today,
     double? bodyWeightKg,
     TrainingBreak? pause,
-    bool lighter = false,
+    WorkoutVariant? variant,
     ExerciseLog? latest,
   }) {
     if (!exercise.tracksWeight) return null;
@@ -39,8 +41,10 @@ class ProgressionAdvisor {
     final step = exercise.weightStepKg;
     final reserve = exercise.reserveForSet(0);
 
-    if (lighter) {
-      return _lighter(
+    if (variant != null) {
+      if (!variant.isReduced) return null;
+      return _reduced(
+        variant,
         exercise,
         samples,
         state,
@@ -98,10 +102,12 @@ class ProgressionAdvisor {
     return WeightAdvice.addReps(exercise.reps.max);
   }
 
-  /// Lżejszy tydzień: ciężar z szacunku 1RM na podwyższony RIR, a bez
+  /// Lżejszy tydzień albo taper: ciężar z szacunku 1RM na RIR z [exercise]
+  /// (w lżejszym tygodniu wyższy, w taperze taki jak w planie), a bez
   /// szacunku najwyższy ciężar z ostatniego treningu [latest]. Powtórzenia
   /// jak ostatnio, w granicach zakresu.
-  WeightAdvice? _lighter(
+  WeightAdvice? _reduced(
+    WorkoutVariant variant,
     StrengthExercise exercise,
     List<StrengthSample> samples,
     StrengthState? state,
@@ -119,7 +125,8 @@ class ProgressionAdvisor {
         state.loadFor(reps, reserve ?? 0) - body,
         exercise.weightStepKg,
       );
-      return WeightAdvice.lighter(
+      return WeightAdvice.reduced(
+        variant,
         math.max(0, added),
         reps: reps,
         reserve: reserve,
@@ -132,7 +139,8 @@ class ProgressionAdvisor {
     ];
     if (weights.isEmpty) return null;
     final heaviest = weights.reduce(math.max);
-    return WeightAdvice.lighter(
+    return WeightAdvice.reduced(
+      variant,
       heaviest,
       reps: null,
       reserve: reserve,
@@ -147,7 +155,7 @@ class ProgressionAdvisor {
     TrainingHistory history,
     Exercise exercise, {
     required DateTime today,
-    bool lighter = false,
+    WorkoutVariant? variant,
   }) {
     final previous = history.previousFor(exercise);
     if (previous == null ||
@@ -166,7 +174,7 @@ class ProgressionAdvisor {
         today: today,
         bodyWeightKg: history.latestBodyWeightKg,
         pause: TrainingBreak.between(history.lastWorkoutAt, today),
-        lighter: lighter,
+        variant: variant,
         latest: previous.log,
       ),
     );

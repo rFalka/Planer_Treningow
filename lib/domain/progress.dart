@@ -6,6 +6,7 @@ import 'exercise.dart';
 import 'formatting.dart';
 import 'set_result.dart';
 import 'training_break.dart';
+import 'workout_variant.dart';
 
 /// Szacowany ciężar na jedno powtórzenie (1RM) wzorem Epleya.
 ///
@@ -113,22 +114,27 @@ class WeightAdvice {
     ].join(' · '),
   );
 
-  /// Ciężar na lżejszy tydzień: z szacunku 1RM na wyższy RIR albo, bez
-  /// szacunku ([reps] `null`), ciężar z ostatniego treningu.
-  factory WeightAdvice.lighter(
+  /// Ciężar na lżejszy tydzień albo taper ([variant]): z szacunku 1RM na RIR
+  /// z planu na ten tydzień albo, bez szacunku ([reps] `null`), ciężar
+  /// z ostatniego treningu.
+  factory WeightAdvice.reduced(
+    WorkoutVariant variant,
     double kg, {
     required int? reps,
     required int? reserve,
     bool isBodyweightOnly = false,
-  }) => WeightAdvice._(
-    AdviceKind.load,
-    loadKg: kg,
-    note: reps == null
-        ? 'Lżejszy tydzień: ${_loadText(kg, isBodyweightOnly)} jak ostatnio'
-              '${reserve == null ? '' : ', RIR $reserve'}'
-        : 'Lżejszy tydzień: ${_loadText(kg, isBodyweightOnly)} na $reps '
-              'powt.${reserve == null ? '' : ' przy RIR $reserve'}',
-  );
+  }) {
+    final title = variant.label[0].toUpperCase() + variant.label.substring(1);
+    return WeightAdvice._(
+      AdviceKind.load,
+      loadKg: kg,
+      note: reps == null
+          ? '$title: ${_loadText(kg, isBodyweightOnly)} jak ostatnio'
+                '${reserve == null ? '' : ', RIR $reserve'}'
+          : '$title: ${_loadText(kg, isBodyweightOnly)} na $reps '
+                'powt.${reserve == null ? '' : ' przy RIR $reserve'}',
+    );
+  }
 
   /// Ciężary z poprzedniego razu pomniejszone po przerwie, zaokrąglone
   /// w dół do [stepKg]. W ćwiczeniu z masą ciała procent liczy się od masy
@@ -279,15 +285,15 @@ class ExerciseEntry {
     required this.workoutName,
     required this.log,
     this.bodyWeightKg,
-    this.isLighter = false,
+    this.isReduced = false,
   });
 
   final DateTime date;
   final String workoutName;
   final ExerciseLog log;
 
-  /// Wpis z lżejszego tygodnia.
-  final bool isLighter;
+  /// Wpis z treningu z celowo mniejszą pracą (lżejszy tydzień, taper).
+  final bool isReduced;
 
   /// Masa ciała z dnia treningu; `null`, gdy jej nie wpisano.
   final double? bodyWeightKg;
@@ -443,7 +449,7 @@ class TrainingHistory {
                 workoutName: workout.workoutName,
                 log: log,
                 bodyWeightKg: workout.bodyWeightKg,
-                isLighter: workout.isLighter,
+                isReduced: workout.isReduced,
               ),
             );
       }

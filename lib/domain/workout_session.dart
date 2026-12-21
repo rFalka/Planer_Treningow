@@ -3,6 +3,7 @@ import 'errors.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'workout.dart';
+import 'workout_variant.dart';
 
 /// Trening w trakcie wykonywania.
 ///
@@ -15,8 +16,10 @@ class WorkoutSession {
     required this.startedAt,
     this.assistantEnabled = true,
     this.fromTrainer = false,
-    this.isLighter = false,
-  }) : _results = [for (final _ in workout.steps) <SetResult>[]] {
+    this.variant,
+    Map<int, double> attemptTargets = const {},
+  }) : attemptTargets = Map.unmodifiable(attemptTargets),
+       _results = [for (final _ in workout.steps) <SetResult>[]] {
     if (!workout.canStart) {
       throw SessionStateException(
         '${workout.name}: dodaj co najmniej 1 ćwiczenie główne.',
@@ -35,8 +38,13 @@ class WorkoutSession {
   /// omówienia z trenerem, a aplikacja sama nie zmienia planu.
   final bool fromTrainer;
 
-  /// Czy to trening z lżejszego tygodnia; [workout] jest już zmieniony.
-  final bool isLighter;
+  /// Odmiana treningu, np. lżejszy tydzień, taper albo test; [workout] jest
+  /// już zmieniony. `null` dla zwykłego treningu.
+  final WorkoutVariant? variant;
+
+  /// W teście: prognoza wyniku (całkowity ciężar) dla kroków z podejściami,
+  /// od której liczy się kolejne podejścia. Kluczem jest numer kroku.
+  final Map<int, double> attemptTargets;
 
   /// Wyniki kolejnych kroków, w kolejności [Workout.steps].
   final List<List<SetResult>> _results;
@@ -232,7 +240,7 @@ class WorkoutSession {
       startedAt: startedAt,
       finishedAt: finishedAt,
       bodyWeightKg: _bodyWeightKg,
-      isLighter: isLighter,
+      variant: variant,
       logs: [
         for (final (index, results) in _results.indexed)
           if (results.isNotEmpty)

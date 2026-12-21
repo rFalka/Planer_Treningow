@@ -14,6 +14,9 @@ class JsonFields {
 
   final Map<String, Object?> _json;
 
+  /// Klucze obiektu, np. numery kroków w mapie.
+  Iterable<String> get keys => _json.keys;
+
   String text(String key) => _required(key, optionalText(key));
   int number(String key) => _required(key, optionalNumber(key));
 

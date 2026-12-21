@@ -5,6 +5,8 @@ import '../data/history_repository.dart';
 import '../domain/exercise.dart';
 import '../domain/exercise_blocks.dart';
 import '../domain/lighter_week.dart';
+import '../domain/strength_test.dart';
+import '../domain/taper.dart';
 import '../domain/workout.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
@@ -21,6 +23,7 @@ class WorkoutPreviewScreen extends StatelessWidget {
     required this.history,
     this.assistantEnabled = true,
     this.fromTrainer = false,
+    this.taper,
   });
 
   final Workout workout;
@@ -32,23 +35,37 @@ class WorkoutPreviewScreen extends StatelessWidget {
   /// Czy plan pochodzi od trenera; lżejszy tydzień go nie zmienia.
   final bool fromTrainer;
 
+  /// Faza przygotowania do testu z planu; taper zmienia trening niezależnie
+  /// od asystenta.
+  final TaperPhase? taper;
+
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.maybeOf(context)?.current;
+    final taperPhase = switch (taper) {
+      final phase? when Taper.variantFor(phase) != null => phase,
+      _ => null,
+    };
     final lighterUntil =
-        assistantEnabled &&
+        taperPhase == null &&
+            assistantEnabled &&
             !fromTrainer &&
             (settings?.isLighterWeek(clock.now()) ?? false)
         ? settings!.lighterWeekUntil
         : null;
     // Podgląd pokazuje to, co będzie na treningu; trening dostaje plan
     // i sam go zmienia.
-    final shown = lighterUntil == null ? workout : LighterWeek.apply(workout);
+    final shown = taperPhase != null
+        ? Taper.apply(workout, taperPhase)
+        : lighterUntil != null
+        ? LighterWeek.apply(workout)
+        : workout;
     return Scaffold(
       appBar: LargeTitleBar(title: workout.name),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 0, screenPadding, 24),
         children: [
+          if (taperPhase != null) TaperNote(phase: taperPhase),
           if (lighterUntil != null) LighterWeekNote(until: lighterUntil),
           for (final phase in WorkoutPhase.values)
             if (shown.exercisesIn(phase) case final exercises
@@ -69,6 +86,7 @@ class WorkoutPreviewScreen extends StatelessWidget {
                     assistantEnabled: assistantEnabled,
                     fromTrainer: fromTrainer,
                     settings: SettingsScope.read(context),
+                    taper: taper,
                   ),
                 )
               : null,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/strength_test.dart';
 import '../formatting.dart';
 
 /// Informacja, że trwa lżejszy tydzień, z przyciskiem zakończenia.
@@ -13,6 +14,58 @@ class LighterWeekNote extends StatelessWidget {
   final VoidCallback? onEnd;
 
   @override
+  Widget build(BuildContext context) => InfoNote(
+    icon: Icons.spa_outlined,
+    title: 'Lżejszy tydzień do ${formatShortDate(until)}',
+    text: 'Mniej serii, RIR o 2 wyżej, bez izolacji.',
+    action: onEnd == null
+        ? null
+        : TextButton(onPressed: onEnd, child: const Text('Zakończ')),
+  );
+}
+
+/// Informacja o taperze przed testem w podglądzie treningu.
+class TaperNote extends StatelessWidget {
+  const TaperNote({super.key, required this.phase});
+
+  final TaperPhase phase;
+
+  @override
+  Widget build(BuildContext context) => InfoNote(
+    icon: Icons.flag_outlined,
+    title: switch (phase) {
+      TaperPhase.taper => 'Taper przed testem',
+      TaperPhase.finalDays => 'Ostatnie dni przed testem',
+      TaperPhase.testDay => 'Dzień testu',
+    },
+    text: switch (phase) {
+      TaperPhase.taper =>
+        'Mniej serii, te same powtórzenia i RIR, bez izolacji.',
+      TaperPhase.finalDays =>
+        'Najlepiej odpocznij. Jeśli trenujesz, to bardzo lekko: najwyżej 2 '
+            'serie z RIR o 2 wyżej.',
+      TaperPhase.testDay =>
+        'Test zaczyna się z karty testu na liście treningów.',
+    },
+  );
+}
+
+/// Karta z ikoną, tytułem, krótkim opisem i opcjonalnym przyciskiem.
+class InfoNote extends StatelessWidget {
+  const InfoNote({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final Widget? action;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -24,18 +77,15 @@ class LighterWeekNote extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              Icon(Icons.spa_outlined, color: colors.secondary),
+              Icon(icon, color: colors.secondary),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
+                    Text(title, style: theme.textTheme.titleMedium),
                     Text(
-                      'Lżejszy tydzień do ${formatShortDate(until)}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      'Mniej serii, RIR o 2 wyżej, bez izolacji.',
+                      text,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -43,8 +93,7 @@ class LighterWeekNote extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onEnd case final onEnd?)
-                TextButton(onPressed: onEnd, child: const Text('Zakończ')),
+              ?action,
             ],
           ),
         ),

@@ -10,6 +10,7 @@ import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 Map<String, Object?> _planWith(Map<String, Object?> exercise) => {
@@ -165,6 +166,64 @@ void main() {
       expect(exercise.weightStepKg, Exercise.defaultWeightStepKg);
       expect(exercise.usesBodyweight, isFalse);
       expect(exercise.notes, isEmpty);
+    });
+  });
+
+  group('daty testu', () {
+    final plan = TrainingPlan(
+      id: 'plan',
+      name: 'Plan',
+      tests: [
+        TestDay(
+          date: DateTime(2027, 2, 15),
+          taper: TaperMode.days14,
+          exercises: [
+            TestedExercise(name: 'Squat', kind: TestKind.repMax, reps: 3),
+            TestedExercise(
+              name: 'Bench',
+              kind: TestKind.amrap,
+              load: const TestLoad.percent(75),
+            ),
+            TestedExercise(
+              name: 'Dip',
+              kind: TestKind.amrap,
+              load: const TestLoad.kilograms(20),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    test('zapisują się z rodzajem testu i taperem', () {
+      final json = jsonDecode(jsonEncode(planToJson(plan)));
+      final restored = planFromJson(json).tests.single;
+
+      expect(json['tests'][0]['date'], '2027-02-15');
+      expect(restored.date, DateTime(2027, 2, 15));
+      expect(restored.taper, TaperMode.days14);
+      expect(restored.exercises.map((exercise) => exercise.label), [
+        '3RM',
+        'AMRAP 75% 1RM',
+        'AMRAP 20 kg',
+      ]);
+      expect(
+        planToJson(TrainingPlan(id: 'a', name: 'A')).containsKey('tests'),
+        isFalse,
+      );
+    });
+
+    test('nieznany rodzaj testu się pomija, a nieznany taper to własny', () {
+      final json = planToJson(plan);
+      final tests = json['tests']! as List<Object?>;
+      final test = tests.single! as Map<String, Object?>;
+      test['taper'] = 'zNowszejWersji';
+      final exercises = test['exercises']! as List<Object?>;
+      (exercises.first! as Map<String, Object?>)['kind'] = 'zNowszejWersji';
+
+      final restored = planFromJson(json).tests.single;
+
+      expect(restored.taper, TaperMode.own);
+      expect(restored.exercises, hasLength(2));
     });
   });
 

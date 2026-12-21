@@ -1,6 +1,7 @@
 import 'errors.dart';
 import 'exercise.dart';
 import 'exercise_blocks.dart';
+import 'strength_test.dart';
 
 enum WorkoutPhase {
   warmUp('Rozgrzewka'),
@@ -124,7 +125,12 @@ class TrainingPlan {
     List<Workout> workouts = const [],
     this.source,
     this.assistantEnabled = true,
-  }) : workouts = List.unmodifiable(workouts) {
+    List<TestDay> tests = const [],
+  }) : workouts = List.unmodifiable(workouts),
+       tests = List.unmodifiable(
+         <TestDay>[...tests]
+           ..sort((TestDay a, TestDay b) => a.date.compareTo(b.date)),
+       ) {
     if (!_idPattern.hasMatch(id)) {
       throw ValidationException('Nieprawidłowy identyfikator planu „$id”.');
     }
@@ -152,6 +158,33 @@ class TrainingPlan {
   /// napisany, także u podopiecznych.
   final bool assistantEnabled;
 
+  /// Daty testu, od najwcześniejszej. Taper przed testem nie zależy od
+  /// [assistantEnabled]: trener wybiera go przy dacie.
+  final List<TestDay> tests;
+
+  /// Najbliższy test, który jeszcze się nie odbył.
+  TestDay? nextTestAt(DateTime now) => nextTest(tests, now);
+
+  /// Faza przygotowania do najbliższego testu w dniu [now].
+  TaperPhase? taperPhaseAt(DateTime now) => nextTestAt(now)?.phaseAt(now);
+
+  /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
+  /// ma.
+  StrengthExercise? strengthExerciseNamed(String name) {
+    final key = name.trim().toLowerCase();
+    for (final workout in workouts) {
+      for (final step in workout.steps) {
+        final exercise = step.exercise;
+        if (step.recordsResults &&
+            exercise is StrengthExercise &&
+            exercise.name.trim().toLowerCase() == key) {
+          return exercise;
+        }
+      }
+    }
+    return null;
+  }
+
   /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan.
   TrainingPlan copyWith({
     String? id,
@@ -159,6 +192,7 @@ class TrainingPlan {
     String? description,
     List<Workout>? workouts,
     bool? assistantEnabled,
+    List<TestDay>? tests,
   }) => TrainingPlan(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -166,6 +200,7 @@ class TrainingPlan {
     workouts: workouts ?? this.workouts,
     source: source,
     assistantEnabled: assistantEnabled ?? this.assistantEnabled,
+    tests: tests ?? this.tests,
   );
 
   /// Własna kopia, którą można dowolnie zmieniać, także planu od trenera.
@@ -176,5 +211,6 @@ class TrainingPlan {
         description: description,
         workouts: workouts,
         assistantEnabled: assistantEnabled,
+        tests: tests,
       );
 }

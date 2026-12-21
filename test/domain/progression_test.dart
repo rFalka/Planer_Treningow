@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/progress.dart';
 import 'package:planer_treningow/domain/progression.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_model.dart';
+import 'package:planer_treningow/domain/workout_variant.dart';
 
 const _advisor = ProgressionAdvisor(ClassicModel());
 final _today = DateTime(2026, 12, 21, 18);
@@ -61,12 +62,12 @@ PreviousPerformance? _previous(
   Exercise exercise,
   List<CompletedWorkout> workouts, {
   ProgressionAdvisor advisor = _advisor,
-  bool lighter = false,
+  WorkoutVariant? variant,
 }) => advisor.previousFor(
   TrainingHistory(workouts),
   exercise,
   today: _today,
-  lighter: lighter,
+  variant: variant,
 );
 
 void main() {
@@ -370,7 +371,7 @@ void main() {
       final lighter = LighterWeek.lighten(squat) as StrengthExercise;
       final previous = _previous(lighter, [
         _done(4, squat, [(10, 100, 2), (10, 100, 2), (10, 100, 1)]),
-      ], lighter: true)!;
+      ], variant: WorkoutVariant.lighter)!;
 
       expect(previous.advice!.kind, AdviceKind.load);
       expect(previous.advice!.note, startsWith('Lżejszy tydzień:'));
@@ -383,7 +384,7 @@ void main() {
       final lighter = LighterWeek.lighten(pullUp) as StrengthExercise;
       final previous = _previous(lighter, [
         _done(4, pullUp, [(8, 10, 2), (8, 10, 2), (8, 10, 2)]),
-      ], lighter: true)!;
+      ], variant: WorkoutVariant.lighter)!;
 
       expect(
         previous.advice!.note,

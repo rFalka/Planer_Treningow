@@ -27,7 +27,12 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
     'bodyWeightKg': ?session.bodyWeightKg,
     if (!session.assistantEnabled) 'assistant': false,
     if (session.fromTrainer) 'trainer': true,
-    if (session.isLighter) 'lighter': true,
+    'variant': ?session.variant?.name,
+    if (session.attemptTargets.isNotEmpty)
+      'attemptTargets': {
+        for (final MapEntry(:key, :value) in session.attemptTargets.entries)
+          '$key': value,
+      },
     'steps': [
       for (final (index, step) in session.workout.steps.indexed)
         {
@@ -74,7 +79,8 @@ SavedSession sessionFromJson(Object? json) {
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
     assistantEnabled: fields.optionalFlag('assistant') ?? true,
     fromTrainer: fields.flag('trainer'),
-    isLighter: fields.flag('lighter'),
+    variant: variantFromJson(fields),
+    attemptTargets: _attemptTargets(fields),
   );
   if (fields.optionalDecimal('bodyWeightKg') case final kilograms?) {
     session.setBodyWeight(kilograms);
@@ -101,4 +107,19 @@ SavedSession sessionFromJson(Object? json) {
     stepIndex: fields.number('stepIndex').clamp(0, workout.steps.length - 1),
     savedAt: DateTime.parse(fields.text('savedAt')).toLocal(),
   );
+}
+
+/// Cele podejść testu; zły wpis pomija się, bo bez niego test działa, tylko
+/// bez podpowiedzi ciężaru.
+Map<int, double> _attemptTargets(JsonFields fields) {
+  final targets = fields.optionalObject('attemptTargets');
+  if (targets == null) return const {};
+  return {
+    for (final key in targets.keys)
+      if ((int.tryParse(key), targets.optionalDecimal(key)) case (
+        final step?,
+        final kg?,
+      ))
+        step: kg,
+  };
 }

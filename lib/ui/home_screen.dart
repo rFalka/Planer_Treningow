@@ -121,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
           files: widget.files,
           sharing: widget.sharing,
         ),
-        1 => ProgressTab(history: widget.history),
+        1 => ProgressTab(history: widget.history, plans: widget.plans),
         _ => ToolsTab(history: widget.history),
       },
       bottomNavigationBar: Column(

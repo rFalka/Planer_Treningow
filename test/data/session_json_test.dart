@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
+import 'package:planer_treningow/domain/workout_variant.dart';
 
 final _workout = Workout(
   name: 'Upper',
@@ -53,7 +54,8 @@ void main() {
         workout: _workout,
         startedAt: start,
         fromTrainer: true,
-        isLighter: true,
+        variant: WorkoutVariant.lighter,
+        attemptTargets: const {1: 120},
       ),
       stepIndex: 0,
       savedAt: start,
@@ -65,9 +67,11 @@ void main() {
     )).session;
 
     expect(restored.fromTrainer, isTrue);
-    expect(restored.isLighter, isTrue);
+    expect(restored.variant, WorkoutVariant.lighter);
+    expect(restored.attemptTargets, {1: 120});
     expect(plain.fromTrainer, isFalse);
-    expect(plain.isLighter, isFalse);
+    expect(plain.variant, isNull);
+    expect(plain.attemptTargets, isEmpty);
   });
 
   test('odtwarza wyniki, ciężar docelowy i serie rozgrzewkowe', () {

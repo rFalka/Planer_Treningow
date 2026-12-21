@@ -25,6 +25,7 @@ import 'widgets/confirm_dialog.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
+import 'widgets/test_card.dart';
 import 'widgets/workout_cards.dart';
 
 /// Wersja wpisywana przez pipeline wydania (--dart-define=APP_VERSION).
@@ -318,6 +319,8 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ],
         ),
+        if (plan.nextTestAt(clock.now()) case final test?)
+          TestCard(plan: plan, test: test, history: widget.history),
         WorkoutCards(plan: plan, history: widget.history),
       ],
     ),

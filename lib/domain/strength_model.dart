@@ -150,6 +150,17 @@ class StrengthState {
   double repsToFailureAt(double loadKg) =>
       offset + k * (oneRepMaxKg / loadKg - 1);
 
+  /// Największy ciężar na [reps] powtórzeń do upadku, np. 5RM.
+  double loadToFailure(int reps) => oneRepMaxKg / (1 + (reps - offset) / k);
+
+  /// Ten sam kształt krzywej przy innym 1RM.
+  StrengthState withOneRepMax(double kilograms) => StrengthState(
+    oneRepMaxKg: kilograms,
+    k: k,
+    reserveCorrection: reserveCorrection,
+    offset: offset,
+  );
+
   /// Przewidywany wynik [sample] w tej samej postaci co zapis: powtórzenia
   /// z wpisanym RIR, a w serii do upadku same powtórzenia.
   double repsAt(StrengthSample sample) => sample.toFailure
@@ -397,6 +408,47 @@ class ExperimentalModel implements OneRepMaxModel {
       reserveCorrection: reserveCorrection,
     );
   }
+
+  /// Prognoza 1RM na [date], np. dzień testu, z przedziałem 80% i zmianą
+  /// szacunku w ostatnich tygodniach; `null` bez treningów.
+  ///
+  /// Tempo zmian w filtrze z czasem wygasa, więc prognoza na odległą datę
+  /// nie przedłuża dawnego trendu, tylko poszerza przedział.
+  StrengthForecast? forecast(List<StrengthSample> samples, DateTime date) {
+    final analysis = analyze(samples);
+    if (analysis == null) return null;
+    final curve = analysis.curve;
+    final filter = _Filter(this, curve.k);
+    samples.forEach(filter.add);
+    final level = filter.levelAt(date);
+    final variance = filter.levelVarianceAt(date);
+    final reps = _toFailure(samples.last).reps;
+    final spread = _z80 * math.sqrt(variance + _extra(curve, reps));
+    final estimates = analysis.estimates;
+    final latest = estimates.last;
+    final cutoff = latest.date.subtract(
+      const Duration(days: StrengthForecast.trendDays),
+    );
+    final referenceIndex = estimates.lastIndexWhere(
+      (estimate) => !estimate.date.isAfter(cutoff),
+    );
+    return StrengthForecast(
+      estimate: OneRepMaxEstimate(
+        date: date,
+        kilograms: math.exp(level),
+        lowKg: math.exp(level - spread),
+        highKg: math.exp(level + spread),
+      ),
+      state: StrengthState(
+        oneRepMaxKg: math.exp(level),
+        k: curve.k,
+        reserveCorrection: reserveCorrection,
+      ),
+      recentChange: referenceIndex < 0
+          ? null
+          : latest.kilograms / estimates[referenceIndex].kilograms - 1,
+    );
+  }
 }
 
 /// Filtr Kalmana z poziomem siły (log 1RM) i tempem zmian na dzień.
@@ -476,6 +528,20 @@ class _Filter {
     _p00 = p00;
     _p01 = p01;
     _p11 = p11;
+  }
+
+  /// Wariancja poziomu przewidzianego na [date] bez zmiany stanu filtra.
+  double levelVarianceAt(DateTime date) {
+    final dt = math.max(0.0, _days(_last!, date));
+    const tau = ExperimentalModel._slopeMemoryDays;
+    final carry = tau * (1 - math.exp(-dt / tau));
+    const ql = ExperimentalModel._levelNoise * ExperimentalModel._levelNoise;
+    const qs = ExperimentalModel._slopeNoise * ExperimentalModel._slopeNoise;
+    return _p00 +
+        2 * carry * _p01 +
+        carry * carry * _p11 +
+        ql * dt +
+        qs * dt * dt * dt / 3;
   }
 
   /// Poziom przewidziany na [date] bez zmiany stanu filtra.
@@ -562,4 +628,49 @@ class ModelComparison {
       experimentalErrorReps: experimental / count,
     );
   }
+}
+
+/// Kierunek zmian szacunku w ostatnich tygodniach.
+enum TrendDirection {
+  up('rośnie'),
+  flat('bez wyraźnej zmiany'),
+  down('spada');
+
+  const TrendDirection(this.label);
+
+  final String label;
+}
+
+/// Prognoza siły na wybrany dzień.
+class StrengthForecast {
+  const StrengthForecast({
+    required this.estimate,
+    required this.state,
+    this.recentChange,
+  });
+
+  /// Okno, z którego liczy się kierunek: ok. 3 tygodnie.
+  static const trendDays = 21;
+
+  /// Zmiany mniejsze niż ok. 4% to szum: tyle wynosi zmienność testu 1RM
+  /// z dnia na dzień (Grgic 2020).
+  static const noise = 0.04;
+
+  /// 1RM na ten dzień z przedziałem 80%.
+  final OneRepMaxEstimate estimate;
+
+  /// Siła i krzywa powtórzeń na ten dzień (1RM ze środka przedziału).
+  final StrengthState state;
+
+  /// Zmiana szacunku w ostatnich [trendDays] dniach, np. 0,03 dla +3%;
+  /// `null`, gdy historia jest krótsza.
+  final double? recentChange;
+
+  /// Kierunek; `null`, gdy historia jest za krótka.
+  TrendDirection? get direction => switch (recentChange) {
+    null => null,
+    final change when change >= noise => TrendDirection.up,
+    final change when change <= -noise => TrendDirection.down,
+    _ => TrendDirection.flat,
+  };
 }

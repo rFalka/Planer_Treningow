@@ -12,6 +12,8 @@ import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 
 import 'fakes.dart';
 
@@ -364,6 +366,61 @@ void main() {
     expect(saved.isAmrapSet(2), isTrue);
     expect(saved.isIsolation, isTrue);
     expect(find.textContaining('RIR\u00A02-2-A'), findsOneWidget);
+  });
+
+  testWidgets('datę testu dodaje się pod treningami planu', (tester) async {
+    final squat = StrengthExercise(
+      name: 'Back Squat',
+      reps: IntRange(5, 5),
+      sets: 4,
+      tracksWeight: true,
+    );
+    final pullUp = StrengthExercise(
+      name: 'Pull-up',
+      reps: IntRange(5, 8),
+      sets: 3,
+      tracksWeight: true,
+      usesBodyweight: true,
+    );
+    await openApp(
+      tester,
+      own: [
+        _plan([
+          Workout(name: 'A', mainExercises: [squat, pullUp]),
+        ]),
+      ],
+    );
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+    await tapText(tester, 'Dodaj datę testu');
+
+    // Bez ćwiczenia test się nie zapisze.
+    await tapText(tester, 'Zapisz');
+    expect(
+      find.text('Test: wybierz co najmniej jedno ćwiczenie.'),
+      findsOneWidget,
+    );
+
+    await tapText(tester, 'Back Squat');
+    await tapText(tester, 'xRM');
+    await tester.enterText(_field('Powtórzenia (2–12)'), '3');
+    await tapText(tester, 'Pull-up');
+    await tap(tester, find.text('Maks.').last);
+    await tapText(tester, '14 dni');
+    await tapText(tester, 'Zapisz');
+
+    final test = (await savedPlan()).tests.single;
+    expect(test.taper, TaperMode.days14);
+    expect(test.exercises.map((exercise) => exercise.label), [
+      '3RM',
+      'maks. powtórzeń',
+    ]);
+    expect(
+      find.textContaining('Back Squat 3RM, Pull-up maks.'),
+      findsOneWidget,
+    );
+
+    await tapTooltip(tester, 'Usuń test ${formatShortDate(test.date)}');
+    expect((await savedPlan()).tests, isEmpty);
   });
 
   testWidgets('asystenta można wyłączyć dla całego planu', (tester) async {

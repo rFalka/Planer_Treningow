@@ -1,12 +1,16 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../data/plan_repository.dart';
 import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/progress.dart';
 import '../domain/strength_model.dart';
+import '../domain/test_prediction.dart';
+import '../domain/workout.dart';
 import 'exercise_progress_screen.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
@@ -23,9 +27,13 @@ import 'widgets/stat_tile.dart';
 
 /// Ukończone treningi i postępy w poszczególnych ćwiczeniach.
 class ProgressTab extends StatefulWidget {
-  const ProgressTab({super.key, required this.history});
+  const ProgressTab({super.key, required this.history, this.plans});
 
   final HistoryRepository history;
+
+  /// Plany z datami testu; z nich ekran ćwiczenia bierze prognozę na
+  /// najbliższy test.
+  final PlanRepository? plans;
 
   @override
   State<ProgressTab> createState() => _ProgressTabState();
@@ -61,9 +69,21 @@ class _ProgressTabState extends State<ProgressTab> {
     if (mounted) setState(() => _version++);
   }
 
-  Future<void> _open(ExerciseSummary? summary) async {
+  Future<void> _open(ExerciseSummary? summary, TrainingHistory past) async {
     if (summary == null) return;
-    await Navigator.of(context).push(ExerciseProgressScreen.route(summary));
+    final model =
+        (SettingsScope.maybeOf(context)?.current ?? const AppSettings())
+            .experimentalModel;
+    TestOutlook? outlook;
+    try {
+      final plans = await widget.plans?.loadAll() ?? const <TrainingPlan>[];
+      outlook = TestOutlook.find(summary.name, plans, past, model, clock.now());
+    } on AppException {
+      // Bez planów ekran ćwiczenia działa, tylko bez prognozy na test.
+    }
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(ExerciseProgressScreen.route(summary, outlook: outlook));
   }
 
   @override
@@ -87,9 +107,13 @@ class _ProgressTabState extends State<ProgressTab> {
             0 => _WorkoutList(
               workouts: workouts,
               onDelete: _delete,
-              onExercise: (log) => _open(past.exerciseNamed(log.exerciseName)),
+              onExercise: (log) =>
+                  _open(past.exerciseNamed(log.exerciseName), past),
             ),
-            1 => _ExerciseList(exercises: past.exercises, onOpen: _open),
+            1 => _ExerciseList(
+              exercises: past.exercises,
+              onOpen: (summary) => _open(summary, past),
+            ),
             _ => _BodyWeightView(past.bodyWeights),
           };
         },

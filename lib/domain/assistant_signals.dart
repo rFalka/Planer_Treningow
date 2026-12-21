@@ -72,7 +72,7 @@ class SignalFinder {
     TrainingHistory history,
   ) {
     final calibration = _calibration(workout, history);
-    if (workout.isLighter) return [?calibration];
+    if (workout.variant != null) return [?calibration];
     final pause = TrainingBreak.between(
       history.before(workout.startedAt).lastWorkoutAt,
       workout.startedAt,
@@ -100,7 +100,7 @@ class SignalFinder {
       final summary = history.exerciseNamed(log.exerciseName);
       if (summary == null) continue;
       final entries = summary.entries.reversed
-          .where((entry) => !entry.isLighter)
+          .where((entry) => !entry.isReduced)
           .toList();
       final signal =
           _decline(log.exerciseName, entries) ??

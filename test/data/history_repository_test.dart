@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 
@@ -180,7 +181,7 @@ void main() {
         workoutName: 'A · lżejszy tydzień',
         startedAt: start,
         finishedAt: start.add(const Duration(minutes: 40)),
-        isLighter: true,
+        variant: WorkoutVariant.lighter,
         logs: [
           ExerciseLog(
             exerciseName: 'Bench Press',
@@ -199,11 +200,18 @@ void main() {
     );
 
     final loaded = (await repository.loadAll()).single;
-    expect(loaded.isLighter, isTrue);
+    expect(loaded.variant, WorkoutVariant.lighter);
     final results = loaded.logs.single.results;
     expect(results.first.toFailure, isTrue);
     expect(results.first.reserve, 0);
     expect(results.last.toFailure, isFalse);
+  });
+
+  test('czyta lżejszy tydzień zapisany przez wersję 0.2.2', () {
+    final json = completedWorkoutToJson(_workout('A', DateTime(2026, 12, 19)))
+      ..['lighter'] = true;
+
+    expect(completedWorkoutFromJson(json).variant, WorkoutVariant.lighter);
   });
 
   test('usuwa wybrany trening z historii', () async {

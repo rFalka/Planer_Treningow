@@ -1,6 +1,7 @@
 import 'errors.dart';
 import 'exercise.dart';
 import 'set_result.dart';
+import 'workout_variant.dart';
 
 /// Zapisane serie jednego ćwiczenia.
 class ExerciseLog {
@@ -56,7 +57,7 @@ class CompletedWorkout {
     required this.finishedAt,
     required List<ExerciseLog> logs,
     this.bodyWeightKg,
-    this.isLighter = false,
+    this.variant,
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
@@ -81,9 +82,13 @@ class CompletedWorkout {
   /// gdy trening jej nie wymagał.
   final double? bodyWeightKg;
 
-  /// Trening z lżejszego tygodnia: mniej serii i wyższy RIR. Sygnały
-  /// asystenta go pomijają.
-  final bool isLighter;
+  /// Odmiana treningu, np. lżejszy tydzień albo taper; `null` dla
+  /// zwykłego treningu.
+  final WorkoutVariant? variant;
+
+  /// Czy trening miał celowo mniej pracy niż w planie. Sygnały zastoju
+  /// i spadku go pomijają.
+  bool get isReduced => variant?.isReduced ?? false;
 
   Duration get duration => finishedAt.difference(startedAt);
 
