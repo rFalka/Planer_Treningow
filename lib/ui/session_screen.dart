@@ -9,9 +9,12 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/exercise.dart';
+import '../domain/lighter_week.dart';
 import '../domain/progress.dart';
 import '../domain/progression.dart';
+import '../domain/set_correction.dart';
 import '../domain/set_result.dart';
+import '../domain/strength_model.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
 import 'countdown_controller.dart';
@@ -46,22 +49,36 @@ class SessionScreen extends StatefulWidget {
   /// zmienia w treningu ćwiczenie.
   ///
   /// [assistantEnabled] przychodzi z planu: trener może wyłączyć w nim
-  /// podpowiedzi zmian.
+  /// podpowiedzi zmian. W lżejszym tygodniu trening z własnego planu
+  /// z włączonym asystentem ma mniej serii i wyższy RIR; plan od trenera
+  /// zostaje taki, jak go napisał.
+  ///
+  /// Trening powstaje tu, a nie w budowaniu strony, bo strona buduje się na
+  /// nowo np. po zmianie motywu i nie może wtedy zacząć treningu od zera.
   static Route<void> route(
     Workout workout,
     HistoryRepository history, {
     bool assistantEnabled = true,
-  }) => MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => SessionScreen(
-      session: WorkoutSession(
-        workout: workout,
-        startedAt: clock.now(),
-        assistantEnabled: assistantEnabled,
-      ),
-      history: history,
-    ),
-  );
+    bool fromTrainer = false,
+    AppSettings? settings,
+  }) {
+    final now = clock.now();
+    final lighter =
+        assistantEnabled &&
+        !fromTrainer &&
+        (settings?.isLighterWeek(now) ?? false);
+    final session = WorkoutSession(
+      workout: lighter ? LighterWeek.apply(workout) : workout,
+      startedAt: now,
+      assistantEnabled: assistantEnabled,
+      fromTrainer: fromTrainer,
+      isLighter: lighter,
+    );
+    return MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => SessionScreen(session: session, history: history),
+    );
+  }
 
   /// Powrót do treningu przerwanego zamknięciem aplikacji.
   static Route<void> resume(SavedSession saved, HistoryRepository history) =>
@@ -116,6 +133,10 @@ class _SessionScreenState extends State<SessionScreen> {
   /// dopóki historia się nie wczyta albo gdy nie da się jej odczytać.
   List<PreviousPerformance?> _previous = const [];
 
+  /// Krzywa powtórzeń kolejnych ćwiczeń z historii, do korekty w trakcie
+  /// treningu; `null`, gdy ćwiczenia nie było w historii.
+  List<StrengthState?> _curves = const [];
+
   WorkoutSession get _session => widget.session;
   List<WorkoutStep> get _steps => _session.workout.steps;
 
@@ -143,7 +164,21 @@ class _SessionScreenState extends State<SessionScreen> {
     for (final (index, step) in _steps.indexed) {
       _suggestTargetWeight(index, step, previous[index]);
     }
-    setState(() => _previous = previous);
+    final model = _settings.oneRepMaxModel;
+    final curves = [
+      for (final step in _steps)
+        switch (past.exerciseNamed(step.exercise.name)) {
+          final summary? when step.recordsResults => model.stateAt(
+            StrengthSample.fromSummary(summary),
+            _session.startedAt,
+          ),
+          _ => null,
+        },
+    ];
+    setState(() {
+      _previous = previous;
+      _curves = curves;
+    });
     if (_session.workout.usesBodyweight && _session.bodyWeightKg == null) {
       await _askBodyWeight(past.latestBodyWeightKg, isStarting: true);
     }
@@ -157,8 +192,29 @@ class _SessionScreenState extends State<SessionScreen> {
     if (!_session.assistantEnabled) return previous?.withAdvice(null);
     final settings = _settings;
     if (!settings.suggestsWeights) return previous;
-    return ProgressionAdvisor(settings.oneRepMaxModel)
-        .previousFor(past, exercise, today: _session.startedAt);
+    return ProgressionAdvisor(settings.oneRepMaxModel).previousFor(
+      past,
+      exercise,
+      today: _session.startedAt,
+      lighter: _session.isLighter,
+    );
+  }
+
+  /// Czy po serii pokazywać propozycję na następną: tylko gdy plan i
+  /// ustawienia pozwalają asystentowi.
+  bool get _correctsSets => _session.assistantEnabled && _settings.correctsSets;
+
+  /// Korekta następnej serii ćwiczenia z kroku [index].
+  CorrectionFor? _correctionFor(int index) {
+    final exercise = _steps[index].exercise;
+    if (exercise is! StrengthExercise || !exercise.tracksWeight) return null;
+    return (today, nextSetIndex) => const SetCorrector().after(
+      exercise: exercise,
+      today: today,
+      nextSetIndex: nextSetIndex,
+      curve: _curves.elementAtOrNull(index),
+      bodyWeightKg: _session.bodyWeightKg,
+    );
   }
 
   /// Masa ciała na początek treningu albo jej poprawka. Bez żadnej znanej
@@ -341,8 +397,12 @@ class _SessionScreenState extends State<SessionScreen> {
     final completed = _session.finish(clock.now());
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            SummaryScreen(workout: completed, history: widget.history),
+        builder: (_) => SummaryScreen(
+          workout: completed,
+          history: widget.history,
+          assistantEnabled: _session.assistantEnabled,
+          fromTrainer: _session.fromTrainer,
+        ),
       ),
     );
   }
@@ -482,6 +542,7 @@ class _SessionScreenState extends State<SessionScreen> {
               _askBodyWeight(_session.bodyWeightKg, isStarting: false),
           onChanged: _changed,
           onSetSaved: _setSaved,
+          correctionFor: _correctsSets ? _correctionFor(index) : null,
         ),
       ),
       bottomNavigationBar: SafeArea(

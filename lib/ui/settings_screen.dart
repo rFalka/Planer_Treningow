@@ -7,11 +7,13 @@ import '../domain/app_settings.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import 'file_exchange.dart';
+import 'formatting.dart';
 import 'palette.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
+import 'widgets/grouped_card.dart';
 import 'widgets/author_dialog.dart';
 import 'widgets/circle_button.dart';
 import 'widgets/large_title_bar.dart';
@@ -115,18 +117,37 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const _SectionTitle('Asystent progresji'),
-          Card(
-            child: SwitchListTile(
-              contentPadding: const EdgeInsets.only(left: 18, right: 12),
-              title: const Text('Podpowiedź ciężaru'),
-              subtitle: const Text(
-                'Ciężar i cel powtórzeń na dziś z historii i szacunku 1RM. '
-                'Wyłączona: ciężar z poprzedniego razu, a skok tylko po '
-                'wszystkich seriach na górze zakresu.',
+          GroupedCard(
+            children: [
+              _switch(
+                title: 'Podpowiedź ciężaru',
+                subtitle:
+                    'Ciężar i cel powtórzeń na dziś z historii i szacunku 1RM, '
+                    'mniej po przerwie. Wyłączona: ciężar z poprzedniego '
+                    'razu, a skok tylko po wszystkich seriach na górze '
+                    'zakresu.',
+                value: current.suggestsWeights,
+                onChanged: (value) =>
+                    change(current.withSuggestsWeights(value)),
               ),
-              value: current.suggestsWeights,
-              onChanged: (value) => change(current.withSuggestsWeights(value)),
-            ),
+              _switch(
+                title: 'Korekta w trakcie treningu',
+                subtitle:
+                    'Po serii wyraźnie lżejszej albo cięższej niż w planie '
+                    'przycisk z ciężarem na następną serię.',
+                value: current.correctsSets,
+                onChanged: (value) => change(current.withCorrectsSets(value)),
+              ),
+              _switch(
+                title: 'Sygnały po treningu',
+                subtitle:
+                    'Zastój, spadek, kalibracja RIR i powrót po przerwie na '
+                    'podsumowaniu treningu.',
+                value: current.showsSignals,
+                onChanged: (value) => change(current.withShowsSignals(value)),
+              ),
+              _LighterWeekTile(current: current, onChanged: change),
+            ],
           ),
           const _SectionTitle('Szacunek 1RM'),
           _EstimateSettings(current: current, onChanged: change),
@@ -619,6 +640,49 @@ class _Palette extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+SwitchListTile _switch({
+  required String title,
+  required String subtitle,
+  required bool value,
+  required ValueChanged<bool>? onChanged,
+}) => SwitchListTile(
+  contentPadding: const EdgeInsets.only(left: 18, right: 12),
+  title: Text(title),
+  subtitle: Text(subtitle),
+  value: value,
+  onChanged: onChanged,
+);
+
+/// Ręczne włączenie i wyłączenie lżejszego tygodnia.
+class _LighterWeekTile extends StatelessWidget {
+  const _LighterWeekTile({required this.current, required this.onChanged});
+
+  final AppSettings current;
+  final ValueChanged<AppSettings> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = clock.now();
+    final isOn = current.isLighterWeek(now);
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 18, right: 12),
+      title: const Text('Lżejszy tydzień'),
+      subtitle: Text(
+        isOn
+            ? 'Trwa do ${formatShortDate(current.lighterWeekUntil!)}. '
+                  'Mniej serii, RIR o 2 wyżej, bez ćwiczeń izolowanych.'
+            : 'Na 7 dni: serie mniej więcej o połowę, RIR o 2 wyżej, '
+                  'bez ćwiczeń izolowanych. Plany od trenera bez zmian.',
+      ),
+      trailing: TextButton(
+        onPressed: () =>
+            onChanged(current.withLighterWeekFrom(isOn ? null : now)),
+        child: Text(isOn ? 'Zakończ' : 'Zacznij'),
       ),
     );
   }

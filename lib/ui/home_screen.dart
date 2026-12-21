@@ -80,11 +80,15 @@ class _HomeScreenState extends State<HomeScreen> {
       case WorkoutChoice.resume:
         await navigator.push(SessionScreen.resume(saved, history));
       case WorkoutChoice.save:
+        // Wpis powstaje raz: strona podsumowania może się budować kilka razy.
+        final completed = session.finish(saved.savedAt);
         await navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => SummaryScreen(
-              workout: session.finish(saved!.savedAt),
+              workout: completed,
               history: history,
+              assistantEnabled: session.assistantEnabled,
+              fromTrainer: session.fromTrainer,
             ),
           ),
         );

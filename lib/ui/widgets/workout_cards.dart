@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/history_repository.dart';
 import '../../domain/workout.dart';
 import '../session_screen.dart';
+import '../settings_controller.dart';
 import '../theme.dart';
 import '../workout_preview_screen.dart';
 
@@ -24,6 +25,7 @@ class WorkoutCards extends StatelessWidget {
           workout: workout,
           history: history,
           assistantEnabled: plan.assistantEnabled,
+          fromTrainer: plan.isFromTrainer,
         ),
     ],
   );
@@ -34,11 +36,13 @@ class _WorkoutCard extends StatelessWidget {
     required this.workout,
     required this.history,
     required this.assistantEnabled,
+    required this.fromTrainer,
   });
 
   final Workout workout;
   final HistoryRepository history;
   final bool assistantEnabled;
+  final bool fromTrainer;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +56,7 @@ class _WorkoutCard extends StatelessWidget {
               workout: workout,
               history: history,
               assistantEnabled: assistantEnabled,
+              fromTrainer: fromTrainer,
             ),
           ),
         ),
@@ -92,6 +97,8 @@ class _WorkoutCard extends StatelessWidget {
                               workout,
                               history,
                               assistantEnabled: assistantEnabled,
+                              fromTrainer: fromTrainer,
+                              settings: SettingsScope.read(context),
                             ),
                           )
                         : null,

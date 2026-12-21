@@ -283,6 +283,273 @@ void main() {
     });
   });
 
+  group('asystent w trakcie treningu', () {
+    testWidgets('seria lżejsza niż w planie daje przycisk na następną', (
+      tester,
+    ) async {
+      await startWorkout(tester);
+      await swipeToNext(tester);
+      await tester.enterText(_field('Powtórzenia'), '8');
+      await tester.enterText(_field('Ciężar (kg)'), '60');
+      await tapTooltip(tester, 'RIR 4');
+      await saveSet(tester);
+
+      expect(find.text('Seria 1: RIR 4 zamiast 2'), findsOneWidget);
+      await tapText(tester, 'Następna seria: 62,5 kg?');
+      expect(
+        tester.widget<TextField>(_field('Ciężar (kg)')).controller!.text,
+        '62,5',
+      );
+      expect(find.text('Następna seria: 62,5 kg?'), findsNothing);
+    });
+
+    testWidgets('propozycję można odrzucić, a ustawienie ją wyłącza', (
+      tester,
+    ) async {
+      await startWorkout(tester);
+      await swipeToNext(tester);
+      await tester.enterText(_field('Ciężar (kg)'), '60');
+      await tapTooltip(tester, 'RIR 4');
+      await saveSet(tester);
+      await tapTooltip(tester, 'Bez zmian');
+      expect(find.textContaining('Następna seria'), findsNothing);
+      expect(
+        tester.widget<TextField>(_field('Ciężar (kg)')).controller!.text,
+        '60',
+      );
+    });
+
+    testWidgets('wyłączona w ustawieniach nie pojawia się', (tester) async {
+      await startWorkout(
+        tester,
+        settings: const AppSettings(correctsSets: false),
+      );
+      await swipeToNext(tester);
+      await tester.enterText(_field('Ciężar (kg)'), '60');
+      await tapTooltip(tester, 'RIR 4');
+      await saveSet(tester);
+
+      expect(find.textContaining('Następna seria'), findsNothing);
+    });
+
+    testWidgets('po przerwie ciężar o 5% niższy', (tester) async {
+      final before = _daysAgo(10);
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Krótki trening',
+          startedAt: before,
+          finishedAt: before.add(const Duration(hours: 1)),
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              exercise: shortWorkout.steps[1].exercise,
+              results: [
+                for (final reserve in [2, 1])
+                  SetResult(
+                    measure: Measure.reps,
+                    value: 7,
+                    weightKg: 100,
+                    reserve: reserve,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await startWorkout(tester);
+      await swipeToNext(tester);
+
+      expect(
+        find.text('−5% po 10 dniach przerwy, powtórzenia jak ostatnio'),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(_field('Ciężar (kg)')).controller!.text,
+        '95',
+      );
+    });
+
+    testWidgets('w lżejszym tygodniu trening ma mniej serii i wyższy RIR', (
+      tester,
+    ) async {
+      await startWorkout(
+        tester,
+        settings: AppSettings(
+          lighterWeekFrom: clock.now().subtract(const Duration(days: 1)),
+        ),
+      );
+      await swipeToNext(tester);
+
+      expect(
+        find.text('2 × 6–8 powt. · RIR\u00A04-3 · tempo\u00A030x1'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('lżejszy tydzień nie zmienia planu od trenera', (tester) async {
+      _useScreen(tester, _typicalPhone);
+      final fromTrainer = TrainingPlan(
+        id: 'od-trenera',
+        name: 'Plan od trenera',
+        workouts: [shortWorkout],
+        source: PlanSource(originId: 'x', sharedAt: DateTime(2026, 12)),
+      );
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository([fromTrainer]),
+          samples: FakePlanRepository(),
+          history: history,
+          settings: SettingsController(
+            FakeSettingsRepository(),
+            AppSettings(lighterWeekFrom: clock.now()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Lżejszy tydzień do'), findsOneWidget);
+      await tapTooltip(tester, 'Rozpocznij: Krótki trening');
+      await swipeToNext(tester);
+
+      expect(
+        find.text('2 × 6–8 powt. · RIR\u00A02-1 · tempo\u00A030x1'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('AMRAP z planu: „A” w RIR i seria do upadku', (tester) async {
+      _useScreen(tester, _typicalPhone);
+      final squat = shortWorkout.steps[1].exercise as StrengthExercise;
+      final amrapPlan = TrainingPlan(
+        id: 'amrap',
+        name: 'Plan AMRAP',
+        workouts: [
+          Workout(
+            name: 'Test',
+            mainExercises: [
+              squat.copyWith(reserveTargets: [2, 0], amrapSets: {1}),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository([amrapPlan]),
+          samples: FakePlanRepository(),
+          history: history,
+          settings: SettingsController(FakeSettingsRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapTooltip(tester, 'Rozpocznij: Test');
+
+      expect(find.textContaining('RIR\u00A02-A'), findsOneWidget);
+      await tester.enterText(_field('Ciężar (kg)'), '60');
+      await tapTooltip(tester, 'RIR 2 (cel)');
+      await saveSet(tester);
+      final chip = tester.widget<FilterChip>(
+        find.widgetWithText(FilterChip, 'Do upadku (AMRAP)'),
+      );
+      expect(chip.selected, isTrue);
+      await tester.enterText(_field('Powtórzenia'), '11');
+      await saveSet(tester);
+      await tapTooltip(tester, 'Zakończ trening');
+
+      final last = history.saved.single.logs.single.results.last;
+      expect(last.toFailure, isTrue);
+      expect(last.reserve, 0);
+      expect(
+        find.textContaining('11 powt. × 60 kg · do upadku'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('sygnały po treningu', () {
+    /// Dziesięć treningów co 3–4 dni z tym samym wynikiem: zastój.
+    void addPlateau() {
+      final squat = shortWorkout.steps[1].exercise;
+      for (var index = 0; index < 10; index++) {
+        final day = _daysAgo(36 - index * 7 ~/ 2);
+        history.saved.add(
+          CompletedWorkout(
+            workoutName: 'Krótki trening',
+            startedAt: day,
+            finishedAt: day.add(const Duration(hours: 1)),
+            logs: [
+              ExerciseLog(
+                exerciseName: 'Squat',
+                exercise: squat,
+                results: [
+                  for (final reserve in [2, 1])
+                    SetResult(
+                      measure: Measure.reps,
+                      value: 7,
+                      weightKg: 100,
+                      reserve: reserve,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    Future<void> finishSameAsBefore(WidgetTester tester) async {
+      await swipeToNext(tester);
+      await tester.enterText(_field('Powtórzenia'), '7');
+      await tester.enterText(_field('Ciężar (kg)'), '100');
+      await tapTooltip(tester, 'RIR 2 (cel)');
+      await saveSet(tester);
+      await tapTooltip(tester, 'Zakończ trening');
+      await tapText(tester, 'Zakończ i zapisz');
+    }
+
+    testWidgets('zastój proponuje lżejszy tydzień', (tester) async {
+      addPlateau();
+      final settings = SettingsController(FakeSettingsRepository());
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        PlannerApp(
+          plans: FakePlanRepository(),
+          samples: FakePlanRepository([shortPlan]),
+          history: history,
+          settings: settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Plan testowy');
+      await tapTooltip(tester, 'Rozpocznij: Krótki trening');
+      await finishSameAsBefore(tester);
+
+      expect(find.text('Zastój'), findsOneWidget);
+      await tapText(tester, 'Zacznij lżejszy tydzień');
+      expect(settings.current.isLighterWeek(clock.now()), isTrue);
+      expect(find.textContaining('Lżejszy tydzień trwa do'), findsOneWidget);
+    });
+
+    testWidgets('wyłączone w ustawieniach albo w planie nie pojawiają się', (
+      tester,
+    ) async {
+      addPlateau();
+      await startWorkout(
+        tester,
+        settings: const AppSettings(showsSignals: false),
+      );
+      await finishSameAsBefore(tester);
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(find.text('Zastój'), findsNothing);
+    });
+
+    testWidgets('plan bez asystenta nie ma sygnałów', (tester) async {
+      addPlateau();
+      await startWorkout(tester, assistantEnabled: false);
+      await finishSameAsBefore(tester);
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(find.text('Zastój'), findsNothing);
+    });
+  });
+
   testWidgets('ćwiczenie na czas odlicza po kliknięciu', (tester) async {
     await startWorkout(tester);
     await tester.tap(find.text('Odliczaj'));
@@ -746,7 +1013,10 @@ void main() {
   group('przerwany trening', () {
     /// Zapisuje serię, a potem zamyka i otwiera aplikację, jakby telefon
     /// wyłączył ją w tle.
-    Future<void> interrupt(WidgetTester tester) async {
+    Future<void> interrupt(
+      WidgetTester tester, {
+      SettingsController? settings,
+    }) async {
       await startWorkout(tester);
       await swipeToNext(tester);
       await tester.enterText(_field('Ciężar (kg)'), '60');
@@ -757,7 +1027,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
-          settings: SettingsController(FakeSettingsRepository()),
+          settings: settings ?? SettingsController(FakeSettingsRepository()),
         ),
       );
       await tester.pumpAndSettle();
@@ -787,6 +1057,22 @@ void main() {
       expect(find.text('Trening ukończony'), findsOneWidget);
       expect(history.saved.single.totalSets, 1);
       expect(history.unfinishedJson, isNull);
+    });
+
+    testWidgets('podsumowanie przetrwa zmianę ustawień', (tester) async {
+      final settings = SettingsController(FakeSettingsRepository());
+      await interrupt(tester, settings: settings);
+      await tapText(tester, 'Zakończ i zapisz');
+
+      // Np. lżejszy tydzień z przycisku pod sygnałem albo zmiana motywu.
+      await settings.change(
+        settings.current.withLighterWeekFrom(DateTime(2026, 12, 21)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(history.saved, hasLength(1));
     });
 
     testWidgets('można go porzucić', (tester) async {

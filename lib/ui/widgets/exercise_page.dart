@@ -4,6 +4,7 @@ import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
 import '../../domain/formatting.dart';
 import '../../domain/progress.dart';
+import '../../domain/set_correction.dart';
 import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
 import '../../domain/workout_session.dart';
@@ -15,6 +16,12 @@ import 'segmented_pills.dart';
 import 'ramp_up_card.dart';
 import 'set_form.dart';
 
+/// Propozycja na serię [nextSetIndex] po dzisiejszych wynikach [today].
+typedef CorrectionFor = SetCorrection? Function(
+  List<SetResult> today,
+  int nextSetIndex,
+);
+
 /// Strona jednego ćwiczenia w trakcie treningu.
 class ExercisePage extends StatefulWidget {
   const ExercisePage({
@@ -25,6 +32,7 @@ class ExercisePage extends StatefulWidget {
     required this.onSetSaved,
     this.previous,
     this.onChangeBodyWeight,
+    this.correctionFor,
   });
 
   final WorkoutSession session;
@@ -41,6 +49,9 @@ class ExercisePage extends StatefulWidget {
 
   /// Wywoływane po zapisaniu serii albo jednej strony: zaczyna się przerwa.
   final ValueChanged<SetResult> onSetSaved;
+
+  /// Korekta następnej serii; `null`, gdy asystent jest wyłączony.
+  final CorrectionFor? correctionFor;
 
   @override
   State<ExercisePage> createState() => _ExercisePageState();
@@ -62,6 +73,10 @@ class _ExercisePageState extends State<ExercisePage> {
 
   /// Strona wybrana przez użytkownika na początek serii.
   Side? _chosenStart;
+
+  /// Liczba wyników, przy której użytkownik przyjął albo odrzucił korektę;
+  /// po następnej serii pojawia się nowa.
+  int? _correctionHandledAt;
 
   WorkoutSession get _session => widget.session;
   int get _index => widget.stepIndex;
@@ -203,6 +218,21 @@ class _ExercisePageState extends State<ExercisePage> {
         if (exercise.usesBodyweight)
           if (_session.bodyWeightKg case final body?)
             _BodyWeightRow(body, onChange: widget.onChangeBodyWeight),
+        if (firstSide == null && _correctionHandledAt != _results.length)
+          if (widget.correctionFor?.call(_results, setsDone)
+              case final correction?)
+            _CorrectionCard(
+              correction,
+              onAccept: () {
+                _form.currentState?.fill(
+                  weightKg: correction.weightKg,
+                  reps: correction.reps,
+                );
+                setState(() => _correctionHandledAt = _results.length);
+              },
+              onDismiss: () =>
+                  setState(() => _correctionHandledAt = _results.length),
+            ),
         SetForm(
           // Każdy zapisany wynik daje nowy formularz, a pierwsza seria
           // odświeża się także po zmianie ciężaru docelowego.
@@ -401,9 +431,69 @@ class _Heading extends StatelessWidget {
 String describeTargets(Exercise exercise) => [
   '${exercise.sets} × ${exercise.target}',
   if (exercise.reserveTargets.isNotEmpty)
-    noBreak(
-      '${exercise.measure.reserveLabel} ${exercise.reserveTargets.join('-')}',
-    ),
+    noBreak('${exercise.measure.reserveLabel} ${exercise.reserveText}'),
   if (exercise.pace case final pace?)
     exercise.measure == Measure.reps ? noBreak('tempo $pace') : pace,
 ].join(' · ');
+
+/// Propozycja na następną serię po serii wyraźnie lżejszej albo cięższej
+/// niż w planie. Nic nie wpisuje sama: dopiero przycisk wypełnia formularz.
+class _CorrectionCard extends StatelessWidget {
+  const _CorrectionCard(
+    this.correction, {
+    required this.onAccept,
+    required this.onDismiss,
+  });
+
+  final SetCorrection correction;
+  final VoidCallback onAccept;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                Icon(Icons.tune_rounded, size: 20, color: colors.secondary),
+                Expanded(
+                  child: Text(
+                    correction.reason,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: onDismiss,
+                  tooltip: 'Bez zmian',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.tonal(
+                onPressed: onAccept,
+                child: Text(correction.label),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

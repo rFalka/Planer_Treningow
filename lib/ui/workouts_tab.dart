@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/workout.dart';
+import 'settings_controller.dart';
 import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
 import 'file_exchange.dart';
@@ -21,6 +24,7 @@ import 'widgets/circle_button.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/lighter_week_note.dart';
 import 'widgets/workout_cards.dart';
 
 /// Wersja wpisywana przez pipeline wydania (--dart-define=APP_VERSION).
@@ -209,6 +213,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
+          ?_lighterWeek(context),
           AsyncContent<List<TrainingPlan>>(
             key: ValueKey(_version),
             load: widget.plans.loadAll,
@@ -248,6 +253,21 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Informacja o lżejszym tygodniu, gdy trwa.
+  Widget? _lighterWeek(BuildContext context) {
+    final controller = SettingsScope.maybeOf(context);
+    final settings = controller?.current;
+    if (settings == null || !settings.isLighterWeek(clock.now())) return null;
+    return LighterWeekNote(
+      until: settings.lighterWeekUntil!,
+      onEnd: () => unawaited(
+        controller!
+            .change(settings.withLighterWeekFrom(null))
+            .catchError((_) {}),
       ),
     );
   }

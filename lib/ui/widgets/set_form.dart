@@ -56,6 +56,9 @@ class SetFormState extends State<SetForm> {
   final _reserve = TextEditingController();
   String? _error;
 
+  /// Seria do upadku (AMRAP): z planu albo wybrana w trakcie.
+  late bool _toFailure = widget.exercise.isAmrapSet(widget.setIndex);
+
   int? get _targetReserve => widget.exercise.reserveForSet(widget.setIndex);
 
   @override
@@ -66,6 +69,12 @@ class SetFormState extends State<SetForm> {
     super.dispose();
   }
 
+  /// Wpisuje propozycję asystenta; `null` zostawia pole bez zmian.
+  void fill({double? weightKg, int? reps}) => setState(() {
+    if (weightKg != null) _weight.text = formatWeight(weightKg);
+    if (reps != null) _value.text = '$reps';
+  });
+
   void save() {
     final measure = widget.exercise.measure;
     try {
@@ -74,8 +83,11 @@ class SetFormState extends State<SetForm> {
           measure: measure,
           value: _read(_value, measure.label).toInt(),
           weightKg: _readOptional(_weight, 'Ciężar'),
-          reserve: _readOptional(_reserve, measure.reserveLabel)?.toInt(),
+          reserve: _toFailure
+              ? null
+              : _readOptional(_reserve, measure.reserveLabel)?.toInt(),
           side: widget.side,
+          toFailure: _toFailure,
         ),
       );
       setState(() => _error = null);
@@ -130,12 +142,24 @@ class SetFormState extends State<SetForm> {
       measure == Measure.reps && target <= 5
       ? Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: ReserveChips(
-            label: measure.reserveLabel,
-            target: target,
-            value: int.tryParse(_reserve.text),
-            onChanged: (value) =>
-                setState(() => _reserve.text = value?.toString() ?? ''),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              if (!_toFailure)
+                ReserveChips(
+                  label: measure.reserveLabel,
+                  target: target,
+                  value: int.tryParse(_reserve.text),
+                  onChanged: (value) =>
+                      setState(() => _reserve.text = value?.toString() ?? ''),
+                ),
+              FilterChip(
+                label: const Text('Do upadku (AMRAP)'),
+                selected: _toFailure,
+                onSelected: (value) => setState(() => _toFailure = value),
+              ),
+            ],
           ),
         )
       : NumberField.large(

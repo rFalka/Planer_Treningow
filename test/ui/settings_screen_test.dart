@@ -78,6 +78,28 @@ void main() {
     expect(saved.value.suggestsWeights, isFalse);
   });
 
+  testWidgets('korektę w trakcie i sygnały wyłącza się osobno', (tester) async {
+    await open(tester);
+
+    await tap(tester, find.text('Korekta w trakcie treningu'));
+    expect(saved.value.correctsSets, isFalse);
+    expect(saved.value.suggestsWeights, isTrue);
+
+    await tap(tester, find.text('Sygnały po treningu'));
+    expect(saved.value.showsSignals, isFalse);
+  });
+
+  testWidgets('lżejszy tydzień zaczyna się i kończy ręcznie', (tester) async {
+    await open(tester);
+
+    await tap(tester, find.text('Zacznij'));
+    expect(saved.value.lighterWeekFrom, isNotNull);
+    expect(find.textContaining('Trwa do'), findsOneWidget);
+
+    await tap(tester, find.text('Zakończ'));
+    expect(saved.value.lighterWeekFrom, isNull);
+  });
+
   testWidgets('model 1RM i poprawkę RIR wybiera się w ustawieniach', (
     tester,
   ) async {

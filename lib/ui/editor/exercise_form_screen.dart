@@ -107,6 +107,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   Side? _startSide;
   late bool _tracksWeight = _isMain;
   bool _usesBodyweight = false;
+  bool _isIsolation = false;
   ProgressionMode _progression = ProgressionMode.auto;
 
   /// Błąd, którego nie da się przypisać do jednego pola.
@@ -185,6 +186,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _startSide,
     _tracksWeight,
     _usesBodyweight,
+    _isIsolation,
     _progression,
   ].join('\u0000');
 
@@ -192,7 +194,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _kind = _Kind.of(exercise);
     _name.text = exercise.name;
     _sets.text = '${exercise.sets}';
-    _reserve.text = exercise.reserveTargets.join('-');
+    _reserve.text = exercise.reserveText;
+    _isIsolation = exercise.isIsolation;
     _rest.text = exercise.hasRest ? formatDuration(exercise.rest) : '';
     _sideRest.text = exercise.hasSideRest
         ? formatDuration(exercise.sideRest)
@@ -276,7 +279,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         ? _parseOptionalRest(_sideRest.text)
         : Duration.zero;
     final startSide = _perSide && _isMain ? _startSide : null;
-    final reserve = parseReserve(_reserve.text);
+    final reserve = parseReservePlan(_reserve.text);
+    final isIsolation = _isMain && _isIsolation;
     final usesBodyweight =
         _isMain && _kind == _Kind.strength && _usesBodyweight;
     final weightStep = _isMain && _tracksWeight
@@ -301,7 +305,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         tracksWeight: _tracksWeight,
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
-        reserveTargets: reserve,
+        reserveTargets: reserve.targets,
+        amrapSets: reserve.amrap,
+        isIsolation: isIsolation,
         progression: _isMain && _tracksWeight
             ? _progression
             : ProgressionMode.auto,
@@ -319,7 +325,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         tracksWeight: _tracksWeight,
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
-        reserveTargets: reserve,
+        reserveTargets: reserve.targets,
+        amrapSets: reserve.amrap,
+        isIsolation: isIsolation,
         group: group,
         notes: notes,
       ),
@@ -336,7 +344,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         tracksWeight: _tracksWeight,
         usesBodyweight: usesBodyweight,
         weightStepKg: weightStep,
-        reserveTargets: reserve,
+        reserveTargets: reserve.targets,
+        amrapSets: reserve.amrap,
+        isIsolation: isIsolation,
         group: group,
         notes: notes,
       ),
@@ -437,7 +447,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     _field(
                       _reserve,
                       _kind == _Kind.timed ? 'SIR' : 'RIR',
-                      hint: 'np. 2-2-1',
+                      hint: _kind == _Kind.strength ? 'np. 2-2-A' : 'np. 2-2-1',
                       check: _checkReserve,
                     ),
                     _field(
@@ -473,6 +483,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                         subtitle:
                             'Np. podciąganie, dipy. Ciężar to wtedy obciążenie, '
                             'a 1RM liczy się z masą ciała.',
+                      ),
+                    if (_isMain)
+                      _toggle(
+                        'Izolowane',
+                        _isIsolation,
+                        (value) => _isIsolation = value,
+                        subtitle:
+                            'Np. wznosy bokiem. Na lżejszym tygodniu aplikacja '
+                            'je pomija.',
                       ),
                     _toggle(
                       'Osobno na każdą stronę',
@@ -809,7 +828,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   }
 
   void _checkReserve(String text) {
-    final count = parseReserve(text).length;
+    final reserve = parseReservePlan(text);
+    if (reserve.amrap.isNotEmpty && _kind != _Kind.strength) {
+      throw const ValidationException(
+        'AMRAP (A) tylko w ćwiczeniach na powtórzenia.',
+      );
+    }
+    final count = reserve.targets.length;
     final sets = int.tryParse(_sets.text.trim());
     if (count > 1 && sets != null && count != sets) {
       throw ValidationException(

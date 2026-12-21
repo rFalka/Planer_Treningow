@@ -213,6 +213,13 @@ void main() {
   testWidgets('podpis można zmienić w ustawieniach', (tester) async {
     await openApp(tester);
     await tap(tester, find.byTooltip('Ustawienia'));
+    // Sekcja jest pod asystentem, poza pierwszym ekranem listy, więc
+    // przewija się aż do następnej.
+    await tester.scrollUntilVisible(
+      find.text('Kopia zapasowa'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(tester, find.text('Podpis w planach'));
     await tester.enterText(find.byType(TextField), 'Trener Janek');
     await tap(tester, find.text('Zapisz'));

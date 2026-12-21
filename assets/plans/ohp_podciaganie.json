@@ -133,7 +133,8 @@
           "tempo": "21x1",
           "reserve": [1, 1, 0],
           "restSeconds": 120,
-          "group": "Side Delt / Triceps Superset"
+          "group": "Side Delt / Triceps Superset",
+          "isolation": true
         },
         {
           "type": "strength",
@@ -144,7 +145,8 @@
           "tempo": "21x1",
           "reserve": [1, 1, 0],
           "restSeconds": 120,
-          "group": "Side Delt / Triceps Superset"
+          "group": "Side Delt / Triceps Superset",
+          "isolation": true
         }
       ]
     },

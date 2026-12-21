@@ -47,6 +47,10 @@ class SettingsScope extends InheritedNotifier<SettingsController> {
   static SettingsController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingsScope>()?.notifier;
 
+  /// Bieżące ustawienia bez śledzenia zmian, np. w obsłudze przycisku.
+  static AppSettings? read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SettingsScope>()?.notifier?.current;
+
   static SettingsController of(BuildContext context) =>
       maybeOf(context) ??
       (throw FlutterError('Brak SettingsScope nad ekranem.'));

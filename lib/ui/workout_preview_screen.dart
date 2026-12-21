@@ -1,13 +1,17 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/exercise.dart';
 import '../domain/exercise_blocks.dart';
+import '../domain/lighter_week.dart';
 import '../domain/workout.dart';
 import 'session_screen.dart';
+import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/lighter_week_note.dart';
 
 /// Podgląd całego treningu przed rozpoczęciem.
 class WorkoutPreviewScreen extends StatelessWidget {
@@ -16,6 +20,7 @@ class WorkoutPreviewScreen extends StatelessWidget {
     required this.workout,
     required this.history,
     this.assistantEnabled = true,
+    this.fromTrainer = false,
   });
 
   final Workout workout;
@@ -24,15 +29,29 @@ class WorkoutPreviewScreen extends StatelessWidget {
   /// Czy plan pozwala asystentowi podpowiadać zmiany.
   final bool assistantEnabled;
 
+  /// Czy plan pochodzi od trenera; lżejszy tydzień go nie zmienia.
+  final bool fromTrainer;
+
   @override
   Widget build(BuildContext context) {
+    final settings = SettingsScope.maybeOf(context)?.current;
+    final lighterUntil =
+        assistantEnabled &&
+            !fromTrainer &&
+            (settings?.isLighterWeek(clock.now()) ?? false)
+        ? settings!.lighterWeekUntil
+        : null;
+    // Podgląd pokazuje to, co będzie na treningu; trening dostaje plan
+    // i sam go zmienia.
+    final shown = lighterUntil == null ? workout : LighterWeek.apply(workout);
     return Scaffold(
       appBar: LargeTitleBar(title: workout.name),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 0, screenPadding, 24),
         children: [
+          if (lighterUntil != null) LighterWeekNote(until: lighterUntil),
           for (final phase in WorkoutPhase.values)
-            if (workout.exercisesIn(phase) case final exercises
+            if (shown.exercisesIn(phase) case final exercises
                 when exercises.isNotEmpty) ...[
               _PhaseTitle(phase, exercises.length),
               ..._blocks(context, phase, exercises),
@@ -48,6 +67,8 @@ class WorkoutPreviewScreen extends StatelessWidget {
                     workout,
                     history,
                     assistantEnabled: assistantEnabled,
+                    fromTrainer: fromTrainer,
+                    settings: SettingsScope.read(context),
                   ),
                 )
               : null,

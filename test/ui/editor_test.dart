@@ -341,6 +341,31 @@ void main() {
     );
   });
 
+  testWidgets('AMRAP wpisuje się jako „A” w RIR, a izolację przełącznikiem', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (0)');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Lateral Raise');
+    await enter(tester, 'Powtórzenia', '12-15');
+    await enter(tester, 'Serie', '3');
+    await enter(tester, 'RIR', '2-2-A');
+    await tapText(tester, 'Izolowane');
+    await tapText(tester, 'Zapisz');
+
+    final saved = (await savedPlan()).workouts.single.steps.single.exercise;
+    expect(saved.reserveText, '2-2-A');
+    expect(saved.isAmrapSet(2), isTrue);
+    expect(saved.isIsolation, isTrue);
+    expect(find.textContaining('RIR\u00A02-2-A'), findsOneWidget);
+  });
+
   testWidgets('asystenta można wyłączyć dla całego planu', (tester) async {
     await openApp(
       tester,
