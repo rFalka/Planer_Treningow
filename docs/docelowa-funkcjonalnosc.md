@@ -107,9 +107,28 @@ i asystent progresji: przegląd badań i propozycja”):
 - seria AMRAP oznaczana w kreatorze i przy zapisie serii, data testu
   w planie z wyborem ćwiczeń.
 
+Szczegóły ustalone przed wersją 0.2.2:
+
+- korekta po 1. serii przy różnicy RIR co najmniej 1, po kolejnych co
+  najmniej 2, a zawsze przy powtórzeniach poniżej zakresu; ciężar rośnie
+  najwyżej o jeden skok,
+- AMRAP to „A” w zapisie RIR, np. 2-2-A, i pole „Do upadku” przy serii,
+- sygnały tylko na podsumowaniu po treningu: zastój, spadek, kalibracja
+  RIR i powrót po przerwie,
+- powrót po przerwie: po tygodniu pełnej przerwy (nie lżejszego tygodnia)
+  pierwszy trening 5% lżej, każdy kolejny tydzień przerwy dokłada 2,5%
+  względem ostatniego zapisanego treningu; przerwę liczy się od ostatniego
+  treningu w ogóle (8–14 dni to tydzień, 15–21 dwa tygodnie),
+- lżejszy tydzień z przycisku: na 7 dni serie mniej więcej o połowę
+  (najmniej 2), RIR o 2 wyżej, powtórzenia bez zmian, bez ćwiczeń
+  izolowanych oznaczonych w kreatorze; nigdy pełna przerwa,
+- wersja w przeglądarce po całym asystencie, razem z datą testu (0.2.3).
+
 Wersja 0.2.1 ma podpowiedź ciężaru przed treningiem w obu trybach,
 przełącznik w ustawieniach, wybór trybu w kreatorze i przełącznik planu.
-Korekta w trakcie treningu, sygnały, AMRAP i data testu są w kolejce.
+Wersja 0.2.2 dodaje korektę w trakcie treningu, AMRAP, ćwiczenia izolowane,
+sygnały po treningu, lżejszy tydzień i powrót po przerwie. Data testu
+z taperem jest w kolejce (0.2.3).
 
 ## 8. Publikacja
 

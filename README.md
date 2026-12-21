@@ -26,7 +26,9 @@ Wersja końcowa jest opisana w
   od razu rusza przerwa na zmianę strony, a druga strona podpowiada wynik
   pierwszej; stronę początkową wybiera ćwiczący albo plan,
 - serie rozgrzewkowe z ciężarem wyliczonym z ciężaru docelowego,
-- zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR,
+- zapis serii: powtórzenia, czas lub długości toru, do tego ciężar i RIR/SIR;
+  serię można oznaczyć „Do upadku (AMRAP)”, a seria AMRAP z planu jest
+  oznaczona od razu,
 - uwagi trenera i objaśnienie tempa pod ikoną ⓘ,
 - trening przerwany zamknięciem aplikacji można przy następnym starcie
   dokończyć, zakończyć albo porzucić,
@@ -48,10 +50,34 @@ Wersja końcowa jest opisana w
     granicy ciężar spada o skok,
   - przy wąskim zakresie z RIR (np. 4 powt. przy RIR 2) ciężar z szacunku
     1RM wybranego modelu, zaokrąglony w dół do skoku,
+  - po przerwie (pełnej, nie lżejszym tygodniu) pierwszy trening jest
+    lżejszy od ostatniego zapisanego: 8–14 dni bez treningu to −5%, każdy
+    kolejny tydzień przerwy dokłada 2,5% (najwyżej 30%), ciężar zaokrąglony
+    w dół do skoku,
   - tryb można wybrać przy ćwiczeniu w kreatorze, asystenta można wyłączyć
     w ustawieniach (zostaje wtedy ciężar z poprzedniego razu i prosty skok),
     a trener może wyłączyć podpowiedzi zmian w swoim planie, także u osób,
     którym go udostępni,
+- korekta w trakcie treningu: gdy seria wyjdzie wyraźnie lżej albo ciężej
+  niż w planie (po 1. serii różnica RIR co najmniej 1, potem co najmniej 2,
+  albo powtórzenia poniżej zakresu), pod serią pojawia się przycisk, np.
+  „Następna seria: 82,5 kg?”; ciężar liczy się z dzisiejszej serii
+  i krzywej powtórzeń z historii, rośnie najwyżej o skok, a gdy zmiana byłaby
+  mniejsza niż skok, przycisk zmienia cel powtórzeń; nic nie wpisuje się
+  bez dotknięcia,
+- sygnały na podsumowaniu po treningu: zastój (4 tygodnie bez wzrostu
+  szacunku 1RM), spadek (dwa treningi z rzędu ponad 5% poniżej szacunku albo
+  RIR stale niższy niż w planie), kalibracja RIR (serie do upadku pokazują,
+  czy poprawka RIR pasuje, i pozwalają ją zmienić jednym przyciskiem)
+  i powrót po przerwie; zastój i spadek pomijają ćwiczenia izolowane
+  i lżejszy tydzień, a przy planie od trenera są „do omówienia z trenerem”,
+- lżejszy tydzień (deload) na 7 dni, z przycisku pod zastojem lub spadkiem
+  albo z ustawień: serie mniej więcej o połowę (najmniej 2), RIR o 2 wyżej
+  (pierwsza wartość z planu i ostatnie, np. 2-2-2-1-1 → 4-3-3), powtórzenia
+  bez zmian, bez serii do upadku i bez ćwiczeń izolowanych; ciężar z szacunku
+  1RM na wyższy RIR; plany od trenera zostają bez zmian,
+- każdego asystenta (podpowiedź ciężaru, korekta w trakcie, sygnały)
+  włącza się i wyłącza osobno w ustawieniach,
 - zakładka Postępy: ukończone treningi, lista ćwiczeń i masa ciała; każde
   ćwiczenie ma wykres największego ciężaru albo szacowanego 1RM i listę
   treningów,
@@ -108,7 +134,9 @@ Wersja końcowa jest opisana w
 - własne plany, treningi i ćwiczenia: dodawanie, zmiana, kolejność, powielanie,
   usuwanie (także wszystkich ćwiczeń naraz) z możliwością cofnięcia,
 - zapis taki jak w planach PDF: `8-10`, `20x1`, `2-2-1`, `3 min`,
-  `10 bar, 6 @ 60%, 3 @ 80%`,
+  `10 bar, 6 @ 60%, 3 @ 80%`; seria do upadku to `A` w RIR, np. `2-2-A`,
+- przełącznik „Izolowane” (np. wznosy bokiem): takie ćwiczenia lżejszy
+  tydzień pomija, a sygnały zastoju i spadku ich nie oceniają,
 - superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
   ćwiczeń i rozłączanie,
 - strona, od której zaczyna się każdą serię ćwiczenia jednostronnego,
@@ -121,7 +149,7 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: korekty ciężaru w trakcie treningu, sygnałów do zmiany planu, serii AMRAP, daty testu z podpowiedzią taperu, interwałów, krótkiego kodu do przepisania (wymagałby serwera) i wersji na iPhone'a.
+Jeszcze nie ma: daty testu z podpowiedzią taperu (0.2.3), wersji w przeglądarce na iPhone'a, interwałów i krótkiego kodu do przepisania (wymagałby serwera).
 
 ## Uruchomienie gotowej paczki
 
@@ -273,6 +301,9 @@ classDiagram
         +Side startSide
         +String group
         +List~int~ reserveTargets
+        +Set~int~ amrapSets
+        +bool isIsolation
+        +String reserveText
         +Measure measure*
         +String goal*
         +int suggestedValue*
@@ -285,8 +316,10 @@ classDiagram
         +int goalMax*
         +hasSameSetsAs(other) bool
         +reserveForSet(index) int
+        +isAmrapSet(index) bool
         +checkResult(result)
-        +withGroup(group)* Exercise
+        +copyWith(sets, reserveTargets, amrapSets, group)* Exercise
+        +withGroup(group) Exercise
     }
     class ExerciseBlocks {
         <<extension>>
@@ -369,6 +402,7 @@ classDiagram
         +double weightKg
         +int reserve
         +Side side
+        +bool toFailure
         +String summary
     }
     class TrainingHistory {
@@ -377,7 +411,9 @@ classDiagram
         +List~ExerciseSummary~ exercises
         +bodyWeights List
         +double latestBodyWeightKg
+        +DateTime lastWorkoutAt
         +exerciseNamed(name) ExerciseSummary
+        +before(moment) TrainingHistory
     }
     class PreviousPerformance {
         +DateTime date
@@ -393,12 +429,47 @@ classDiagram
         +double changeKg
         +double loadKg
         +String note
+        +double reduction
         +repTarget(previousReps) int
+        +weightAfter(previousKg) double
     }
     class ProgressionAdvisor {
         +OneRepMaxModel model
-        +adviseFor(exercise, comparable, samples, today) WeightAdvice
-        +previousFor(history, exercise, today) PreviousPerformance
+        +adviseFor(exercise, comparable, samples, today, pause, lighter) WeightAdvice
+        +previousFor(history, exercise, today, lighter) PreviousPerformance
+    }
+    class TrainingBreak {
+        +int days
+        +int weeks
+        +double reduction
+        +between(last, today)$ TrainingBreak
+    }
+    class LighterWeek {
+        <<utility>>
+        +apply(workout)$ Workout
+        +lighten(exercise)$ Exercise
+        +setsFor(sets)$ int
+        +reserveFor(targets, sets)$ List~int~
+    }
+    class SetCorrector {
+        +after(exercise, today, nextSetIndex, curve, bodyWeightKg) SetCorrection
+    }
+    class SetCorrection {
+        +double weightKg
+        +int reps
+        +String reason
+        +String label
+    }
+    class SignalFinder {
+        +double reserveCorrection
+        +bool fromTrainer
+        +after(workout, history) List~AssistantSignal~
+    }
+    class AssistantSignal {
+        +SignalKind kind
+        +String message
+        +bool suggestsLighterWeek
+        +double suggestedCorrection
     }
     class ProgressionMode {
         <<enumeration>>
@@ -411,6 +482,8 @@ classDiagram
         +double k
         +loadFor(reps, reserve) double
         +reportedRepsAt(loadKg) double
+        +repsToFailureAt(loadKg) double
+        +fromSet(loadKg, reps, reserve, curve)$ StrengthState
     }
     class ExerciseSummary {
         +String name
@@ -431,6 +504,7 @@ classDiagram
         +int reps
         +int reportedReserve
         +int plannedReserve
+        +bool toFailure
         +ReserveSource source
         +of(entry)$ StrengthSample
         +fromSummary(summary)$ List~StrengthSample~
@@ -530,6 +604,11 @@ classDiagram
         +String authorName
         +EstimateMethod estimateMethod
         +double reserveCorrection
+        +bool suggestsWeights
+        +bool correctsSets
+        +bool showsSignals
+        +DateTime lighterWeekFrom
+        +isLighterWeek(now) bool
         +OneRepMaxModel oneRepMaxModel
         +styleFor(systemIsDark) AppStyle
         +withStyle(style) AppSettings
@@ -600,6 +679,14 @@ classDiagram
     PreviousPerformance --> "0..1" WeightAdvice
     StrengthExercise --> ProgressionMode
     AppSettings ..> OneRepMaxModel : wybiera
+    ProgressionAdvisor ..> TrainingBreak
+    LighterWeek ..> Workout : tworzy lżejszy
+    SetCorrector ..> StrengthState
+    SetCorrector ..> SetCorrection : tworzy
+    SignalFinder ..> TrainingHistory : czyta
+    SignalFinder ..> ExperimentalModel
+    SignalFinder ..> AssistantSignal : tworzy
+    WorkoutSession ..> LighterWeek
     Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
@@ -630,7 +717,7 @@ classDiagram
 | **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
-| **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)) | Porównanie trafności wywołuje `predictReportedReps` na obu modelach przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
+| **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)); `Exercise.copyWith` w `LighterWeek.lighten` ([lighter_week.dart](lib/domain/lighter_week.dart)) | Porównanie trafności pyta oba modele o stan siły (`stateAt`) przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Lżejszy tydzień zmienia liczbę serii i RIR przez `copyWith`, a każda klasa pochodna sama tworzy swoją kopię z powtórzeniami, czasem albo długościami toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
 | **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)), `ProgressionAdvisor` → `OneRepMaxModel` ([progression.dart](lib/domain/progression.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia, trening w toku i ustawienia. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. Asystent progresji dostaje model 1RM z ustawień zamiast go wybierać, więc te same reguły działają z modelem klasycznym i eksperymentalnym, a w testach z modelem o znanych wynikach. |
 | **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. Trening w toku odtwarza się tymi samymi metodami co w trakcie ćwiczenia (`logSet`), więc zapis łamiący zasady treningu zostaje odrzucony ([session_json.dart](lib/data/session_json.dart)). |
 
@@ -651,6 +738,7 @@ autor dopisuje na bieżąco.
 | uwagi z testów 0.1.6 i 0.1.7: `lib/domain/exercise_blocks.dart`, `lib/domain/ramp_up.dart`, `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/ramp_up_card.dart` | Claude | Autor przetestował 54 z 61 punktów listy testów (resztę na telefonie) i zgłosił: kolor bieżącego ćwiczenia na pasku, kolejność i różnicę serii w superserii, procenty rozgrzewki od masy ciała z obciążeniem (poniżej masy ciała „masa ciała” wybrał w ankiecie) i dokładną wartość punktu na wykresie. Claude dodał odrzucanie treningu w toku zapisanego w starej kolejności superserii. |
 | model 1RM: `lib/domain/strength_model.dart`, ustawienia modelu w `lib/domain/app_settings.dart` i `lib/ui/settings_screen.dart`, pasmo na wykresie w `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/model_comparison_card.dart` | Claude | Pomysł modelu, który bierze pod uwagę serie w różnych zakresach powtórzeń, zgłosił autor. Claude przejrzał badania (metaanalizy liczby powtórzeń przy % 1RM, trafności RIR, autoregulacji, taperu, powtarzalności testu 1RM), opisał je w dokumencie z propozycją i sprawdził model w symulacji w Pythonie; dwie prace, których nie mógł otworzyć, autor dostarczył w PDF. Autor ustalił: model klasyczny domyślnie, eksperymentalny do włączenia w ustawieniach, poprawka RIR +1 z możliwością zmiany. Sprawdzone testami z `test/domain/strength_model_test.dart` (odtworzenie znanej krzywej i 1RM z danych syntetycznych, przerwa, poprawka RIR, porównanie modeli), `test/ui/settings_screen_test.dart`, `test/ui/app_test.dart` oraz w uruchomionej aplikacji na historii z 11 tygodni. |
 | asystent progresji: `lib/domain/progression.dart`, tryb w `lib/domain/exercise.dart`, przełączniki w `lib/ui/settings_screen.dart` i `lib/ui/editor/plan_editor_screen.dart`, podpowiedź w `lib/ui/widgets/exercise_page.dart` | Claude | Zasady opisał Claude w dokumencie z badaniami, a autor ustalił 21 grudnia: tryb z szerokości zakresu z wyborem w kreatorze, dwa skoki tylko przy dużym zapasie, osobny przełącznik każdego asystenta w ustawieniach i decyzja trenera w planie. Sprawdzone testami z `test/domain/progression_test.dart`, `test/ui/app_test.dart`, `test/ui/editor_test.dart` i `test/ui/settings_screen_test.dart` oraz w uruchomionej aplikacji na historii z czterech tygodni. |
+| asystent 0.2.2: `lib/domain/set_correction.dart`, `lib/domain/assistant_signals.dart`, `lib/domain/lighter_week.dart`, `lib/domain/training_break.dart`, AMRAP i izolacja w `lib/domain/exercise.dart`, `lib/ui/widgets/signal_card.dart`, `lib/ui/widgets/lighter_week_note.dart` | Claude | Zasady ustalił autor w dwóch ankietach 21 grudnia: próg korekty (po 1. serii różnica RIR co najmniej 1, potem co najmniej 2), korekta jako przycisk bez wpisywania, AMRAP jako „A” w zapisie RIR, cztery sygnały tylko na podsumowaniu, własna zasada powrotu po przerwie (5% po tygodniu, +2,5% za każdy kolejny tydzień, liczone od ostatniego treningu w ogóle) i lżejszy tydzień z przycisku (serie o połowę, najmniej 2, RIR +2, bez izolacji). Claude dobrał progi zastoju (4 tygodnie, poniżej 1%), spadku (dwa treningi, 5%) i kalibracji (co najmniej 3 serie do upadku, zmiana o co najmniej 1), górną granicę 30% po przerwie i to, że lżejszy tydzień nie zmienia planu od trenera. Sprawdzone testami z `test/domain/set_correction_test.dart`, `assistant_signals_test.dart`, `lighter_week_test.dart`, `training_break_test.dart`, `progression_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. Przy tym Claude znalazł i poprawił błąd: strona treningu i podsumowania tworzyła trening przy każdym przebudowaniu, np. po zmianie ustawień. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
