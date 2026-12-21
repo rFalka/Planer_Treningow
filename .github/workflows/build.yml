@@ -29,6 +29,9 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # Baza IndexedDB i funkcje przeglądarki w Chrome, który jest na
+      # maszynach GitHuba.
+      - run: flutter test --platform chrome test/browser
 
   windows:
     name: Paczka na Windows
@@ -59,7 +62,7 @@ jobs:
           Compress-Archive -Path $folder -DestinationPath "$folder.zip"
       - uses: actions/upload-artifact@v7
         with:
-          name: windows
+          name: paczka-windows
           path: PlanerTreningow-*.zip
           if-no-files-found: error
           retention-days: 7
@@ -129,7 +132,40 @@ jobs:
             "PlanerTreningow-$TAG-android.apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: android
+          name: paczka-android
           path: PlanerTreningow-*.apk
           if-no-files-found: error
+          retention-days: 7
+
+  web:
+    name: Wersja w przeglądarce
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get --enforce-lockfile
+      - name: Zbuduj stronę
+        env:
+          # Strona leży pod adresem https://<konto>.github.io/<repozytorium>/.
+          BASE: /${{ github.event.repository.name }}/
+        run: |
+          # Silnik i czcionki leżą w paczce, a nie na serwerach Google
+          # (--no-web-resources-cdn), więc aplikacja działa bez internetu.
+          # Skróty w nazwach plików (--web-content-hash) sprawiają, że po
+          # aktualizacji przeglądarka nie miesza starych plików z nowymi.
+          flutter build web --release \
+            --base-href "$BASE" \
+            --no-web-resources-cdn \
+            --web-content-hash \
+            --no-wasm-dry-run \
+            --dart-define=APP_VERSION="${TAG#v}"
+          dart run tool/service_worker.dart build/web
+      # Paczka dla GitHub Pages. Publikuje ją dopiero pipeline wydania.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
           retention-days: 7

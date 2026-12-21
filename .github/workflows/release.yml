@@ -28,6 +28,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: paczki
+          # Bez strony z GitHub Pages: ta idzie osobno, w zadaniu „pages”.
+          pattern: paczka-*
           merge-multiple: true
       - name: Utwórz wydanie
         env:
@@ -35,9 +37,29 @@ jobs:
           NOTES: |
             **Windows:** pobierz i rozpakuj plik `.zip`, a potem uruchom `planer_treningow.exe`.
             **Android:** pobierz plik `.apk` na telefon i otwórz go.
+            **iPhone:** otwórz w Safari stronę z opisu repozytorium i dodaj ją do ekranu początkowego (Udostępnij → Do ekranu początkowego).
         run: |
           gh release create "$GITHUB_REF_NAME" paczki/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "Planer Treningów $GITHUB_REF_NAME" \
             --notes "$NOTES"
+
+  # Wersja w przeglądarce na GitHub Pages. Jednorazowe włączenie opisuje
+  # README, w części o wersji na iPhone'a.
+  pages:
+    name: Strona na GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
