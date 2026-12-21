@@ -65,7 +65,13 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
   najmniejszy skok ciężaru, np. 1,25 kg w podciąganiu i dipach, 2,5 kg
   w bojach ze sztangą.
 - Każde ćwiczenie ma swoją historię i wykres: największy ciężar w treningu
-  oraz szacowany 1RM z najlepszej serii.
+  oraz szacowany 1RM.
+- Szacunek 1RM ma dwa modele do wyboru w ustawieniach. Klasyczny (domyślny)
+  to wzór Epleya z doliczonym RIR, z najlepszej serii. Eksperymentalny
+  dopasowuje krzywą powtórzeń do osoby i ćwiczenia z treningów o różnych
+  ciężarach, śledzi siłę w czasie i podaje przedział 80%; do wpisanego RIR
+  dolicza poprawkę (domyślnie +1, do zmiany w ustawieniach). Aplikacja
+  porównuje trafność obu modeli na historii użytkownika.
 - Trening zapisany w historii można usunąć.
 - W ćwiczeniach z masą ciała (podciąganie, dipy) ciężar to masa ciała plus
   obciążenie. Masę ciała wpisuje się na początku treningu z takim
@@ -83,7 +89,23 @@ i minutnik interwałów poza treningiem.
 
 Asystent podpowiada, jaki ciężar dobrać, na podstawie historii ćwiczenia,
 planowanego zakresu powtórzeń i RIR. Rozwija prostą podpowiedź z punktu 5.
-Zasady są do omówienia.
+Zasady ustalone 21 grudnia 2026 (szczegóły w dokumencie „Model 1RM
+i asystent progresji: przegląd badań i propozycja”):
+
+- dwa tryby ćwiczenia: podwójna progresja przy zakresie powtórzeń i ciężar
+  dobierany do RIR przy wąskim zakresie, wybierane automatycznie
+  z możliwością zmiany w kreatorze,
+- w podwójnej progresji zwykle 1 krok w górę, 2 kroki tylko przy dużym
+  zapasie,
+- korekta ciężaru po serii w trakcie treningu jako przycisk do
+  zaakceptowania,
+- sygnały do zmiany planu (zastój, spadek, powrót po przerwie, kalibracja
+  RIR, taper przed testem),
+- każdy asystent ma własny przełącznik w ustawieniach,
+- w planie od trenera trener decyduje, czy aplikacja podpowiada zmiany;
+  sygnały brzmią wtedy „do omówienia z trenerem”,
+- seria AMRAP oznaczana w kreatorze i przy zapisie serii, data testu
+  w planie z wyborem ćwiczeń.
 
 ## 8. Publikacja
 

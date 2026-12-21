@@ -41,8 +41,18 @@ Wersja końcowa jest opisana w
   górnej granicy zakresu z RIR nie niższym niż w planie, ciężar rośnie
   o skok ustawiony przy ćwiczeniu; od tego ciężaru liczy się też rozgrzewka,
 - zakładka Postępy: ukończone treningi, lista ćwiczeń i masa ciała; każde
-  ćwiczenie ma wykres największego ciężaru albo szacowanego 1RM (wzór Epleya
-  z doliczonym RIR) i listę treningów,
+  ćwiczenie ma wykres największego ciężaru albo szacowanego 1RM i listę
+  treningów,
+- dwa modele 1RM do wyboru w ustawieniach: klasyczny (wzór Epleya
+  z doliczonym RIR, z najlepszej serii) i eksperymentalny (osobista krzywa
+  powtórzeń dla każdego ćwiczenia, siła śledzona w czasie filtrem Kalmana,
+  przedział 80% jako pasmo na wykresie, poprawka RIR +1 do zmiany
+  w ustawieniach); podstawy z badań i symulacji opisuje dokument „Model 1RM
+  i asystent progresji: przegląd badań i propozycja”,
+- porównanie trafności obu modeli na własnej historii: przed każdym
+  treningiem z wpisanym RIR model przewiduje, ile powtórzeń z RIR wyjdzie
+  przy użytym ciężarze; średni błąd w powtórzeniach dla ćwiczenia i dla
+  wszystkich ćwiczeń razem,
 - ćwiczenia z masą ciała (podciąganie, dipy): trening z takim ćwiczeniem
   zaczyna się od wpisania masy ciała (podpowiada się ostatnia), wpisuje się
   samo obciążenie, a największy ciężar i 1RM liczą się z masą ciała; procenty
@@ -96,7 +106,7 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: interwałów, krótkiego kodu do przepisania (wymagałby serwera) i wersji na iPhone'a.
+Jeszcze nie ma: asystenta progresji (podpowiedzi ciężaru z modelu, korekty w trakcie treningu i sygnałów do zmiany planu), interwałów, krótkiego kodu do przepisania (wymagałby serwera) i wersji na iPhone'a.
 
 ## Uruchomienie gotowej paczki
 
@@ -372,6 +382,51 @@ classDiagram
         +double bodyWeightKg
         +loadOf(result) double
     }
+    class StrengthSample {
+        +DateTime date
+        +double loadKg
+        +int reps
+        +int reportedReserve
+        +int plannedReserve
+        +ReserveSource source
+        +of(entry)$ StrengthSample
+        +fromSummary(summary)$ List~StrengthSample~
+    }
+    class OneRepMaxModel {
+        <<interface>>
+        +estimates(samples) List~OneRepMaxEstimate~
+        +predictReportedReps(before, next) double
+    }
+    class ClassicModel
+    class ExperimentalModel {
+        +double reserveCorrection
+        +curveOf(samples) StrengthCurve
+        +analyze(samples) StrengthAnalysis
+    }
+    class StrengthAnalysis {
+        +List~OneRepMaxEstimate~ estimates
+        +StrengthCurve curve
+        +EstimateQuality quality
+    }
+    class StrengthCurve {
+        +double k
+        +double kSd
+        +int pairs
+        +bool isPersonal
+    }
+    class OneRepMaxEstimate {
+        +DateTime date
+        +double kilograms
+        +double lowKg
+        +double highKg
+    }
+    class ModelComparison {
+        +int count
+        +double classicErrorReps
+        +double experimentalErrorReps
+        +of(samples, experimental)$ ModelComparison
+        +combine(parts)$ ModelComparison
+    }
     class Side {
         <<enumeration>>
         left
@@ -430,6 +485,9 @@ classDiagram
         +AccentColor timer
         +bool keepScreenOn
         +String authorName
+        +EstimateMethod estimateMethod
+        +double reserveCorrection
+        +OneRepMaxModel oneRepMaxModel
         +styleFor(systemIsDark) AppStyle
         +withStyle(style) AppSettings
         +withDefaultAppearance() AppSettings
@@ -483,6 +541,16 @@ classDiagram
     ExerciseSummary *-- "1..*" ExerciseEntry
     ExerciseEntry --> ExerciseLog
     PreviousPerformance --> ExerciseLog
+    StrengthSample ..> ExerciseEntry : powstaje z
+    OneRepMaxModel <|.. ClassicModel
+    OneRepMaxModel <|.. ExperimentalModel
+    OneRepMaxModel ..> StrengthSample
+    OneRepMaxModel ..> OneRepMaxEstimate : tworzy
+    ExperimentalModel ..> StrengthAnalysis : tworzy
+    StrengthAnalysis *-- StrengthCurve
+    StrengthAnalysis *-- "1..*" OneRepMaxEstimate
+    ModelComparison ..> OneRepMaxModel : porównuje
+    AppSettings ..> OneRepMaxModel : wybiera
     Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
@@ -513,7 +581,7 @@ classDiagram
 | **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
-| **Polimorfizm** | `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)) | Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
+| **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)) | Porównanie trafności wywołuje `predictReportedReps` na obu modelach przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
 | **Kompozycja** | `TrainingPlan` → `Workout` → `WorkoutStep` → `Exercise` ([workout.dart](lib/domain/workout.dart)), `CountdownController` → `Countdown` ([countdown_controller.dart](lib/ui/countdown_controller.dart)), repozytoria plikowe → `JsonFileStore` ([json_file_store.dart](lib/data/json_file_store.dart)) | Plan składa się z treningów, a trening z ćwiczeń, tak jak w prawdziwym planie. Kontroler zawiera odliczanie, zamiast po nim dziedziczyć, dzięki czemu logika czasu nie zależy od Fluttera. Bezpieczny zapis pliku jest w jednej klasie, z której korzystają plany, historia, trening w toku i ustawienia. `BackupService` korzysta z tych samych repozytoriów co ekrany, więc kopia nie potrzebuje własnego dostępu do plików. |
 | **Obsługa błędów** | `AppException` i trzy klasy pochodne ([errors.dart](lib/domain/errors.dart)) | Każdy błąd ma komunikat dla użytkownika. Formularz pokazuje go przy polach, a [async_content.dart](lib/ui/widgets/async_content.dart) z przyciskiem ponowienia. Kreator nie ma własnych reguł: pokazuje przy polach komunikaty warstwy domenowej. Nieudany zapis można ponowić bez utraty danych. Trening w toku odtwarza się tymi samymi metodami co w trakcie ćwiczenia (`logSet`), więc zapis łamiący zasady treningu zostaje odrzucony ([session_json.dart](lib/data/session_json.dart)). |
 
@@ -532,6 +600,7 @@ autor dopisuje na bieżąco.
 | postępy i narzędzia: `lib/domain/progress.dart`, `lib/ui/progress_tab.dart`, `lib/ui/exercise_progress_screen.dart`, `lib/ui/tools_tab.dart`, `lib/ui/one_rep_max_screen.dart` | Claude | Zasady ustalił autor w dwóch ankietach: porównanie z treningiem o tym samym zapisie serii, skok ciężaru przy górnej granicy zakresu i RIR nie niższym niż w planie, skok ustawiany w kreatorze, wykres największego ciężaru i 1RM, tylko usuwanie treningów z historii, układ zakładek oraz zakładka Narzędzia z kalkulatorem 1RM poza ekranem treningu. Wzór Epleya z doliczonym RIR i podpowiedź ciężaru rozgrzewki zaproponował Claude. Autor odrzucił liczenie 1RM w podciąganiu z samego obciążenia i ustalił w trzeciej ankiecie zasady masy ciała: wpis na początku treningu z takim ćwiczeniem, ostatnia masa, gdy nie poda nowej, przełącznik w kreatorze, największy ciężar z masą ciała i wykres masy ciała. Sprawdzone testami z `test/domain/progress_test.dart`, `test/ui/app_test.dart` i `test/ui/tools_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. |
 | udostępnianie: `lib/data/plan_share.dart`, `lib/ui/share_plan_screen.dart`, `lib/ui/import_plan_screen.dart`, `lib/ui/text_sharing.dart` | Claude | Autor wybrał w ankiecie długi kod do wklejenia zamiast krótkiego kodu z serwerem, plan od trenera bez edycji z aktualizacją do nowszej wersji, udostępnianie całego planu i podpis trenera. Format kodu (zlib, base64url, kropka na końcu) zaproponował Claude po zmierzeniu przykładowych planów; kod QR odrzucono, bo większy plan ledwo mieści się w największym kodzie. Sprawdzone testami z `test/data/plan_share_test.dart` i `test/ui/sharing_test.dart` oraz w dwóch uruchomionych aplikacjach przez prawdziwy schowek. |
 | uwagi z testów 0.1.6 i 0.1.7: `lib/domain/exercise_blocks.dart`, `lib/domain/ramp_up.dart`, `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/ramp_up_card.dart` | Claude | Autor przetestował 54 z 61 punktów listy testów (resztę na telefonie) i zgłosił: kolor bieżącego ćwiczenia na pasku, kolejność i różnicę serii w superserii, procenty rozgrzewki od masy ciała z obciążeniem (poniżej masy ciała „masa ciała” wybrał w ankiecie) i dokładną wartość punktu na wykresie. Claude dodał odrzucanie treningu w toku zapisanego w starej kolejności superserii. |
+| model 1RM: `lib/domain/strength_model.dart`, ustawienia modelu w `lib/domain/app_settings.dart` i `lib/ui/settings_screen.dart`, pasmo na wykresie w `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/model_comparison_card.dart` | Claude | Pomysł modelu, który bierze pod uwagę serie w różnych zakresach powtórzeń, zgłosił autor. Claude przejrzał badania (metaanalizy liczby powtórzeń przy % 1RM, trafności RIR, autoregulacji, taperu, powtarzalności testu 1RM), opisał je w dokumencie z propozycją i sprawdził model w symulacji w Pythonie; dwie prace, których nie mógł otworzyć, autor dostarczył w PDF. Autor ustalił: model klasyczny domyślnie, eksperymentalny do włączenia w ustawieniach, poprawka RIR +1 z możliwością zmiany. Sprawdzone testami z `test/domain/strength_model_test.dart` (odtworzenie znanej krzywej i 1RM z danych syntetycznych, przerwa, poprawka RIR, porównanie modeli), `test/ui/settings_screen_test.dart`, `test/ui/app_test.dart` oraz w uruchomionej aplikacji na historii z 11 tygodni. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
