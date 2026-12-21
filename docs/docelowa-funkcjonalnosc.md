@@ -107,6 +107,10 @@ i asystent progresji: przegląd badań i propozycja”):
 - seria AMRAP oznaczana w kreatorze i przy zapisie serii, data testu
   w planie z wyborem ćwiczeń.
 
+Wersja 0.2.1 ma podpowiedź ciężaru przed treningiem w obu trybach,
+przełącznik w ustawieniach, wybór trybu w kreatorze i przełącznik planu.
+Korekta w trakcie treningu, sygnały, AMRAP i data testu są w kolejce.
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
