@@ -10,8 +10,11 @@ import 'workout.dart';
 /// które pilnują reguł: nie ma wyników w rozgrzewce, serii ponad plan ani
 /// zmian po zakończeniu.
 class WorkoutSession {
-  WorkoutSession({required this.workout, required this.startedAt})
-    : _results = [for (final _ in workout.steps) <SetResult>[]] {
+  WorkoutSession({
+    required this.workout,
+    required this.startedAt,
+    this.assistantEnabled = true,
+  }) : _results = [for (final _ in workout.steps) <SetResult>[]] {
     if (!workout.canStart) {
       throw SessionStateException(
         '${workout.name}: dodaj co najmniej 1 ćwiczenie główne.',
@@ -21,6 +24,10 @@ class WorkoutSession {
 
   final Workout workout;
   final DateTime startedAt;
+
+  /// Czy plan, z którego pochodzi trening, pozwala asystentowi podpowiadać
+  /// zmiany ([TrainingPlan.assistantEnabled]).
+  final bool assistantEnabled;
 
   /// Wyniki kolejnych kroków, w kolejności [Workout.steps].
   final List<List<SetResult>> _results;

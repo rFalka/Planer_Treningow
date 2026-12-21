@@ -32,6 +32,21 @@ SavedSession _roundTrip(SavedSession saved) =>
 void main() {
   final start = DateTime(2026, 12, 19, 17, 30);
 
+  test('pamięta, że plan wyłączył asystenta', () {
+    SavedSession saved(bool enabled) => (
+      session: WorkoutSession(
+        workout: _workout,
+        startedAt: start,
+        assistantEnabled: enabled,
+      ),
+      stepIndex: 0,
+      savedAt: start,
+    );
+
+    expect(_roundTrip(saved(false)).session.assistantEnabled, isFalse);
+    expect(_roundTrip(saved(true)).session.assistantEnabled, isTrue);
+  });
+
   test('odtwarza wyniki, ciężar docelowy i serie rozgrzewkowe', () {
     final session = WorkoutSession(workout: _workout, startedAt: start)
       ..setTargetWeight(1, 80)

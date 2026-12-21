@@ -123,6 +123,7 @@ class TrainingPlan {
     this.description = '',
     List<Workout> workouts = const [],
     this.source,
+    this.assistantEnabled = true,
   }) : workouts = List.unmodifiable(workouts) {
     if (!_idPattern.hasMatch(id)) {
       throw ValidationException('Nieprawidłowy identyfikator planu „$id”.');
@@ -146,18 +147,25 @@ class TrainingPlan {
 
   bool get isFromTrainer => source != null;
 
+  /// Czy asystent progresji podpowiada zmiany w treningach tego planu.
+  /// Trener wyłącza go, gdy plan ma być wykonywany dokładnie tak, jak jest
+  /// napisany, także u podopiecznych.
+  final bool assistantEnabled;
+
   /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan.
   TrainingPlan copyWith({
     String? id,
     String? name,
     String? description,
     List<Workout>? workouts,
+    bool? assistantEnabled,
   }) => TrainingPlan(
     id: id ?? this.id,
     name: name ?? this.name,
     description: description ?? this.description,
     workouts: workouts ?? this.workouts,
     source: source,
+    assistantEnabled: assistantEnabled ?? this.assistantEnabled,
   );
 
   /// Własna kopia, którą można dowolnie zmieniać, także planu od trenera.
@@ -167,5 +175,6 @@ class TrainingPlan {
         name: name,
         description: description,
         workouts: workouts,
+        assistantEnabled: assistantEnabled,
       );
 }

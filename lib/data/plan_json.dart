@@ -12,6 +12,7 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   'name': plan.name,
   if (plan.description.isNotEmpty) 'description': plan.description,
   'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
+  if (!plan.assistantEnabled) 'assistant': false,
   if (plan.source case final source?)
     'source': {
       'originId': source.originId,
@@ -37,13 +38,21 @@ Map<String, Object?> workoutToJson(Workout workout) => {
 /// wartości domyślne.
 Map<String, Object?> exerciseToJson(Exercise exercise) => {
   ...switch (exercise) {
-    StrengthExercise(:final reps, :final tempo, :final rampUp) => {
-      'type': 'strength',
-      'reps': _rangeToText(reps),
-      'tempo': ?tempo?.toString(),
-      'rampUp': ?rampUp?.toString(),
-      'barKg': ?rampUp?.barKg,
-    },
+    StrengthExercise(
+      :final reps,
+      :final tempo,
+      :final rampUp,
+      :final progression,
+    ) =>
+      {
+        'type': 'strength',
+        'reps': _rangeToText(reps),
+        'tempo': ?tempo?.toString(),
+        'rampUp': ?rampUp?.toString(),
+        'barKg': ?rampUp?.barKg,
+        if (progression != ProgressionMode.auto)
+          'progression': progression.name,
+      },
     TimedExercise(:final duration) => {
       'type': 'timed',
       'seconds': duration.inSeconds,
@@ -89,6 +98,7 @@ TrainingPlan planFromFields(JsonFields fields) {
     name: fields.text('name'),
     description: fields.optionalText('description') ?? '',
     workouts: fields.objects('workouts').map(workoutFromFields).toList(),
+    assistantEnabled: fields.optionalFlag('assistant') ?? true,
     source: switch (fields.optionalObject('source')) {
       final source? => PlanSource(
         originId: source.text('originId'),
@@ -135,6 +145,12 @@ Exercise exerciseFromFields(JsonFields fields) {
         rampUp: rampUp == null
             ? null
             : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
+        // Nieznany tryb z nowszej wersji aplikacji działa jak automatyczny.
+        progression:
+            ProgressionMode.values.asNameMap()[fields.optionalText(
+              'progression',
+            )] ??
+            ProgressionMode.auto,
         sets: sets,
         rest: rest,
         sideRest: sideRest,

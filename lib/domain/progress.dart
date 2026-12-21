@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'completed_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
+import 'formatting.dart';
 import 'set_result.dart';
 
 /// Szacowany ciężar na jedno powtórzenie (1RM) wzorem Epleya.
@@ -26,6 +29,99 @@ double weightForReps(double oneRepMaxKg, int reps) {
   return reps == 1 ? oneRepMaxKg : oneRepMaxKg / (1 + reps / 30);
 }
 
+/// Co asystent podpowiada na dzisiejszy trening.
+enum AdviceKind {
+  /// Ciężar w górę o jeden lub dwa skoki.
+  increase,
+
+  /// Ten sam ciężar, o powtórzenie więcej w każdej serii.
+  addReps,
+
+  /// Ciężar w dół o skok.
+  decrease,
+
+  /// Ciężar wyliczony z szacunku 1RM.
+  load,
+}
+
+/// Podpowiedź asystenta dla jednego ćwiczenia.
+class WeightAdvice {
+  const WeightAdvice._(
+    this.kind, {
+    this.changeKg = 0,
+    this.loadKg,
+    this.goalMax,
+    this.note,
+  });
+
+  /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny.
+  factory WeightAdvice.increase(double kg, {bool isBig = false}) =>
+      WeightAdvice._(
+        AdviceKind.increase,
+        changeKg: kg,
+        note: isBig
+            ? '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+                  'zakresu z dużym zapasem'
+            : '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+                  'zakresu',
+      );
+
+  /// Ten sam ciężar i cel o powtórzenie wyżej, najwyżej do [goalMax].
+  /// [tooBigStepKg], gdy skok byłby za duży na ten zakres.
+  factory WeightAdvice.addReps(int goalMax, {double? tooBigStepKg}) =>
+      WeightAdvice._(
+        AdviceKind.addReps,
+        goalMax: goalMax,
+        note: tooBigStepKg == null
+            ? null
+            : 'Zostań przy ciężarze: +${formatWeight(tooBigStepKg)} kg to za '
+                  'duży skok na ten zakres',
+      );
+
+  factory WeightAdvice.decrease(double kg) => WeightAdvice._(
+    AdviceKind.decrease,
+    changeKg: -kg,
+    note:
+        '−${formatWeight(kg)} kg: dwa treningi z rzędu poniżej dolnej '
+        'granicy zakresu',
+  );
+
+  /// Ciężar [kg] do wpisania w formularz (w ćwiczeniu z masą ciała samo
+  /// obciążenie) na [reps] powtórzeń przy RIR [reserve].
+  factory WeightAdvice.load(
+    double kg, {
+    required int reps,
+    required int reserve,
+    bool isBodyweightOnly = false,
+  }) => WeightAdvice._(
+    AdviceKind.load,
+    loadKg: kg,
+    note:
+        '${isBodyweightOnly ? 'Masa ciała' : '${formatWeight(kg)} kg'} '
+        'z szacunku 1RM: $reps powt. przy RIR $reserve',
+  );
+
+  final AdviceKind kind;
+
+  /// Zmiana względem ciężarów z poprzedniego razu.
+  final double changeKg;
+
+  /// Ciężar bezwzględny przy [AdviceKind.load].
+  final double? loadKg;
+
+  /// Górna granica zakresu przy [AdviceKind.addReps].
+  final int? goalMax;
+
+  /// Zdanie wyjaśnienia pod „Poprzednio”; `null`, gdy wystarczy cel serii.
+  final String? note;
+
+  /// Cel powtórzeń w serii, w której poprzednio było [previousReps].
+  int? repTarget(int previousReps) => switch (goalMax) {
+    final max? => math.min(max, previousReps + 1),
+    null => null,
+  };
+}
+
 /// Wynik ćwiczenia z wcześniejszego treningu, z którym porównuje się
 /// dzisiejsze serie.
 class PreviousPerformance {
@@ -34,6 +130,7 @@ class PreviousPerformance {
     required this.log,
     required this.isComparable,
     this.weightIncreaseKg,
+    this.advice,
   });
 
   final DateTime date;
@@ -46,6 +143,17 @@ class PreviousPerformance {
   /// O ile podbić dziś ciężar; `null`, gdy poprzedni wynik nie daje do tego
   /// podstaw.
   final double? weightIncreaseKg;
+
+  /// Podpowiedź asystenta progresji; gdy jest, zastępuje [weightIncreaseKg].
+  final WeightAdvice? advice;
+
+  /// Ten sam wynik z podpowiedzią asystenta zamiast prostego skoku.
+  PreviousPerformance withAdvice(WeightAdvice? advice) => PreviousPerformance(
+    date: date,
+    log: log,
+    isComparable: isComparable,
+    advice: advice,
+  );
 
   /// Wynik serii [setIndex] (licząc od zera) dla strony [side]; `null`,
   /// gdy poprzednio tej serii nie było.
@@ -61,13 +169,16 @@ class PreviousPerformance {
     );
   }
 
-  /// Ciężar na serię [setIndex]: tyle co poprzednio plus ewentualny skok;
-  /// `null`, gdy wynik jest nieporównywalny albo był bez ciężaru.
+  /// Ciężar na serię [setIndex]: ciężar z szacunku 1RM albo tyle co
+  /// poprzednio plus ewentualna zmiana; `null`, gdy wynik jest
+  /// nieporównywalny albo był bez ciężaru.
   double? suggestedWeight(int setIndex, {Side? side}) {
+    if (advice?.loadKg case final load?) return load;
     if (!isComparable) return null;
     final weight = resultFor(setIndex, side: side)?.weightKg;
     if (weight == null) return null;
-    return weight + (weightIncreaseKg ?? 0);
+    final change = advice?.changeKg ?? weightIncreaseKg ?? 0;
+    return math.max(0, weight + change);
   }
 }
 
@@ -217,6 +328,19 @@ class TrainingHistory {
       }
     }
     return latest;
+  }
+
+  /// Wcześniejsze wykonania [exercise] o tym samym zapisie serii, od
+  /// najnowszego.
+  List<ExerciseLog> comparableLogs(Exercise exercise) {
+    final key = _key(exercise.name);
+    return [
+      for (final workout in _workouts)
+        for (final log in workout.logs)
+          if (_key(log.exerciseName) == key &&
+              (log.exercise?.hasSameSetsAs(exercise) ?? false))
+            log,
+    ];
   }
 
   /// Skok ciężaru, gdy poprzednio wszystkie serie były na górnej granicy

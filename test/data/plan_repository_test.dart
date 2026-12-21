@@ -94,6 +94,42 @@ void main() {
       expect(exercise.notes, ['Uwaga 1', 'Uwaga 2']);
     });
 
+    test('wyłączony asystent planu zapisuje się i wczytuje', () {
+      final plan = planFromJson(
+        _planWith({'type': 'strength', 'name': 'A', 'reps': '5'}),
+      );
+      final off = plan.copyWith(assistantEnabled: false);
+
+      expect(plan.assistantEnabled, isTrue);
+      expect(planToJson(plan).containsKey('assistant'), isFalse);
+      expect(planToJson(off)['assistant'], isFalse);
+      expect(planFromJson(planToJson(off)).assistantEnabled, isFalse);
+      expect(off.ownCopy(id: 'kopia', name: 'Kopia').assistantEnabled, isFalse);
+    });
+
+    test('tryb progresji zapisuje się tylko, gdy nie jest automatyczny', () {
+      final chosen = _parse({
+        'type': 'strength',
+        'name': 'A',
+        'reps': '5',
+        'progression': 'loadToReserve',
+      });
+      final unknown = _parse({
+        'type': 'strength',
+        'name': 'A',
+        'reps': '5',
+        'progression': 'zNowszejWersji',
+      });
+
+      expect(
+        (chosen as StrengthExercise).progression,
+        ProgressionMode.loadToReserve,
+      );
+      expect(exerciseToJson(chosen)['progression'], 'loadToReserve');
+      expect((unknown as StrengthExercise).progression, ProgressionMode.auto);
+      expect(exerciseToJson(unknown).containsKey('progression'), isFalse);
+    });
+
     test('bez pól opcjonalnych przyjmuje wartości domyślne', () {
       final exercise = _parse({'type': 'strength', 'name': 'A', 'reps': '5'});
       expect(exercise.sets, 1);

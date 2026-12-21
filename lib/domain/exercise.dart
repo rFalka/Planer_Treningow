@@ -174,6 +174,24 @@ sealed class Exercise {
   }
 }
 
+/// Jak asystent podnosi obciążenie w ćwiczeniu siłowym.
+enum ProgressionMode {
+  /// Podwójna progresja przy zakresie powtórzeń, ciężar do RIR przy
+  /// zakresie o szerokości najwyżej 1 z podanym RIR.
+  auto('Automatycznie'),
+
+  /// Najpierw powtórzenia do górnej granicy zakresu, potem ciężar.
+  doubleProgression('Podwójna progresja'),
+
+  /// Ciężar wyliczony z szacunku 1RM na górną granicę zakresu przy RIR
+  /// z planu.
+  loadToReserve('Ciężar do RIR');
+
+  const ProgressionMode(this.label);
+
+  final String label;
+}
+
 /// Ćwiczenie siłowe: liczą się powtórzenia, zwykle w zadanym tempie.
 class StrengthExercise extends Exercise {
   StrengthExercise({
@@ -181,6 +199,7 @@ class StrengthExercise extends Exercise {
     required this.reps,
     this.tempo,
     this.rampUp,
+    this.progression = ProgressionMode.auto,
     super.sets,
     super.rest,
     super.sideRest,
@@ -206,6 +225,19 @@ class StrengthExercise extends Exercise {
   @override
   final RampUp? rampUp;
 
+  /// Tryb asystenta wybrany w kreatorze.
+  final ProgressionMode progression;
+
+  /// Tryb, którego asystent faktycznie używa: [ProgressionMode.auto]
+  /// rozstrzyga się z szerokości zakresu i RIR w planie.
+  ProgressionMode get effectiveProgression => switch (progression) {
+    ProgressionMode.auto =>
+      reps.max - reps.min <= 1 && reserveTargets.isNotEmpty
+          ? ProgressionMode.loadToReserve
+          : ProgressionMode.doubleProgression,
+    final chosen => chosen,
+  };
+
   @override
   Measure get measure => Measure.reps;
 
@@ -230,6 +262,7 @@ class StrengthExercise extends Exercise {
     reps: reps,
     tempo: tempo,
     rampUp: rampUp,
+    progression: progression,
     sets: sets,
     rest: rest,
     sideRest: sideRest,

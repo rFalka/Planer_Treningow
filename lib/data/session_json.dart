@@ -25,6 +25,7 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
     'savedAt': saved.savedAt.toUtc().toIso8601String(),
     'stepIndex': saved.stepIndex,
     'bodyWeightKg': ?session.bodyWeightKg,
+    if (!session.assistantEnabled) 'assistant': false,
     'steps': [
       for (final (index, step) in session.workout.steps.indexed)
         {
@@ -69,6 +70,7 @@ SavedSession sessionFromJson(Object? json) {
   final session = WorkoutSession(
     workout: workout,
     startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
+    assistantEnabled: fields.optionalFlag('assistant') ?? true,
   );
   if (fields.optionalDecimal('bodyWeightKg') case final kilograms?) {
     session.setBodyWeight(kilograms);
