@@ -1,3 +1,5 @@
+import 'strength_model.dart';
+
 /// Motyw, czyli kolory tła, kart i tekstu.
 enum AppStyle {
   light('Jasny', isDark: false),
@@ -32,6 +34,16 @@ enum AccentColor {
   final String label;
 }
 
+/// Sposób szacowania 1RM wybrany w ustawieniach.
+enum EstimateMethod {
+  classic('Klasyczny'),
+  experimental('Eksperymentalny');
+
+  const EstimateMethod(this.label);
+
+  final String label;
+}
+
 /// Ustawienia aplikacji: wygląd i zachowanie w trakcie treningu.
 /// Niezmienne: zmiana to nowy obiekt.
 class AppSettings {
@@ -41,7 +53,15 @@ class AppSettings {
     this.timer = AccentColor.blue,
     this.keepScreenOn = true,
     this.authorName = '',
+    this.estimateMethod = EstimateMethod.classic,
+    this.reserveCorrection = defaultReserveCorrection,
   });
+
+  /// Poprawka RIR z metaanalizy Halperina 2022: ludzie średnio zaniżają
+  /// zapas o ok. 1 powtórzenie.
+  static const defaultReserveCorrection = 1.0;
+  static const maxReserveCorrection = 3.0;
+  static const reserveCorrectionStep = 0.5;
 
   /// Wybrany motyw; `null` oznacza dopasowanie do ustawienia systemu.
   final AppStyle? style;
@@ -59,6 +79,24 @@ class AppSettings {
   /// Podpis w udostępnianych planach, np. „Jan Kubasiak”; pusty, dopóki
   /// użytkownik go nie poda.
   final String authorName;
+
+  /// Model szacowania 1RM w zakładce Postępy. Domyślnie klasyczny, dopóki
+  /// eksperymentalny nie pokaże przewagi na danych użytkownika.
+  final EstimateMethod estimateMethod;
+
+  /// Ile powtórzeń model eksperymentalny dolicza do wpisanego RIR.
+  final double reserveCorrection;
+
+  /// Model eksperymentalny z poprawką z ustawień, także gdy wybrany jest
+  /// klasyczny: służy do porównania trafności.
+  ExperimentalModel get experimentalModel =>
+      ExperimentalModel(reserveCorrection: reserveCorrection);
+
+  /// Model wybrany w ustawieniach.
+  OneRepMaxModel get oneRepMaxModel => switch (estimateMethod) {
+    EstimateMethod.classic => const ClassicModel(),
+    EstimateMethod.experimental => experimentalModel,
+  };
 
   bool get followsSystem => style == null;
 
@@ -79,9 +117,23 @@ class AppSettings {
 
   AppSettings withAuthorName(String name) => _copy(authorName: name.trim());
 
+  AppSettings withEstimateMethod(EstimateMethod method) =>
+      _copy(estimateMethod: method);
+
+  /// Poprawka zaokrąglona do kroku 0,5 i ograniczona do 0–3 powtórzeń.
+  AppSettings withReserveCorrection(double correction) => _copy(
+    reserveCorrection:
+        ((correction / reserveCorrectionStep).round() * reserveCorrectionStep)
+            .clamp(0.0, maxReserveCorrection),
+  );
+
   /// Domyślny wygląd bez zmiany pozostałych ustawień.
-  AppSettings withDefaultAppearance() =>
-      AppSettings(keepScreenOn: keepScreenOn, authorName: authorName);
+  AppSettings withDefaultAppearance() => AppSettings(
+    keepScreenOn: keepScreenOn,
+    authorName: authorName,
+    estimateMethod: estimateMethod,
+    reserveCorrection: reserveCorrection,
+  );
 
   /// Motyw przychodzi jako funkcja, bo `null` też jest wyborem.
   AppSettings _copy({
@@ -90,12 +142,16 @@ class AppSettings {
     AccentColor? timer,
     bool? keepScreenOn,
     String? authorName,
+    EstimateMethod? estimateMethod,
+    double? reserveCorrection,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
     timer: timer ?? this.timer,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
     authorName: authorName ?? this.authorName,
+    estimateMethod: estimateMethod ?? this.estimateMethod,
+    reserveCorrection: reserveCorrection ?? this.reserveCorrection,
   );
 
   @override
@@ -105,9 +161,18 @@ class AppSettings {
       other.actions == actions &&
       other.timer == timer &&
       other.keepScreenOn == keepScreenOn &&
-      other.authorName == authorName;
+      other.authorName == authorName &&
+      other.estimateMethod == estimateMethod &&
+      other.reserveCorrection == reserveCorrection;
 
   @override
-  int get hashCode =>
-      Object.hash(style, actions, timer, keepScreenOn, authorName);
+  int get hashCode => Object.hash(
+    style,
+    actions,
+    timer,
+    keepScreenOn,
+    authorName,
+    estimateMethod,
+    reserveCorrection,
+  );
 }

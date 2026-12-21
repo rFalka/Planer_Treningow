@@ -28,6 +28,8 @@ void main() {
       timer: AccentColor.mint,
       keepScreenOn: false,
       authorName: 'Jan Kubasiak',
+      estimateMethod: EstimateMethod.experimental,
+      reserveCorrection: 1.5,
     );
     await repository.save(const AppSettings(style: AppStyle.black));
     await repository.save(chosen);
@@ -49,6 +51,25 @@ void main() {
       settingsFromJson({'style': 'neon', 'actions': 'złoty', 'timer': 'red'}),
       const AppSettings(timer: AccentColor.red),
     );
+  });
+
+  test('plik sprzed wersji 0.2.0 daje model klasyczny i poprawkę +1', () {
+    final settings = settingsFromJson({'actions': 'orange', 'timer': 'blue'});
+
+    expect(settings.estimateMethod, EstimateMethod.classic);
+    expect(settings.reserveCorrection, 1.0);
+  });
+
+  test('poprawka spoza zakresu wraca do granicy', () {
+    final settings = settingsFromJson({
+      'actions': 'orange',
+      'timer': 'blue',
+      'estimateMethod': 'experimental',
+      'reserveCorrection': 7,
+    });
+
+    expect(settings.estimateMethod, EstimateMethod.experimental);
+    expect(settings.reserveCorrection, AppSettings.maxReserveCorrection);
   });
 
   test('uszkodzony plik zgłasza błąd', () async {

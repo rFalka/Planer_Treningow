@@ -34,6 +34,8 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   'timer': settings.timer.name,
   'keepScreenOn': settings.keepScreenOn,
   if (settings.authorName.isNotEmpty) 'authorName': settings.authorName,
+  'estimateMethod': settings.estimateMethod.name,
+  'reserveCorrection': settings.reserveCorrection,
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -48,5 +50,12 @@ AppSettings settingsFromJson(Object? json) {
     timer: color('timer', standard.timer),
     keepScreenOn: fields.optionalFlag('keepScreenOn') ?? standard.keepScreenOn,
     authorName: fields.optionalText('authorName') ?? standard.authorName,
+    estimateMethod:
+        EstimateMethod.values.asNameMap()[fields.optionalText(
+          'estimateMethod',
+        )] ??
+        standard.estimateMethod,
+  ).withReserveCorrection(
+    fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );
 }

@@ -59,7 +59,7 @@ void main() {
   }
 
   ColorScheme shown(WidgetTester tester) =>
-      Theme.of(tester.element(find.text('Motyw'))).colorScheme;
+      Theme.of(tester.element(find.byType(Scrollable).first)).colorScheme;
 
   testWidgets('motyw działa od razu i zostaje zapamiętany', (tester) async {
     await open(tester);
@@ -68,6 +68,30 @@ void main() {
     await tap(tester, find.text('Grafitowy'));
     expect(shown(tester).surface, buildColors(AppStyle.graphite).surface);
     expect(saved.value, const AppSettings(style: AppStyle.graphite));
+  });
+
+  testWidgets('model 1RM i poprawkę RIR wybiera się w ustawieniach', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Poprawka RIR'), findsNothing);
+
+    await tap(tester, find.text('Eksperymentalny'));
+    expect(saved.value.estimateMethod, EstimateMethod.experimental);
+    expect(find.text('+1'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Większa poprawka'));
+    expect(saved.value.reserveCorrection, 1.5);
+    expect(find.text('+1,5'), findsOneWidget);
+    await tap(tester, find.byTooltip('Mniejsza poprawka'));
+    await tap(tester, find.byTooltip('Mniejsza poprawka'));
+    await tap(tester, find.byTooltip('Mniejsza poprawka'));
+    expect(saved.value.reserveCorrection, 0);
+    expect(find.text('0'), findsOneWidget);
+
+    await tap(tester, find.text('Klasyczny'));
+    expect(saved.value.estimateMethod, EstimateMethod.classic);
+    expect(find.text('Poprawka RIR'), findsNothing);
   });
 
   testWidgets('kolory wybiera się osobno', (tester) async {

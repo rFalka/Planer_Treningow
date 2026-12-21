@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 import '../data/backup.dart';
 import '../domain/app_settings.dart';
 import '../domain/errors.dart';
+import '../domain/formatting.dart';
 import 'file_exchange.dart';
 import 'palette.dart';
 import 'settings_controller.dart';
@@ -12,7 +13,9 @@ import 'theme.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
 import 'widgets/author_dialog.dart';
+import 'widgets/circle_button.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/segmented_pills.dart';
 
 /// Ustawienia aplikacji. Każda zmiana działa od razu.
 class SettingsScreen extends StatelessWidget {
@@ -111,6 +114,8 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
             ),
           ),
+          const _SectionTitle('Szacunek 1RM'),
+          _EstimateSettings(current: current, onChanged: change),
           const _SectionTitle('Udostępnianie planów'),
           Card(
             child: ListTile(
@@ -210,6 +215,124 @@ class SettingsScreen extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Wybór modelu 1RM i poprawki RIR.
+class _EstimateSettings extends StatelessWidget {
+  const _EstimateSettings({required this.current, required this.onChanged});
+
+  final AppSettings current;
+  final ValueChanged<AppSettings> onChanged;
+
+  static String _describe(EstimateMethod method) => switch (method) {
+    EstimateMethod.classic =>
+      'Wzór Epleya z wpisanym RIR, z najlepszej serii treningu.',
+    EstimateMethod.experimental =>
+      'Osobista krzywa dla każdego ćwiczenia i siła śledzona w czasie, '
+          'zawsze z przedziałem.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final correction = current.reserveCorrection;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                SegmentedPills(
+                  labels: [
+                    for (final method in EstimateMethod.values) method.label,
+                  ],
+                  selected: current.estimateMethod.index,
+                  onSelected: (index) => onChanged(
+                    current.withEstimateMethod(EstimateMethod.values[index]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(_describe(current.estimateMethod), style: muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (current.estimateMethod == EstimateMethod.experimental)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          'Poprawka RIR',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          'Ludzie zwykle mają w zapasie ok. 1 powtórzenie '
+                          'więcej, niż oceniają. Tyle model dolicza do '
+                          'wpisanego RIR.',
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  CircleButton(
+                    icon: Icons.remove_rounded,
+                    tooltip: 'Mniejsza poprawka',
+                    size: 40,
+                    onPressed: correction > 0
+                        ? () => onChanged(
+                            current.withReserveCorrection(
+                              correction - AppSettings.reserveCorrectionStep,
+                            ),
+                          )
+                        : null,
+                  ),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      correction == 0 ? '0' : '+${formatWeight(correction)}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                      semanticsLabel:
+                          'Poprawka ${formatWeight(correction)} powtórzenia',
+                    ),
+                  ),
+                  CircleButton(
+                    icon: Icons.add_rounded,
+                    tooltip: 'Większa poprawka',
+                    size: 40,
+                    onPressed: correction < AppSettings.maxReserveCorrection
+                        ? () => onChanged(
+                            current.withReserveCorrection(
+                              correction + AppSettings.reserveCorrectionStep,
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
