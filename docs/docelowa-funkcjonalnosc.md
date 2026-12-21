@@ -127,8 +127,23 @@ Szczegóły ustalone przed wersją 0.2.2:
 Wersja 0.2.1 ma podpowiedź ciężaru przed treningiem w obu trybach,
 przełącznik w ustawieniach, wybór trybu w kreatorze i przełącznik planu.
 Wersja 0.2.2 dodaje korektę w trakcie treningu, AMRAP, ćwiczenia izolowane,
-sygnały po treningu, lżejszy tydzień i powrót po przerwie. Data testu
-z taperem jest w kolejce (0.2.3).
+sygnały po treningu, lżejszy tydzień i powrót po przerwie.
+
+Ustalenia do wersji 0.2.3 (data testu):
+
+- w planie może być kilka dat testu, przy każdej ćwiczenia z rodzajem testu:
+  1RM, xRM (np. 3RM), maks. powtórzeń z masą ciała, AMRAP na ciężarze,
+- trener wybiera taper wbudowany (7 albo 14 dni) albo własny w planie;
+  taper nie zależy od przełącznika asystenta,
+- wbudowany taper po sprawdzeniu w badaniach: serie od razu mniej więcej
+  o połowę, te same powtórzenia i RIR, bez izolacji, ostatnie 2 dni wolne
+  albo bardzo lekko,
+- dzień testu to ekran podejść: ok. 91%, 96% i 100% prognozy z korektą po
+  każdym podejściu,
+- gotowość (prognoza z przedziałem i kierunek, zmiany do ok. 4% to szum)
+  na karcie planu i na ekranie ćwiczenia w Postępach.
+
+Wersja 0.2.3 ma to wszystko. Następna jest wersja w przeglądarce.
 
 ## 8. Publikacja
 

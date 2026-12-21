@@ -78,6 +78,25 @@ Wersja końcowa jest opisana w
   1RM na wyższy RIR; plany od trenera zostają bez zmian,
 - każdego asystenta (podpowiedź ciężaru, korekta w trakcie, sygnały)
   włącza się i wyłącza osobno w ustawieniach,
+- daty testu w planie (kilka dat, przy każdej ćwiczenia z rodzajem testu:
+  1RM, xRM, np. 3RM, maks. powtórzeń z masą ciała albo AMRAP na ciężarze
+  w kg lub % 1RM) i taper do wyboru przez trenera: 7 albo 14 dni wbudowane
+  w aplikację albo własny w planie; taper nie zależy od przełącznika
+  asystenta,
+- wbudowany taper według przeglądu badań: serie od razu mniej więcej
+  o połowę (najmniej 2), te same powtórzenia i RIR, bez izolacji, seria do
+  upadku zmienia się w RIR 1; ostatnie 2 dni przed testem najlepiej wolne,
+  a trening zaczęty wtedy ma najwyżej 2 serie z RIR o 2 wyższym,
+- karta testu na liście treningów: ile dni zostało, co robi taper,
+  prognoza każdego ćwiczenia na dzień testu z przedziałem 80% i kierunkiem
+  z ostatnich 3 tygodni (zmiany do ok. 4% to szum), a od ostatnich dni
+  przycisk „Rozpocznij test”; ta sama prognoza na ekranie ćwiczenia
+  w Postępach,
+- dzień testu jako trening: rozgrzewka z planu, rozgrzewka do pierwszego
+  podejścia liczona od jego ciężaru, trzy podejścia na ok. 91%, 96% i 100%
+  prognozy (tak otwierają trójboiści na zawodach) z przyciskiem następnego
+  podejścia, który uwzględnia wpisany RIR, a w maks. powtórzeń i AMRAP jedna
+  seria do upadku z zakresem z prognozy,
 - zakładka Postępy: ukończone treningi, lista ćwiczeń i masa ciała; każde
   ćwiczenie ma wykres największego ciężaru albo szacowanego 1RM i listę
   treningów,
@@ -136,7 +155,9 @@ Wersja końcowa jest opisana w
 - zapis taki jak w planach PDF: `8-10`, `20x1`, `2-2-1`, `3 min`,
   `10 bar, 6 @ 60%, 3 @ 80%`; seria do upadku to `A` w RIR, np. `2-2-A`,
 - przełącznik „Izolowane” (np. wznosy bokiem): takie ćwiczenia lżejszy
-  tydzień pomija, a sygnały zastoju i spadku ich nie oceniają,
+  tydzień i taper pomijają, a sygnały zastoju i spadku ich nie oceniają,
+- daty testu pod listą treningów planu: dzień, taper (7 dni, 14 dni,
+  własny) i ćwiczenia z rodzajem testu,
 - superserie: osobny przycisk, wspólna ramka na liście, łączenie gotowych
   ćwiczeń i rozłączanie,
 - strona, od której zaczyna się każdą serię ćwiczenia jednostronnego,
@@ -149,7 +170,7 @@ Wersja końcowa jest opisana w
 - podpowiedzi ćwiczeń użytych w innych planach i kopiowanie rozgrzewki,
 - dwa przykładowe plany, które można skopiować i zmienić.
 
-Jeszcze nie ma: daty testu z podpowiedzią taperu (0.2.3), wersji w przeglądarce na iPhone'a, interwałów i krótkiego kodu do przepisania (wymagałby serwera).
+Jeszcze nie ma: wersji w przeglądarce na iPhone'a (następna), interwałów i krótkiego kodu do przepisania (wymagałby serwera).
 
 ## Uruchomienie gotowej paczki
 
@@ -263,8 +284,84 @@ classDiagram
         +PlanSource source
         +bool isFromTrainer
         +bool assistantEnabled
+        +List~TestDay~ tests
+        +nextTestAt(now) TestDay
+        +taperPhaseAt(now) TaperPhase
+        +strengthExerciseNamed(name) StrengthExercise
         +copyWith() TrainingPlan
         +ownCopy(id, name) TrainingPlan
+    }
+    class TestDay {
+        +DateTime date
+        +TaperMode taper
+        +List~TestedExercise~ exercises
+        +daysUntil(now) int
+        +phaseAt(now) TaperPhase
+        +exerciseNamed(name) TestedExercise
+    }
+    class TestedExercise {
+        +String name
+        +TestKind kind
+        +int reps
+        +TestLoad load
+        +bool hasAttempts
+        +String label
+    }
+    class TestKind {
+        <<enumeration>>
+        oneRepMax
+        repMax
+        maxReps
+        amrap
+    }
+    class TaperPhase {
+        <<enumeration>>
+        taper
+        finalDays
+        testDay
+    }
+    class Taper {
+        <<utility>>
+        +apply(workout, phase)$ Workout
+        +taper(exercise)$ Exercise
+        +light(exercise)$ Exercise
+    }
+    class WorkoutVariant {
+        <<enumeration>>
+        lighter
+        taper
+        finalDays
+        test
+        +bool isReduced
+    }
+    class StrengthForecast {
+        +OneRepMaxEstimate estimate
+        +StrengthState state
+        +double recentChange
+        +TrendDirection direction
+    }
+    class TestPrediction {
+        +double value
+        +double low
+        +double high
+        +bool isReps
+        +String valueText
+        +of(test, forecast, usesBodyweight, bodyKg)$ TestPrediction
+    }
+    class Attempts {
+        <<utility>>
+        +planned(index, targetKg, stepKg)$ double
+        +updatedTarget(targetKg, loadKg, result, reps, curve)$ double
+        +next(index, targetKg, previousKg, result, reps, stepKg)$ double
+    }
+    class AttemptCorrector {
+        +double targetKg
+        +StrengthState curve
+        +after(exercise, today, nextIndex) SetCorrection
+    }
+    class TestWorkout {
+        <<utility>>
+        +build(test, plan, predictions)$ Workout
     }
     class PlanSource {
         +String originId
@@ -368,6 +465,8 @@ classDiagram
     }
     class WorkoutSession {
         +bool assistantEnabled
+        +WorkoutVariant variant
+        +Map attemptTargets
         -List results
         -Map targetWeights
         -bool isFinished
@@ -687,6 +786,18 @@ classDiagram
     SignalFinder ..> ExperimentalModel
     SignalFinder ..> AssistantSignal : tworzy
     WorkoutSession ..> LighterWeek
+    TrainingPlan *-- "0..*" TestDay
+    TestDay *-- "1..*" TestedExercise
+    TestedExercise --> TestKind
+    TestDay ..> TaperPhase : wyznacza
+    Taper ..> Workout : tworzy krótszy
+    WorkoutSession --> "0..1" WorkoutVariant
+    CompletedWorkout --> "0..1" WorkoutVariant
+    ExperimentalModel ..> StrengthForecast : prognozuje
+    TestPrediction --> StrengthForecast
+    TestWorkout ..> TestedExercise
+    AttemptCorrector ..> Attempts
+    AttemptCorrector ..> SetCorrection : tworzy
     Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
     PlanRepository <|.. AssetPlanRepository
@@ -714,7 +825,7 @@ classDiagram
 
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
-| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
+| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)), `TestDay` ([strength_test.dart](lib/domain/strength_test.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Dzień testu sam wie, w jakiej fazie taperu jest dany dzień (`phaseAt`), więc ekrany nie liczą dni do testu na własną rękę. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas albo długości toru. Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. |
 | **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)); `Exercise.copyWith` w `LighterWeek.lighten` ([lighter_week.dart](lib/domain/lighter_week.dart)) | Porównanie trafności pyta oba modele o stan siły (`stateAt`) przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Lżejszy tydzień zmienia liczbę serii i RIR przez `copyWith`, a każda klasa pochodna sama tworzy swoją kopię z powtórzeniami, czasem albo długościami toru. Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. |
@@ -739,6 +850,7 @@ autor dopisuje na bieżąco.
 | model 1RM: `lib/domain/strength_model.dart`, ustawienia modelu w `lib/domain/app_settings.dart` i `lib/ui/settings_screen.dart`, pasmo na wykresie w `lib/ui/widgets/progress_chart.dart`, `lib/ui/widgets/model_comparison_card.dart` | Claude | Pomysł modelu, który bierze pod uwagę serie w różnych zakresach powtórzeń, zgłosił autor. Claude przejrzał badania (metaanalizy liczby powtórzeń przy % 1RM, trafności RIR, autoregulacji, taperu, powtarzalności testu 1RM), opisał je w dokumencie z propozycją i sprawdził model w symulacji w Pythonie; dwie prace, których nie mógł otworzyć, autor dostarczył w PDF. Autor ustalił: model klasyczny domyślnie, eksperymentalny do włączenia w ustawieniach, poprawka RIR +1 z możliwością zmiany. Sprawdzone testami z `test/domain/strength_model_test.dart` (odtworzenie znanej krzywej i 1RM z danych syntetycznych, przerwa, poprawka RIR, porównanie modeli), `test/ui/settings_screen_test.dart`, `test/ui/app_test.dart` oraz w uruchomionej aplikacji na historii z 11 tygodni. |
 | asystent progresji: `lib/domain/progression.dart`, tryb w `lib/domain/exercise.dart`, przełączniki w `lib/ui/settings_screen.dart` i `lib/ui/editor/plan_editor_screen.dart`, podpowiedź w `lib/ui/widgets/exercise_page.dart` | Claude | Zasady opisał Claude w dokumencie z badaniami, a autor ustalił 21 grudnia: tryb z szerokości zakresu z wyborem w kreatorze, dwa skoki tylko przy dużym zapasie, osobny przełącznik każdego asystenta w ustawieniach i decyzja trenera w planie. Sprawdzone testami z `test/domain/progression_test.dart`, `test/ui/app_test.dart`, `test/ui/editor_test.dart` i `test/ui/settings_screen_test.dart` oraz w uruchomionej aplikacji na historii z czterech tygodni. |
 | asystent 0.2.2: `lib/domain/set_correction.dart`, `lib/domain/assistant_signals.dart`, `lib/domain/lighter_week.dart`, `lib/domain/training_break.dart`, AMRAP i izolacja w `lib/domain/exercise.dart`, `lib/ui/widgets/signal_card.dart`, `lib/ui/widgets/lighter_week_note.dart` | Claude | Zasady ustalił autor w dwóch ankietach 21 grudnia: próg korekty (po 1. serii różnica RIR co najmniej 1, potem co najmniej 2), korekta jako przycisk bez wpisywania, AMRAP jako „A” w zapisie RIR, cztery sygnały tylko na podsumowaniu, własna zasada powrotu po przerwie (5% po tygodniu, +2,5% za każdy kolejny tydzień, liczone od ostatniego treningu w ogóle) i lżejszy tydzień z przycisku (serie o połowę, najmniej 2, RIR +2, bez izolacji). Claude dobrał progi zastoju (4 tygodnie, poniżej 1%), spadku (dwa treningi, 5%) i kalibracji (co najmniej 3 serie do upadku, zmiana o co najmniej 1), górną granicę 30% po przerwie i to, że lżejszy tydzień nie zmienia planu od trenera. Sprawdzone testami z `test/domain/set_correction_test.dart`, `assistant_signals_test.dart`, `lighter_week_test.dart`, `training_break_test.dart`, `progression_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji na historii z pięciu tygodni. Przy tym Claude znalazł i poprawił błąd: strona treningu i podsumowania tworzyła trening przy każdym przebudowaniu, np. po zmianie ustawień. |
+| data testu i taper 0.2.3: `lib/domain/strength_test.dart`, `lib/domain/taper.dart`, `lib/domain/test_prediction.dart`, `lib/domain/workout_variant.dart`, prognoza w `lib/domain/strength_model.dart`, `lib/ui/widgets/test_card.dart`, `lib/ui/editor/test_day_form_screen.dart` | Claude | Autor ustalił w dwóch ankietach: taper wbudowany do wyboru przez trenera (7 albo 14 dni) albo własny, osobno od przełącznika asystenta, kilka dat testu w planie, cztery rodzaje testu, ekran podejść w dniu testu i prognozę z kierunkiem na karcie planu i w Postępach. Przed pisaniem autor poprosił o sprawdzenie taperu w badaniach: Claude przejrzał przegląd badań nad trójbojem, przegląd systematyczny praktyk zawodników, badania eksperymentalne i dane z zawodów ([docs/taper-przeglad-badan.md](docs/taper-przeglad-badan.md) i sekcja w dokumencie „Model 1RM i asystent progresji”), co zmieniło projekt: od razu ok. połowa serii także w 14 dniach, ten sam RIR zamiast +2, ostatnie 2 dni wolne. Claude dobrał rozgrzewkę przed podejściami, korektę podejść po wpisanym RIR i próg kierunku (4%, z wyboru autora). Sprawdzone testami z `test/domain/strength_test_test.dart`, `taper_test.dart`, `test_prediction_test.dart`, `test/data/plan_repository_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
