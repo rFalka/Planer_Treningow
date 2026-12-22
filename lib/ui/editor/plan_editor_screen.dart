@@ -46,7 +46,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
         for (final exercise in workout.exercisesIn(WorkoutPhase.main))
           if (exercise is StrengthExercise &&
               (exercise.tracksWeight || exercise.usesBodyweight) &&
-              seen.add(exercise.name.trim().toLowerCase()))
+              seen.add(exerciseKey(exercise.name)))
             exercise,
     ];
   }
@@ -93,7 +93,10 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
             subtitle: Text(
               [
                 for (final exercise in test.exercises)
-                  '${exercise.name} ${exercise.label}',
+                  if (_plan.strengthExerciseNamed(exercise.name) == null)
+                    '${exercise.name} (nie ma go w planie)'
+                  else
+                    '${exercise.name} ${exercise.label}',
               ].join(', '),
             ),
             onTap: () => _editTest(index),
@@ -180,8 +183,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
       builder: (_) => WorkoutEditorScreen(
         workout: _plan.workouts[index],
         knownPlans: () => [_plan, ...widget.otherPlans],
-        onChanged: (workout) =>
-            _setWorkouts(_plan.workouts.withReplaced(index, workout)),
+        onChanged: (workout) => _update(_plan.withWorkout(index, workout)),
       ),
     ),
   );

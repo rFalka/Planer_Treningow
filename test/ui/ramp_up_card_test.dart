@@ -41,6 +41,7 @@ void main() {
             rampUp: rampUp,
             perSide: false,
             targetWeight: 23.75,
+            usesBodyweight: true,
             bodyWeightKg: 80.5,
             stepKg: 1.25,
             isDone: (_) => false,

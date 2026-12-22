@@ -38,10 +38,12 @@ class SettingsScreen extends StatelessWidget {
         encodeBackup(copy, createdAt: now),
       );
       if (!saved) return;
+      final damaged = await backup.countDamaged();
       _show(
         messenger,
         'Zapisano kopię. Plany: ${copy.plans.length}, '
-        'treningi w historii: ${copy.history.length}.',
+        'treningi w historii: ${copy.history.length}.'
+        '${damaged == 0 ? '' : ' Pominięte uszkodzone wpisy: $damaged.'}',
       );
     } on AppException catch (error) {
       _show(messenger, error.message);

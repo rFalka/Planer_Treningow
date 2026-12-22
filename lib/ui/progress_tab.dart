@@ -18,6 +18,7 @@ import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/damage_notice.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/model_comparison_card.dart';
@@ -98,24 +99,43 @@ class _ProgressTabState extends State<ProgressTab> {
         ),
       ),
       body: AsyncContent<List<CompletedWorkout>>(
-        key: ValueKey(_version),
+        version: _version,
         load: widget.history.loadAll,
         builder: (context, workouts) {
-          if (workouts.isEmpty) return const _NoHistory();
           final past = TrainingHistory(workouts);
-          return switch (_view) {
-            0 => _WorkoutList(
-              workouts: workouts,
-              onDelete: _delete,
-              onExercise: (log) =>
-                  _open(past.exerciseNamed(log.exerciseName), past),
-            ),
-            1 => _ExerciseList(
-              exercises: past.exercises,
-              onOpen: (summary) => _open(summary, past),
-            ),
-            _ => _BodyWeightView(past.bodyWeights),
-          };
+          final content = workouts.isEmpty
+              ? const _NoHistory()
+              : switch (_view) {
+                  0 => _WorkoutList(
+                    workouts: workouts,
+                    onDelete: _delete,
+                    onExercise: (log) =>
+                        _open(past.exerciseNamed(log.exerciseName), past),
+                  ),
+                  1 => _ExerciseList(
+                    exercises: past.exercises,
+                    onOpen: (summary) => _open(summary, past),
+                  ),
+                  _ => _BodyWeightView(past.bodyWeights),
+                };
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  screenPadding,
+                  8,
+                  screenPadding,
+                  0,
+                ),
+                child: DamageNotice(
+                  source: widget.history,
+                  describe: (count) =>
+                      countOf(count, 'trening', 'treningi', 'treningów'),
+                ),
+              ),
+              Expanded(child: content),
+            ],
+          );
         },
       ),
     );
@@ -188,6 +208,9 @@ class _WorkoutList extends StatelessWidget {
     itemCount: workouts.length,
     separatorBuilder: (_, _) => const SizedBox(height: 10),
     itemBuilder: (_, index) => _WorkoutCard(
+      // Po usunięciu treningu rozwinięty zostaje ten sam, a nie ten, który
+      // wskoczył na jego miejsce.
+      key: ValueKey(workouts[index].startedAt),
       workouts[index],
       onDelete: () => onDelete(workouts[index]),
       onExercise: onExercise,
@@ -199,6 +222,7 @@ class _WorkoutList extends StatelessWidget {
 class _WorkoutCard extends StatelessWidget {
   const _WorkoutCard(
     this.workout, {
+    super.key,
     required this.onDelete,
     required this.onExercise,
   });

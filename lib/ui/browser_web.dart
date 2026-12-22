@@ -73,7 +73,15 @@ Future<void> keepBrowserScreenOn(bool keepOn) async {
   }
 }
 
-Future<void> _requestWakeLock() async {
+Future<void>? _pendingRequest;
+
+/// Jedna prośba naraz. Dwie równoległe (powrót do karty i dotknięcie) dałyby
+/// dwie blokady, a zdjęta byłaby tylko druga, więc ekran świeciłby także po
+/// treningu.
+Future<void> _requestWakeLock() => _pendingRequest ??= _askForWakeLock()
+    .whenComplete(() => _pendingRequest = null);
+
+Future<void> _askForWakeLock() async {
   final held = _wakeLock;
   if (!_wantsAwake || (held != null && !held.released)) return;
   if (web.document.visibilityState != 'visible') return;

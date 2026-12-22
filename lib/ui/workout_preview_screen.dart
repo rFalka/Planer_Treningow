@@ -1,16 +1,15 @@
-import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/exercise.dart';
 import '../domain/exercise_blocks.dart';
 import '../domain/lighter_week.dart';
-import '../domain/strength_test.dart';
 import '../domain/taper.dart';
 import '../domain/workout.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
+import 'widgets/day_builder.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
@@ -19,38 +18,32 @@ import 'widgets/lighter_week_note.dart';
 class WorkoutPreviewScreen extends StatelessWidget {
   const WorkoutPreviewScreen({
     super.key,
+    required this.plan,
     required this.workout,
     required this.history,
-    this.assistantEnabled = true,
-    this.fromTrainer = false,
-    this.taper,
   });
 
+  /// Plan, z którego jest [workout]: mówi, czy trwa taper i czy asystent
+  /// może zmieniać trening.
+  final TrainingPlan plan;
   final Workout workout;
   final HistoryRepository history;
 
-  /// Czy plan pozwala asystentowi podpowiadać zmiany.
-  final bool assistantEnabled;
-
-  /// Czy plan pochodzi od trenera; lżejszy tydzień go nie zmienia.
-  final bool fromTrainer;
-
-  /// Faza przygotowania do testu z planu; taper zmienia trening niezależnie
-  /// od asystenta.
-  final TaperPhase? taper;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DayBuilder(builder: _build);
+
+  Widget _build(BuildContext context, DateTime now) {
     final settings = SettingsScope.maybeOf(context)?.current;
-    final taperPhase = switch (taper) {
+    // Taper zmienia trening niezależnie od asystenta.
+    final taperPhase = switch (plan.taperPhaseAt(now)) {
       final phase? when Taper.variantFor(phase) != null => phase,
       _ => null,
     };
     final lighterUntil =
         taperPhase == null &&
-            assistantEnabled &&
-            !fromTrainer &&
-            (settings?.isLighterWeek(clock.now()) ?? false)
+            plan.assistantEnabled &&
+            !plan.isFromTrainer &&
+            (settings?.isLighterWeek(now) ?? false)
         ? settings!.lighterWeekUntil
         : null;
     // Podgląd pokazuje to, co będzie na treningu; trening dostaje plan
@@ -81,12 +74,10 @@ class WorkoutPreviewScreen extends StatelessWidget {
           onPressed: workout.canStart
               ? () => Navigator.of(context).pushReplacement(
                   SessionScreen.route(
+                    plan,
                     workout,
                     history,
-                    assistantEnabled: assistantEnabled,
-                    fromTrainer: fromTrainer,
                     settings: SettingsScope.read(context),
-                    taper: taper,
                   ),
                 )
               : null,

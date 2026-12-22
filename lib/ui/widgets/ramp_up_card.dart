@@ -19,6 +19,7 @@ class RampUpCard extends StatefulWidget {
     required this.isDone,
     required this.onTargetChanged,
     required this.onToggle,
+    this.usesBodyweight = false,
     this.bodyWeightKg,
     this.stepKg = 2.5,
   });
@@ -32,8 +33,11 @@ class RampUpCard extends StatefulWidget {
   final void Function(double? kilograms) onTargetChanged;
   final void Function(int setIndex) onToggle;
 
-  /// Masa ciała w ćwiczeniu z masą ciała: wtedy cel to obciążenie, a procenty
-  /// liczą się od masy ciała z obciążeniem. `null` w zwykłym ćwiczeniu.
+  /// Ćwiczenie z masą ciała: cel to obciążenie, a procenty liczą się od masy
+  /// ciała z obciążeniem.
+  final bool usesBodyweight;
+
+  /// Masa ciała z dnia treningu; `null`, dopóki jej nie podano.
   final double? bodyWeightKg;
 
   /// Skok, do którego zaokrągla się obciążenie przy masie ciała.
@@ -96,16 +100,18 @@ class _RampUpCardState extends State<RampUpCard> {
     final theme = Theme.of(context);
     final rampUp = widget.rampUp;
     final target = widget.targetWeight;
-    final body = widget.bodyWeightKg;
-    final weights = target == null
-        ? null
-        : body == null
-        ? rampUp.weightsFor(target)
-        : rampUp.addedWeightsFor(
-            target,
-            bodyWeightKg: body,
-            stepKg: widget.stepKg,
-          );
+    final withBody = widget.usesBodyweight;
+    final body = withBody ? widget.bodyWeightKg : null;
+    final weights = switch ((target, body)) {
+      (null, _) => null,
+      (final target?, _) when !withBody => rampUp.weightsFor(target),
+      (_, null) => null,
+      (final target?, final body?) => rampUp.addedWeightsFor(
+        target,
+        bodyWeightKg: body,
+        stepKg: widget.stepKg,
+      ),
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
@@ -126,11 +132,11 @@ class _RampUpCardState extends State<RampUpCard> {
                   // a jednostkę podaje podpowiedź w pustym polu.
                   NumberField(
                     // Oba podpisy mieszczą się w jednym wierszu obok pola.
-                    label: body == null ? 'Ciężar docelowy' : 'Obciążenie',
+                    label: withBody ? 'Obciążenie' : 'Ciężar docelowy',
                     hint: 'kg',
                     controller: _target,
-                    step: body == null ? 2.5 : widget.stepKg,
-                    startValue: body == null ? rampUp.barKg ?? 20 : 0,
+                    step: withBody ? widget.stepKg : 2.5,
+                    startValue: withBody ? 0 : rampUp.barKg ?? 20,
                     decimal: true,
                   ),
                   if (body != null)
@@ -172,7 +178,7 @@ class _RampUpCardState extends State<RampUpCard> {
   String _describe(RampSet set, double? weight, {required bool computed}) {
     final reps = Measure.reps.format(set.reps);
     final perSide = widget.perSide ? ' na stronę' : '';
-    final withBody = widget.bodyWeightKg != null && computed;
+    final withBody = widget.usesBodyweight && computed;
     final load = switch (weight) {
       null when withBody => ' · masa ciała',
       null => ' · ${set.load.label}',

@@ -423,6 +423,42 @@ void main() {
     expect((await savedPlan()).tests, isEmpty);
   });
 
+  testWidgets('zmiana nazwy ćwiczenia przechodzi do daty testu', (
+    tester,
+  ) async {
+    final plan =
+        _plan([
+          Workout(name: 'A', mainExercises: [_exercise('OHP')]),
+        ]).copyWith(
+          tests: [
+            TestDay(
+              date: DateTime(2030, 2),
+              exercises: [
+                TestedExercise(name: 'OHP', kind: TestKind.oneRepMax),
+              ],
+            ),
+          ],
+        );
+    await openApp(tester, own: [plan]);
+    await openWorkout(tester, 'Część główna (1)');
+    await tapText(tester, 'OHP');
+    await enter(tester, 'Nazwa ćwiczenia', 'Overhead Press');
+    await tapText(tester, 'Zapisz');
+
+    final test = (await savedPlan()).tests.single;
+    expect(test.exercises.single.name, 'Overhead Press');
+    await tapTooltip(tester, 'Wstecz');
+    expect(find.text('Overhead Press 1RM'), findsOneWidget);
+
+    // Usunięte ćwiczenie zostaje w teście z dopiskiem, bo usunięcie można
+    // cofnąć.
+    await tapText(tester, 'A');
+    await tapText(tester, 'Część główna (1)');
+    await tapTooltip(tester, 'Usuń wszystkie ćwiczenia');
+    await tapTooltip(tester, 'Wstecz');
+    expect(find.text('Overhead Press (nie ma go w planie)'), findsOneWidget);
+  });
+
   testWidgets('asystenta można wyłączyć dla całego planu', (tester) async {
     await openApp(
       tester,

@@ -1,8 +1,6 @@
-import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
-import '../../domain/strength_test.dart';
 import '../../domain/workout.dart';
 import '../session_screen.dart';
 import '../settings_controller.dart';
@@ -23,31 +21,21 @@ class WorkoutCards extends StatelessWidget {
     spacing: 10,
     children: [
       for (final workout in plan.workouts)
-        _WorkoutCard(
-          workout: workout,
-          history: history,
-          assistantEnabled: plan.assistantEnabled,
-          fromTrainer: plan.isFromTrainer,
-          taper: plan.taperPhaseAt(clock.now()),
-        ),
+        _WorkoutCard(plan: plan, workout: workout, history: history),
     ],
   );
 }
 
 class _WorkoutCard extends StatelessWidget {
   const _WorkoutCard({
+    required this.plan,
     required this.workout,
     required this.history,
-    required this.assistantEnabled,
-    required this.fromTrainer,
-    this.taper,
   });
 
+  final TrainingPlan plan;
   final Workout workout;
   final HistoryRepository history;
-  final bool assistantEnabled;
-  final bool fromTrainer;
-  final TaperPhase? taper;
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +46,9 @@ class _WorkoutCard extends StatelessWidget {
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => WorkoutPreviewScreen(
+              plan: plan,
               workout: workout,
               history: history,
-              assistantEnabled: assistantEnabled,
-              fromTrainer: fromTrainer,
-              taper: taper,
             ),
           ),
         ),
@@ -100,12 +86,10 @@ class _WorkoutCard extends StatelessWidget {
                     onPressed: workout.canStart
                         ? () => Navigator.of(context).push(
                             SessionScreen.route(
+                              plan,
                               workout,
                               history,
-                              assistantEnabled: assistantEnabled,
-                              fromTrainer: fromTrainer,
                               settings: SettingsScope.read(context),
-                              taper: taper,
                             ),
                           )
                         : null,

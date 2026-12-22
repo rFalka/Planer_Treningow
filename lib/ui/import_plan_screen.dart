@@ -42,17 +42,31 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
   }
 
   Future<void> _paste() async {
-    final text = await widget.sharing.paste();
-    if (!mounted) return;
-    if (text == null || text.trim().isEmpty) {
-      setState(() {
-        _import = null;
-        _error = 'Schowek jest pusty. Skopiuj najpierw wiadomość od trenera.';
-      });
+    final String? text;
+    try {
+      text = await widget.sharing.paste();
+    } catch (_) {
+      // Przeglądarka pyta o zgodę na schowek i użytkownik mógł odmówić.
+      _showError(
+        'Nie ma dostępu do schowka. Przytrzymaj to pole i wybierz „Wklej”.',
+      );
       return;
     }
+    if (text == null || text.trim().isEmpty) {
+      _showError('Schowek jest pusty. Skopiuj najpierw wiadomość od trenera.');
+      return;
+    }
+    if (!mounted) return;
     _text.text = text;
     await _read();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _import = null;
+      _error = message;
+    });
   }
 
   Future<void> _read() async {

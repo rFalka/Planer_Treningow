@@ -64,12 +64,16 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
 
   Future<void> _copy() async {
     final messenger = ScaffoldMessenger.of(context);
-    await widget.sharing.copy(_message);
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Skopiowano wiadomość z kodem. Wklej ją klientowi.'),
-      ),
-    );
+    String result;
+    try {
+      await widget.sharing.copy(_message);
+      result = 'Skopiowano wiadomość z kodem. Wklej ją klientowi.';
+    } catch (_) {
+      result =
+          'Nie udało się skopiować. Zezwól na dostęp do schowka i spróbuj '
+          'ponownie.';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(result)));
   }
 
   Future<void> _send() async {

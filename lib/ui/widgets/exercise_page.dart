@@ -57,7 +57,13 @@ class ExercisePage extends StatefulWidget {
   State<ExercisePage> createState() => _ExercisePageState();
 }
 
-class _ExercisePageState extends State<ExercisePage> {
+class _ExercisePageState extends State<ExercisePage>
+    with AutomaticKeepAliveClientMixin {
+  /// Przesunięcie do innego ćwiczenia nie może przerwać odliczania planku ani
+  /// skasować liczb wpisanych w formularz.
+  @override
+  bool get wantKeepAlive => true;
+
   /// Formularz bieżącej serii. Nowa seria dostaje nowy klucz, a z nim pusty
   /// formularz.
   var _form = GlobalKey<SetFormState>();
@@ -110,6 +116,8 @@ class _ExercisePageState extends State<ExercisePage> {
 
   void _undoSet() {
     _session.undoLastSet(_index);
+    // Poprawiona seria może dać inną korektę niż ta już przyjęta.
+    _correctionHandledAt = null;
     widget.onChanged();
   }
 
@@ -125,6 +133,7 @@ class _ExercisePageState extends State<ExercisePage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final exercise = _step.exercise;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,7 +195,8 @@ class _ExercisePageState extends State<ExercisePage> {
           isDone: (index) => _session.isRampSetDone(_index, index),
           onTargetChanged: _setTargetWeight,
           onToggle: _toggleRampSet,
-          bodyWeightKg: exercise.usesBodyweight ? _session.bodyWeightKg : null,
+          usesBodyweight: exercise.usesBodyweight,
+          bodyWeightKg: _session.bodyWeightKg,
           stepKg: exercise.weightStepKg,
         ),
       if (_canLogSet) ...[

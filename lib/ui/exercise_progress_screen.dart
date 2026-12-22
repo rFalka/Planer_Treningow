@@ -362,7 +362,7 @@ class _TestOutlookCard extends StatelessWidget {
                     child: Text(
                       'Test ${outlook.tested.label} · '
                       '${formatShortDate(outlook.test.date)}'
-                      '${days == 0 ? ' (dziś)' : ' (za $days dni)'}',
+                      ' (${formatDaysLeft(days)})',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),

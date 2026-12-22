@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,14 +35,33 @@ class _TestCardState extends State<TestCard> {
   /// Historia do prognoz; `null`, dopóki się nie wczyta albo gdy się nie
   /// da. Karta działa i bez niej, tylko bez prognoz.
   TrainingHistory? _history;
+  late final StreamSubscription<void> _changes;
 
   @override
   void initState() {
     super.initState();
+    // Lista treningów zostaje pod ekranem treningu, więc po jego zapisaniu
+    // prognoza musi się policzyć od nowa.
+    _changes = widget.history.changes.listen((_) => _load());
+    _load();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  void _load() {
     widget.history.loadAll().then((workouts) {
       if (mounted) setState(() => _history = TrainingHistory(workouts));
     }, onError: (Object _) {});
   }
+
+  /// Czy ćwiczenie z testu jest jeszcze w planie; mogło zniknąć po zmianach
+  /// w kreatorze.
+  bool _isInPlan(TestedExercise tested) =>
+      widget.plan.strengthExerciseNamed(tested.name) != null;
 
   Map<String, TestPrediction> _predictions(AppSettings settings) =>
       switch (_history) {
@@ -93,7 +114,7 @@ class _TestCardState extends State<TestCard> {
                   Icon(Icons.flag_outlined, color: colors.primary),
                   Expanded(
                     child: Text(
-                      'Test ${formatShortDate(test.date)} · ${_countdown(days)}',
+                      'Test ${formatShortDate(test.date)} · ${formatDaysLeft(days)}',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -108,12 +129,22 @@ class _TestCardState extends State<TestCard> {
                         text: '${tested.name} · ${tested.label}: ',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      TextSpan(text: _predictionText(predictions[tested.name])),
+                      TextSpan(
+                        text: _isInPlan(tested)
+                            ? _predictionText(predictions[tested.name])
+                            : 'nie ma go w planie',
+                      ),
                     ],
                   ),
                   style: theme.textTheme.bodyMedium,
                 ),
-              if (days <= TestDay.finalDays)
+              if (!test.exercises.any(_isInPlan))
+                Text(
+                  'Żadnego ćwiczenia z tego testu nie ma już w planie. '
+                  'Popraw datę testu w edycji planu.',
+                  style: muted?.copyWith(color: colors.error),
+                )
+              else if (days <= TestDay.finalDays)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: FilledButton.icon(
@@ -135,12 +166,6 @@ class _TestCardState extends State<TestCard> {
     }
     return [prediction.valueText, ?prediction.direction?.label].join(', ');
   }
-
-  static String _countdown(int days) => switch (days) {
-    0 => 'dziś',
-    1 => 'jutro',
-    _ => 'za $days dni',
-  };
 
   static String _phaseText(TestDay test, TaperPhase? phase) {
     if (test.taper == TaperMode.own) {

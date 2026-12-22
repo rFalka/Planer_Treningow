@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,7 @@ class SessionScreen extends StatefulWidget {
     required this.session,
     required this.history,
     this.initialStep = 0,
+    this.isSaved = false,
   });
 
   final WorkoutSession session;
@@ -49,33 +51,36 @@ class SessionScreen extends StatefulWidget {
   /// Ćwiczenie widoczne na początku, np. to, na którym przerwano trening.
   final int initialStep;
 
+  /// Czy ten trening jest już zapisany na wypadek zamknięcia aplikacji.
+  final bool isSaved;
+
+  /// Trening [workout] z planu [plan], w odmianie na dziś.
+  ///
   /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
   /// zmienia w treningu ćwiczenie.
   ///
-  /// [assistantEnabled] przychodzi z planu: trener może wyłączyć w nim
-  /// podpowiedzi zmian. W lżejszym tygodniu trening z własnego planu
+  /// Taper przed testem nie zależy od asystenta i ma pierwszeństwo przed
+  /// lżejszym tygodniem. W lżejszym tygodniu trening z własnego planu
   /// z włączonym asystentem ma mniej serii i wyższy RIR; plan od trenera
   /// zostaje taki, jak go napisał.
   ///
   /// Trening powstaje tu, a nie w budowaniu strony, bo strona buduje się na
   /// nowo np. po zmianie motywu i nie może wtedy zacząć treningu od zera.
-  ///
-  /// [taper] to faza przygotowania do testu z planu. Taper nie zależy od
-  /// asystenta i ma pierwszeństwo przed lżejszym tygodniem.
+  /// Z tego samego powodu fazę taperu liczy się teraz, a nie przy budowaniu
+  /// listy treningów, która mogła powstać wczoraj.
   static Route<void> route(
+    TrainingPlan plan,
     Workout workout,
     HistoryRepository history, {
-    bool assistantEnabled = true,
-    bool fromTrainer = false,
     AppSettings? settings,
-    TaperPhase? taper,
   }) {
     final now = clock.now();
+    final taper = plan.taperPhaseAt(now);
     final taperVariant = taper == null ? null : Taper.variantFor(taper);
     final lighter =
         taperVariant == null &&
-        assistantEnabled &&
-        !fromTrainer &&
+        plan.assistantEnabled &&
+        !plan.isFromTrainer &&
         (settings?.isLighterWeek(now) ?? false);
     final session = WorkoutSession(
       workout: taperVariant != null
@@ -84,8 +89,8 @@ class SessionScreen extends StatefulWidget {
           ? LighterWeek.apply(workout)
           : workout,
       startedAt: now,
-      assistantEnabled: assistantEnabled,
-      fromTrainer: fromTrainer,
+      assistantEnabled: plan.assistantEnabled,
+      fromTrainer: plan.isFromTrainer,
       variant: taperVariant ?? (lighter ? WorkoutVariant.lighter : null),
     );
     return MaterialPageRoute(
@@ -112,10 +117,14 @@ class SessionScreen extends StatefulWidget {
       final exercise = step.exercise;
       if (!step.recordsResults || exercise is! StrengthExercise) continue;
       final tested = test.exerciseNamed(exercise.name);
-      final prediction = predictions[exercise.name];
-      if (tested == null || prediction == null) continue;
+      if (tested == null) continue;
+      // Prognozy są pod nazwą z testu, która może mieć inną wielkość liter.
+      final prediction = predictions[tested.name];
       final body = exercise.usesBodyweight ? bodyWeightKg ?? 0 : 0.0;
-      if (tested.hasAttempts) {
+      if (prediction == null) {
+        // Bez historii znany jest tylko ciężar AMRAP podany w kilogramach.
+        if (tested.load?.kilograms case final load?) firstWeights[index] = load;
+      } else if (tested.hasAttempts) {
         final total = prediction.value + body;
         targets[index] = total;
         firstWeights[index] =
@@ -133,9 +142,9 @@ class SessionScreen extends StatefulWidget {
       attemptTargets: targets,
     );
     for (final MapEntry(key: index, value: kilograms) in firstWeights.entries) {
-      if (kilograms <= 0) continue;
       try {
-        session.setTargetWeight(index, kilograms);
+        // Z masą ciała zero to podejście bez obciążenia.
+        session.setTargetWeight(index, math.max(0, kilograms));
       } on AppException {
         // Bez ciężaru docelowego test działa, tylko bez wyliczonej
         // rozgrzewki.
@@ -155,6 +164,7 @@ class SessionScreen extends StatefulWidget {
           session: saved.session,
           history: history,
           initialStep: saved.stepIndex,
+          isSaved: true,
         ),
       );
 
@@ -188,6 +198,7 @@ class _SessionScreenState extends State<SessionScreen> {
   late final _pages = PageController(initialPage: widget.initialStep);
   late int _current = widget.initialStep;
   bool _hasWarnedAboutSaving = false;
+  late bool _isSaved = widget.isSaved;
   bool _keepsScreenOn = false;
   AppSettings _settings = const AppSettings();
 
@@ -272,9 +283,11 @@ class _SessionScreenState extends State<SessionScreen> {
   /// asystent jest wyłączony w ustawieniach, albo bez żadnej zmiany, gdy
   /// wyłączył go plan.
   PreviousPerformance? _previousFor(TrainingHistory past, Exercise exercise) {
-    final previous = past.previousFor(exercise);
     final variant = _session.variant;
-    if (variant == WorkoutVariant.test) return previous?.withAdvice(null);
+    if (variant == WorkoutVariant.test) {
+      return past.previousFor(exercise, isTest: true)?.withAdvice(null);
+    }
+    final previous = past.previousFor(exercise);
     final settings = _settings;
     if (!_session.assistantEnabled || !settings.suggestsWeights) {
       // Taper nie zależy od asystenta: ciężar zostaje jak ostatnio, choć
@@ -415,10 +428,15 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   /// Zapisuje postęp po każdej zmianie, żeby trening przetrwał zamknięcie
-  /// aplikacji. Trening bez żadnej serii nie ma czego chronić.
+  /// aplikacji. Trening bez żadnej serii nie ma czego chronić, więc usuwa
+  /// tylko swój wcześniejszy zapis, a cudzego nie rusza.
   void _persist() {
+    if (_session.isFinished) return;
+    final hasResults = _session.hasResults;
+    if (!hasResults && !_isSaved) return;
+    _isSaved = hasResults;
     final history = widget.history;
-    final saving = _session.hasResults
+    final saving = hasResults
         ? history.saveUnfinished((
             session: _session,
             stepIndex: _current,
@@ -665,6 +683,8 @@ class _SessionScreenState extends State<SessionScreen> {
       body: PageView.builder(
         controller: _pages,
         onPageChanged: (index) {
+          // Ćwiczenie zostaje w pamięci razem z klawiaturą, jeśli była otwarta.
+          FocusManager.instance.primaryFocus?.unfocus();
           setState(() => _current = index);
           _persist();
         },

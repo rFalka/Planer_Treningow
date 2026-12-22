@@ -4,18 +4,33 @@ import '../../domain/errors.dart';
 
 /// Pokazuje dane wczytywane w tle: kółko postępu, treść albo komunikat
 /// o błędzie z możliwością ponowienia.
-class AsyncContent<T> extends StatefulWidget {
-  const AsyncContent({super.key, required this.load, required this.builder});
+class AsyncContent<T extends Object> extends StatefulWidget {
+  const AsyncContent({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.version = 0,
+  });
 
   final Future<T> Function() load;
+
+  /// Zmiana numeru wczytuje dane od nowa. Do tego czasu zostaje poprzednia
+  /// treść: kółko w jej miejscu skróciłoby listę i przewinęło ją na górę.
+  final int version;
   final Widget Function(BuildContext context, T data) builder;
 
   @override
   State<AsyncContent<T>> createState() => _AsyncContentState<T>();
 }
 
-class _AsyncContentState<T> extends State<AsyncContent<T>> {
+class _AsyncContentState<T extends Object> extends State<AsyncContent<T>> {
   late Future<T> _future = widget.load();
+
+  @override
+  void didUpdateWidget(AsyncContent<T> old) {
+    super.didUpdateWidget(old);
+    if (widget.version != old.version) _future = widget.load();
+  }
 
   void _retry() => setState(() {
     _future = widget.load();
@@ -26,14 +41,17 @@ class _AsyncContentState<T> extends State<AsyncContent<T>> {
     return FutureBuilder<T>(
       future: _future,
       builder: (context, snapshot) {
+        // Przy ponownym wczytywaniu [snapshot] trzyma jeszcze stare dane.
+        if (snapshot.data case final data?) {
+          return widget.builder(context, data);
+        }
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
-        final error = snapshot.error;
-        if (error != null) {
-          return ErrorMessage(error: error, onRetry: _retry);
-        }
-        return widget.builder(context, snapshot.data as T);
+        return ErrorMessage(
+          error: snapshot.error ?? 'brak danych',
+          onRetry: _retry,
+        );
       },
     );
   }

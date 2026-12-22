@@ -23,6 +23,8 @@ import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/circle_button.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/damage_notice.dart';
+import 'widgets/day_builder.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/install_hint.dart';
 import 'widgets/large_title_bar.dart';
@@ -188,7 +190,9 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DayBuilder(builder: _build);
+
+  Widget _build(BuildContext context, DateTime now) {
     return Scaffold(
       appBar: LargeTitleBar(
         title: 'Treningi',
@@ -212,22 +216,27 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
           ),
         ],
       ),
-      // Każda część wczytuje się osobno, żeby uszkodzony plik z własnym planem
+      // Każda część wczytuje się osobno, żeby błąd odczytu własnych planów
       // nie zablokował pozostałych treningów.
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
           if (_installHint) InstallHint(onHide: _hideInstallHint),
-          ?_lighterWeek(context),
-          AsyncContent<List<TrainingPlan>>(
+          ?_lighterWeek(context, now),
+          DamageNotice(
             key: ValueKey(_version),
+            source: widget.plans,
+            describe: (count) => countOf(count, 'plan', 'plany', 'planów'),
+          ),
+          AsyncContent<List<TrainingPlan>>(
+            version: _version,
             load: widget.plans.loadAll,
             builder: (_, plans) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (plans.isEmpty)
                   _NoPlans(onCreate: _create, onImport: _import),
-                for (final plan in plans) _ownPlan(plan),
+                for (final plan in plans) _ownPlan(plan, now),
               ],
             ),
           ),
@@ -268,10 +277,10 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   }
 
   /// Informacja o lżejszym tygodniu, gdy trwa.
-  Widget? _lighterWeek(BuildContext context) {
+  Widget? _lighterWeek(BuildContext context, DateTime now) {
     final controller = SettingsScope.maybeOf(context);
     final settings = controller?.current;
-    if (settings == null || !settings.isLighterWeek(clock.now())) return null;
+    if (settings == null || !settings.isLighterWeek(now)) return null;
     return LighterWeekNote(
       until: settings.lighterWeekUntil!,
       onEnd: () => unawaited(
@@ -282,7 +291,8 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     );
   }
 
-  Widget _ownPlan(TrainingPlan plan) => Padding(
+  Widget _ownPlan(TrainingPlan plan, DateTime now) => Padding(
+    key: ValueKey(plan.id),
     padding: const EdgeInsets.only(bottom: 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -328,7 +338,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ],
         ),
-        if (plan.nextTestAt(clock.now()) case final test?)
+        if (plan.nextTestAt(now) case final test?)
           TestCard(plan: plan, test: test, history: widget.history),
         WorkoutCards(plan: plan, history: widget.history),
       ],

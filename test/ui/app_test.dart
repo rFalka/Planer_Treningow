@@ -689,12 +689,13 @@ void main() {
 
     testWidgets('ekran ćwiczenia pokazuje prognozę na test', (tester) async {
       addSquatHistory();
-      await openPlans(tester, planWithTest(20));
+      await openPlans(tester, planWithTest(1));
       await tapText(tester, 'Postępy');
       await tapText(tester, 'Ćwiczenia');
       await tapText(tester, 'Squat');
 
       expect(find.textContaining('Test 1RM ·'), findsOneWidget);
+      expect(find.textContaining('(jutro)'), findsOneWidget);
       expect(find.textContaining('Prognoza na dzień testu:'), findsOneWidget);
     });
   });
@@ -1198,6 +1199,13 @@ void main() {
       await tapText(tester, 'Zakończ trening');
       expect(history.saved.single.totalSets, 3);
       expect(history.unfinishedJson, isNull);
+    });
+
+    testWidgets('przycisk „wstecz” nie omija pytania', (tester) async {
+      await interrupt(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Niedokończony trening'), findsOneWidget);
     });
 
     testWidgets('można go zakończyć bez powrotu', (tester) async {

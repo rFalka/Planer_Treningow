@@ -14,9 +14,8 @@ enum WorkoutChoice {
 /// Pyta, co zrobić z treningiem, w którym są zapisane serie. Pierwsza
 /// z [choices] jest wyróżniona.
 ///
-/// Zwraca `null`, gdy użytkownik zamknął panel bez wyboru. Panel, którego
-/// nie da się zamknąć dotknięciem obok ([isDismissible]), może tak zwrócić
-/// tylko po cofnięciu w telefonie.
+/// Zwraca `null`, gdy użytkownik zamknął panel bez wyboru. Z [isDismissible]
+/// równym `false` nie da się tego zrobić, także przyciskiem „wstecz”.
 Future<WorkoutChoice?> showWorkoutChoiceSheet(
   BuildContext context, {
   required String title,
@@ -46,28 +45,31 @@ Future<WorkoutChoice?> showWorkoutChoiceSheet(
       );
     }
 
-    return SafeArea(
-      minimum: EdgeInsets.fromLTRB(16, isDismissible ? 0 : 24, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
-          Text(
-            details,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return PopScope(
+      canPop: isDismissible,
+      child: SafeArea(
+        minimum: EdgeInsets.fromLTRB(16, isDismissible ? 0 : 24, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
             ),
-          ),
-          const SizedBox(height: 6),
-          for (final choice in choices) button(choice),
-        ],
+            Text(
+              details,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final choice in choices) button(choice),
+          ],
+        ),
       ),
     );
   },

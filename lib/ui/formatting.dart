@@ -20,6 +20,13 @@ String formatShortDate(DateTime date, {DateTime? today}) {
   return date.year == year ? text : '$text ${date.year}';
 }
 
+/// Za ile dni jest test: „dziś”, „jutro” albo „za 5 dni”.
+String formatDaysLeft(int days) => switch (days) {
+  0 => 'dziś',
+  1 => 'jutro',
+  _ => 'za $days dni',
+};
+
 const _months = [
   'sty',
   'lut',

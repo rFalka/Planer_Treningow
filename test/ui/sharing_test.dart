@@ -109,6 +109,19 @@ void main() {
       expect(find.text('Wyślij…'), findsNothing);
     });
 
+    testWidgets('bez dostępu do schowka mówi, że nie skopiował', (
+      tester,
+    ) async {
+      settings.value = const AppSettings().withAuthorName('Jan');
+      sharing.isDenied = true;
+      await openApp(tester, own: [shortPlan]);
+      await tap(tester, find.byTooltip('Więcej: Plan testowy'));
+      await tap(tester, find.text('Udostępnij'));
+      await tap(tester, find.text('Kopiuj wiadomość'));
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Nie udało się skopiować'), findsOneWidget);
+    });
+
     testWidgets('pustego planu nie da się udostępnić', (tester) async {
       await openApp(
         tester,
@@ -190,6 +203,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('nie ma kodu planu'), findsOneWidget);
       expect(find.text('Dodaj plan'), findsNothing);
+    });
+
+    testWidgets('bez dostępu do schowka mówi, jak wkleić ręcznie', (
+      tester,
+    ) async {
+      sharing.isDenied = true;
+      await openApp(tester);
+      await tap(tester, find.byTooltip('Dodaj plan z kodu'));
+      await tap(tester, find.text('Wklej ze schowka'));
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Nie ma dostępu do schowka'), findsOneWidget);
     });
 
     testWidgets('własna kopia planu od trenera da się edytować', (
