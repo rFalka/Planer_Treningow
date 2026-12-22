@@ -11,6 +11,7 @@ import 'theme.dart';
 import 'widgets/author_dialog.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/tile_description.dart';
 
 /// Udostępnianie planu klientowi: wiadomość z kodem do wysłania albo
 /// skopiowania.
@@ -142,7 +143,7 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
             children: [
               ListTile(
                 title: const Text('Podpis'),
-                subtitle: Text(
+                subtitle: TileDescription(
                   author.isEmpty
                       ? 'Brak: klient nie zobaczy, od kogo jest plan'
                       : author,

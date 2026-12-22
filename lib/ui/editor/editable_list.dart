@@ -195,7 +195,7 @@ class EditableList<T> extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 12, 4, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: 4,
                 children: [
                   if (row.label case final label?)
                     Text(

@@ -17,6 +17,7 @@ import '../widgets/grouped_card.dart';
 import '../widgets/number_field.dart';
 import '../widgets/segmented_pills.dart';
 import 'clean_text_formatter.dart';
+import '../widgets/tile_description.dart';
 
 /// Superseria lub blok, do którego trafi nowe ćwiczenie.
 ///
@@ -764,7 +765,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   }) => SwitchListTile(
     contentPadding: const EdgeInsets.only(left: 18, right: 12),
     title: Text(label),
-    subtitle: subtitle == null ? null : Text(subtitle),
+    subtitle: subtitle == null ? null : TileDescription(subtitle),
     value: value,
     onChanged: (value) => setState(() => assign(value)),
   );

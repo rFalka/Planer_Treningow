@@ -31,6 +31,7 @@ import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
 import 'widgets/test_card.dart';
 import 'widgets/workout_cards.dart';
+import 'widgets/tile_description.dart';
 
 /// Wersja wpisywana przez pipeline wydania (--dart-define=APP_VERSION).
 const _appVersion = String.fromEnvironment(
@@ -251,7 +252,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                     title: Text(plan.name),
                     subtitle: plan.description.isEmpty
                         ? null
-                        : Text(plan.description),
+                        : TileDescription(plan.description),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => _openSample(plan),
                   ),

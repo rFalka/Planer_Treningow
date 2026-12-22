@@ -14,6 +14,7 @@ import 'name_dialog.dart';
 import 'test_day_form_screen.dart';
 import 'undo_messenger.dart';
 import 'workout_editor_screen.dart';
+import '../widgets/tile_description.dart';
 
 /// Edycja planu: jego nazwa i lista treningów. Zapisuje po każdej zmianie.
 class PlanEditorScreen extends StatefulWidget {
@@ -79,7 +80,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
         const ListTile(
           contentPadding: EdgeInsets.only(left: 18, right: 12),
           title: Text('Daty testu'),
-          subtitle: Text(
+          subtitle: TileDescription(
             'Test 1RM, xRM, maks. powtórzeń albo AMRAP. Przed testem '
             'aplikacja robi taper albo zostawia własny taper planu.',
           ),
@@ -90,7 +91,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
             title: Text(
               '${formatShortDate(test.date)} · taper ${test.taper.label.toLowerCase()}',
             ),
-            subtitle: Text(
+            subtitle: TileDescription(
               [
                 for (final exercise in test.exercises)
                   if (_plan.strengthExerciseNamed(exercise.name) == null)
@@ -228,7 +229,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
                   child: SwitchListTile(
                     contentPadding: const EdgeInsets.only(left: 18, right: 12),
                     title: const Text('Podpowiedzi asystenta'),
-                    subtitle: const Text(
+                    subtitle: const TileDescription(
                       'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, '
                       'jeśli plan ma być wykonywany dokładnie tak, jak jest '
                       'napisany, także u osób, którym go udostępnisz.',

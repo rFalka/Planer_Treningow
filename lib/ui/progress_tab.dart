@@ -25,6 +25,7 @@ import 'widgets/model_comparison_card.dart';
 import 'widgets/progress_chart.dart';
 import 'widgets/segmented_pills.dart';
 import 'widgets/stat_tile.dart';
+import 'widgets/tile_description.dart';
 
 /// Ukończone treningi i postępy w poszczególnych ćwiczeniach.
 class ProgressTab extends StatefulWidget {
@@ -242,7 +243,7 @@ class _WorkoutCard extends StatelessWidget {
           workout.workoutName,
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        subtitle: Text(
+        subtitle: TileDescription(
           '${formatDateTime(workout.startedAt)}\n'
           'Serie: ${workout.totalSets} · '
           'Czas: ${formatDuration(workout.duration)}',
@@ -314,7 +315,7 @@ class _ExerciseList extends StatelessWidget {
               summary.name,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            subtitle: Text(_describe(summary)),
+            subtitle: TileDescription(_describe(summary)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => onOpen(summary),
           ),

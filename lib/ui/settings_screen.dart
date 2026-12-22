@@ -16,9 +16,10 @@ import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/author_dialog.dart';
-import 'widgets/circle_button.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/segmented_pills.dart';
+import 'widgets/tile_description.dart';
+import 'widgets/value_stepper.dart';
 
 /// Ustawienia aplikacji. Każda zmiana działa od razu.
 class SettingsScreen extends StatelessWidget {
@@ -111,7 +112,7 @@ class SettingsScreen extends StatelessWidget {
             child: SwitchListTile(
               contentPadding: const EdgeInsets.only(left: 18, right: 12),
               title: const Text('Ekran nie gaśnie'),
-              subtitle: const Text(
+              subtitle: const TileDescription(
                 'W trakcie treningu, także w przerwie. Dzięki temu telefon '
                 'da sygnał na koniec przerwy.$_browserSignalNote',
               ),
@@ -158,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: ListTile(
               title: const Text('Podpis w planach'),
-              subtitle: Text(
+              subtitle: TileDescription(
                 current.authorName.isEmpty
                     ? 'Brak: klient nie zobaczy, od kogo jest plan'
                     : current.authorName,
@@ -182,14 +183,16 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.save_alt_rounded),
                   title: const Text('Zapisz kopię'),
-                  subtitle: const Text('Plany i historia w jednym pliku'),
+                  subtitle: const TileDescription(
+                    'Plany i historia w jednym pliku',
+                  ),
                   onTap: () => _saveBackup(context),
                 ),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.restore_page_outlined),
                   title: const Text('Wczytaj kopię'),
-                  subtitle: const Text(
+                  subtitle: const TileDescription(
                     'Dodaje to, czego brakuje. Niczego nie usuwa.',
                   ),
                   onTap: () => _loadBackup(context),
@@ -224,7 +227,9 @@ class SettingsScreen extends StatelessWidget {
             child: SwitchListTile(
               contentPadding: const EdgeInsets.only(left: 18, right: 12),
               title: const Text('Dopasuj do systemu'),
-              subtitle: const Text('Jasny albo czarny, tak jak telefon'),
+              subtitle: const TileDescription(
+                'Jasny albo czarny, tak jak telefon',
+              ),
               value: current.followsSystem,
               onChanged: (follows) =>
                   change(current.withStyle(follows ? null : shown)),
@@ -318,7 +323,7 @@ class _EstimateSettings extends StatelessWidget {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
+                      spacing: TileDescription.gap,
                       children: [
                         Text(
                           'Poprawka RIR',
@@ -333,33 +338,22 @@ class _EstimateSettings extends StatelessWidget {
                       ],
                     ),
                   ),
-                  CircleButton(
-                    icon: Icons.remove_rounded,
-                    tooltip: 'Mniejsza poprawka',
-                    size: 40,
-                    onPressed: correction > 0
+                  ValueStepper(
+                    value: correction == 0
+                        ? '0'
+                        : '+${formatWeight(correction)}',
+                    semanticsLabel:
+                        'Poprawka ${formatWeight(correction)} powtórzenia',
+                    lessTooltip: 'Mniejsza poprawka',
+                    moreTooltip: 'Większa poprawka',
+                    onLess: correction > 0
                         ? () => onChanged(
                             current.withReserveCorrection(
                               correction - AppSettings.reserveCorrectionStep,
                             ),
                           )
                         : null,
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      correction == 0 ? '0' : '+${formatWeight(correction)}',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium,
-                      semanticsLabel:
-                          'Poprawka ${formatWeight(correction)} powtórzenia',
-                    ),
-                  ),
-                  CircleButton(
-                    icon: Icons.add_rounded,
-                    tooltip: 'Większa poprawka',
-                    size: 40,
-                    onPressed: correction < AppSettings.maxReserveCorrection
+                    onMore: correction < AppSettings.maxReserveCorrection
                         ? () => onChanged(
                             current.withReserveCorrection(
                               correction + AppSettings.reserveCorrectionStep,
@@ -392,7 +386,6 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
-/// Nagłówek części działu, z opcjonalnym opisem.
 /// Safari nie wibruje, a wyciszony iPhone nie gra dźwięków ze stron.
 const _browserSignalNote = kIsWeb
     ? ' Na iPhonie tylko dźwięk, gdy telefon nie jest wyciszony.'
@@ -419,6 +412,7 @@ class _BrowserDataNote extends StatelessWidget {
   }
 }
 
+/// Nagłówek części działu, z opcjonalnym opisem.
 class _Subtitle extends StatelessWidget {
   const _Subtitle(this.title, [this.description]);
 
@@ -432,6 +426,7 @@ class _Subtitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TileDescription.gap,
         children: [
           Text(title, style: theme.textTheme.titleMedium),
           if (description case final description?)
@@ -683,7 +678,7 @@ SwitchListTile _switch({
 }) => SwitchListTile(
   contentPadding: const EdgeInsets.only(left: 18, right: 12),
   title: Text(title),
-  subtitle: Text(subtitle),
+  subtitle: TileDescription(subtitle),
   value: value,
   onChanged: onChanged,
 );
@@ -702,7 +697,7 @@ class _LighterWeekTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 18, right: 12),
       title: const Text('Lżejszy tydzień'),
-      subtitle: Text(
+      subtitle: TileDescription(
         isOn
             ? 'Trwa do ${formatShortDate(current.lighterWeekUntil!)}. '
                   'Mniej serii, RIR o 2 wyżej, bez ćwiczeń izolowanych.'

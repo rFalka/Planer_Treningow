@@ -8,6 +8,7 @@ import '../formatting.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';
 import '../widgets/segmented_pills.dart';
+import '../widgets/tile_description.dart';
 
 /// Dzień testu w kreatorze: data, taper i ćwiczenia z rodzajem testu.
 /// Zwraca nowy [TestDay] albo `null` po zamknięciu bez zapisu.
@@ -155,7 +156,7 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
             child: ListTile(
               contentPadding: const EdgeInsets.only(left: 18, right: 12),
               title: const Text('Dzień testu'),
-              subtitle: Text(formatShortDate(_date)),
+              subtitle: TileDescription(formatShortDate(_date)),
               trailing: const Icon(Icons.calendar_month_outlined),
               onTap: _pickDate,
             ),
