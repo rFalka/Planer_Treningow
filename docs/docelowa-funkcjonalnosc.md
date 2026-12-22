@@ -151,6 +151,9 @@ przerwy, kopia zapasowa przez okno „Udostępnij” i strona na GitHub Pages.
 Ograniczenia iPhone'a opisuje README, w części „iPhone: wersja
 w przeglądarce”.
 
+Wersja 0.3.1 poprawia 21 błędów znalezionych w przeglądzie kodu, bez nowych
+funkcji. Ważniejsze z nich wymienia rejestr LLM w README.
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
