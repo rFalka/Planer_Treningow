@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/errors.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
 import 'number_field.dart';
@@ -125,14 +126,16 @@ class _RampUpCardState extends State<RampUpCard> {
                 spacing: 8,
                 children: [
                   Text(
-                    'Serie rozgrzewkowe',
+                    tr('Serie rozgrzewkowe', 'Warm-up sets'),
                     style: theme.textTheme.titleMedium,
                   ),
                   // Krótki podpis mieści się w jednym wierszu obok pola,
                   // a jednostkę podaje podpowiedź w pustym polu.
                   NumberField(
                     // Oba podpisy mieszczą się w jednym wierszu obok pola.
-                    label: withBody ? 'Obciążenie' : 'Ciężar docelowy',
+                    label: withBody
+                        ? tr('Obciążenie', 'Added weight')
+                        : tr('Ciężar docelowy', 'Target weight'),
                     hint: 'kg',
                     controller: _target,
                     step: withBody ? widget.stepKg : 2.5,
@@ -141,8 +144,12 @@ class _RampUpCardState extends State<RampUpCard> {
                   ),
                   if (body != null)
                     Text(
-                      'Procenty liczą się od masy ciała '
-                      '(${formatWeight(body)} kg) razem z obciążeniem.',
+                      tr(
+                        'Procenty liczą się od masy ciała '
+                            '(${formatWeight(body)} kg) razem z obciążeniem.',
+                        'Percentages are of body weight (${formatWeight(body)} kg) '
+                            'plus added weight.',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -177,13 +184,15 @@ class _RampUpCardState extends State<RampUpCard> {
   /// W ćwiczeniu z masą ciała „3 powt. · masa ciała + 12,5 kg”.
   String _describe(RampSet set, double? weight, {required bool computed}) {
     final reps = Measure.reps.format(set.reps);
-    final perSide = widget.perSide ? ' na stronę' : '';
+    final perSide = widget.perSide ? tr(' na stronę', ' per side') : '';
     final withBody = widget.usesBodyweight && computed;
     final load = switch (weight) {
-      null when withBody => ' · masa ciała',
+      null when withBody => tr(' · masa ciała', ' · body weight'),
       null => ' · ${set.load.label}',
-      final double kilograms when withBody =>
+      final double kilograms when withBody => tr(
         ' · masa ciała + ${formatWeight(kilograms)} kg',
+        ' · body weight + ${formatWeight(kilograms)} kg',
+      ),
       final double kilograms => ' × ${formatWeight(kilograms)} kg',
     };
     return '$reps$perSide$load';

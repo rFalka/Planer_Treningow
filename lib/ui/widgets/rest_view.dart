@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
 import '../countdown_controller.dart';
 import '../formatting.dart';
 import '../theme.dart';
@@ -59,13 +60,15 @@ class RestView extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: CircleButton(
                     icon: Icons.keyboard_arrow_down_rounded,
-                    tooltip: 'Zwiń przerwę',
+                    tooltip: tr('Zwiń przerwę', 'Minimize rest'),
                     onPressed: onMinimize,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  controller.isFinished ? 'Koniec przerwy' : title,
+                  controller.isFinished
+                      ? tr('Koniec przerwy', 'Rest is over')
+                      : title,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall,
                 ),
@@ -73,7 +76,7 @@ class RestView extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Zapisano: $savedSet',
+                      tr('Zapisano: $savedSet', 'Saved: $savedSet'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -111,7 +114,7 @@ class RestView extends StatelessWidget {
   );
 
   Widget _buttons() => controller.isFinished
-      ? FilledButton(onPressed: onDone, child: const Text('Dalej'))
+      ? FilledButton(onPressed: onDone, child: Text(tr('Dalej', 'Continue')))
       : Row(
           spacing: 12,
           children: [
@@ -124,7 +127,7 @@ class RestView extends StatelessWidget {
             Expanded(
               child: FilledButton.tonal(
                 onPressed: onDone,
-                child: const Text('Pomiń'),
+                child: Text(tr('Pomiń', 'Skip')),
               ),
             ),
           ],

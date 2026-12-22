@@ -7,6 +7,7 @@ import '../data/backup.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'browser.dart';
 import 'settings_controller.dart';
@@ -34,10 +35,7 @@ import 'widgets/workout_cards.dart';
 import 'widgets/tile_description.dart';
 
 /// Wersja wpisywana przez pipeline wydania (--dart-define=APP_VERSION).
-const _appVersion = String.fromEnvironment(
-  'APP_VERSION',
-  defaultValue: 'deweloperska',
-);
+const _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
 /// Własne plany użytkownika, a pod nimi przykładowe.
 class WorkoutsTab extends StatefulWidget {
@@ -70,9 +68,9 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   Future<void> _create() async {
     final result = await showNameDialog(
       context,
-      title: 'Nowy plan',
-      nameHint: 'np. OHP + podciąganie',
-      descriptionHint: 'np. Blok 1, 6 tygodni',
+      title: tr('Nowy plan', 'New plan'),
+      nameHint: tr('np. OHP + podciąganie', 'e.g. OHP + pull-ups'),
+      descriptionHint: tr('np. Blok 1, 6 tygodni', 'e.g. Block 1, 6 weeks'),
     );
     if (result == null) return;
     final plan = TrainingPlan(
@@ -110,26 +108,36 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   Future<void> _copy(TrainingPlan plan, {required String name}) async {
     final copy = plan.ownCopy(id: _newId(), name: name);
     if (await _change(() => widget.plans.save(copy))) {
-      _showMessage('Dodano do Twoich planów: $name');
+      _showMessage(
+        tr('Dodano do Twoich planów: $name', 'Added to your plans: $name'),
+      );
     }
   }
 
   Future<void> _delete(TrainingPlan plan) async {
     final confirmed = await confirm(
       context,
-      title: 'Usunąć plan?',
-      message:
-          '„${plan.name}” zniknie na stałe. '
-          'Historia ukończonych treningów zostanie.',
-      action: 'Usuń',
-      cancel: 'Anuluj',
+      title: tr('Usunąć plan?', 'Delete the plan?'),
+      message: tr(
+        '„${plan.name}” zniknie na stałe. '
+            'Historia ukończonych treningów zostanie.',
+        '“${plan.name}” will be gone for good. The history of '
+            'finished workouts will stay.',
+      ),
+      action: tr('Usuń', 'Delete'),
+      cancel: tr('Anuluj', 'Cancel'),
     );
     if (confirmed) await _change(() => widget.plans.delete(plan));
   }
 
   Future<void> _share(TrainingPlan plan) async {
     if (plan.workouts.isEmpty) {
-      _showMessage('Plan nie ma jeszcze treningów. Dodaj je przed wysłaniem.');
+      _showMessage(
+        tr(
+          'Plan nie ma jeszcze treningów. Dodaj je przed wysłaniem.',
+          'The plan has no workouts yet. Add some before you send it.',
+        ),
+      );
       return;
     }
     await Navigator.of(context).push(
@@ -148,7 +156,12 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     );
     if (name == null || !mounted) return;
     setState(() => _version++);
-    _showMessage('Plan „$name” jest w Twoich planach.');
+    _showMessage(
+      tr(
+        'Plan „$name” jest w Twoich planach.',
+        'The plan “$name” is now in your plans.',
+      ),
+    );
   }
 
   /// Wykonuje zmianę i odświeża listę. Zwraca, czy się udało.
@@ -196,22 +209,22 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   Widget _build(BuildContext context, DateTime now) {
     return Scaffold(
       appBar: LargeTitleBar(
-        title: 'Treningi',
+        title: tr('Treningi', 'Workouts'),
         canGoBack: false,
         actions: [
           CircleButton(
             icon: Icons.settings_outlined,
-            tooltip: 'Ustawienia',
+            tooltip: tr('Ustawienia', 'Settings'),
             onPressed: _openSettings,
           ),
           CircleButton(
             icon: Icons.move_to_inbox_rounded,
-            tooltip: 'Dodaj plan z kodu',
+            tooltip: tr('Dodaj plan z kodu', 'Add a plan from a code'),
             onPressed: _import,
           ),
           CircleButton(
             icon: Icons.add_rounded,
-            tooltip: 'Nowy plan',
+            tooltip: tr('Nowy plan', 'New plan'),
             color: Theme.of(context).colorScheme.tertiary,
             onPressed: _create,
           ),
@@ -227,7 +240,12 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
           DamageNotice(
             key: ValueKey(_version),
             source: widget.plans,
-            describe: (count) => countOf(count, 'plan', 'plany', 'planów'),
+            describe: (count) => countOf(
+              count,
+              tr('plan', 'plan'),
+              tr('plany', 'plans'),
+              tr('planów', 'plans'),
+            ),
           ),
           AsyncContent<List<TrainingPlan>>(
             version: _version,
@@ -242,8 +260,10 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ),
           const SizedBox(height: 8),
-          const _SectionTitle('Przykładowe plany'),
+          _SectionTitle(tr('Przykładowe plany', 'Sample plans')),
           AsyncContent<List<TrainingPlan>>(
+            // Nazwy i opisy przykładów zależą od języka.
+            version: currentLanguage.index,
             load: widget.samples.loadAll,
             builder: (_, plans) => GroupedCard(
               children: [
@@ -261,7 +281,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
           ),
           const SizedBox(height: 20),
           Text(
-            'Wersja $_appVersion',
+            tr('Wersja $_appVersion', 'Version $_appVersion'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -305,35 +325,44 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             // w kodzie, a do zmian służy własna kopia.
             if (!plan.isFromTrainer)
               Tooltip(
-                message: 'Edytuj: ${plan.name}',
+                message: tr('Edytuj: ${plan.name}', 'Edit: ${plan.name}'),
                 child: TextButton(
                   onPressed: () => _edit(plan),
-                  child: const Text('Edytuj'),
+                  child: Text(tr('Edytuj', 'Edit')),
                 ),
               ),
             PopupMenuButton<VoidCallback>(
-              tooltip: 'Więcej: ${plan.name}',
+              tooltip: tr('Więcej: ${plan.name}', 'More: ${plan.name}'),
               icon: const Icon(Icons.more_horiz_rounded),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 if (plan.isFromTrainer)
                   PopupMenuItem(
-                    value: () => _copy(plan, name: '${plan.name} (moja kopia)'),
-                    child: const Text('Zrób własną kopię'),
+                    value: () => _copy(
+                      plan,
+                      name: tr(
+                        '${plan.name} (moja kopia)',
+                        '${plan.name} (my copy)',
+                      ),
+                    ),
+                    child: Text(tr('Zrób własną kopię', 'Make my own copy')),
                   )
                 else ...[
                   PopupMenuItem(
                     value: () => _share(plan),
-                    child: const Text('Udostępnij'),
+                    child: Text(tr('Udostępnij', 'Share')),
                   ),
                   PopupMenuItem(
-                    value: () => _copy(plan, name: '${plan.name} (kopia)'),
-                    child: const Text('Powiel'),
+                    value: () => _copy(
+                      plan,
+                      name: tr('${plan.name} (kopia)', '${plan.name} (copy)'),
+                    ),
+                    child: Text(tr('Powiel', 'Duplicate')),
                   ),
                 ],
                 PopupMenuItem(
                   value: () => _delete(plan),
-                  child: const Text('Usuń'),
+                  child: Text(tr('Usuń', 'Delete')),
                 ),
               ],
             ),
@@ -351,8 +380,12 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
 String _describe(TrainingPlan plan) => [
   if (plan.source case final source?)
     [
-      if (source.author.isNotEmpty) 'od ${source.author}',
-      'wersja z ${formatShortDate(source.sharedAt)}',
+      if (source.author.isNotEmpty)
+        tr('od ${source.author}', 'from ${source.author}'),
+      tr(
+        'wersja z ${formatShortDate(source.sharedAt)}',
+        'version from ${formatShortDate(source.sharedAt)}',
+      ),
     ].join(' · '),
   if (plan.description.isNotEmpty) plan.description,
 ].join('\n');
@@ -404,10 +437,17 @@ class _NoPlans extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
-            Text('Zacznij od planu', style: theme.textTheme.headlineSmall),
             Text(
-              'Wpisz własny plan, skopiuj przykładowy albo dodaj plan '
-              'od trenera z kodu.',
+              tr('Zacznij od planu', 'Start with a plan'),
+              style: theme.textTheme.headlineSmall,
+            ),
+            Text(
+              tr(
+                'Wpisz własny plan, skopiuj przykładowy albo dodaj plan '
+                    'od trenera z kodu.',
+                'Write your own plan, copy a sample or add a plan from '
+                    'your coach with a code.',
+              ),
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -416,12 +456,14 @@ class _NoPlans extends StatelessWidget {
             FilledButton.icon(
               onPressed: onCreate,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Utwórz plan'),
+              label: Text(tr('Utwórz plan', 'Create a plan')),
             ),
             OutlinedButton.icon(
               onPressed: onImport,
               icon: const Icon(Icons.move_to_inbox_rounded),
-              label: const Text('Mam kod od trenera'),
+              label: Text(
+                tr('Mam kod od trenera', 'I have a code from my coach'),
+              ),
             ),
           ],
         ),

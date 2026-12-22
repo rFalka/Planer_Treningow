@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 import '../../domain/exercise_list.dart';
+import '../../domain/language.dart';
 import '../theme.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/large_title_bar.dart';
@@ -39,7 +40,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     final theme = Theme.of(context);
     final exercises = _list.exercises;
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Wklej z PDF'),
+      appBar: LargeTitleBar(title: tr('Wklej z PDF', 'Paste from PDF')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
@@ -50,21 +51,26 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             keyboardType: TextInputType.multiline,
             inputFormatters: const [CleanTextFormatter()],
             onChanged: _read,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText:
                   'Arm Circles 30 seconds\n'
                   'Plank 2 x 20s\n'
                   'Dynamic Stretching\n'
                   'Latissimus Dorsi 10 per side',
-              helperText:
-                  'Skopiuj tabelę rozgrzewki i wklej ją tutaj w całości.',
+              helperText: tr(
+                'Skopiuj tabelę rozgrzewki i wklej ją tutaj w całości.',
+                'Copy the warm-up table and paste all of it here.',
+              ),
               helperMaxLines: 3,
             ),
           ),
           const SizedBox(height: 16),
           if (_list.skippedLines.isNotEmpty) ...[
             Text(
-              'Pominięte wiersze (bez powtórzeń ani czasu)',
+              tr(
+                'Pominięte wiersze (bez powtórzeń ani czasu)',
+                'Skipped lines (no reps or time)',
+              ),
               style: theme.textTheme.titleSmall,
             ),
             for (final line in _list.skippedLines)
@@ -75,7 +81,10 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             const SizedBox(height: 16),
           ],
           if (exercises.isNotEmpty) ...[
-            Text('Odczytane ćwiczenia', style: theme.textTheme.titleLarge),
+            Text(
+              tr('Odczytane ćwiczenia', 'Exercises found'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 10),
             GroupedCard(
               children: [
@@ -87,8 +96,12 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
           ],
           if (exercises.any((exercise) => exercise.group != null))
             Text(
-              'Jeśli ćwiczenie nie należy już do bloku, kliknij ikonę '
-              'przerwanego łącza. Blok skończy się przed nim.',
+              tr(
+                'Jeśli ćwiczenie nie należy już do bloku, kliknij ikonę '
+                    'przerwanego łącza. Blok skończy się przed nim.',
+                'If an exercise no longer belongs to the block, tap the '
+                    'broken link icon. The block will end before it.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
         ],
@@ -99,7 +112,12 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
           onPressed: exercises.isEmpty
               ? null
               : () => Navigator.of(context).pop<List<Exercise>>(exercises),
-          child: Text('Dodaj ćwiczenia (${exercises.length})'),
+          child: Text(
+            tr(
+              'Dodaj ćwiczenia (${exercises.length})',
+              'Add exercises (${exercises.length})',
+            ),
+          ),
         ),
       ),
     );
@@ -122,7 +140,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                 children: [
                   Text(exercise.name, style: theme.textTheme.bodyLarge),
                   if (exercise.group case final group?)
-                    Text('Blok: $group', style: muted),
+                    Text(tr('Blok: $group', 'Block: $group'), style: muted),
                 ],
               ),
             ),
@@ -132,7 +150,10 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             else
               IconButton(
                 onPressed: () => _endBlockBefore(index),
-                tooltip: 'Zakończ blok przed: ${exercise.name}',
+                tooltip: tr(
+                  'Zakończ blok przed: ${exercise.name}',
+                  'End the block before: ${exercise.name}',
+                ),
                 icon: const Icon(Icons.link_off_rounded, size: 20),
               ),
           ],

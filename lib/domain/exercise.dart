@@ -1,6 +1,7 @@
 import 'errors.dart';
 import 'formatting.dart';
 import 'int_range.dart';
+import 'language.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'tempo.dart';
@@ -38,46 +39,86 @@ sealed class Exercise {
        amrapSets = Set.unmodifiable(amrapSets),
        notes = List.unmodifiable(notes) {
     if (name.trim().isEmpty) {
-      throw const ValidationException('Ćwiczenie musi mieć nazwę.');
+      throw ValidationException(
+        tr('Ćwiczenie musi mieć nazwę.', 'The exercise must have a name.'),
+      );
     }
     if (sets < 1) {
-      throw ValidationException('$name: potrzebna jest co najmniej 1 seria.');
+      throw ValidationException(
+        tr(
+          '$name: potrzebna jest co najmniej 1 seria.',
+          '$name: at least 1 set is needed.',
+        ),
+      );
     }
     if (rest.isNegative || sideRest.isNegative) {
-      throw ValidationException('$name: przerwa nie może być ujemna.');
+      throw ValidationException(
+        tr(
+          '$name: przerwa nie może być ujemna.',
+          '$name: the rest cannot be negative.',
+        ),
+      );
     }
     if (hasSideRest && !perSide) {
       throw ValidationException(
-        '$name: przerwa między stronami dotyczy tylko ćwiczeń '
-        'wykonywanych osobno na każdą stronę.',
+        tr(
+          '$name: przerwa między stronami dotyczy tylko ćwiczeń '
+              'wykonywanych osobno na każdą stronę.',
+          '$name: rest between sides only applies to exercises done '
+              'separately on each side.',
+        ),
       );
     }
     if (startSide != null && !perSide) {
       throw ValidationException(
-        '$name: stronę początkową podaje się tylko w ćwiczeniach '
-        'wykonywanych osobno na każdą stronę.',
+        tr(
+          '$name: stronę początkową podaje się tylko w ćwiczeniach '
+              'wykonywanych osobno na każdą stronę.',
+          '$name: a starting side can only be set for exercises done '
+              'separately on each side.',
+        ),
       );
     }
     if (!(weightStepKg > 0 && weightStepKg <= _maxWeightStepKg)) {
       throw ValidationException(
-        '$name: skok ciężaru musi wynosić od 0 do $_maxWeightStepKg kg.',
+        tr(
+          '$name: skok ciężaru musi wynosić od 0 do $_maxWeightStepKg kg.',
+          '$name: the weight step must be between 0 and '
+              '$_maxWeightStepKg kg.',
+        ),
       );
     }
     if (reserveTargets.any((reserve) => reserve < 0)) {
-      throw ValidationException('$name: RIR/SIR nie może być ujemny.');
+      throw ValidationException(
+        tr(
+          '$name: RIR/SIR nie może być ujemny.',
+          '$name: RIR/SIR cannot be negative.',
+        ),
+      );
     }
     if (reserveTargets.length > 1 && reserveTargets.length != sets) {
       throw ValidationException(
-        '$name: podano ${reserveTargets.length} wartości RIR/SIR '
-        'na $sets serii.',
+        tr(
+          '$name: podano ${reserveTargets.length} wartości RIR/SIR '
+              'na $sets serii.',
+          '$name: ${reserveTargets.length} RIR/SIR values given for '
+              '$sets sets.',
+        ),
       );
     }
     for (final position in amrapSets) {
       if (position < 0 || position >= reserveTargets.length) {
-        throw ValidationException('$name: AMRAP poza listą RIR.');
+        throw ValidationException(
+          tr(
+            '$name: AMRAP poza listą RIR.',
+            '$name: AMRAP outside the RIR list.',
+          ),
+        );
       }
       if (reserveTargets[position] != 0) {
-        throw ValidationException('$name: seria AMRAP ma RIR 0.');
+        throw ValidationException(
+          tr('$name: seria AMRAP ma RIR 0.', '$name: an AMRAP set has RIR 0.'),
+        );
       }
     }
   }
@@ -159,7 +200,7 @@ sealed class Exercise {
   RampUp? get rampUp => null;
 
   /// Pełny cel serii, np. „10 powt. na stronę”.
-  String get target => perSide ? '$goal na stronę' : goal;
+  String get target => perSide ? tr('$goal na stronę', '$goal per side') : goal;
 
   bool get hasRest => rest > Duration.zero;
   bool get hasSideRest => sideRest > Duration.zero;
@@ -207,18 +248,34 @@ sealed class Exercise {
   void checkResult(SetResult result) {
     if (result.measure != measure) {
       throw ValidationException(
-        '$name: oczekiwano pola „${measure.label}”, '
-        'a nie „${result.measure.label}”.',
+        tr(
+          '$name: oczekiwano pola „${measure.label}”, '
+              'a nie „${result.measure.label}”.',
+          '$name: expected the field “${measure.label}”, not '
+              '“${result.measure.label}”.',
+        ),
       );
     }
     if (result.weightKg != null && !tracksWeight) {
-      throw ValidationException('$name: to ćwiczenie nie zapisuje ciężaru.');
+      throw ValidationException(
+        tr(
+          '$name: to ćwiczenie nie zapisuje ciężaru.',
+          '$name: this exercise does not record weight.',
+        ),
+      );
     }
     if (perSide && result.side == null) {
-      throw ValidationException('$name: wybierz stronę.');
+      throw ValidationException(
+        tr('$name: wybierz stronę.', '$name: choose a side.'),
+      );
     }
     if (!perSide && result.side != null) {
-      throw ValidationException('$name: to ćwiczenie robi się na obie strony.');
+      throw ValidationException(
+        tr(
+          '$name: to ćwiczenie robi się na obie strony.',
+          '$name: this exercise is done on both sides at once.',
+        ),
+      );
     }
   }
 }
@@ -227,18 +284,21 @@ sealed class Exercise {
 enum ProgressionMode {
   /// Podwójna progresja przy zakresie powtórzeń, ciężar do RIR przy
   /// zakresie o szerokości najwyżej 1 z podanym RIR.
-  auto('Automatycznie'),
+  auto('Automatycznie', 'Automatic'),
 
   /// Najpierw powtórzenia do górnej granicy zakresu, potem ciężar.
-  doubleProgression('Podwójna progresja'),
+  doubleProgression('Podwójna progresja', 'Double progression'),
 
   /// Ciężar wyliczony z szacunku 1RM na górną granicę zakresu przy RIR
   /// z planu.
-  loadToReserve('Ciężar do RIR');
+  loadToReserve('Ciężar do RIR', 'Weight to RIR');
 
-  const ProgressionMode(this.label);
+  const ProgressionMode(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Ćwiczenie siłowe: liczą się powtórzenia, zwykle w zadanym tempie.
@@ -265,7 +325,10 @@ class StrengthExercise extends Exercise {
   }) {
     if (rampUp != null && !tracksWeight) {
       throw ValidationException(
-        '$name: serie rozgrzewkowe wymagają ćwiczenia z ciężarem.',
+        tr(
+          '$name: serie rozgrzewkowe wymagają ćwiczenia z ciężarem.',
+          '$name: warm-up sets need an exercise with weight.',
+        ),
       );
     }
   }
@@ -297,7 +360,8 @@ class StrengthExercise extends Exercise {
   bool get _isOpenEnded => sets == 1 && isAmrapSet(0) && reps.max == 1;
 
   @override
-  String get goal => _isOpenEnded ? 'maks. powt.' : '$reps powt.';
+  String get goal =>
+      _isOpenEnded ? tr('maks. powt.', 'max reps') : formatReps(reps);
 
   @override
   int get suggestedValue => reps.min;
@@ -359,7 +423,12 @@ class TimedExercise extends Exercise {
     super.notes,
   }) {
     if (duration < const Duration(seconds: 1)) {
-      throw ValidationException('$name: czas musi wynosić co najmniej 1 s.');
+      throw ValidationException(
+        tr(
+          '$name: czas musi wynosić co najmniej 1 s.',
+          '$name: the time must be at least 1 s.',
+        ),
+      );
     }
   }
 
@@ -427,7 +496,12 @@ class DistanceExercise extends Exercise {
     super.notes,
   }) {
     if (lengthMeters < 1) {
-      throw ValidationException('$name: tor musi mieć co najmniej 1 m.');
+      throw ValidationException(
+        tr(
+          '$name: tor musi mieć co najmniej 1 m.',
+          '$name: the lane must be at least 1 m long.',
+        ),
+      );
     }
   }
 
@@ -445,8 +519,10 @@ class DistanceExercise extends Exercise {
 
   @override
   String get goal {
-    final noun = lengths.max == 1 ? 'długość' : 'długości';
-    return '$lengths $noun ($meters m)';
+    final noun = lengths.max == 1
+        ? tr('długość', 'length')
+        : tr('długości', 'lengths');
+    return tr('$lengths $noun ($meters m)', '$lengths $noun ($meters m)');
   }
 
   @override

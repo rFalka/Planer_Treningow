@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/formatting.dart';
+import '../domain/language.dart';
 import '../domain/progress.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
@@ -94,19 +95,22 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
     );
     final max = _oneRepMax;
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Kalkulator 1RM'),
+      appBar: LargeTitleBar(title: tr('Kalkulator 1RM', '1RM calculator')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
         children: [
           SegmentedPills(
-            labels: const ['Ze sztangą', 'Z masą ciała'],
+            labels: [
+              tr('Ze sztangą', 'Barbell'),
+              tr('Z masą ciała', 'Body weight'),
+            ],
             selected: _withBody ? 1 : 0,
             onSelected: (index) => setState(() => _withBody = index == 1),
           ),
           const SizedBox(height: 12),
           if (_withBody) ...[
             NumberField.large(
-              label: 'Masa ciała (kg)',
+              label: tr('Masa ciała (kg)', 'Body weight (kg)'),
               controller: _body,
               step: 0.5,
               startValue: 70,
@@ -115,7 +119,9 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
             const SizedBox(height: 12),
           ],
           NumberField.large(
-            label: _withBody ? 'Obciążenie (kg)' : 'Ciężar (kg)',
+            label: _withBody
+                ? tr('Obciążenie (kg)', 'Added weight (kg)')
+                : tr('Ciężar (kg)', 'Weight (kg)'),
             controller: _weight,
             step: _withBody ? 1.25 : 2.5,
             startValue: _withBody ? 0 : 20,
@@ -123,7 +129,7 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
           ),
           const SizedBox(height: 12),
           NumberField.large(
-            label: 'Powtórzenia',
+            label: tr('Powtórzenia', 'Reps'),
             controller: _reps,
             startValue: 5,
           ),
@@ -137,10 +143,19 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
           if (max == null)
             Text(
               _withBody
-                  ? 'Wpisz masę ciała, obciążenie i liczbę powtórzeń z jednej '
-                        'serii. Bez obciążenia liczy się sama masa ciała.'
-                  : 'Wpisz ciężar i liczbę powtórzeń z jednej serii. RIR '
-                        'jest opcjonalny: doliczy się do powtórzeń.',
+                  ? tr(
+                      'Wpisz masę ciała, obciążenie i liczbę powtórzeń z jednej '
+                          'serii. Bez obciążenia liczy się sama masa ciała.',
+                      'Enter your body weight, the added weight and the reps '
+                          'from one set. Without added weight only body weight '
+                          'counts.',
+                    )
+                  : tr(
+                      'Wpisz ciężar i liczbę powtórzeń z jednej serii. RIR '
+                          'jest opcjonalny: doliczy się do powtórzeń.',
+                      'Enter the weight and reps from one set. RIR is optional: '
+                          'it is added to the reps.',
+                    ),
               style: muted,
             )
           else ...[
@@ -151,15 +166,19 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text('Szacowany 1RM', style: muted),
+                    Text(tr('Szacowany 1RM', 'Estimated 1RM'), style: muted),
                     Text(
                       '${formatEstimatedWeight(max)} kg',
                       style: theme.textTheme.displaySmall,
                     ),
                     if (_bodyWeight case final body?)
                       Text(
-                        'Masa ciała ${formatWeight(body)} kg, obciążenie '
-                        '${formatSignedWeight(max - body)}',
+                        tr(
+                          'Masa ciała ${formatWeight(body)} kg, obciążenie '
+                              '${formatSignedWeight(max - body)}',
+                          'Body weight ${formatWeight(body)} kg, added weight '
+                              '${formatSignedWeight(max - body)}',
+                        ),
                         style: muted,
                       ),
                   ],
@@ -170,11 +189,17 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
             _RepsTable(oneRepMax: max, bodyWeight: _bodyWeight),
             const SizedBox(height: 12),
             Text(
-              'Wzór Epleya z doliczonym RIR: '
-              'ciężar × (1 + (powt. + RIR) / 30). Ciężary w tabeli są '
-              'do upadku mięśniowego, zaokrąglone do 0,5 kg'
-              '${_withBody ? '; przy masie ciała to obciążenie, a minus '
-                        'oznacza odciążenie, np. gumą' : ''}.',
+              tr(
+                'Wzór Epleya z doliczonym RIR: '
+                    'ciężar × (1 + (powt. + RIR) / 30). Ciężary w tabeli są '
+                    'do upadku mięśniowego, zaokrąglone do 0,5 kg'
+                    '${_withBody ? '; przy masie ciała to obciążenie, a minus '
+                              'oznacza odciążenie, np. gumą' : ''}.',
+                'Epley formula with RIR added: weight × (1 + (reps + RIR) '
+                    '/ 30). Weights in the table are to muscular failure, '
+                    'rounded to 0.5 '
+                    'kg${_withBody ? '; with body weight they are the added weight, and a minus means assistance, e.g. a band' : ''}.',
+              ),
               style: muted,
             ),
           ],
@@ -217,7 +242,7 @@ class _RepsTable extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '$reps powt.',
+                        formatReps(reps),
                         style: theme.textTheme.bodyLarge,
                       ),
                     ),

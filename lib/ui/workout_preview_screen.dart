@@ -4,6 +4,7 @@ import '../data/history_repository.dart';
 import '../domain/app_settings.dart';
 import '../domain/exercise.dart';
 import '../domain/exercise_blocks.dart';
+import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
@@ -106,8 +107,11 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
           icon: const Icon(Icons.play_arrow_rounded),
           label: Text(
             workout.canStart
-                ? 'Rozpocznij trening'
-                : 'Najpierw dodaj ćwiczenia główne',
+                ? tr('Rozpocznij trening', 'Start workout')
+                : tr(
+                    'Najpierw dodaj ćwiczenia główne',
+                    'Add main exercises first',
+                  ),
           ),
         ),
       ),

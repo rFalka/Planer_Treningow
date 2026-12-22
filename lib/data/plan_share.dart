@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
 import 'plan_json.dart';
@@ -15,9 +16,13 @@ const _marker = 'PLANER';
 const _formatVersion = 1;
 const _end = '.';
 
-const _incomplete = StorageException(
-  'Kod jest niepełny albo uszkodzony. Skopiuj całą wiadomość od trenera '
-  'jeszcze raz.',
+StorageException get _incomplete => StorageException(
+  tr(
+    'Kod jest niepełny albo uszkodzony. Skopiuj całą wiadomość od trenera '
+        'jeszcze raz.',
+    'The code is incomplete or damaged. Copy the whole message from your '
+        'coach again.',
+  ),
 );
 
 /// Plan odczytany z kodu. Jego `id` to identyfikator planu u trenera.
@@ -49,10 +54,18 @@ String planShareMessage(
   required DateTime sharedAt,
   String author = '',
 }) => [
-  'Plan treningowy „${plan.name}”'
-      '${author.trim().isEmpty ? '' : ' od ${author.trim()}'}.',
-  'Żeby go dodać: Planer Treningów → Treningi → „Dodaj plan z kodu” → '
-      'wklej całą tę wiadomość.',
+  tr(
+    'Plan treningowy „${plan.name}”'
+        '${author.trim().isEmpty ? '' : ' od ${author.trim()}'}.',
+    'Training plan '
+        '“${plan.name}”${author.trim().isEmpty ? '' : ' from ${author.trim()}'}.',
+  ),
+  tr(
+    'Żeby go dodać: Planer Treningów → Treningi → „Dodaj plan z kodu” → '
+        'wklej całą tę wiadomość.',
+    'To add it: Planer Treningów → Workouts → “Add a plan from '
+        'a code” → paste this whole message.',
+  ),
   '',
   encodePlanCode(plan, sharedAt: sharedAt, author: author),
 ].join('\n');
@@ -63,16 +76,24 @@ String planShareMessage(
 SharedPlan decodePlanCode(String text) {
   final match = RegExp('$_marker(\\d+)\\.').firstMatch(text);
   if (match == null) {
-    throw const StorageException(
-      'W tym tekście nie ma kodu planu. Wklej całą wiadomość od trenera.',
+    throw StorageException(
+      tr(
+        'W tym tekście nie ma kodu planu. Wklej całą wiadomość od trenera.',
+        'There is no plan code in this text. Paste the whole '
+            'message from your coach.',
+      ),
     );
   }
   // Liczba, która nie mieści się w `int`, też nie jest znaną wersją.
   final version = int.tryParse(match.group(1)!);
   if (version == null || version > _formatVersion) {
-    throw const StorageException(
-      'Kod pochodzi z nowszej wersji aplikacji. Zaktualizuj Planer '
-      'Treningów i wklej go jeszcze raz.',
+    throw StorageException(
+      tr(
+        'Kod pochodzi z nowszej wersji aplikacji. Zaktualizuj Planer '
+            'Treningów i wklej go jeszcze raz.',
+        'This code comes from a newer version of the app. Update '
+            'Planer Treningów and paste it again.',
+      ),
     );
   }
   final rest = text.substring(match.end).replaceAll(RegExp(r'\s'), '');

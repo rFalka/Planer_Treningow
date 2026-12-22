@@ -1,4 +1,5 @@
 import '../domain/errors.dart';
+import '../domain/language.dart';
 
 /// Odczyt pól z obiektu JSON z kontrolą typów.
 ///
@@ -9,7 +10,12 @@ class JsonFields {
 
   factory JsonFields.of(Object? json) => switch (json) {
     final Map<String, Object?> map => JsonFields(map),
-    _ => throw const StorageException('Plik nie zawiera obiektu JSON.'),
+    _ => throw StorageException(
+      tr(
+        'Plik nie zawiera obiektu JSON.',
+        'The file does not contain a JSON object.',
+      ),
+    ),
   };
 
   final Map<String, Object?> _json;
@@ -30,7 +36,9 @@ class JsonFields {
   DateTime dateTime(String key) {
     final value = DateTime.tryParse(text(key));
     if (value == null) {
-      throw StorageException('Pole „$key” nie jest datą.');
+      throw StorageException(
+        tr('Pole „$key” nie jest datą.', 'The field “$key” is not a date.'),
+      );
     }
     return value.toLocal();
   }
@@ -70,8 +78,15 @@ class JsonFields {
   }
 
   T _required<T extends Object>(String key, T? value) =>
-      value ?? (throw StorageException('Brakuje pola „$key”.'));
+      value ??
+      (throw StorageException(
+        tr('Brakuje pola „$key”.', 'The field “$key” is missing.'),
+      ));
 
-  StorageException _wrongType(String key) =>
-      StorageException('Pole „$key” ma nieprawidłowy typ.');
+  StorageException _wrongType(String key) => StorageException(
+    tr(
+      'Pole „$key” ma nieprawidłowy typ.',
+      'The field “$key” has the wrong type.',
+    ),
+  );
 }

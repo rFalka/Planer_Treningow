@@ -142,7 +142,7 @@ void main() {
     tester,
   ) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await open(tester);
     expect(shown(tester).surface, Colors.black);
 
@@ -256,7 +256,7 @@ void main() {
 
   testWidgets('mieści się na małym ekranie z dużym tekstem', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, screen: const Size(320, 568));
     await tap(tester, find.byTooltip('Kolor odliczania: Czarno-biały'));
     expect(saved.value.timer, AccentColor.mono);

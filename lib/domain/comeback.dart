@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'exercise.dart';
 import 'formatting.dart';
+import 'language.dart';
 import 'set_result.dart';
 import 'training_break.dart';
 import 'workout.dart';
@@ -117,9 +118,17 @@ class Comeback {
   /// Ulga na dziś w słowach, np. „−12,5% po 37 dniach przerwy (tydzień
   /// 2 z 4)”; z [fewerSets] mówi też o mniejszej liczbie serii.
   String describe(DateTime date, {bool fewerSets = false}) => [
-    '−${formatPercent(reductionAt(date))}%'
-        '${fewerSets ? ' i mniej serii' : ''} po ${pause.days} dniach przerwy',
-    if (weeks > 1) '(tydzień ${weekAt(date)} z $weeks)',
+    tr(
+      '−${formatPercent(reductionAt(date))}%'
+          '${fewerSets ? ' i mniej serii' : ''} po ${pause.days} dniach przerwy',
+      '−${formatPercent(reductionAt(date))}%${fewerSets ? ' and fewer sets' : ''} '
+          'after a ${pause.days}-day break',
+    ),
+    if (weeks > 1)
+      tr(
+        '(tydzień ${weekAt(date)} z $weeks)',
+        '(week ${weekAt(date)} of $weeks)',
+      ),
   ].join(' ');
 
   /// Co będzie w kolejnych tygodniach, np. „Za 7 dni −12,5%, potem −7,5%
@@ -129,17 +138,29 @@ class Comeback {
       for (var week = 2; week <= weeks; week++)
         '−${formatPercent(_reductionInWeek(week))}%',
     ];
-    if (next.isEmpty) return 'Za 7 dni wracasz do pełnych ciężarów.';
+    if (next.isEmpty) {
+      return tr(
+        'Za 7 dni wracasz do pełnych ciężarów.',
+        'In 7 days you are back to full weights.',
+      );
+    }
     final later = next.skip(1).toList();
     final laterText = switch (later) {
       [] => '',
-      [final only] => ', potem $only',
-      _ =>
+      [final only] => tr(', potem $only', ', then $only'),
+      _ => tr(
         ', potem ${later.take(later.length - 1).join(', ')} '
             'i ${later.last}',
+        ', then ${later.take(later.length - 1).join(', ')} and '
+            '${later.last}',
+      ),
     };
-    return 'Za 7 dni ${next.first}$laterText, a w ${weeks + 1}. tygodniu '
-        'pełne ciężary.';
+    return tr(
+      'Za 7 dni ${next.first}$laterText, a w ${weeks + 1}. tygodniu '
+          'pełne ciężary.',
+      'In 7 days ${next.first}$laterText, and full weights in '
+          'week ${weeks + 1}.',
+    );
   }
 
   /// Ułamki takie jak 0,175 − 3 × 0,05 nie są w pamięci dokładne.

@@ -7,6 +7,7 @@ import '../../domain/app_settings.dart';
 import '../../domain/assistant_signals.dart';
 import '../../domain/errors.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../formatting.dart';
 import '../settings_controller.dart';
 
@@ -56,7 +57,10 @@ class SignalCard extends StatelessWidget {
             if (controller != null && settings != null && correction != null)
               if (settings.reserveCorrection == correction)
                 Text(
-                  'Poprawka RIR: +${formatWeight(correction)}.',
+                  tr(
+                    'Poprawka RIR: +${formatWeight(correction)}.',
+                    'RIR adjustment: +${formatWeight(correction)}.',
+                  ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -69,10 +73,18 @@ class SignalCard extends StatelessWidget {
                       () => controller.change(
                         settings.withReserveCorrection(correction),
                       ),
-                      'Poprawka RIR: +${formatWeight(correction)}',
+                      tr(
+                        'Poprawka RIR: +${formatWeight(correction)}',
+                        'RIR adjustment: +${formatWeight(correction)}',
+                      ),
                     ),
                   ),
-                  child: Text('Ustaw poprawkę +${formatWeight(correction)}'),
+                  child: Text(
+                    tr(
+                      'Ustaw poprawkę +${formatWeight(correction)}',
+                      'Set the adjustment to +${formatWeight(correction)}',
+                    ),
+                  ),
                 ),
           ],
         ),
@@ -95,8 +107,12 @@ class LighterWeekAction extends StatelessWidget {
     final now = clock.now();
     if (settings.isLighterWeek(now)) {
       return Text(
-        'Lżejszy tydzień trwa do '
-        '${formatShortDate(settings.lighterWeekUntil!)}.',
+        tr(
+          'Lżejszy tydzień trwa do '
+              '${formatShortDate(settings.lighterWeekUntil!)}.',
+          'The deload week lasts until '
+              '${formatShortDate(settings.lighterWeekUntil!)}.',
+        ),
         textAlign: TextAlign.center,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
@@ -109,10 +125,13 @@ class LighterWeekAction extends StatelessWidget {
         _change(
           context,
           () => controller.change(settings.withLighterWeekFrom(now)),
-          'Lżejszy tydzień do ${formatShortDate(until)}',
+          tr(
+            'Lżejszy tydzień do ${formatShortDate(until)}',
+            'Deload week until ${formatShortDate(until)}',
+          ),
         ),
       ),
-      child: const Text('Zacznij lżejszy tydzień'),
+      child: Text(tr('Zacznij lżejszy tydzień', 'Start a deload week')),
     );
   }
 }

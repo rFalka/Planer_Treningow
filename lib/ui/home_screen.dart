@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import 'file_exchange.dart';
 import 'text_sharing.dart';
 import 'formatting.dart';
@@ -52,7 +53,10 @@ class _HomeScreenState extends State<HomeScreen> {
       saved = await history.loadUnfinished();
     } on AppException catch (error) {
       _showMessage(
-        'Nie udało się wczytać przerwanego treningu. ${error.message}',
+        tr(
+          'Nie udało się wczytać przerwanego treningu. ${error.message}',
+          'Could not load the interrupted workout. ${error.message}',
+        ),
       );
       return;
     }
@@ -60,11 +64,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final session = saved.session;
     final choice = await showWorkoutChoiceSheet(
       context,
-      title: 'Niedokończony trening',
-      details:
-          '${session.workout.name} · ${formatDateTime(session.startedAt)}\n'
-          'Zapisane serie: ${session.completedSets} '
-          'z ${session.workout.workingSets}.',
+      title: tr('Niedokończony trening', 'Unfinished workout'),
+      details: tr(
+        '${session.workout.name} · ${formatDateTime(session.startedAt)}\n'
+            'Zapisane serie: ${session.completedSets} '
+            'z ${session.workout.workingSets}.',
+        '${session.workout.name} · '
+            '${formatDateTime(session.startedAt)}\nSaved sets: '
+            '${session.completedSets} of '
+            '${session.workout.workingSets}.',
+      ),
       choices: const [
         WorkoutChoice.resume,
         WorkoutChoice.save,
@@ -129,18 +138,18 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationBar(
             selectedIndex: _tab,
             onDestinationSelected: (tab) => setState(() => _tab = tab),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.fitness_center_rounded),
-                label: 'Treningi',
+                icon: const Icon(Icons.fitness_center_rounded),
+                label: tr('Treningi', 'Workouts'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.show_chart_rounded),
-                label: 'Postępy',
+                icon: const Icon(Icons.show_chart_rounded),
+                label: tr('Postępy', 'Progress'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.calculate_rounded),
-                label: 'Narzędzia',
+                icon: const Icon(Icons.calculate_rounded),
+                label: tr('Narzędzia', 'Tools'),
               ),
             ],
           ),

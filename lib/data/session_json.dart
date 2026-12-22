@@ -1,5 +1,6 @@
 import '../domain/comeback.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
 import 'history_repository.dart';
@@ -76,8 +77,12 @@ SavedSession sessionFromJson(Object? json) {
       exercise.name,
   ];
   if (savedOrder.join('\u0000') != order.join('\u0000')) {
-    throw const StorageException(
-      'Kolejność ćwiczeń zmieniła się od zapisu treningu.',
+    throw StorageException(
+      tr(
+        'Kolejność ćwiczeń zmieniła się od zapisu treningu.',
+        'The exercise order has changed since the workout was '
+            'saved.',
+      ),
     );
   }
   final session = WorkoutSession(
@@ -93,8 +98,11 @@ SavedSession sessionFromJson(Object? json) {
   }
   final steps = fields.objects('steps');
   if (steps.length != workout.steps.length) {
-    throw const StorageException(
-      'Liczba zapisanych ćwiczeń nie zgadza się z treningiem.',
+    throw StorageException(
+      tr(
+        'Liczba zapisanych ćwiczeń nie zgadza się z treningiem.',
+        'The number of saved exercises does not match the workout.',
+      ),
     );
   }
   for (final (index, step) in steps.indexed) {

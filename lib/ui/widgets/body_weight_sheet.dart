@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/completed_workout.dart';
 import '../../domain/errors.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../theme.dart';
 import 'number_field.dart';
 
@@ -71,7 +72,10 @@ class _BodyWeightSheetState extends State<_BodyWeightSheet> {
 
   String? get _error => _weight.text.trim().isEmpty || _value != null
       ? null
-      : 'Masa ciała: podaj od 20 do 400 kg.';
+      : tr(
+          'Masa ciała: podaj od 20 do 400 kg.',
+          'Body weight: enter 20 to 400 kg.',
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -90,16 +94,23 @@ class _BodyWeightSheetState extends State<_BodyWeightSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            Text('Masa ciała', style: theme.textTheme.headlineSmall),
             Text(
-              'W tym treningu są ćwiczenia z masą ciała. Szacowany 1RM '
-              'i wykresy liczą się z masy ciała i obciążenia.',
+              tr('Masa ciała', 'Body weight'),
+              style: theme.textTheme.headlineSmall,
+            ),
+            Text(
+              tr(
+                'W tym treningu są ćwiczenia z masą ciała. Szacowany 1RM '
+                    'i wykresy liczą się z masy ciała i obciążenia.',
+                'This workout has body-weight exercises. Estimated 1RM and '
+                    'charts use body weight plus added weight.',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             NumberField.large(
-              label: 'Masa ciała (kg)',
+              label: tr('Masa ciała (kg)', 'Body weight (kg)'),
               controller: _weight,
               step: 0.5,
               startValue: widget.initial ?? 70,
@@ -117,7 +128,7 @@ class _BodyWeightSheetState extends State<_BodyWeightSheet> {
             if (widget.isRequired)
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Wróć'),
+                child: Text(tr('Wróć', 'Back')),
               ),
           ],
         ),

@@ -1,42 +1,52 @@
 import 'errors.dart';
 import 'formatting.dart';
+import 'language.dart';
 
 /// To, co się liczy w serii: powtórzenia, czas albo długości toru.
 enum Measure {
-  reps(label: 'Powtórzenia', reserveLabel: 'RIR'),
-  seconds(label: 'Czas (s)', reserveLabel: 'SIR'),
-  lengths(label: 'Długości toru', reserveLabel: 'Zapas (dł.)');
-
-  const Measure({required this.label, required this.reserveLabel});
+  reps,
+  seconds,
+  lengths;
 
   /// Nazwa pola w formularzu wyniku.
-  final String label;
+  String get label => switch (this) {
+    reps => tr('Powtórzenia', 'Reps'),
+    seconds => tr('Czas (s)', 'Time (s)'),
+    lengths => tr('Długości toru', 'Lane lengths'),
+  };
 
   /// Nazwa zapasu: RIR (powtórzenia) lub SIR (sekundy).
-  final String reserveLabel;
+  String get reserveLabel => switch (this) {
+    reps => 'RIR',
+    seconds => 'SIR',
+    lengths => tr('Zapas (dł.)', 'Reserve (len.)'),
+  };
 
   String format(int value) => switch (this) {
-    Measure.reps => '$value powt.',
+    Measure.reps => formatReps(value),
     Measure.seconds => formatDuration(Duration(seconds: value)),
-    Measure.lengths => value == 1 ? '1 długość' : '$value długości',
+    Measure.lengths =>
+      value == 1
+          ? tr('1 długość', '1 length')
+          : tr('$value długości', '$value lengths'),
   };
 }
 
 /// Strona ciała w ćwiczeniu wykonywanym osobno na każdą stronę.
 enum Side {
-  left(label: 'lewa', accusative: 'lewą', genitive: 'lewej'),
-  right(label: 'prawa', accusative: 'prawą', genitive: 'prawej');
-
-  const Side({
-    required this.label,
-    required this.accusative,
-    required this.genitive,
-  });
+  left,
+  right;
 
   /// Formy do zdań: „lewa strona”, „zapisz lewą stronę”, „od lewej strony”.
-  final String label;
-  final String accusative;
-  final String genitive;
+  String get label => _form('lewa', 'prawa');
+  String get accusative => _form('lewą', 'prawą');
+  String get genitive => _form('lewej', 'prawej');
+
+  /// Po angielsku wszystkie formy są takie same.
+  String _form(String left, String right) => switch (this) {
+    Side.left => tr(left, 'left'),
+    Side.right => tr(right, 'right'),
+  };
 
   Side get other => this == left ? right : left;
 }
@@ -54,25 +64,38 @@ class SetResult {
     this.toFailure = false,
   }) : reserve = toFailure ? 0 : reserve {
     if (toFailure && measure != Measure.reps) {
-      throw const ValidationException(
-        'Serię do upadku (AMRAP) zapisuje się tylko w powtórzeniach.',
+      throw ValidationException(
+        tr(
+          'Serię do upadku (AMRAP) zapisuje się tylko w powtórzeniach.',
+          'Only rep-based sets can be recorded as sets to failure '
+              '(AMRAP).',
+        ),
       );
     }
     if (value < 0 || value > _maxValue) {
       throw ValidationException(
-        '${measure.label}: podaj liczbę od 0 do $_maxValue.',
+        tr(
+          '${measure.label}: podaj liczbę od 0 do $_maxValue.',
+          '${measure.label}: enter a number from 0 to $_maxValue.',
+        ),
       );
     }
     final weight = weightKg;
     if (weight != null && !(weight >= 0 && weight <= _maxWeightKg)) {
       // Zapis z zaprzeczeniem odrzuca też NaN, dla którego każde porównanie
       // daje fałsz.
-      throw const ValidationException('Ciężar: podaj od 0 do 1000 kg.');
+      throw ValidationException(
+        tr('Ciężar: podaj od 0 do 1000 kg.', 'Weight: enter 0 to 1000 kg.'),
+      );
     }
     final left = reserve;
     if (left != null && (left < 0 || left > _maxReserve)) {
       throw ValidationException(
-        '${measure.reserveLabel}: podaj liczbę od 0 do $_maxReserve.',
+        tr(
+          '${measure.reserveLabel}: podaj liczbę od 0 do $_maxReserve.',
+          '${measure.reserveLabel}: enter a number from 0 to '
+              '$_maxReserve.',
+        ),
       );
     }
   }
@@ -108,7 +131,7 @@ class SetResult {
           ? measure.format(value)
           : '${measure.format(value)} × ${formatWeight(weight)} kg',
       if (toFailure)
-        'do upadku'
+        tr('do upadku', 'to failure')
       else if (reserve != null)
         '${measure.reserveLabel} $reserve',
     ].join(' · ');

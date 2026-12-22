@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
 import '../theme.dart';
 
@@ -166,7 +167,10 @@ class EditableList<T> extends StatelessWidget {
             style: theme.textTheme.titleSmall?.copyWith(color: block.color),
           ),
         ),
-        _menu('Blok: ${block.title}', block.actions),
+        _menu(
+          tr('Blok: ${block.title}', 'Block: ${block.title}'),
+          block.actions,
+        ),
       ],
     ),
   );
@@ -213,15 +217,15 @@ class EditableList<T> extends StatelessWidget {
               ),
             ),
           ),
-          _menu('Więcej: ${row.title}', [
+          _menu(tr('Więcej: ${row.title}', 'More: ${row.title}'), [
             (
-              label: 'Powiel',
+              label: tr('Powiel', 'Duplicate'),
               onSelected: () =>
                   onChanged(items.withInserted(index + 1, duplicate(item))),
             ),
             ...?actionsAt?.call(index),
             (
-              label: 'Usuń',
+              label: tr('Usuń', 'Delete'),
               onSelected: () => onRemoved(items.without(index), row.title),
             ),
           ]),
@@ -231,7 +235,7 @@ class EditableList<T> extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(4, 18, 16, 18),
               child: Icon(
                 Icons.drag_handle_rounded,
-                semanticLabel: 'Przestaw',
+                semanticLabel: tr('Przestaw', 'Reorder'),
                 color: muted,
               ),
             ),

@@ -1,15 +1,19 @@
 import 'errors.dart';
 import 'exercise.dart';
 import 'exercise_blocks.dart';
+import 'language.dart';
 import 'strength_test.dart';
 
 enum WorkoutPhase {
-  warmUp('Rozgrzewka'),
-  main('Część główna');
+  warmUp('Rozgrzewka', 'Warm-up'),
+  main('Część główna', 'Main part');
 
-  const WorkoutPhase(this.label);
+  const WorkoutPhase(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Jeden krok treningu: ćwiczenie razem z częścią, do której należy.
@@ -40,7 +44,9 @@ class Workout {
            WorkoutStep(WorkoutPhase.main, exercise),
        ]) {
     if (name.trim().isEmpty) {
-      throw const ValidationException('Trening musi mieć nazwę.');
+      throw ValidationException(
+        tr('Trening musi mieć nazwę.', 'The workout must have a name.'),
+      );
     }
   }
 
@@ -132,10 +138,17 @@ class TrainingPlan {
            ..sort((TestDay a, TestDay b) => a.date.compareTo(b.date)),
        ) {
     if (!_idPattern.hasMatch(id)) {
-      throw ValidationException('Nieprawidłowy identyfikator planu „$id”.');
+      throw ValidationException(
+        tr(
+          'Nieprawidłowy identyfikator planu „$id”.',
+          'Invalid plan identifier “$id”.',
+        ),
+      );
     }
     if (name.trim().isEmpty) {
-      throw const ValidationException('Plan musi mieć nazwę.');
+      throw ValidationException(
+        tr('Plan musi mieć nazwę.', 'The plan must have a name.'),
+      );
     }
   }
 

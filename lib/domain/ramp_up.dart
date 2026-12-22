@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'language.dart';
 
 /// Obciążenie serii rozgrzewkowej.
 ///
@@ -21,7 +22,7 @@ class BarLoad extends RampLoad {
   const BarLoad();
 
   @override
-  String get label => 'sama sztanga';
+  String get label => tr('sama sztanga', 'empty bar');
 
   @override
   String get notation => 'bar';
@@ -34,7 +35,7 @@ class BodyweightLoad extends RampLoad {
   const BodyweightLoad();
 
   @override
-  String get label => 'masa ciała';
+  String get label => tr('masa ciała', 'body weight');
 
   @override
   String get notation => 'BW';
@@ -47,7 +48,10 @@ class PercentLoad extends RampLoad {
   PercentLoad(this.percent) {
     if (percent < 1 || percent > 100) {
       throw ValidationException(
-        'Seria rozgrzewkowa: $percent% jest poza zakresem 1–100%.',
+        tr(
+          'Seria rozgrzewkowa: $percent% jest poza zakresem 1–100%.',
+          'Warm-up set: $percent% is outside the range 1–100%.',
+        ),
       );
     }
   }
@@ -58,7 +62,8 @@ class PercentLoad extends RampLoad {
   final int percent;
 
   @override
-  String get label => '$percent% ciężaru docelowego';
+  String get label =>
+      tr('$percent% ciężaru docelowego', '$percent% of the target weight');
 
   @override
   String get notation => '@ $percent%';
@@ -77,8 +82,11 @@ class PercentLoad extends RampLoad {
 class RampSet {
   RampSet(this.reps, this.load) {
     if (reps < 1) {
-      throw const ValidationException(
-        'Seria rozgrzewkowa musi mieć co najmniej 1 powtórzenie.',
+      throw ValidationException(
+        tr(
+          'Seria rozgrzewkowa musi mieć co najmniej 1 powtórzenie.',
+          'A warm-up set must have at least 1 rep.',
+        ),
       );
     }
   }
@@ -98,17 +106,28 @@ class RampSet {
 class RampUp {
   RampUp(List<RampSet> sets, {this.barKg}) : sets = List.unmodifiable(sets) {
     if (sets.isEmpty) {
-      throw const ValidationException(
-        'Podaj co najmniej 1 serię rozgrzewkową.',
+      throw ValidationException(
+        tr(
+          'Podaj co najmniej 1 serię rozgrzewkową.',
+          'Enter at least 1 warm-up set.',
+        ),
       );
     }
     final bar = barKg;
     if (bar != null && !(bar > 0 && bar <= _maxBarKg)) {
-      throw const ValidationException('Ciężar sztangi: podaj od 1 do 100 kg.');
+      throw ValidationException(
+        tr(
+          'Ciężar sztangi: podaj od 1 do 100 kg.',
+          'Bar weight: enter 1 to 100 kg.',
+        ),
+      );
     }
     if (bar == null && usesBar) {
-      throw const ValidationException(
-        'Seria z samą sztangą wymaga podania ciężaru sztangi.',
+      throw ValidationException(
+        tr(
+          'Seria z samą sztangą wymaga podania ciężaru sztangi.',
+          'A set with the empty bar needs the bar weight.',
+        ),
       );
     }
   }
@@ -142,7 +161,11 @@ class RampUp {
     final match = _setPattern.firstMatch(text);
     if (match == null) {
       throw ValidationException(
-        'Nie rozumiem serii „$text”. Przykład: 10 bar, 4 BW, 6 @ 60%.',
+        tr(
+          'Nie rozumiem serii „$text”. Przykład: 10 bar, 4 BW, 6 @ 60%.',
+          'Cannot read the set “$text”. Example: 10 bar, 4 BW, 6 @ '
+              '60%.',
+        ),
       );
     }
     final percent = match.group(4);
@@ -169,8 +192,11 @@ class RampUp {
     if (!usesBodyweight) {
       weightsFor(targetKg);
     } else if (!(targetKg >= 0 && targetKg <= 1000)) {
-      throw const ValidationException(
-        'Obciążenie docelowe: podaj od 0 do 1000 kg.',
+      throw ValidationException(
+        tr(
+          'Obciążenie docelowe: podaj od 0 do 1000 kg.',
+          'Target added weight: enter 0 to 1000 kg.',
+        ),
       );
     }
   }
@@ -179,13 +205,19 @@ class RampUp {
   List<double?> weightsFor(double targetKg) {
     // Zapis z zaprzeczeniem odrzuca też NaN.
     if (!(targetKg > 0 && targetKg <= 1000)) {
-      throw const ValidationException(
-        'Ciężar docelowy: podaj więcej niż 0 i najwyżej 1000 kg.',
+      throw ValidationException(
+        tr(
+          'Ciężar docelowy: podaj więcej niż 0 i najwyżej 1000 kg.',
+          'Target weight: enter more than 0 and at most 1000 kg.',
+        ),
       );
     }
     if (targetKg < (barKg ?? 0)) {
-      throw const ValidationException(
-        'Ciężar docelowy jest mniejszy niż sama sztanga.',
+      throw ValidationException(
+        tr(
+          'Ciężar docelowy jest mniejszy niż sama sztanga.',
+          'The target weight is lower than the empty bar.',
+        ),
       );
     }
     return [for (final set in sets) set.load.weightFor(targetKg, barKg: barKg)];

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/errors.dart';
+import '../../domain/language.dart';
 
 /// Pokazuje dane wczytywane w tle: kółko postępu, treść albo komunikat
 /// o błędzie z możliwością ponowienia.
@@ -49,7 +50,7 @@ class _AsyncContentState<T extends Object> extends State<AsyncContent<T>> {
           return const Center(child: CircularProgressIndicator());
         }
         return ErrorMessage(
-          error: snapshot.error ?? 'brak danych',
+          error: snapshot.error ?? tr('brak danych', 'no data'),
           onRetry: _retry,
         );
       },
@@ -68,7 +69,7 @@ class ErrorMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final message = switch (error) {
       AppException(:final message) => message,
-      _ => 'Nieoczekiwany błąd: $error',
+      _ => tr('Nieoczekiwany błąd: $error', 'Unexpected error: $error'),
     };
     return Center(
       child: Padding(
@@ -85,7 +86,7 @@ class ErrorMessage extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             FilledButton(
               onPressed: onRetry,
-              child: const Text('Spróbuj ponownie'),
+              child: Text(tr('Spróbuj ponownie', 'Try again')),
             ),
           ],
         ),

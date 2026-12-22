@@ -1,4 +1,5 @@
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/strength_test.dart';
 import 'json_fields.dart';
 
@@ -23,7 +24,12 @@ Map<String, Object?> testDayToJson(TestDay test) => {
 TestDay? testDayFromFields(JsonFields fields) {
   final date = DateTime.tryParse(fields.text('date'));
   if (date == null) {
-    throw const StorageException('Pole „date” testu nie jest datą.');
+    throw StorageException(
+      tr(
+        'Pole „date” testu nie jest datą.',
+        'The “date” field of the test is not a date.',
+      ),
+    );
   }
   final exercises = [
     for (final exercise in fields.objects('exercises')) ?_exercise(exercise),

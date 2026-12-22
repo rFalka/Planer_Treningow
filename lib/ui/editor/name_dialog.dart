@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
 import 'clean_text_formatter.dart';
 
 typedef NameAndDescription = ({String name, String description});
@@ -59,7 +60,7 @@ class _NameDialogState extends State<_NameDialog> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Wpisz nazwę.');
+      setState(() => _error = tr('Wpisz nazwę.', 'Enter a name.'));
       return;
     }
     Navigator.of(context)
@@ -74,9 +75,9 @@ class _NameDialogState extends State<_NameDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Anuluj'),
+        child: Text(tr('Anuluj', 'Cancel')),
       ),
-      FilledButton(onPressed: _save, child: const Text('Zapisz')),
+      FilledButton(onPressed: _save, child: Text(tr('Zapisz', 'Save'))),
     ],
   );
 
@@ -94,7 +95,7 @@ class _NameDialogState extends State<_NameDialog> {
           inputFormatters: const [CleanTextFormatter(singleLine: true)],
           decoration: InputDecoration(
             fillColor: fill,
-            labelText: 'Nazwa',
+            labelText: tr('Nazwa', 'Name'),
             hintText: widget.nameHint,
             errorText: _error,
           ),
@@ -110,7 +111,7 @@ class _NameDialogState extends State<_NameDialog> {
             inputFormatters: const [CleanTextFormatter(singleLine: true)],
             decoration: InputDecoration(
               fillColor: fill,
-              labelText: 'Opis (opcjonalnie)',
+              labelText: tr('Opis (opcjonalnie)', 'Description (optional)'),
               hintText: hint,
             ),
             onSubmitted: (_) => _save(),

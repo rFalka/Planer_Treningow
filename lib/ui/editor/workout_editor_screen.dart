@@ -4,6 +4,7 @@ import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
 import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
 import '../formatting.dart';
@@ -70,8 +71,12 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       _update(_workout.withExercises(phase, exercises));
       if (moved.isNotEmpty) {
         showMessage(
-          '„${moved.first.name}” ma więcej serii, więc w superserii idzie '
-          'pierwsze.',
+          tr(
+            '„${moved.first.name}” ma więcej serii, więc w superserii idzie '
+                'pierwsze.',
+            '“${moved.first.name}” has more sets, so it goes first in '
+                'the superset.',
+          ),
         );
       }
       return true;
@@ -88,15 +93,19 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   ) {
     final before = _workout;
     if (!_setExercises(phase, exercises)) return;
-    showMessage(message, action: 'Cofnij', onAction: () => _update(before));
+    showMessage(
+      message,
+      action: tr('Cofnij', 'Undo'),
+      onAction: () => _update(before),
+    );
   }
 
   Future<void> _rename() async {
     final result = await showNameDialog(
       context,
-      title: 'Nazwa treningu',
-      nameHint: 'np. Workout A',
-      descriptionHint: 'np. Poniedziałek',
+      title: tr('Nazwa treningu', 'Workout name'),
+      nameHint: tr('np. Workout A', 'e.g. Workout A'),
+      descriptionHint: tr('np. Poniedziałek', 'e.g. Monday'),
       name: _workout.name,
       description: _workout.description,
     );
@@ -138,7 +147,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   }
 
   Future<void> _addSuperset() async {
-    final name = await _askBlockName('Nowa superseria');
+    final name = await _askBlockName(tr('Nowa superseria', 'New superset'));
     if (name == null) return;
     const phase = WorkoutPhase.main;
     final end = _workout.exercisesIn(phase).length;
@@ -177,7 +186,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     final result = await showNameDialog(
       context,
       title: title,
-      nameHint: 'np. Shoulder Superset',
+      nameHint: tr('np. Shoulder Superset', 'e.g. Shoulder Superset'),
       name: name,
     );
     return result?.name;
@@ -188,7 +197,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     final name =
         exercises[index].group ??
         exercises[index + 1].group ??
-        await _askBlockName('Nazwa superserii');
+        await _askBlockName(tr('Nazwa superserii', 'Superset name'));
     if (name == null) return;
     _setExercises(phase, exercises.joinedWithNext(index, name));
   }
@@ -205,46 +214,58 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       isFirst: index == block.start,
       isLast: index == block.end - 1,
       hint: isMain && block.end - block.start == 1
-          ? 'Dodaj drugie ćwiczenie, żeby wykonywać je na zmianę.'
+          ? tr(
+              'Dodaj drugie ćwiczenie, żeby wykonywać je na zmianę.',
+              'Add a second exercise to alternate them.',
+            )
           : null,
       actions: [
         (
-          label: isMain ? 'Dodaj do superserii' : 'Dodaj do bloku',
+          label: isMain
+              ? tr('Dodaj do superserii', 'Add to the superset')
+              : tr('Dodaj do bloku', 'Add to the block'),
           onSelected: () => _addToBlock(phase, name, block),
         ),
         (
-          label: 'Zmień nazwę',
+          label: tr('Zmień nazwę', 'Rename'),
           onSelected: () async {
-            final newName = await _askBlockName('Zmień nazwę', name: name);
+            final newName = await _askBlockName(
+              tr('Zmień nazwę', 'Rename'),
+              name: name,
+            );
             if (newName == null) return;
             _setExercises(phase, exercises.withBlockNamed(block, newName));
           },
         ),
         if (block.start > 0)
           (
-            label: 'Przesuń wyżej',
+            label: tr('Przesuń wyżej', 'Move up'),
             onSelected: () =>
                 _setExercises(phase, exercises.withBlockMovedUp(block)),
           ),
         if (block.end < exercises.length)
           (
-            label: 'Przesuń niżej',
+            label: tr('Przesuń niżej', 'Move down'),
             onSelected: () => _setExercises(
               phase,
               exercises.withBlockMovedUp(exercises.blockAt(block.end)),
             ),
           ),
         (
-          label: isMain ? 'Rozłącz superserię' : 'Rozłącz blok',
+          label: isMain
+              ? tr('Rozłącz superserię', 'Split the superset')
+              : tr('Rozłącz blok', 'Split the block'),
           onSelected: () =>
               _setExercises(phase, exercises.withBlockNamed(block, null)),
         ),
         (
-          label: isMain ? 'Usuń superserię' : 'Usuń blok',
+          label: isMain
+              ? tr('Usuń superserię', 'Delete the superset')
+              : tr('Usuń blok', 'Delete the block'),
           onSelected: () => _setWithUndo(phase, [
             ...exercises.take(block.start),
             ...exercises.skip(block.end),
-          ], 'Usunięto: $name'),
+          ], tr('Usunięto: $name', 'Deleted: $name')),
         ),
       ],
     );
@@ -257,12 +278,17 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     return [
       if (isMain && endsBlock && index + 1 < exercises.length)
         (
-          label: 'Połącz z następnym w superserię',
+          label: tr(
+            'Połącz z następnym w superserię',
+            'Join with the next one as a superset',
+          ),
           onSelected: () => _joinWithNext(phase, index),
         ),
       if (exercises[index].group != null)
         (
-          label: isMain ? 'Wyjmij z superserii' : 'Wyjmij z bloku',
+          label: isMain
+              ? tr('Wyjmij z superserii', 'Take out of the superset')
+              : tr('Wyjmij z bloku', 'Take out of the block'),
           onSelected: () =>
               _setExercises(phase, exercises.takenOutOfBlock(index)),
         ),
@@ -303,13 +329,18 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
             (plan: plan, workout: workout),
     ];
     if (sources.isEmpty) {
-      showMessage('Żaden inny trening nie ma jeszcze rozgrzewki.');
+      showMessage(
+        tr(
+          'Żaden inny trening nie ma jeszcze rozgrzewki.',
+          'No other workout has a warm-up yet.',
+        ),
+      );
       return;
     }
     final chosen = await showDialog<Workout>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Skopiuj rozgrzewkę'),
+        title: Text(tr('Skopiuj rozgrzewkę', 'Copy a warm-up')),
         children: [
           for (final (:plan, :workout) in sources)
             SimpleDialogOption(
@@ -328,7 +359,10 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   void _appendWarmUp(List<Exercise> exercises) => _setWithUndo(
     WorkoutPhase.warmUp,
     [..._workout.exercisesIn(WorkoutPhase.warmUp), ...exercises],
-    'Dodano ćwiczenia: ${exercises.length}',
+    tr(
+      'Dodano ćwiczenia: ${exercises.length}',
+      'Exercises added: ${exercises.length}',
+    ),
   );
 
   @override
@@ -340,7 +374,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           actions: [
             CircleButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Zmień nazwę',
+              tooltip: tr('Zmień nazwę', 'Rename'),
               onPressed: _rename,
             ),
           ],
@@ -367,19 +401,25 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     duplicate: (exercise) => exercise,
     onOpen: (index) => _edit(phase, index),
     onChanged: (exercises) => _setExercises(phase, exercises),
-    onRemoved: (left, name) => _setWithUndo(phase, left, 'Usunięto: $name'),
+    onRemoved: (left, name) =>
+        _setWithUndo(phase, left, tr('Usunięto: $name', 'Deleted: $name')),
     move: (from, to) =>
         _workout.exercisesIn(phase).withMovedAmongBlocks(from, to),
     blockAt: (index) => _blockAt(phase, index),
     actionsAt: (index) => _blockActionsAt(phase, index),
     emptyMessage: phase == WorkoutPhase.warmUp
-        ? 'Rozgrzewka jest opcjonalna.'
-        : 'Dodaj co najmniej jedno ćwiczenie główne.',
+        ? tr('Rozgrzewka jest opcjonalna.', 'The warm-up is optional.')
+        : tr(
+            'Dodaj co najmniej jedno ćwiczenie główne.',
+            'Add at least one main exercise.',
+          ),
     footer: phase == WorkoutPhase.warmUp
         ? TextButton.icon(
             onPressed: _copyWarmUp,
             icon: const Icon(Icons.copy_rounded),
-            label: const Text('Skopiuj z innego treningu'),
+            label: Text(
+              tr('Skopiuj z innego treningu', 'Copy from another workout'),
+            ),
           )
         : null,
   );
@@ -390,36 +430,39 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       children: [
         EditorAction(
           icon: Icons.add_rounded,
-          label: 'Ćwiczenie',
-          description: 'Dodaj ćwiczenie',
+          label: tr('Ćwiczenie', 'Exercise'),
+          description: tr('Dodaj ćwiczenie', 'Add an exercise'),
           isMain: true,
           onPressed: () => _add(phase),
         ),
         switch (phase) {
           WorkoutPhase.warmUp => EditorAction(
             icon: Icons.content_paste_rounded,
-            label: 'Wklej z PDF',
-            description: 'Wklej listę z PDF',
+            label: tr('Wklej z PDF', 'Paste from PDF'),
+            description: tr('Wklej listę z PDF', 'Paste a list from a PDF'),
             onPressed: _pasteList,
           ),
           WorkoutPhase.main => EditorAction(
             icon: Icons.link_rounded,
-            label: 'Superseria',
-            description: 'Dodaj superserię',
+            label: tr('Superseria', 'Superset'),
+            description: tr('Dodaj superserię', 'Add a superset'),
             onPressed: _addSuperset,
           ),
         },
         if (exercises.isNotEmpty)
           CircleButton(
             icon: Icons.delete_outline_rounded,
-            tooltip: 'Usuń wszystkie ćwiczenia',
+            tooltip: tr('Usuń wszystkie ćwiczenia', 'Delete all exercises'),
             size: 56,
             color: Theme.of(context).colorScheme.error,
             background: Theme.of(context).colorScheme.surfaceContainerHighest,
             onPressed: () => _setWithUndo(
               phase,
               const [],
-              'Usunięto ćwiczenia: ${exercises.length}',
+              tr(
+                'Usunięto ćwiczenia: ${exercises.length}',
+                'Exercises deleted: ${exercises.length}',
+              ),
             ),
           ),
       ],
@@ -438,15 +481,34 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           '${exercise.measure.reserveLabel} '
           '${exercise.reserveText}',
         ),
-      if (exercise.hasRest) noBreak('przerwa ${formatDuration(exercise.rest)}'),
+      if (exercise.hasRest)
+        noBreak(
+          tr(
+            'przerwa ${formatDuration(exercise.rest)}',
+            'rest ${formatDuration(exercise.rest)}',
+          ),
+        ),
       if (exercise.hasSideRest)
-        noBreak('między stronami ${formatDuration(exercise.sideRest)}'),
+        noBreak(
+          tr(
+            'między stronami ${formatDuration(exercise.sideRest)}',
+            'between sides ${formatDuration(exercise.sideRest)}',
+          ),
+        ),
       if (exercise.startSide case final side?)
-        noBreak('od ${side.genitive} strony'),
-      if (exercise.usesBodyweight) noBreak('z masą ciała'),
+        noBreak(
+          tr('od ${side.genitive} strony', '${side.genitive} side first'),
+        ),
+      if (exercise.usesBodyweight)
+        noBreak(tr('z masą ciała', 'with body weight')),
       if (exercise.tracksWeight &&
           exercise.weightStepKg != Exercise.defaultWeightStepKg)
-        noBreak('skok ${formatWeight(exercise.weightStepKg)} kg'),
+        noBreak(
+          tr(
+            'skok ${formatWeight(exercise.weightStepKg)} kg',
+            'step ${formatWeight(exercise.weightStepKg)} kg',
+          ),
+        ),
     ].join(' · '),
   );
 }

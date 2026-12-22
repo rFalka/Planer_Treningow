@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/app_settings.dart';
 import '../domain/formatting.dart';
+import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/strength_model.dart';
 import '../domain/test_prediction.dart';
@@ -18,12 +19,15 @@ import 'widgets/stat_tile.dart';
 
 /// Co pokazuje wykres ćwiczenia.
 enum _Metric {
-  heaviest('Największy ciężar'),
-  oneRepMax('Szacowany 1RM');
+  heaviest('Największy ciężar', 'Heaviest weight'),
+  oneRepMax('Szacowany 1RM', 'Estimated 1RM');
 
-  const _Metric(this.label);
+  const _Metric(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Historia jednego ćwiczenia: wykres i wszystkie treningi, od najnowszego.
@@ -101,7 +105,7 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
               const SizedBox(height: 12),
               ModelComparisonCard(
                 comparison: comparison,
-                scope: 'w tym ćwiczeniu',
+                scope: tr('w tym ćwiczeniu', 'in this exercise'),
               ),
             ],
             const SizedBox(height: 24),
@@ -109,7 +113,7 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
             child: Text(
-              'Treningi',
+              tr('Treningi', 'Workouts'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
@@ -159,7 +163,10 @@ class _ChartCard extends StatelessWidget {
   }
 }
 
-const _bodyweightNote = 'Ciężar to masa ciała z dnia treningu plus obciążenie.';
+String get _bodyweightNote => tr(
+  'Ciężar to masa ciała z dnia treningu plus obciążenie.',
+  'Weight is your body weight on that day plus the added weight.',
+);
 
 /// Szacunek podaje się do 0,1 kg.
 String _estimate(double value) =>
@@ -183,11 +190,17 @@ class _HeaviestCard extends StatelessWidget {
     return _ChartCard(
       tiles: [
         StatTile(
-          label: 'Ostatnio · ${formatShortDate(points.last.date)}',
+          label: tr(
+            'Ostatnio · ${formatShortDate(points.last.date)}',
+            'Latest · ${formatShortDate(points.last.date)}',
+          ),
           value: describe(points.last.value),
         ),
         StatTile(
-          label: 'Najlepiej · ${formatShortDate(best.date)}',
+          label: tr(
+            'Najlepiej · ${formatShortDate(best.date)}',
+            'Best · ${formatShortDate(best.date)}',
+          ),
           value: describe(best.value),
         ),
       ],
@@ -199,7 +212,11 @@ class _HeaviestCard extends StatelessWidget {
 
 String? _reliefNote(List<ExerciseEntry> entries) =>
     entries.any((entry) => entry.log.isRelieved)
-    ? 'Bez treningów z ulgą po przerwie, bo zaniżałyby szacunek.'
+    ? tr(
+        'Bez treningów z ulgą po przerwie, bo zaniżałyby szacunek.',
+        'Without workouts at reduced weight after a break, because '
+            'they would lower the estimate.',
+      )
     : null;
 
 class _ClassicCard extends StatelessWidget {
@@ -218,11 +235,17 @@ class _ClassicCard extends StatelessWidget {
     return _ChartCard(
       tiles: [
         StatTile(
-          label: 'Ostatnio · ${formatShortDate(points.last.date)}',
+          label: tr(
+            'Ostatnio · ${formatShortDate(points.last.date)}',
+            'Latest · ${formatShortDate(points.last.date)}',
+          ),
           value: _estimate(points.last.value),
         ),
         StatTile(
-          label: 'Najlepiej · ${formatShortDate(best.date)}',
+          label: tr(
+            'Najlepiej · ${formatShortDate(best.date)}',
+            'Best · ${formatShortDate(best.date)}',
+          ),
           value: _estimate(best.value),
         ),
       ],
@@ -230,8 +253,12 @@ class _ClassicCard extends StatelessWidget {
       notes: [
         if (entries.first.usesBodyweight) _bodyweightNote,
         ?_reliefNote(entries),
-        'Wzór Epleya z doliczonym RIR: '
-            'ciężar × (1 + (powt. + RIR) / 30), z najlepszej serii.',
+        tr(
+          'Wzór Epleya z doliczonym RIR: '
+              'ciężar × (1 + (powt. + RIR) / 30), z najlepszej serii.',
+          'Epley formula with RIR added: weight × (1 + (reps + RIR) '
+              '/ 30), from the best set.',
+        ),
       ],
     );
   }
@@ -252,11 +279,20 @@ class _ExperimentalCard extends StatelessWidget {
     final curve = analysis.curve;
     final k = formatWeight((curve.k * 10).round() / 10);
     return curve.isPersonal
-        ? 'Krzywa: k = $k z Twoich treningów o różnych ciężarach '
-              '(${countOf(curve.pairs, 'para', 'pary', 'par')}).'
-        : 'Krzywa: k = $k, wartość startowa. Treningi w odstępie do 10 dni '
-              'z ciężarami różniącymi się o co najmniej 5% pozwolą dopasować '
-              'ją do Ciebie.';
+        ? tr(
+            'Krzywa: k = $k z Twoich treningów o różnych ciężarach '
+                '(${countOf(curve.pairs, 'para', 'pary', 'par')}).',
+            'Curve: k = $k from your workouts at different weights '
+                '(${countOf(curve.pairs, 'pair', 'pairs', 'pairs')}).',
+          )
+        : tr(
+            'Krzywa: k = $k, wartość startowa. Treningi w odstępie do 10 dni '
+                'z ciężarami różniącymi się o co najmniej 5% pozwolą dopasować '
+                'ją do Ciebie.',
+            'Curve: k = $k, the starting value. Workouts up to 10 days '
+                'apart, with weights at least 5% different, will fit it to '
+                'you.',
+          );
   }
 
   @override
@@ -269,10 +305,13 @@ class _ExperimentalCard extends StatelessWidget {
     return _ChartCard(
       tiles: [
         StatTile(
-          label: 'Ostatnio · ${formatShortDate(latest.date)}',
+          label: tr(
+            'Ostatnio · ${formatShortDate(latest.date)}',
+            'Latest · ${formatShortDate(latest.date)}',
+          ),
           value: _estimate(latest.kilograms),
         ),
-        StatTile(label: 'Przedział 80%', value: range(latest)),
+        StatTile(label: tr('Przedział 80%', '80% range'), value: range(latest)),
       ],
       chart: ProgressChart(
         points: [
@@ -290,10 +329,16 @@ class _ExperimentalCard extends StatelessWidget {
         ?_reliefNote(entries),
         analysis.quality.description,
         _curveNote,
-        'Pasmo to przedział, w którym 1RM jest z ok. 80% pewnością. '
-            'Do wpisanego RIR model dolicza '
-            '${correction == 0 ? '0' : '+${formatWeight(correction)}'} '
-            'powt.',
+        tr(
+          'Pasmo to przedział, w którym 1RM jest z ok. 80% pewnością. '
+              'Do wpisanego RIR model dolicza '
+              '${correction == 0 ? '0' : '+${formatWeight(correction)}'} '
+              'powt.',
+          'The band is the range that contains your 1RM with about '
+              '80% certainty. The model adds '
+              '${correction == 0 ? '0' : '+${formatWeight(correction)}'} '
+              'reps to the RIR you enter.',
+        ),
       ],
     );
   }
@@ -322,12 +367,21 @@ class _EntryCard extends StatelessWidget {
             if (planned != null)
               Text(
                 [
-                  'Plan: ${planned.sets} × ${planned.target}',
+                  tr(
+                    'Plan: ${planned.sets} × ${planned.target}',
+                    'Plan: ${planned.sets} × ${planned.target}',
+                  ),
                   if (entry.log.relief case final relief?)
-                    'ulga po przerwie −${formatPercent(relief)}%',
+                    tr(
+                      'ulga po przerwie −${formatPercent(relief)}%',
+                      'post-break reduction −${formatPercent(relief)}%',
+                    ),
                   if (entry.usesBodyweight)
                     if (entry.bodyWeightKg case final body?)
-                      'masa ciała ${formatWeight(body)} kg',
+                      tr(
+                        'masa ciała ${formatWeight(body)} kg',
+                        'body weight ${formatWeight(body)} kg',
+                      ),
                 ].join(' · '),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -379,19 +433,32 @@ class _TestOutlookCard extends StatelessWidget {
               ),
               if (prediction == null)
                 Text(
-                  'Za mało treningów na prognozę.',
+                  tr(
+                    'Za mało treningów na prognozę.',
+                    'Not enough workouts for a forecast.',
+                  ),
                   style: theme.textTheme.bodyMedium,
                 )
               else ...[
                 Text(
-                  'Prognoza na dzień testu: ${prediction.valueText}',
+                  tr(
+                    'Prognoza na dzień testu: ${prediction.valueText}',
+                    'Forecast for the test day: ${prediction.valueText}',
+                  ),
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(
                   [
                     if (prediction.direction case final direction?)
-                      'Szacunek w ostatnich 3 tygodniach: ${direction.label}.',
-                    'Zmiany do ok. 4% to szum dnia; w nawiasie przedział 80%.',
+                      tr(
+                        'Szacunek w ostatnich 3 tygodniach: ${direction.label}.',
+                        'Estimate over the last 3 weeks: ${direction.label}.',
+                      ),
+                    tr(
+                      'Zmiany do ok. 4% to szum dnia; w nawiasie przedział 80%.',
+                      'Changes up to about 4% are day-to-day noise; the 80% '
+                          'range is in brackets.',
+                    ),
                   ].join(' '),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,

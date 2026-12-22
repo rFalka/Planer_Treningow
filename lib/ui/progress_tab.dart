@@ -7,6 +7,7 @@ import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
+import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/strength_model.dart';
 import '../domain/test_prediction.dart';
@@ -51,12 +52,16 @@ class _ProgressTabState extends State<ProgressTab> {
   Future<void> _delete(CompletedWorkout workout) async {
     final confirmed = await confirm(
       context,
-      title: 'Usunąć trening?',
-      message:
-          '„${workout.workoutName}” z ${formatDateTime(workout.startedAt)} '
-          'zniknie z historii i z wykresów ćwiczeń.',
-      action: 'Usuń',
-      cancel: 'Anuluj',
+      title: tr('Usunąć trening?', 'Delete the workout?'),
+      message: tr(
+        '„${workout.workoutName}” z ${formatDateTime(workout.startedAt)} '
+            'zniknie z historii i z wykresów ćwiczeń.',
+        '“${workout.workoutName}” from '
+            '${formatDateTime(workout.startedAt)} will disappear from '
+            'the history and the exercise charts.',
+      ),
+      action: tr('Usuń', 'Delete'),
+      cancel: tr('Anuluj', 'Cancel'),
     );
     if (!confirmed) return;
     try {
@@ -92,7 +97,7 @@ class _ProgressTabState extends State<ProgressTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: LargeTitleBar(
-        title: 'Postępy',
+        title: tr('Postępy', 'Progress'),
         canGoBack: false,
         bottom: _ViewTabs(
           selected: _view,
@@ -130,8 +135,12 @@ class _ProgressTabState extends State<ProgressTab> {
                 ),
                 child: DamageNotice(
                   source: widget.history,
-                  describe: (count) =>
-                      countOf(count, 'trening', 'treningi', 'treningów'),
+                  describe: (count) => countOf(
+                    count,
+                    tr('trening', 'workout'),
+                    tr('treningi', 'workouts'),
+                    tr('treningów', 'workouts'),
+                  ),
                 ),
               ),
               Expanded(child: content),
@@ -156,7 +165,11 @@ class _ViewTabs extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 4),
     child: SegmentedPills(
-      labels: const ['Treningi', 'Ćwiczenia', 'Masa ciała'],
+      labels: [
+        tr('Treningi', 'Workouts'),
+        tr('Ćwiczenia', 'Exercises'),
+        tr('Masa ciała', 'Body weight'),
+      ],
       selected: selected,
       onSelected: onSelected,
     ),
@@ -179,7 +192,10 @@ class _NoHistory extends StatelessWidget {
           children: [
             Icon(Icons.show_chart_rounded, size: 52, color: muted),
             Text(
-              'Tu pojawią się ukończone treningi i postępy w ćwiczeniach.',
+              tr(
+                'Tu pojawią się ukończone treningi i postępy w ćwiczeniach.',
+                'Finished workouts and exercise progress will appear here.',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(color: muted),
             ),
@@ -244,9 +260,14 @@ class _WorkoutCard extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         subtitle: TileDescription(
-          '${formatDateTime(workout.startedAt)}\n'
-          'Serie: ${workout.totalSets} · '
-          'Czas: ${formatDuration(workout.duration)}',
+          tr(
+            '${formatDateTime(workout.startedAt)}\n'
+                'Serie: ${workout.totalSets} · '
+                'Czas: ${formatDuration(workout.duration)}',
+            '${formatDateTime(workout.startedAt)}\nSets: '
+                '${workout.totalSets} · Time: '
+                '${formatDuration(workout.duration)}',
+          ),
         ),
         childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
         children: [
@@ -257,7 +278,7 @@ class _WorkoutCard extends StatelessWidget {
               onPressed: onDelete,
               style: TextButton.styleFrom(foregroundColor: colors.error),
               icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Usuń trening'),
+              label: Text(tr('Usuń trening', 'Delete workout')),
             ),
           ),
         ],
@@ -275,11 +296,24 @@ class _ExerciseList extends StatelessWidget {
   static String _describe(ExerciseSummary summary) {
     final latest = summary.latest;
     return [
-      'Ostatnio ${formatShortDate(latest.date)}',
+      tr(
+        'Ostatnio ${formatShortDate(latest.date)}',
+        'Last ${formatShortDate(latest.date)}',
+      ),
       if (latest.heaviestKg case final heaviest?)
-        noBreak('do ${formatWeight(heaviest)} kg'),
+        noBreak(
+          tr(
+            'do ${formatWeight(heaviest)} kg',
+            'up to ${formatWeight(heaviest)} kg',
+          ),
+        ),
       noBreak(
-        countOf(summary.entries.length, 'trening', 'treningi', 'treningów'),
+        countOf(
+          summary.entries.length,
+          tr('trening', 'workout'),
+          tr('treningi', 'workouts'),
+          tr('treningów', 'workouts'),
+        ),
       ),
     ].join(' · ');
   }
@@ -304,7 +338,7 @@ class _ExerciseList extends StatelessWidget {
         if (comparison != null && index == 0) {
           return ModelComparisonCard(
             comparison: comparison,
-            scope: 'we wszystkich ćwiczeniach',
+            scope: tr('we wszystkich ćwiczeniach', 'across all exercises'),
           );
         }
         final summary = exercises[index - offset];
@@ -344,8 +378,12 @@ class _BodyWeightView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            'Masę ciała wpisuje się na początku treningu z ćwiczeniem '
-            'z masą ciała, np. z podciąganiem.',
+            tr(
+              'Masę ciała wpisuje się na początku treningu z ćwiczeniem '
+                  'z masą ciała, np. z podciąganiem.',
+              'You enter body weight at the start of a workout with a '
+                  'body-weight exercise, e.g. pull-ups.',
+            ),
             textAlign: TextAlign.center,
             style: muted,
           ),
@@ -374,13 +412,19 @@ class _BodyWeightView extends StatelessWidget {
                   children: [
                     Expanded(
                       child: StatTile(
-                        label: 'Ostatnio · ${formatShortDate(latest.date)}',
+                        label: tr(
+                          'Ostatnio · ${formatShortDate(latest.date)}',
+                          'Latest · ${formatShortDate(latest.date)}',
+                        ),
                         value: '${formatWeight(latest.kilograms)} kg',
                       ),
                     ),
                     Expanded(
                       child: StatTile(
-                        label: 'Zmiana od ${formatShortDate(first.date)}',
+                        label: tr(
+                          'Zmiana od ${formatShortDate(first.date)}',
+                          'Change since ${formatShortDate(first.date)}',
+                        ),
                         value: '$sign${formatWeight(change.abs())} kg',
                       ),
                     ),

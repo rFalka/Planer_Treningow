@@ -82,7 +82,10 @@ class _PlateCalculatorScreenState extends State<PlateCalculatorScreen> {
           _title(
             theme,
             tr('Talerze na siłowni', 'Plates at your gym'),
-            tr('Odznacz te, których nie ma.', 'Deselect the ones it lacks.'),
+            tr(
+              'Odznacz te, których nie ma.',
+              'Turn off the ones it does not have.',
+            ),
           ),
           Row(
             spacing: 6,

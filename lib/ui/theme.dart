@@ -114,6 +114,8 @@ ThemeData buildTheme(
         color: colors.onSurfaceVariant,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      // Długi opis nie może dotykać krawędzi karty.
+      minVerticalPadding: 12,
     ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),

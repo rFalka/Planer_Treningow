@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'language.dart';
 import 'progress.dart';
 import 'set_result.dart';
 
@@ -228,13 +229,25 @@ class ClassicModel implements OneRepMaxModel {
 
 /// Jak bardzo można ufać szacunkowi eksperymentalnemu.
 enum EstimateQuality {
-  heavy('Szacunek z ciężkich serii, do ok. 8 powtórzeń.'),
-  moderate('Szacunek z serii do ok. 12 powtórzeń.'),
-  light('Ostatnio tylko serie ponad 12 powtórzeń, szacunek orientacyjny.');
+  heavy(
+    'Szacunek z ciężkich serii, do ok. 8 powtórzeń.',
+    'Estimate from heavy sets, up to about 8 reps.',
+  ),
+  moderate(
+    'Szacunek z serii do ok. 12 powtórzeń.',
+    'Estimate from sets of up to about 12 reps.',
+  ),
+  light(
+    'Ostatnio tylko serie ponad 12 powtórzeń, szacunek orientacyjny.',
+    'Only sets above 12 reps lately, so this is a rough estimate.',
+  );
 
-  const EstimateQuality(this.description);
+  const EstimateQuality(this._polish, this._english);
 
-  final String description;
+  final String _polish;
+  final String _english;
+
+  String get description => tr(_polish, _english);
 }
 
 /// Osobista krzywa ćwiczenia: o ile mniej powtórzeń przy większym ciężarze.
@@ -636,13 +649,16 @@ class ModelComparison {
 
 /// Kierunek zmian szacunku w ostatnich tygodniach.
 enum TrendDirection {
-  up('rośnie'),
-  flat('bez wyraźnej zmiany'),
-  down('spada');
+  up('rośnie', 'rising'),
+  flat('bez wyraźnej zmiany', 'no clear change'),
+  down('spada', 'falling');
 
-  const TrendDirection(this.label);
+  const TrendDirection(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Prognoza siły na wybrany dzień.

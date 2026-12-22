@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
 import '../../domain/app_settings.dart';
+import '../../domain/language.dart';
 import '../../domain/progress.dart';
 import '../../domain/strength_test.dart';
 import '../../domain/test_prediction.dart';
@@ -114,7 +115,11 @@ class _TestCardState extends State<TestCard> {
                   Icon(Icons.flag_outlined, color: colors.primary),
                   Expanded(
                     child: Text(
-                      'Test ${formatShortDate(test.date)} · ${formatDaysLeft(days)}',
+                      tr(
+                        'Test ${formatShortDate(test.date)} · ${formatDaysLeft(days)}',
+                        'Test ${formatShortDate(test.date)} · '
+                            '${formatDaysLeft(days)}',
+                      ),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -132,7 +137,7 @@ class _TestCardState extends State<TestCard> {
                       TextSpan(
                         text: _isInPlan(tested)
                             ? _predictionText(predictions[tested.name])
-                            : 'nie ma go w planie',
+                            : tr('nie ma go w planie', 'not in the plan'),
                       ),
                     ],
                   ),
@@ -140,8 +145,12 @@ class _TestCardState extends State<TestCard> {
                 ),
               if (!test.exercises.any(_isInPlan))
                 Text(
-                  'Żadnego ćwiczenia z tego testu nie ma już w planie. '
-                  'Popraw datę testu w edycji planu.',
+                  tr(
+                    'Żadnego ćwiczenia z tego testu nie ma już w planie. '
+                        'Popraw datę testu w edycji planu.',
+                    'None of the exercises from this test are in the plan any '
+                        'more. Change the test in the plan editor.',
+                  ),
                   style: muted?.copyWith(color: colors.error),
                 )
               else if (days <= TestDay.finalDays)
@@ -150,7 +159,7 @@ class _TestCardState extends State<TestCard> {
                   child: FilledButton.icon(
                     onPressed: () => _start(predictions),
                     icon: const Icon(Icons.flag_rounded),
-                    label: const Text('Rozpocznij test'),
+                    label: Text(tr('Rozpocznij test', 'Start test')),
                   ),
                 ),
             ],
@@ -162,7 +171,12 @@ class _TestCardState extends State<TestCard> {
 
   String _predictionText(TestPrediction? prediction) {
     if (prediction == null) {
-      return _history == null ? '…' : 'za mało treningów na prognozę';
+      return _history == null
+          ? '…'
+          : tr(
+              'za mało treningów na prognozę',
+              'not enough workouts for a forecast',
+            );
     }
     return [prediction.valueText, ?prediction.direction?.label].join(', ');
   }
@@ -170,19 +184,39 @@ class _TestCardState extends State<TestCard> {
   static String _phaseText(TestDay test, TaperPhase? phase) {
     if (test.taper == TaperMode.own) {
       return phase == TaperPhase.testDay
-          ? 'Dziś test. Taper według planu trenera.'
-          : 'Taper według planu trenera; aplikacja nie zmienia treningów.';
+          ? tr(
+              'Dziś test. Taper według planu trenera.',
+              'Test today. Taper as set in the coach’s plan.',
+            )
+          : tr(
+              'Taper według planu trenera; aplikacja nie zmienia treningów.',
+              'Taper as set in the coach’s plan; the app does not change '
+                  'the workouts.',
+            );
     }
     return switch (phase) {
-      null =>
+      null => tr(
         'Taper ${test.taper.label} od ${formatShortDate(test.taperStart!)}: '
             'mniej serii, te same powtórzenia i RIR, bez izolacji.',
-      TaperPhase.taper =>
+        '${test.taper.label} taper from '
+            '${formatShortDate(test.taperStart!)}: fewer sets, same '
+            'reps and RIR, no isolation.',
+      ),
+      TaperPhase.taper => tr(
         'Trwa taper: mniej serii, te same powtórzenia i RIR, bez izolacji.',
-      TaperPhase.finalDays =>
+        'Taper in progress: fewer sets, same reps and RIR, no '
+            'isolation.',
+      ),
+      TaperPhase.finalDays => tr(
         'Ostatnie dni przed testem: najlepiej odpocznij. Trening zaczęty '
             'teraz będzie bardzo lekki.',
-      TaperPhase.testDay => 'Dziś test. Powodzenia!',
+        'Last days before the test: rest if you can. A workout '
+            'started now will be very light.',
+      ),
+      TaperPhase.testDay => tr(
+        'Dziś test. Powodzenia!',
+        'Test today. Good luck!',
+      ),
     };
   }
 }

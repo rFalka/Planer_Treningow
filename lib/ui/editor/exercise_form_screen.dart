@@ -5,6 +5,7 @@ import '../../domain/exercise.dart';
 import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
 import '../../domain/int_range.dart';
+import '../../domain/language.dart';
 import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
@@ -29,11 +30,9 @@ typedef TargetBlock = ({String name, int position, Exercise? previous});
 typedef ExerciseFormResult = ({Exercise exercise, bool addAnother});
 
 enum _Kind {
-  strength('Powtórzenia', 'Powtórzenia', 'np. 8-10'),
-  timed('Czas', 'Czas serii', 'np. 30 s'),
-  distance('Dystans', 'Długości toru', 'np. 2-3');
-
-  const _Kind(this.label, this.amountLabel, this.amountHint);
+  strength,
+  timed,
+  distance;
 
   factory _Kind.of(Exercise exercise) => switch (exercise) {
     StrengthExercise() => strength,
@@ -41,11 +40,23 @@ enum _Kind {
     DistanceExercise() => distance,
   };
 
-  final String label;
+  String get label => switch (this) {
+    strength => tr('Powtórzenia', 'Reps'),
+    timed => tr('Czas', 'Time'),
+    distance => tr('Dystans', 'Distance'),
+  };
 
   /// Nazwa i podpowiedź pola z celem serii.
-  final String amountLabel;
-  final String amountHint;
+  String get amountLabel => switch (this) {
+    strength => tr('Powtórzenia', 'Reps'),
+    timed => tr('Czas serii', 'Set time'),
+    distance => tr('Długości toru', 'Lane lengths'),
+  };
+  String get amountHint => switch (this) {
+    strength => tr('np. 8-10', 'e.g. 8-10'),
+    timed => tr('np. 30 s', 'e.g. 30 s'),
+    distance => tr('np. 2-3', 'e.g. 2-3'),
+  };
 }
 
 /// Dodawanie lub zmiana jednego ćwiczenia.
@@ -176,8 +187,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   });
 
   String get _title => switch (widget.block) {
-    final block? => 'Ćwiczenie ${block.position} · ${block.name}',
-    null => _isNew ? 'Nowe ćwiczenie' : 'Ćwiczenie',
+    final block? => tr(
+      'Ćwiczenie ${block.position} · ${block.name}',
+      'Exercise ${block.position} · ${block.name}',
+    ),
+    null =>
+      _isNew
+          ? tr('Nowe ćwiczenie', 'New exercise')
+          : tr('Ćwiczenie', 'Exercise'),
   };
 
   String _snapshot() => [
@@ -372,10 +389,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     if (_snapshot() != _untouched) {
       final confirmed = await confirm(
         context,
-        title: 'Odrzucić zmiany?',
-        message: 'To ćwiczenie nie zostało jeszcze zapisane.',
-        action: 'Odrzuć',
-        cancel: 'Wróć do edycji',
+        title: tr('Odrzucić zmiany?', 'Discard changes?'),
+        message: tr(
+          'To ćwiczenie nie zostało jeszcze zapisane.',
+          'This exercise has not been saved yet.',
+        ),
+        action: tr('Odrzuć', 'Discard'),
+        cancel: tr('Wróć do edycji', 'Keep editing'),
       );
       if (!confirmed) return;
     }
@@ -399,7 +419,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             child: Center(
               child: CircleButton(
                 icon: Icons.close_rounded,
-                tooltip: 'Zamknij bez zapisu',
+                tooltip: tr('Zamknij bez zapisu', 'Close without saving'),
                 onPressed: _leave,
               ),
             ),
@@ -426,7 +446,12 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   onSelected: (index) => _changeKind(_Kind.values[index]),
                 ),
                 _pair(
-                  _field(_sets, 'Serie', check: _checkSets, number: true),
+                  _field(
+                    _sets,
+                    tr('Serie', 'Sets'),
+                    check: _checkSets,
+                    number: true,
+                  ),
                   _field(
                     _amount,
                     _kind.amountLabel,
@@ -439,7 +464,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 if (_kind == _Kind.distance)
                   _field(
                     _lengthMeters,
-                    'Długość toru (m)',
+                    tr('Długość toru (m)', 'Lane length (m)'),
                     check: _parseCount,
                     number: true,
                   ),
@@ -448,13 +473,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     _field(
                       _reserve,
                       _kind == _Kind.timed ? 'SIR' : 'RIR',
-                      hint: _kind == _Kind.strength ? 'np. 2-2-A' : 'np. 2-2-1',
+                      hint: _kind == _Kind.strength
+                          ? tr('np. 2-2-A', 'e.g. 2-2-A')
+                          : tr('np. 2-2-1', 'e.g. 2-2-1'),
                       check: _checkReserve,
                     ),
                     _field(
                       _rest,
-                      'Przerwa',
-                      hint: 'np. 3 min',
+                      tr('Przerwa', 'Rest'),
+                      hint: tr('np. 3 min', 'e.g. 3 min'),
                       check: _optional(parseRest),
                     ),
                   ),
@@ -462,40 +489,49 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     _field(
                       _pace,
                       'Tempo',
-                      hint: 'np. 20x1',
+                      hint: tr('np. 20x1', 'e.g. 20x1'),
                       check: _optional(Tempo.parse),
                     ),
                   if (_kind == _Kind.distance)
-                    _field(_pace, 'Sposób ruchu', hint: 'np. Normal walk pace'),
+                    _field(
+                      _pace,
+                      tr('Sposób ruchu', 'Movement style'),
+                      hint: tr('np. Normal walk pace', 'e.g. Normal walk pace'),
+                    ),
                 ],
                 GroupedCard(
                   children: [
                     if (_isMain)
                       _toggle(
-                        'Zapisuj ciężar',
+                        tr('Zapisuj ciężar', 'Record weight'),
                         _tracksWeight,
                         (value) => _tracksWeight = value,
                       ),
                     if (_isMain && _kind == _Kind.strength)
                       _toggle(
-                        'Z masą ciała',
+                        tr('Z masą ciała', 'With body weight'),
                         _usesBodyweight,
                         (value) => _usesBodyweight = value,
-                        subtitle:
-                            'Np. podciąganie, dipy. Ciężar to wtedy obciążenie, '
-                            'a 1RM liczy się z masą ciała.',
+                        subtitle: tr(
+                          'Np. podciąganie, dipy. Ciężar to wtedy obciążenie, '
+                              'a 1RM liczy się z masą ciała.',
+                          'E.g. pull-ups, dips. The weight is then the added weight, '
+                              'and 1RM includes body weight.',
+                        ),
                       ),
                     if (_isMain)
                       _toggle(
-                        'Izolowane',
+                        tr('Izolowane', 'Isolation'),
                         _isIsolation,
                         (value) => _isIsolation = value,
-                        subtitle:
-                            'Np. wznosy bokiem. Na lżejszym tygodniu aplikacja '
-                            'je pomija.',
+                        subtitle: tr(
+                          'Np. wznosy bokiem. Na lżejszym tygodniu aplikacja '
+                              'je pomija.',
+                          'E.g. lateral raises. The app skips them in a deload week.',
+                        ),
                       ),
                     _toggle(
-                      'Osobno na każdą stronę',
+                      tr('Osobno na każdą stronę', 'Each side separately'),
                       _perSide,
                       (value) => _perSide = value,
                     ),
@@ -504,10 +540,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 if (_isMain && _tracksWeight)
                   _field(
                     _weightStep,
-                    'Skok ciężaru (kg)',
-                    helper:
-                        'O tyle aplikacja podbije ciężar, gdy zrobisz górę '
-                        'zakresu, np. 1,25 w podciąganiu',
+                    tr('Skok ciężaru (kg)', 'Weight step (kg)'),
+                    helper: tr(
+                      'O tyle aplikacja podbije ciężar, gdy zrobisz górę '
+                          'zakresu, np. 1,25 w podciąganiu',
+                      'The app adds this much when you hit the top of the range, '
+                          'e.g. 1.25 for pull-ups',
+                    ),
                     check: _parseWeightStep,
                     number: true,
                   ),
@@ -516,9 +555,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 if (_isMain && _perSide) ...[
                   _field(
                     _sideRest,
-                    'Przerwa między stronami (opcjonalnie)',
-                    hint: 'np. 1 min',
-                    helper: 'Po drugiej stronie obowiązuje zwykła przerwa',
+                    tr(
+                      'Przerwa między stronami (opcjonalnie)',
+                      'Rest between sides (optional)',
+                    ),
+                    hint: tr('np. 1 min', 'e.g. 1 min'),
+                    helper: tr(
+                      'Po drugiej stronie obowiązuje zwykła przerwa',
+                      'After the second side the normal rest applies',
+                    ),
                     check: _optional(parseRest),
                   ),
                   _startSideChoice(context),
@@ -526,19 +571,31 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 if (_hasRampUp) ...[
                   _field(
                     _rampUp,
-                    'Serie rozgrzewkowe (opcjonalnie)',
-                    hint: 'np. 10 bar, 6 @ 60%, 3 @ 80%',
-                    helper:
-                        'bar = sama sztanga, BW = masa ciała, '
-                        '% = część ciężaru docelowego',
+                    tr(
+                      'Serie rozgrzewkowe (opcjonalnie)',
+                      'Warm-up sets (optional)',
+                    ),
+                    hint: tr(
+                      'np. 10 bar, 6 @ 60%, 3 @ 80%',
+                      'e.g. 10 bar, 6 @ 60%, 3 @ 80%',
+                    ),
+                    helper: tr(
+                      'bar = sama sztanga, BW = masa ciała, '
+                          '% = część ciężaru docelowego',
+                      'bar = empty bar, BW = body weight, % = share of the '
+                          'target weight',
+                    ),
                     check: _optional(_checkRampUp),
                     lines: 2,
                   ),
                   if (_rampUp.text.trim().isNotEmpty)
                     _field(
                       _bar,
-                      'Ciężar sztangi (kg)',
-                      helper: 'Zostaw puste, gdy ćwiczenie jest bez sztangi',
+                      tr('Ciężar sztangi (kg)', 'Bar weight (kg)'),
+                      helper: tr(
+                        'Zostaw puste, gdy ćwiczenie jest bez sztangi',
+                        'Leave empty if the exercise has no bar',
+                      ),
                       check: _checkBar,
                       number: true,
                     ),
@@ -547,15 +604,24 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 if (!_isMain)
                   _field(
                     _group,
-                    'Blok (opcjonalnie)',
-                    hint: 'np. Dynamic Stretching',
+                    tr('Blok (opcjonalnie)', 'Block (optional)'),
+                    hint: tr(
+                      'np. Dynamic Stretching',
+                      'e.g. Dynamic Stretching',
+                    ),
                   ),
                 _field(
                   _notes,
-                  'Opis i uwagi (opcjonalnie)',
-                  helper:
-                      'Każda uwaga od myślnika. Tekst z PDF możesz wkleić '
-                      'bez poprawiania złamanych wierszy.',
+                  tr(
+                    'Opis i uwagi (opcjonalnie)',
+                    'Description and notes (optional)',
+                  ),
+                  helper: tr(
+                    'Każda uwaga od myślnika. Tekst z PDF możesz wkleić '
+                        'bez poprawiania złamanych wierszy.',
+                    'Start each note with a dash. You can paste text from a '
+                        'PDF without fixing broken lines.',
+                  ),
                   lines: 4,
                 ),
                 if (_error case final error?)
@@ -581,7 +647,12 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   child: FilledButton(
                     onPressed: () => _save(addAnother: true),
                     style: _buttonStyle,
-                    child: _buttonLabel('Zapisz i dodaj drugie ćwiczenie'),
+                    child: _buttonLabel(
+                      tr(
+                        'Zapisz i dodaj drugie ćwiczenie',
+                        'Save and add the second exercise',
+                      ),
+                    ),
                   ),
                 )
               else ...[
@@ -591,7 +662,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     child: FilledButton.tonal(
                       onPressed: () => _save(addAnother: true),
                       style: _buttonStyle,
-                      child: _buttonLabel('Zapisz i dodaj następne'),
+                      child: _buttonLabel(
+                        tr('Zapisz i dodaj następne', 'Save and add another'),
+                      ),
                     ),
                   ),
                 Expanded(
@@ -600,7 +673,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     onPressed: () => _save(addAnother: false),
                     style: _buttonStyle,
                     child: _buttonLabel(
-                      widget.block == null ? 'Zapisz' : 'Zapisz i zakończ',
+                      widget.block == null
+                          ? tr('Zapisz', 'Save')
+                          : tr('Zapisz i zakończ', 'Save and finish'),
                     ),
                   ),
                 ),
@@ -629,10 +704,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4),
-          child: Text('Asystent progresji', style: theme.textTheme.bodyMedium),
+          child: Text(
+            tr('Asystent progresji', 'Progression assistant'),
+            style: theme.textTheme.bodyMedium,
+          ),
         ),
         SegmentedPills(
-          labels: const ['Auto', 'Podwójna', 'Do RIR'],
+          labels: ['Auto', tr('Podwójna', 'Double'), tr('Do RIR', 'To RIR')],
           selected: _progression.index,
           onSelected: (index) =>
               setState(() => _progression = ProgressionMode.values[index]),
@@ -641,15 +719,23 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
           padding: const EdgeInsets.only(left: 4),
           child: Text(
             switch (_progression) {
-              ProgressionMode.auto =>
+              ProgressionMode.auto => tr(
                 'Przy zakresie, np. 8–12: najpierw powtórzenia, potem ciężar. '
                     'Przy np. 5 z RIR: ciężar z szacunku 1RM.',
-              ProgressionMode.doubleProgression =>
+                'For a range, e.g. 8–12: reps first, then weight. For e.g. '
+                    '5 with RIR: weight from your estimated 1RM.',
+              ),
+              ProgressionMode.doubleProgression => tr(
                 'Najpierw powtórzenia do górnej granicy zakresu, potem '
                     'ciężar.',
-              ProgressionMode.loadToReserve =>
+                'Reps first, up to the top of the range, then weight.',
+              ),
+              ProgressionMode.loadToReserve => tr(
                 'Ciężar z szacunku 1RM na górną granicę zakresu przy RIR '
                     'z planu.',
+                'Weight from your estimated 1RM for the top of the range '
+                    'at the planned RIR.',
+              ),
             },
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -669,17 +755,27 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4),
-          child: Text('Zaczynaj od strony', style: theme.textTheme.bodyMedium),
+          child: Text(
+            tr('Zaczynaj od strony', 'Start with'),
+            style: theme.textTheme.bodyMedium,
+          ),
         ),
         SegmentedPills(
-          labels: const ['Dowolnej', 'Lewej', 'Prawej'],
+          labels: [
+            tr('Dowolnej', 'Either side'),
+            tr('Lewej', 'Left'),
+            tr('Prawej', 'Right'),
+          ],
           selected: choices.indexOf(_startSide),
           onSelected: (index) => setState(() => _startSide = choices[index]),
         ),
         Padding(
           padding: const EdgeInsets.only(left: 4),
           child: Text(
-            'Np. od słabszej, gdy strony się różnią',
+            tr(
+              'Np. od słabszej, gdy strony się różnią',
+              'E.g. with the weaker side if they differ',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -706,11 +802,17 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       textCapitalization: TextCapitalization.sentences,
       inputFormatters: const [CleanTextFormatter(singleLine: true)],
       decoration: InputDecoration(
-        labelText: 'Nazwa ćwiczenia',
-        helperText: _isNew ? 'Podpowiada ćwiczenia z Twoich planów' : null,
+        labelText: tr('Nazwa ćwiczenia', 'Exercise name'),
+        helperText: _isNew
+            ? tr(
+                'Podpowiada ćwiczenia z Twoich planów',
+                'Suggests exercises from your plans',
+              )
+            : null,
       ),
-      validator: (text) =>
-          (text ?? '').trim().isEmpty ? 'Wpisz nazwę ćwiczenia.' : null,
+      validator: (text) => (text ?? '').trim().isEmpty
+          ? tr('Wpisz nazwę ćwiczenia.', 'Enter the exercise name.')
+          : null,
     ),
   );
 
@@ -797,8 +899,12 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       for (final partner in widget.partners) {
         if ((sets - partner.sets).abs() > 1) {
           throw ValidationException(
-            'W superserii liczba serii może się różnić najwyżej o 1, '
-            'a „${partner.name}” ma ${partner.sets}.',
+            tr(
+              'W superserii liczba serii może się różnić najwyżej o 1, '
+                  'a „${partner.name}” ma ${partner.sets}.',
+              'In a superset the number of sets may differ by at most 1, '
+                  'and “${partner.name}” has ${partner.sets}.',
+            ),
           );
         }
       }
@@ -809,7 +915,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   static int _parseCount(String text) {
     final count = int.tryParse(text.trim());
     if (count == null || count < 1 || count > 99) {
-      throw const ValidationException('Podaj liczbę od 1 do 99.');
+      throw ValidationException(
+        tr('Podaj liczbę od 1 do 99.', 'Enter a number from 1 to 99.'),
+      );
     }
     return count;
   }
@@ -817,13 +925,20 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   static double? _parseBar(String text) {
     if (text.trim().isEmpty) return null;
     return parseNumber(text) ??
-        (throw const ValidationException('Ciężar sztangi: wpisz liczbę.'));
+        (throw ValidationException(
+          tr('Ciężar sztangi: wpisz liczbę.', 'Bar weight: enter a number.'),
+        ));
   }
 
   static double _parseWeightStep(String text) {
     final step = parseNumber(text);
     if (step == null || step <= 0 || step > 50) {
-      throw const ValidationException('Skok ciężaru: wpisz od 0 do 50 kg.');
+      throw ValidationException(
+        tr(
+          'Skok ciężaru: wpisz od 0 do 50 kg.',
+          'Weight step: enter 0 to 50 kg.',
+        ),
+      );
     }
     return step;
   }
@@ -831,15 +946,21 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   void _checkReserve(String text) {
     final reserve = parseReservePlan(text);
     if (reserve.amrap.isNotEmpty && _kind != _Kind.strength) {
-      throw const ValidationException(
-        'AMRAP (A) tylko w ćwiczeniach na powtórzenia.',
+      throw ValidationException(
+        tr(
+          'AMRAP (A) tylko w ćwiczeniach na powtórzenia.',
+          'AMRAP (A) only works in rep-based exercises.',
+        ),
       );
     }
     final count = reserve.targets.length;
     final sets = int.tryParse(_sets.text.trim());
     if (count > 1 && sets != null && count != sets) {
       throw ValidationException(
-        'Podaj 1 wartość albo $sets, po jednej na serię.',
+        tr(
+          'Podaj 1 wartość albo $sets, po jednej na serię.',
+          'Enter 1 value or $sets, one for each set.',
+        ),
       );
     }
   }

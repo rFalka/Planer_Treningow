@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/comeback.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/strength_test.dart';
 import '../formatting.dart';
 
@@ -18,11 +19,17 @@ class LighterWeekNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InfoNote(
     icon: Icons.spa_outlined,
-    title: 'Lżejszy tydzień do ${formatShortDate(until)}',
-    text: 'Mniej serii, RIR o 2 wyżej, bez izolacji.',
+    title: tr(
+      'Lżejszy tydzień do ${formatShortDate(until)}',
+      'Deload week until ${formatShortDate(until)}',
+    ),
+    text: tr(
+      'Mniej serii, RIR o 2 wyżej, bez izolacji.',
+      'Fewer sets, RIR 2 higher, no isolation.',
+    ),
     action: onEnd == null
         ? null
-        : TextButton(onPressed: onEnd, child: const Text('Zakończ')),
+        : TextButton(onPressed: onEnd, child: Text(tr('Zakończ', 'End'))),
   );
 }
 
@@ -36,18 +43,28 @@ class TaperNote extends StatelessWidget {
   Widget build(BuildContext context) => InfoNote(
     icon: Icons.flag_outlined,
     title: switch (phase) {
-      TaperPhase.taper => 'Taper przed testem',
-      TaperPhase.finalDays => 'Ostatnie dni przed testem',
-      TaperPhase.testDay => 'Dzień testu',
+      TaperPhase.taper => tr('Taper przed testem', 'Taper before the test'),
+      TaperPhase.finalDays => tr(
+        'Ostatnie dni przed testem',
+        'Last days before the test',
+      ),
+      TaperPhase.testDay => tr('Dzień testu', 'Test day'),
     },
     text: switch (phase) {
-      TaperPhase.taper =>
+      TaperPhase.taper => tr(
         'Mniej serii, te same powtórzenia i RIR, bez izolacji.',
-      TaperPhase.finalDays =>
+        'Fewer sets, same reps and RIR, no isolation.',
+      ),
+      TaperPhase.finalDays => tr(
         'Najlepiej odpocznij. Jeśli trenujesz, to bardzo lekko: najwyżej 2 '
             'serie z RIR o 2 wyżej.',
-      TaperPhase.testDay =>
+        'Rest if you can. If you train, keep it very light: at '
+            'most 2 sets with RIR 2 higher.',
+      ),
+      TaperPhase.testDay => tr(
         'Test zaczyna się z karty testu na liście treningów.',
+        'Start the test from its card on the workout list.',
+      ),
     },
   );
 }
@@ -68,15 +85,30 @@ class ComebackNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InfoNote(
     icon: Icons.replay_rounded,
-    title: 'Powrót po przerwie: −${formatPercent(comeback.reductionAt(now))}%',
+    title: tr(
+      'Powrót po przerwie: −${formatPercent(comeback.reductionAt(now))}%',
+      'Back after a break: '
+          '−${formatPercent(comeback.reductionAt(now))}%',
+    ),
     text: [
       if (comeback.weeks > 1)
-        'Tydzień ${comeback.weekAt(now)} z ${comeback.weeks} z lżejszymi '
-            'ciężarami.'
+        tr(
+          'Tydzień ${comeback.weekAt(now)} z ${comeback.weeks} z lżejszymi '
+              'ciężarami.',
+          'Week ${comeback.weekAt(now)} of ${comeback.weeks} with '
+              'lighter weights.',
+        )
       else
-        'Tydzień z lżejszymi ciężarami.',
-      if (hasFewerSets) 'W pierwszym tygodniu także mniej serii.',
-      'Progresja czeka do pełnych ciężarów.',
+        tr('Tydzień z lżejszymi ciężarami.', 'A week with lighter weights.'),
+      if (hasFewerSets)
+        tr(
+          'W pierwszym tygodniu także mniej serii.',
+          'Fewer sets in the first week too.',
+        ),
+      tr(
+        'Progresja czeka do pełnych ciężarów.',
+        'Progression waits until you are back at full weights.',
+      ),
     ].join(' '),
   );
 }
@@ -112,7 +144,7 @@ class InfoNote extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+                  spacing: 4,
                   children: [
                     Text(title, style: theme.textTheme.titleMedium),
                     Text(

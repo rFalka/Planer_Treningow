@@ -1,13 +1,21 @@
 import 'errors.dart';
+import 'language.dart';
 
 /// Zakres liczb całkowitych z planu, np. „8-10” powtórzeń albo samo „6”.
 class IntRange {
   IntRange(this.min, this.max) {
     if (min < 1) {
-      throw const ValidationException('Zakres musi zaczynać się od 1.');
+      throw ValidationException(
+        tr(
+          'Zakres musi zaczynać się od 1.',
+          'A range must start at 1 or more.',
+        ),
+      );
     }
     if (max < min) {
-      throw ValidationException('Błędny zakres: $min-$max.');
+      throw ValidationException(
+        tr('Błędny zakres: $min-$max.', 'Invalid range: $min-$max.'),
+      );
     }
   }
 
@@ -17,7 +25,9 @@ class IntRange {
   factory IntRange.parse(String text) {
     final match = _pattern.firstMatch(text.trim());
     if (match == null) {
-      throw ValidationException('Nie rozumiem zakresu „$text”.');
+      throw ValidationException(
+        tr('Nie rozumiem zakresu „$text”.', 'Cannot read the range “$text”.'),
+      );
     }
     final min = int.parse(match.group(1)!);
     final max = match.group(2);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
@@ -45,7 +46,7 @@ class SamplePlanScreen extends StatelessWidget {
         child: FilledButton.tonalIcon(
           onPressed: () => Navigator.of(context).pop(true),
           icon: const Icon(Icons.copy_rounded),
-          label: const Text('Skopiuj do moich planów'),
+          label: Text(tr('Skopiuj do moich planów', 'Copy to my plans')),
         ),
       ),
     );

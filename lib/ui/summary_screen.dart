@@ -5,6 +5,7 @@ import '../domain/app_settings.dart';
 import '../domain/assistant_signals.dart';
 import '../domain/completed_workout.dart';
 import '../domain/formatting.dart';
+import '../domain/language.dart';
 import '../domain/progress.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -57,7 +58,7 @@ class SummaryScreen extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(64, 58),
                   ),
-                  child: const Text('Wróć do treningów'),
+                  child: Text(tr('Wróć do treningów', 'Back to workouts')),
                 ),
               ),
             ],
@@ -93,13 +94,16 @@ class SummaryScreen extends StatelessWidget {
         Icon(Icons.check_circle_rounded, size: 72, color: colors.primary),
         const SizedBox(height: 16),
         Text(
-          'Trening ukończony',
+          tr('Trening ukończony', 'Workout complete'),
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium,
         ),
         const SizedBox(height: 4),
         Text(
-          '${workout.workoutName} · zapisano w historii',
+          tr(
+            '${workout.workoutName} · zapisano w historii',
+            '${workout.workoutName} · saved in history',
+          ),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge?.copyWith(
             color: colors.onSurfaceVariant,
@@ -109,8 +113,15 @@ class SummaryScreen extends StatelessWidget {
         Row(
           spacing: 10,
           children: [
-            Expanded(child: _Figure('${workout.totalSets}', 'Serie')),
-            Expanded(child: _Figure(formatDuration(workout.duration), 'Czas')),
+            Expanded(
+              child: _Figure('${workout.totalSets}', tr('Serie', 'Sets')),
+            ),
+            Expanded(
+              child: _Figure(
+                formatDuration(workout.duration),
+                tr('Czas', 'Time'),
+              ),
+            ),
           ],
         ),
         for (final kind in SignalKind.values)

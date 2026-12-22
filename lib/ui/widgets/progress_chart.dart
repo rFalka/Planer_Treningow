@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../formatting.dart';
 
 /// Jeden punkt wykresu: wartość z jednego treningu.
@@ -83,11 +84,16 @@ class _ProgressChartState extends State<ProgressChart> {
             '${formatWeight(ranges[index].high.roundToDouble())} kg',
     ].join(' · ');
     return Semantics(
-      label:
-          'Wykres od ${formatShortDate(first.date)} '
-          'do ${formatShortDate(last.date)}, '
-          'od ${widget.describe(first.value)} '
-          'do ${widget.describe(last.value)}',
+      label: tr(
+        'Wykres od ${formatShortDate(first.date)} '
+            'do ${formatShortDate(last.date)}, '
+            'od ${widget.describe(first.value)} '
+            'do ${widget.describe(last.value)}',
+        'Chart from ${formatShortDate(first.date)} to '
+            '${formatShortDate(last.date)}, from '
+            '${widget.describe(first.value)} to '
+            '${widget.describe(last.value)}',
+      ),
       child: ExcludeSemantics(
         child: SizedBox(
           height: widget.height,

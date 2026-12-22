@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/set_result.dart';
 import 'number_field.dart';
 import 'reserve_chips.dart';
@@ -82,7 +83,7 @@ class SetFormState extends State<SetForm> {
         SetResult(
           measure: measure,
           value: _read(_value, measure.label).toInt(),
-          weightKg: _readOptional(_weight, 'Ciężar'),
+          weightKg: _readOptional(_weight, tr('Ciężar', 'Weight')),
           reserve: _toFailure
               ? null
               : _readOptional(_reserve, measure.reserveLabel)?.toInt(),
@@ -98,7 +99,9 @@ class SetFormState extends State<SetForm> {
 
   double _read(TextEditingController controller, String label) =>
       parseNumber(controller.text) ??
-      (throw ValidationException('$label: wpisz liczbę.'));
+      (throw ValidationException(
+        tr('$label: wpisz liczbę.', '$label: enter a number.'),
+      ));
 
   double? _readOptional(TextEditingController controller, String label) =>
       controller.text.trim().isEmpty ? null : _read(controller, label);
@@ -120,7 +123,9 @@ class SetFormState extends State<SetForm> {
         if (exercise.tracksWeight)
           NumberField.large(
             // W ćwiczeniu z masą ciała wpisuje się tylko obciążenie.
-            label: exercise.usesBodyweight ? 'Obciążenie (kg)' : 'Ciężar (kg)',
+            label: exercise.usesBodyweight
+                ? tr('Obciążenie (kg)', 'Added weight (kg)')
+                : tr('Ciężar (kg)', 'Weight (kg)'),
             controller: _weight,
             step: exercise.weightStepKg,
             startValue: exercise.usesBodyweight ? exercise.weightStepKg : 20,
@@ -155,7 +160,7 @@ class SetFormState extends State<SetForm> {
                       setState(() => _reserve.text = value?.toString() ?? ''),
                 ),
               FilterChip(
-                label: const Text('Do upadku (AMRAP)'),
+                label: Text(tr('Do upadku (AMRAP)', 'To failure (AMRAP)')),
                 selected: _toFailure,
                 onSelected: (value) => setState(() => _toFailure = value),
               ),
@@ -163,7 +168,10 @@ class SetFormState extends State<SetForm> {
           ),
         )
       : NumberField.large(
-          label: '${measure.reserveLabel} (cel $target)',
+          label: tr(
+            '${measure.reserveLabel} (cel $target)',
+            '${measure.reserveLabel} (target $target)',
+          ),
           controller: _reserve,
           startValue: target.toDouble(),
         );

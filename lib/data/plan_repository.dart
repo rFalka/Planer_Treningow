@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'json_store.dart';
 import 'plan_json.dart';
@@ -16,6 +17,10 @@ abstract interface class PlanRepository {
 }
 
 /// Plany w plikach JSON dołączonych do aplikacji.
+///
+/// Uwagi do ćwiczeń są w nich po angielsku, a nazwy i opisy po polsku. Ich
+/// angielskie wersje są w osobnym pliku, żeby planu nie trzeba było pisać
+/// dwa razy.
 class AssetPlanRepository implements PlanRepository {
   const AssetPlanRepository(this._bundle, {this._paths = defaultPaths});
 
@@ -24,19 +29,50 @@ class AssetPlanRepository implements PlanRepository {
     'assets/plans/sila_ogolna.json',
   ];
 
+  static const _englishPath = 'assets/plans/english.json';
+
   final AssetBundle _bundle;
   final List<String> _paths;
 
   @override
-  Future<List<TrainingPlan>> loadAll() => Future.wait(_paths.map(_load));
+  Future<List<TrainingPlan>> loadAll() async {
+    final english = switch (currentLanguage) {
+      Language.polish => const <String, Object?>{},
+      Language.english => jsonDecode(
+        await _bundle.loadString(_englishPath),
+      ) as Map<String, Object?>,
+    };
+    return Future.wait(_paths.map((path) => _load(path, english)));
+  }
 
-  Future<TrainingPlan> _load(String path) async {
+  /// Zamienia teksty z [english], a resztę planu zostawia bez zmian.
+  static Object? _translate(Object? json, Map<String, Object?> english) =>
+      switch (json) {
+        final String text => english[text] ?? text,
+        final List<Object?> list => [
+          for (final item in list) _translate(item, english),
+        ],
+        final Map<String, Object?> map => {
+          for (final MapEntry(:key, :value) in map.entries)
+            key: _translate(value, english),
+        },
+        _ => json,
+      };
+
+  Future<TrainingPlan> _load(String path, Map<String, Object?> english) async {
     try {
-      return planFromJson(jsonDecode(await _bundle.loadString(path)));
+      final json = jsonDecode(await _bundle.loadString(path));
+      return planFromJson(_translate(json, english));
     } on FormatException catch (error) {
-      throw StorageException('Plan $path jest uszkodzony.', cause: error);
+      throw StorageException(
+        tr('Plan $path jest uszkodzony.', 'The plan $path is damaged.'),
+        cause: error,
+      );
     } on AppException catch (error) {
-      throw StorageException('Plan $path: ${error.message}', cause: error);
+      throw StorageException(
+        tr('Plan $path: ${error.message}', 'Plan $path: ${error.message}'),
+        cause: error,
+      );
     }
   }
 }

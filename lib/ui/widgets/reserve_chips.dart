@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
 import 'choice_box.dart';
 
 /// Wybór RIR jednym kliknięciem. Ponowne kliknięcie usuwa wybór, bo podanie
@@ -47,7 +48,9 @@ class ReserveChips extends StatelessWidget {
     final isSelected = option == value;
     return ChoiceBox(
       label: '$option',
-      tooltip: option == target ? '$label $option (cel)' : '$label $option',
+      tooltip: option == target
+          ? tr('$label $option (cel)', '$label $option (target)')
+          : '$label $option',
       isSelected: isSelected,
       isMarked: option == target,
       onTap: () => onChanged(isSelected ? null : option),

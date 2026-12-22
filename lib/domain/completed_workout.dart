@@ -1,5 +1,6 @@
 import 'errors.dart';
 import 'exercise.dart';
+import 'language.dart';
 import 'set_result.dart';
 import 'workout_variant.dart';
 
@@ -12,10 +13,20 @@ class ExerciseLog {
     this.relief,
   }) : results = List.unmodifiable(results) {
     if (exerciseName.trim().isEmpty) {
-      throw const ValidationException('Wpis musi mieć nazwę ćwiczenia.');
+      throw ValidationException(
+        tr(
+          'Wpis musi mieć nazwę ćwiczenia.',
+          'The entry must have an exercise name.',
+        ),
+      );
     }
     if (results.isEmpty) {
-      throw ValidationException('$exerciseName: wpis bez żadnej serii.');
+      throw ValidationException(
+        tr(
+          '$exerciseName: wpis bez żadnej serii.',
+          '$exerciseName: an entry without any sets.',
+        ),
+      );
     }
   }
 
@@ -51,7 +62,12 @@ class ExerciseLog {
 /// Sprawdza masę ciała wpisaną przez użytkownika.
 double checkBodyWeight(double kilograms) {
   if (!(kilograms >= 20 && kilograms <= 400)) {
-    throw const ValidationException('Masa ciała: podaj od 20 do 400 kg.');
+    throw ValidationException(
+      tr(
+        'Masa ciała: podaj od 20 do 400 kg.',
+        'Body weight: enter 20 to 400 kg.',
+      ),
+    );
   }
   return kilograms;
 }
@@ -71,15 +87,25 @@ class CompletedWorkout {
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
-      throw const ValidationException('Wpis musi mieć nazwę treningu.');
+      throw ValidationException(
+        tr(
+          'Wpis musi mieć nazwę treningu.',
+          'The entry must have a workout name.',
+        ),
+      );
     }
     if (finishedAt.isBefore(startedAt)) {
-      throw const ValidationException(
-        'Trening nie może skończyć się przed rozpoczęciem.',
+      throw ValidationException(
+        tr(
+          'Trening nie może skończyć się przed rozpoczęciem.',
+          'A workout cannot end before it starts.',
+        ),
       );
     }
     if (logs.isEmpty) {
-      throw const ValidationException('Trening nie ma żadnego wyniku.');
+      throw ValidationException(
+        tr('Trening nie ma żadnego wyniku.', 'The workout has no results.'),
+      );
     }
   }
 

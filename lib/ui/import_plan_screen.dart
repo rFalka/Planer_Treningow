@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/plan_repository.dart';
 import '../data/plan_share.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import 'formatting.dart';
 import 'text_sharing.dart';
 import 'theme.dart';
@@ -48,12 +49,22 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
     } catch (_) {
       // Przeglądarka pyta o zgodę na schowek i użytkownik mógł odmówić.
       _showError(
-        'Nie ma dostępu do schowka. Przytrzymaj to pole i wybierz „Wklej”.',
+        tr(
+          'Nie ma dostępu do schowka. Przytrzymaj to pole i wybierz „Wklej”.',
+          'No access to the clipboard. Press and hold this field and '
+              'choose “Paste”.',
+        ),
       );
       return;
     }
     if (text == null || text.trim().isEmpty) {
-      _showError('Schowek jest pusty. Skopiuj najpierw wiadomość od trenera.');
+      _showError(
+        tr(
+          'Schowek jest pusty. Skopiuj najpierw wiadomość od trenera.',
+          'The clipboard is empty. First copy the message from your '
+              'coach.',
+        ),
+      );
       return;
     }
     if (!mounted) return;
@@ -120,12 +131,15 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
     final theme = Theme.of(context);
     final import = _import;
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Plan z kodu'),
+      appBar: LargeTitleBar(title: tr('Plan z kodu', 'Plan from a code')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
           Text(
-            'Wklej wiadomość od trenera z kodem planu.',
+            tr(
+              'Wklej wiadomość od trenera z kodem planu.',
+              'Paste the message from your coach with the plan code.',
+            ),
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -135,7 +149,7 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
             onPressed: _paste,
             style: FilledButton.styleFrom(minimumSize: const Size(64, 52)),
             icon: const Icon(Icons.content_paste_rounded),
-            label: const Text('Wklej ze schowka'),
+            label: Text(tr('Wklej ze schowka', 'Paste from clipboard')),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -143,8 +157,11 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
             minLines: 3,
             maxLines: 6,
             decoration: InputDecoration(
-              labelText: 'Wiadomość z kodem',
-              hintText: 'Plan treningowy „…” PLANER1.…',
+              labelText: tr('Wiadomość z kodem', 'Message with the code'),
+              hintText: tr(
+                'Plan treningowy „…” PLANER1.…',
+                'Training plan “…” PLANER1.…',
+              ),
               errorText: _error,
               errorMaxLines: 3,
             ),
@@ -163,10 +180,19 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                     : () => _save(import),
                 style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
                 child: Text(switch (import.kind) {
-                  PlanImportKind.added => 'Dodaj plan',
-                  PlanImportKind.updated => 'Zaktualizuj plan',
-                  PlanImportKind.same => 'Masz już ten plan',
-                  PlanImportKind.older => 'Zastąp starszą wersją',
+                  PlanImportKind.added => tr('Dodaj plan', 'Add plan'),
+                  PlanImportKind.updated => tr(
+                    'Zaktualizuj plan',
+                    'Update plan',
+                  ),
+                  PlanImportKind.same => tr(
+                    'Masz już ten plan',
+                    'You already have this plan',
+                  ),
+                  PlanImportKind.older => tr(
+                    'Zastąp starszą wersją',
+                    'Replace with the older version',
+                  ),
                 }),
               ),
             ),
@@ -191,13 +217,23 @@ class _Preview extends StatelessWidget {
     final previous = import.existing?.source?.sharedAt;
     final note = switch (import.kind) {
       PlanImportKind.added => null,
-      PlanImportKind.updated =>
+      PlanImportKind.updated => tr(
         'Masz już ten plan (wersja z ${formatDateTime(previous!)}). '
             'Nowa wersja go zastąpi, a historia treningów zostanie.',
-      PlanImportKind.same => 'Ta wersja planu jest już w aplikacji.',
-      PlanImportKind.older =>
+        'You already have this plan (version from '
+            '${formatDateTime(previous)}). The new version will '
+            'replace it, and your workout history will stay.',
+      ),
+      PlanImportKind.same => tr(
+        'Ta wersja planu jest już w aplikacji.',
+        'This version of the plan is already in the app.',
+      ),
+      PlanImportKind.older => tr(
         'Masz nowszą wersję tego planu (z ${formatDateTime(previous!)}). '
             'Ten kod jest starszy.',
+        'You have a newer version of this plan (from '
+            '${formatDateTime(previous)}). This code is older.',
+      ),
     };
     return Card(
       child: Padding(
@@ -209,8 +245,12 @@ class _Preview extends StatelessWidget {
             Text(plan.name, style: theme.textTheme.titleLarge),
             Text(
               [
-                if (source.author.isNotEmpty) 'od ${source.author}',
-                'udostępniony ${formatDateTime(source.sharedAt)}',
+                if (source.author.isNotEmpty)
+                  tr('od ${source.author}', 'from ${source.author}'),
+                tr(
+                  'udostępniony ${formatDateTime(source.sharedAt)}',
+                  'shared ${formatDateTime(source.sharedAt)}',
+                ),
               ].join(' · '),
               style: muted,
             ),
@@ -219,8 +259,12 @@ class _Preview extends StatelessWidget {
             const SizedBox(height: 8),
             for (final workout in plan.workouts)
               Text(
-                '${workout.name} · '
-                '${countOf(workout.steps.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}',
+                tr(
+                  '${workout.name} · '
+                      '${countOf(workout.steps.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}',
+                  '${workout.name} · '
+                      '${countOf(workout.steps.length, 'exercise', 'exercises', 'exercises')}',
+                ),
                 style: theme.textTheme.bodyLarge,
               ),
             if (note != null) ...[

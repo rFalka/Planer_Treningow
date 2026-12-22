@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/json_store.dart';
 import '../../domain/errors.dart';
+import '../../domain/language.dart';
 import 'confirm_dialog.dart';
 import 'lighter_week_note.dart';
 
@@ -44,13 +45,17 @@ class _DamageNoticeState extends State<DamageNotice> {
     final messenger = ScaffoldMessenger.of(context);
     final confirmed = await confirm(
       context,
-      title: 'Usunąć uszkodzone dane?',
-      message:
-          'Tych danych nie da się odczytać: '
-          '${widget.describe(_damaged.length)}. Jeśli masz kopię zapasową, '
-          'możesz je z niej przywrócić w ustawieniach.',
-      action: 'Usuń',
-      cancel: 'Anuluj',
+      title: tr('Usunąć uszkodzone dane?', 'Delete the damaged data?'),
+      message: tr(
+        'Tych danych nie da się odczytać: '
+            '${widget.describe(_damaged.length)}. Jeśli masz kopię zapasową, '
+            'możesz je z niej przywrócić w ustawieniach.',
+        'This data cannot be read: '
+            '${widget.describe(_damaged.length)}. If you have a '
+            'backup, you can restore it in the settings.',
+      ),
+      action: tr('Usuń', 'Delete'),
+      cancel: tr('Anuluj', 'Cancel'),
     );
     if (!confirmed) return;
     try {
@@ -68,10 +73,16 @@ class _DamageNoticeState extends State<DamageNotice> {
       ? const SizedBox.shrink()
       : InfoNote(
           icon: Icons.warning_amber_rounded,
-          title: 'Uszkodzone dane',
-          text:
-              'Nie da się odczytać: ${widget.describe(_damaged.length)}. '
-              'Reszta działa normalnie.',
-          action: TextButton(onPressed: _delete, child: const Text('Usuń')),
+          title: tr('Uszkodzone dane', 'Damaged data'),
+          text: tr(
+            'Nie da się odczytać: ${widget.describe(_damaged.length)}. '
+                'Reszta działa normalnie.',
+            'Cannot read: ${widget.describe(_damaged.length)}. '
+                'Everything else works normally.',
+          ),
+          action: TextButton(
+            onPressed: _delete,
+            child: Text(tr('Usuń', 'Delete')),
+          ),
         );
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'exercise.dart';
 import 'formatting.dart';
+import 'language.dart';
 import 'set_result.dart';
 import 'strength_model.dart';
 
@@ -13,7 +14,7 @@ class SetCorrection {
     required this.reason,
     this.weightKg,
     this.reps,
-    this.next = 'Następna seria',
+    this._next,
   });
 
   /// Ciężar do wpisania (w ćwiczeniu z masą ciała samo obciążenie); `null`,
@@ -27,13 +28,14 @@ class SetCorrection {
   final String reason;
 
   /// Początek napisu na przycisku, np. „Następne podejście”.
-  final String next;
+  String get next => _next ?? tr('Następna seria', 'Next set');
+  final String? _next;
 
   /// Napis na przycisku, np. „Następna seria: 82,5 kg?”.
   String get label {
     final parts = [
       if (weightKg case final kg?) '${formatWeight(kg)} kg',
-      if (reps case final reps?) '$reps powt.',
+      if (reps case final reps?) formatReps(reps),
     ];
     return '$next: ${parts.join(', ')}?';
   }
@@ -150,8 +152,16 @@ class SetCorrector {
     int? reported,
     bool belowRange,
   ) {
-    final number = 'Seria ${done + 1}';
-    if (belowRange) return '$number: ${set.value} powt., poniżej zakresu';
-    return '$number: RIR $reported zamiast $planned';
+    final number = tr('Seria ${done + 1}', 'Set ${done + 1}');
+    if (belowRange) {
+      return tr(
+        '$number: ${set.value} powt., poniżej zakresu',
+        '$number: ${formatReps(set.value)}, below the range',
+      );
+    }
+    return tr(
+      '$number: RIR $reported zamiast $planned',
+      '$number: RIR $reported instead of $planned',
+    );
   }
 }

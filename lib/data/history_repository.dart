@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/set_result.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
@@ -157,7 +158,9 @@ SetResult setResultFrom(JsonFields fields) {
   final name = fields.text('measure');
   final measure = Measure.values.asNameMap()[name];
   if (measure == null) {
-    throw StorageException('Nieznany rodzaj pomiaru „$name”.');
+    throw StorageException(
+      tr('Nieznany rodzaj pomiaru „$name”.', 'Unknown measure “$name”.'),
+    );
   }
   return SetResult(
     measure: measure,

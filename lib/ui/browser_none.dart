@@ -14,6 +14,8 @@ void dismissInstallHint() {}
 
 Future<void> keepBrowserScreenOn(bool keepOn) async {}
 
+void setBrowserLanguage(String code) {}
+
 void prepareBrowserSignal() {}
 
 Future<void> playBrowserSignal(Signal signal) async {}

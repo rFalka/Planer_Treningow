@@ -1,3 +1,5 @@
+import 'language.dart';
+
 /// Czas opisowo: „45 s”, „6 min”, „1 min 30 s”.
 String formatDuration(Duration duration) {
   final minutes = duration.inMinutes;
@@ -18,13 +20,20 @@ double roundWeight(double kilograms) =>
 String formatPercent(double fraction) =>
     formatWeight((fraction * 1000).round() / 10);
 
-/// Ciężar z polskim przecinkiem i bez zbędnego zera: „60”, „62,5”.
+/// Znak przed ułamkiem: „62,5” po polsku, „62.5” po angielsku.
+String get decimalSeparator => tr(',', '.');
+
+/// Powtórzenia, np. „8 powt.”; [reps] to liczba albo zakres.
+String formatReps(Object reps) =>
+    tr('$reps powt.', '$reps' == '1' ? '1 rep' : '$reps reps');
+
+/// Ciężar bez zbędnego zera: „60”, „62,5”.
 String formatWeight(double kilograms) {
   final rounded = roundWeight(kilograms);
   final text = rounded == rounded.roundToDouble()
       ? rounded.toStringAsFixed(0)
       : rounded.toString();
-  return text.replaceFirst('.', ',');
+  return text.replaceFirst('.', decimalSeparator);
 }
 
 /// Ciężar wyliczony, zaokrąglony do 0,5 kg, np. szacowany 1RM: „116,5”.

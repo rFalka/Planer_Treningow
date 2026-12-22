@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'language.dart';
 
 /// Tempo ćwiczenia zapisane czterema znakami, np. „20x1”.
 ///
@@ -11,7 +12,11 @@ class Tempo {
     final normalized = text.trim().toLowerCase();
     if (!_pattern.hasMatch(normalized)) {
       throw ValidationException(
-        'Tempo „$text” powinno mieć 4 znaki: cyfry lub x, np. 20x1.',
+        tr(
+          'Tempo „$text” powinno mieć 4 znaki: cyfry lub x, np. 20x1.',
+          'Tempo “$text” should have 4 characters: digits or x, e.g. '
+              '20x1.',
+        ),
       );
     }
     return Tempo._([for (final sign in normalized.split('')) _phase(sign)]);
@@ -28,19 +33,32 @@ class Tempo {
   String get description {
     final [eccentric, bottomPause, concentric, topPause] = _phases;
     return [
-      'Faza ekscentryczna: ${_movement(eccentric)}',
-      'Pauza po niej: ${_pause(bottomPause)}',
-      'Faza koncentryczna: ${_movement(concentric)}',
-      'Pauza po niej: ${_pause(topPause)}',
+      tr(
+        'Faza ekscentryczna: ${_movement(eccentric)}',
+        'Eccentric phase: ${_movement(eccentric)}',
+      ),
+      tr(
+        'Pauza po niej: ${_pause(bottomPause)}',
+        'Pause after it: ${_pause(bottomPause)}',
+      ),
+      tr(
+        'Faza koncentryczna: ${_movement(concentric)}',
+        'Concentric phase: ${_movement(concentric)}',
+      ),
+      tr(
+        'Pauza po niej: ${_pause(topPause)}',
+        'Pause after it: ${_pause(topPause)}',
+      ),
     ].join('\n');
   }
 
-  static String _movement(int? seconds) =>
-      seconds == null ? 'najszybciej, jak się da' : '$seconds s';
+  static String _movement(int? seconds) => seconds == null
+      ? tr('najszybciej, jak się da', 'as fast as possible')
+      : '$seconds s';
 
   static String _pause(int? seconds) => switch (seconds) {
-    null => 'jak najkrótsza',
-    0 => 'brak',
+    null => tr('jak najkrótsza', 'as short as possible'),
+    0 => tr('brak', 'none'),
     _ => '$seconds s',
   };
 

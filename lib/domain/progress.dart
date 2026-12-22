@@ -5,6 +5,7 @@ import 'completed_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'formatting.dart';
+import 'language.dart';
 import 'set_result.dart';
 import 'workout_variant.dart';
 
@@ -14,8 +15,11 @@ import 'workout_variant.dart';
 /// 10 powt. do upadku. Jedno powtórzenie bez zapasu to sam ciężar.
 double estimateOneRepMax(double weightKg, int reps, {int reserve = 0}) {
   if (weightKg < 0 || reps < 1 || reserve < 0) {
-    throw const ValidationException(
-      'Do 1RM potrzebny jest ciężar i co najmniej 1 powtórzenie.',
+    throw ValidationException(
+      tr(
+        'Do 1RM potrzebny jest ciężar i co najmniej 1 powtórzenie.',
+        '1RM needs a weight and at least 1 rep.',
+      ),
     );
   }
   final total = reps + reserve;
@@ -26,7 +30,9 @@ double estimateOneRepMax(double weightKg, int reps, {int reserve = 0}) {
 /// [estimateOneRepMax].
 double weightForReps(double oneRepMaxKg, int reps) {
   if (reps < 1) {
-    throw const ValidationException('Podaj co najmniej 1 powtórzenie.');
+    throw ValidationException(
+      tr('Podaj co najmniej 1 powtórzenie.', 'Enter at least 1 rep.'),
+    );
   }
   return reps == 1 ? oneRepMaxKg : oneRepMaxKg / (1 + reps / 30);
 }
@@ -70,10 +76,18 @@ class WeightAdvice {
         AdviceKind.increase,
         changeKg: kg,
         note: isBig
-            ? '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-                  'zakresu z dużym zapasem'
-            : '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-                  'zakresu',
+            ? tr(
+                '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+                    'zakresu z dużym zapasem',
+                '+${formatWeight(kg)} kg: last time every set hit the top '
+                    'of the range with plenty in reserve',
+              )
+            : tr(
+                '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+                    'zakresu',
+                '+${formatWeight(kg)} kg: last time every set hit the top '
+                    'of the range',
+              ),
       );
 
   /// Ten sam ciężar i cel o powtórzenie wyżej, najwyżej do [goalMax].
@@ -84,16 +98,23 @@ class WeightAdvice {
         goalMax: goalMax,
         note: tooBigStepKg == null
             ? null
-            : 'Zostań przy ciężarze: +${formatWeight(tooBigStepKg)} kg to za '
-                  'duży skok na ten zakres',
+            : tr(
+                'Zostań przy ciężarze: +${formatWeight(tooBigStepKg)} kg to za '
+                    'duży skok na ten zakres',
+                'Keep the weight: +${formatWeight(tooBigStepKg)} kg is too '
+                    'big a jump for this range',
+              ),
       );
 
   factory WeightAdvice.decrease(double kg) => WeightAdvice._(
     AdviceKind.decrease,
     changeKg: -kg,
-    note:
-        '−${formatWeight(kg)} kg: dwa treningi z rzędu poniżej dolnej '
-        'granicy zakresu',
+    note: tr(
+      '−${formatWeight(kg)} kg: dwa treningi z rzędu poniżej dolnej '
+          'granicy zakresu',
+      '−${formatWeight(kg)} kg: two workouts in a row below the '
+          'bottom of the range',
+    ),
   );
 
   /// Ciężar [kg] do wpisania w formularz (w ćwiczeniu z masą ciała samo
@@ -112,8 +133,12 @@ class WeightAdvice {
     relief: relief,
     // Po przerwie RIR z planu nie pasuje do lżejszego ciężaru, więc go nie ma.
     note: reliefText == null
-        ? '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
-              'przy RIR $reserve'
+        ? tr(
+            '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
+                'przy RIR $reserve',
+            '${_loadText(kg, isBodyweightOnly)} from your estimated '
+                '1RM: ${formatReps(reps)} at RIR $reserve',
+          )
         : '${_loadText(kg, isBodyweightOnly)}: $reliefText',
   );
 
@@ -136,12 +161,20 @@ class WeightAdvice {
       relief: relief,
       note: [
         if (reps != null)
-          '$title: ${_loadText(kg, isBodyweightOnly)} na $reps '
-              'powt.${reserve == null ? '' : ' przy RIR $reserve'}'
+          tr(
+            '$title: ${_loadText(kg, isBodyweightOnly)} na $reps '
+                'powt.${reserve == null ? '' : ' przy RIR $reserve'}',
+            '$title: ${_loadText(kg, isBodyweightOnly)} for '
+                '${formatReps(reps)}${reserve == null ? '' : ' at RIR $reserve'}',
+          )
         else
-          '$title: ${_loadText(kg, isBodyweightOnly)}'
-              '${relief == null ? ' jak ostatnio' : ''}'
-              '${reserve == null ? '' : ', RIR $reserve'}',
+          tr(
+            '$title: ${_loadText(kg, isBodyweightOnly)}'
+                '${relief == null ? ' jak ostatnio' : ''}'
+                '${reserve == null ? '' : ', RIR $reserve'}',
+            '$title: '
+                '${_loadText(kg, isBodyweightOnly)}${relief == null ? ' as last time' : ''}${reserve == null ? '' : ', RIR $reserve'}',
+          ),
         ?reliefText,
       ].join(' · '),
     );
@@ -161,18 +194,22 @@ class WeightAdvice {
     relief: relief,
     stepKg: stepKg,
     bodyKg: bodyKg,
-    note: '$reliefText, te same powtórzenia',
+    note: tr('$reliefText, te same powtórzenia', '$reliefText, same reps'),
   );
 
   /// Pierwszy trening po zakończeniu ulgi: dokładnie to, co przed przerwą.
   /// Progresja rusza dopiero od jego wyniku.
-  factory WeightAdvice.fullAgain() => const WeightAdvice._(
+  factory WeightAdvice.fullAgain() => WeightAdvice._(
     AdviceKind.comeback,
-    note: 'Koniec ulgi po przerwie: ciężary jak przed przerwą',
+    note: tr(
+      'Koniec ulgi po przerwie: ciężary jak przed przerwą',
+      'Post-break reduction is over: weights as before the break',
+    ),
   );
 
-  static String _loadText(double kg, bool isBodyweightOnly) =>
-      isBodyweightOnly ? 'Masa ciała' : '${formatWeight(kg)} kg';
+  static String _loadText(double kg, bool isBodyweightOnly) => isBodyweightOnly
+      ? tr('Masa ciała', 'Body weight')
+      : '${formatWeight(kg)} kg';
 
   final AdviceKind kind;
 

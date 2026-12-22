@@ -23,16 +23,19 @@ class ToolsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Narzędzia', canGoBack: false),
+      appBar: LargeTitleBar(title: tr('Narzędzia', 'Tools'), canGoBack: false),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
         children: [
           _ToolCard(
             icon: Icons.calculate_rounded,
-            title: 'Kalkulator 1RM',
-            description:
-                'Szacowany maksymalny ciężar z serii i ciężary na inne '
-                'liczby powtórzeń',
+            title: tr('Kalkulator 1RM', '1RM calculator'),
+            description: tr(
+              'Szacowany maksymalny ciężar z serii i ciężary na inne '
+                  'liczby powtórzeń',
+              'Estimated maximum weight from one set, and weights for '
+                  'other rep counts',
+            ),
             open: (_) => OneRepMaxScreen(loadBodyWeight: _latestBodyWeight),
           ),
           const SizedBox(height: 12),

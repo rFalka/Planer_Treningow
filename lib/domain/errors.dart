@@ -1,6 +1,6 @@
 /// Wspólna klasa bazowa błędów aplikacji.
 ///
-/// Komunikat jest po polsku i nadaje się do pokazania użytkownikowi, dzięki
+/// Komunikat jest w języku aplikacji i nadaje się do pokazania użytkownikowi, dzięki
 /// czemu interfejs może obsłużyć każdy błąd aplikacji w ten sam sposób.
 /// Klasa jest `sealed`, więc pełna lista rodzajów błędów znajduje się tutaj.
 sealed class AppException implements Exception {

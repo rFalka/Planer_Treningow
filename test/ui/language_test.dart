@@ -1,0 +1,304 @@
+import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
+import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
+import 'package:planer_treningow/domain/tempo.dart';
+import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/settings_controller.dart';
+import 'package:planer_treningow/ui/widgets/number_field.dart';
+
+import 'fakes.dart';
+
+final _polishLetters = RegExp('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]');
+
+/// Najwęższy telefon: angielskie teksty też muszą się zmieścić.
+const _narrowPhone = Size(320, 640);
+
+/// Plan z każdym rodzajem ćwiczenia, żeby pokazać jak najwięcej tekstów.
+final _plan = TrainingPlan(
+  id: 'full',
+  name: 'Full plan',
+  description: 'Block 1',
+  source: PlanSource(
+    originId: 'full',
+    author: 'Coach',
+    sharedAt: DateTime(2026, 12, 1),
+  ),
+  workouts: [
+    Workout(
+      name: 'Workout A',
+      warmUp: [
+        TimedExercise(name: 'Plank', duration: const Duration(seconds: 30)),
+      ],
+      mainExercises: [
+        StrengthExercise(
+          name: 'Squat',
+          reps: IntRange.parse('5-8'),
+          sets: 3,
+          rest: const Duration(minutes: 3),
+          tracksWeight: true,
+          rampUp: RampUp.parse('10 bar, 6 @ 60%', barKg: 20),
+          reserveTargets: const [2, 1, 1],
+          notes: const ['Stand tall'],
+          tempo: Tempo.parse('30x1'),
+        ),
+        StrengthExercise(
+          name: 'Pull-up',
+          reps: IntRange.parse('5'),
+          sets: 2,
+          tracksWeight: true,
+          usesBodyweight: true,
+          perSide: true,
+        ),
+        DistanceExercise(
+          name: 'Carry',
+          lengths: IntRange.parse('2'),
+          lengthMeters: 10,
+        ),
+      ],
+    ),
+  ],
+  tests: [
+    TestDay(
+      date: DateTime(2026, 12, 30),
+      taper: TaperMode.days7,
+      exercises: [TestedExercise(name: 'Squat', kind: TestKind.oneRepMax)],
+    ),
+  ],
+);
+
+void main() {
+  final now = DateTime(2026, 12, 22, 18);
+  late FakePlanRepository plans;
+  late FakeHistoryRepository history;
+  late FakeSettingsRepository saved;
+
+  setUp(() {
+    // Pliki zapamiętane w poprzednim teście nigdy by się nie wczytały.
+    rootBundle.clear();
+    plans = FakePlanRepository([_plan]);
+    saved = FakeSettingsRepository();
+    history = FakeHistoryRepository();
+    for (var week = 5; week >= 1; week--) {
+      final day = now.subtract(Duration(days: 7 * week));
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Workout A',
+          startedAt: day,
+          finishedAt: day.add(const Duration(hours: 1)),
+          bodyWeightKg: 80,
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              results: [
+                for (var set = 0; set < 3; set++)
+                  SetResult(
+                    measure: Measure.reps,
+                    value: 5,
+                    weightKg: 102.5 - 2.5 * week,
+                    reserve: 2,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+  });
+  tearDown(() => currentLanguage = Language.polish);
+
+  Future<void> open(
+    WidgetTester tester, {
+    AppSettings? settings,
+    Size screen = const Size(412, 892),
+  }) async {
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      PlannerApp(
+        plans: plans,
+        samples: AssetPlanRepository(rootBundle),
+        history: history,
+        settings: SettingsController(saved, settings ?? const AppSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Teksty i podpisy przycisków z całego ekranu, także spod przewinięcia.
+  void expectEnglish(WidgetTester tester, String screen) {
+    final texts = [
+      for (final widget in tester.widgetList<RichText>(find.byType(RichText)))
+        widget.text.toPlainText(),
+      for (final widget in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+        widget.message ?? '',
+    ];
+    expect(
+      texts.where(_polishLetters.hasMatch),
+      isEmpty,
+      reason: 'Polski tekst na ekranie: $screen',
+    );
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder.first);
+    await tester.pumpAndSettle();
+    await tester.tap(finder.first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.descendant(
+    of: find.byWidgetPredicate(
+      (widget) => widget is NumberField && widget.label == label,
+    ),
+    matching: find.byType(TextField),
+  );
+
+  const english = AppSettings(language: Language.english);
+
+  testWidgets('na telefonie w innym języku startuje po angielsku', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(
+      () => tester.platformDispatcher.localeTestValue = const Locale('pl'),
+    );
+    await open(tester);
+    expect(find.text('Workouts'), findsWidgets);
+    expect(find.text('Sample plans'), findsOneWidget);
+  });
+
+  testWidgets('zmiana języka działa od razu i zostawia otwarty ekran', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, find.byTooltip('Ustawienia'));
+    await tester.scrollUntilVisible(find.text('English'), 200);
+    await tap(tester, find.text('English'));
+    expect(saved.value.language, Language.english);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Same as phone'), findsOneWidget);
+
+    await back(tester);
+    expect(find.text('Sample plans'), findsOneWidget);
+    expect(find.text('OHP + pull-ups'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Settings'));
+    await tester.scrollUntilVisible(find.text('Same as phone'), 200);
+    await tap(tester, find.text('Same as phone'));
+    expect(saved.value.language, isNull);
+    await back(tester);
+    expect(find.text('Przykładowe plany'), findsOneWidget);
+    expect(find.text('OHP + podciąganie'), findsOneWidget);
+  });
+
+  testWidgets('angielskie ekrany nie mają polskich tekstów', (tester) async {
+    // Plan od trenera i własny mają na liście inne przyciski.
+    plans = FakePlanRepository([_plan.ownCopy(id: 'own', name: 'Mine'), _plan]);
+    await withClock(Clock.fixed(now), () async {
+      await open(tester, settings: english, screen: _narrowPhone);
+      expectEnglish(tester, 'lista planów');
+
+      await tap(tester, find.text('Workout A'));
+      expectEnglish(tester, 'podgląd treningu');
+      await back(tester);
+
+      await tap(tester, find.text('Edit'));
+      expectEnglish(tester, 'edycja planu');
+      await tap(tester, find.text('Workout A'));
+      expectEnglish(tester, 'edycja treningu: rozgrzewka');
+      await tap(tester, find.text('Main part (3)'));
+      expectEnglish(tester, 'edycja treningu: część główna');
+      await tap(tester, find.text('Squat'));
+      expectEnglish(tester, 'edycja ćwiczenia');
+      await back(tester);
+      await back(tester);
+      await back(tester);
+
+      await tap(tester, find.text('Progress'));
+      expectEnglish(tester, 'postępy: treningi');
+      await tap(tester, find.text('Exercises'));
+      expectEnglish(tester, 'postępy: ćwiczenia');
+      await tap(tester, find.text('Squat'));
+      expectEnglish(tester, 'postępy ćwiczenia');
+      await back(tester);
+      await tap(tester, find.text('Body weight'));
+      expectEnglish(tester, 'masa ciała');
+
+      await tap(tester, find.text('Tools'));
+      expectEnglish(tester, 'narzędzia');
+      await tap(tester, find.text('1RM calculator'));
+      expectEnglish(tester, 'kalkulator 1RM');
+      await back(tester);
+      await tap(tester, find.text('Plate calculator'));
+      expectEnglish(tester, 'kalkulator talerzy');
+      await back(tester);
+
+      await tap(tester, find.text('Workouts'));
+      await tap(tester, find.byTooltip('Settings'));
+      for (var i = 0; i < 6; i++) {
+        final shown = {
+          for (final text in tester.widgetList<Text>(find.byType(Text)))
+            text.data,
+        }..remove('Polski');
+        expect(shown.nonNulls.where(_polishLetters.hasMatch), isEmpty);
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  testWidgets('trening po angielsku nie ma polskich tekstów', (tester) async {
+    await withClock(Clock.fixed(now), () async {
+      await open(tester, settings: english, screen: _narrowPhone);
+      await tap(tester, find.byTooltip('Start: Workout A'));
+      expectEnglish(tester, 'masa ciała przed treningiem');
+      await tap(tester, find.text('Start workout'));
+      expectEnglish(tester, 'ćwiczenie na czas');
+      expect(find.text('Get ready time'), findsOneWidget);
+
+      Future<void> next() async {
+        await tester.fling(find.byType(PageView), const Offset(-200, 0), 1000);
+        await tester.pumpAndSettle();
+      }
+
+      await next();
+      expect(find.text('Set 1 of 3'), findsOneWidget);
+      expectEnglish(tester, 'ćwiczenie siłowe');
+      await tester.enterText(field('Reps'), '6');
+      await tester.enterText(field('Weight (kg)'), '100');
+      await tester.tap(find.text('Save set'));
+      await tester.pump(const Duration(seconds: 1));
+      expectEnglish(tester, 'po serii');
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      await next();
+      expectEnglish(tester, 'ćwiczenie na stronę');
+      await next();
+      expectEnglish(tester, 'ćwiczenie na dystans');
+
+      await tap(tester, find.byTooltip('Finish workout'));
+      expectEnglish(tester, 'pytanie na koniec');
+      await tap(tester, find.text('Finish and save'));
+      expect(find.text('Workout complete'), findsOneWidget);
+      expectEnglish(tester, 'podsumowanie');
+    });
+  });
+}

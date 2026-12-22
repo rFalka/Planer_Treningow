@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'language.dart';
 import 'text_cleaning.dart';
 
 // Odczyt pól w takim zapisie, jaki stoi w planach PDF. Dzięki temu wartości
@@ -21,7 +22,10 @@ Duration parseDuration(String text) {
   final seconds = match?.group(2);
   if (minutes == null && seconds == null) {
     throw ValidationException(
-      'Nie rozumiem czasu „$text”. Wpisz np. 3 min albo 90 s.',
+      tr(
+        'Nie rozumiem czasu „$text”. Wpisz np. 3 min albo 90 s.',
+        'Cannot read the time “$text”. Enter e.g. 3 min or 90 s.',
+      ),
     );
   }
   return Duration(
@@ -91,7 +95,11 @@ ReservePlan parseReservePlan(String text) {
     targets.add(
       int.tryParse(part) ??
           (throw ValidationException(
-            'Nie rozumiem RIR/SIR „$text”. Wpisz np. 2-2-1, 2 albo 2-2-A.',
+            tr(
+              'Nie rozumiem RIR/SIR „$text”. Wpisz np. 2-2-1, 2 albo 2-2-A.',
+              'Cannot read the RIR/SIR “$text”. Enter e.g. 2-2-1, 2 or '
+                  '2-2-A.',
+            ),
           )),
     );
   }

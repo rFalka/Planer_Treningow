@@ -4,6 +4,7 @@ import 'exercise.dart';
 import 'progress.dart';
 import 'formatting.dart';
 import 'int_range.dart';
+import 'language.dart';
 import 'ramp_up.dart';
 import 'set_correction.dart';
 import 'set_result.dart';
@@ -117,10 +118,14 @@ class TestPrediction {
   /// Np. „121 kg (114–128)”, „+22,5 kg (18–27)” albo „11 powt. (9–13)”.
   String get valueText {
     if (isReps) {
-      return '${value.round()} powt. '
-          '(${low.floor()}–${high.ceil()})';
+      return tr(
+        '${value.round()} powt. '
+            '(${low.floor()}–${high.ceil()})',
+        '${formatReps(value.round())} '
+            '(${low.floor()}–${high.ceil()})',
+      );
     }
-    final prefix = isBodyweight ? 'masa ciała + ' : '';
+    final prefix = isBodyweight ? tr('masa ciała + ', 'body weight + ') : '';
     return '$prefix${formatEstimatedWeight(value)} kg '
         '(${formatEstimatedWeight(low)}–${formatEstimatedWeight(high)})';
   }
@@ -222,11 +227,24 @@ abstract final class TestExercises {
   }) {
     final notes = [
       if (test.hasAttempts)
-        'Trzy podejścia: ok. 91%, 96% i 100% prognozy, przerwa 3–5 min. '
-            'Po każdym wpisz RIR; nieudane podejście to 0 powtórzeń.'
+        tr(
+          'Trzy podejścia: ok. 91%, 96% i 100% prognozy, przerwa 3–5 min. '
+              'Po każdym wpisz RIR; nieudane podejście to 0 powtórzeń.',
+          'Three attempts: about 91%, 96% and 100% of the forecast, '
+              '3–5 min rest. Enter RIR after each one; a failed attempt '
+              'is 0 reps.',
+        )
       else
-        'Jedna seria do upadku${test.kind == TestKind.amrap ? ' na ${test.load!.label}' : ''}.',
-      if (prediction != null) 'Prognoza: ${prediction.valueText}.',
+        tr(
+          'Jedna seria do upadku${test.kind == TestKind.amrap ? ' na ${test.load!.label}' : ''}.',
+          'One set to '
+              'failure${test.kind == TestKind.amrap ? ' with ${test.load!.label}' : ''}.',
+        ),
+      if (prediction != null)
+        tr(
+          'Prognoza: ${prediction.valueText}.',
+          'Forecast: ${prediction.valueText}.',
+        ),
     ];
     if (test.hasAttempts) {
       return StrengthExercise(
@@ -347,12 +365,18 @@ class AttemptCorrector {
     if (next == null || nextIndex >= exercise.sets) return null;
     final failed = last.value < reps;
     final reason = failed
-        ? 'Podejście $nextIndex nieudane: spróbuj jeszcze raz'
-        : 'Podejście $nextIndex udane, RIR ${last.reserve ?? '?'}';
+        ? tr(
+            'Podejście $nextIndex nieudane: spróbuj jeszcze raz',
+            'Attempt $nextIndex failed: try again',
+          )
+        : tr(
+            'Podejście $nextIndex udane, RIR ${last.reserve ?? '?'}',
+            'Attempt $nextIndex done, RIR ${last.reserve ?? '?'}',
+          );
     return SetCorrection(
       reason: reason,
       weightKg: math.max(0, next - body),
-      next: 'Następne podejście',
+      next: tr('Następne podejście', 'Next attempt'),
     );
   }
 }

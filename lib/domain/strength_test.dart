@@ -1,17 +1,21 @@
 import 'errors.dart';
 import 'exercise.dart';
 import 'formatting.dart';
+import 'language.dart';
 
 /// Rodzaj testu jednego ćwiczenia.
 enum TestKind {
-  oneRepMax('1RM'),
-  repMax('Kilka powtórzeń (xRM)'),
-  maxReps('Maks. powtórzeń'),
-  amrap('AMRAP na ciężarze');
+  oneRepMax('1RM', '1RM'),
+  repMax('Kilka powtórzeń (xRM)', 'A few reps (xRM)'),
+  maxReps('Maks. powtórzeń', 'Max reps'),
+  amrap('AMRAP na ciężarze', 'AMRAP at a weight');
 
-  const TestKind(this.label);
+  const TestKind(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Ciężar w teście AMRAP: w kilogramach (w ćwiczeniu z masą ciała samo
@@ -31,20 +35,32 @@ class TestLoad {
       trimmed.replaceAll('%', '').replaceAll('kg', '').replaceAll(',', '.'),
     );
     if (number == null || number <= 0) {
-      throw const ValidationException(
-        'Ciężar AMRAP: wpisz np. 80 kg albo 75%.',
+      throw ValidationException(
+        tr(
+          'Ciężar AMRAP: wpisz np. 80 kg albo 75%.',
+          'AMRAP weight: enter e.g. 80 kg or 75%.',
+        ),
       );
     }
     if (isPercent) {
       if (number > 100) {
-        throw const ValidationException(
-          'Ciężar AMRAP: procent szacunku 1RM nie może przekraczać 100.',
+        throw ValidationException(
+          tr(
+            'Ciężar AMRAP: procent szacunku 1RM nie może przekraczać 100.',
+            'AMRAP weight: the percentage of estimated 1RM cannot '
+                'exceed 100.',
+          ),
         );
       }
       return TestLoad.percent(number);
     }
     if (number > 1000) {
-      throw const ValidationException('Ciężar AMRAP: podaj do 1000 kg.');
+      throw ValidationException(
+        tr(
+          'Ciężar AMRAP: podaj do 1000 kg.',
+          'AMRAP weight: enter up to 1000 kg.',
+        ),
+      );
     }
     return TestLoad.kilograms(number);
   }
@@ -91,15 +107,25 @@ class TestedExercise {
     this.load,
   }) : reps = kind == TestKind.repMax ? reps : 1 {
     if (name.trim().isEmpty) {
-      throw const ValidationException('Test: wybierz ćwiczenie.');
+      throw ValidationException(
+        tr('Test: wybierz ćwiczenie.', 'Test: choose an exercise.'),
+      );
     }
     if (kind == TestKind.repMax && (reps < minRepMax || reps > maxRepMax)) {
       throw ValidationException(
-        '$name: test xRM ma od $minRepMax do $maxRepMax powtórzeń.',
+        tr(
+          '$name: test xRM ma od $minRepMax do $maxRepMax powtórzeń.',
+          '$name: an xRM test has $minRepMax to $maxRepMax reps.',
+        ),
       );
     }
     if (kind == TestKind.amrap && load == null) {
-      throw ValidationException('$name: podaj ciężar testu AMRAP.');
+      throw ValidationException(
+        tr(
+          '$name: podaj ciężar testu AMRAP.',
+          '$name: enter the weight for the AMRAP test.',
+        ),
+      );
     }
   }
 
@@ -124,7 +150,7 @@ class TestedExercise {
   String get label => switch (kind) {
     TestKind.oneRepMax => '1RM',
     TestKind.repMax => '${reps}RM',
-    TestKind.maxReps => 'maks. powtórzeń',
+    TestKind.maxReps => tr('maks. powtórzeń', 'max reps'),
     TestKind.amrap => 'AMRAP ${load!.label}',
   };
 }
@@ -132,13 +158,16 @@ class TestedExercise {
 /// Jak przygotować się do testu: taper wbudowany w aplikację albo własny
 /// w planie trenera.
 enum TaperMode {
-  days7('7 dni', 7),
-  days14('14 dni', 14),
-  own('Własny', 0);
+  days7('7 dni', '7 days', 7),
+  days14('14 dni', '14 days', 14),
+  own('Własny', 'Own', 0);
 
-  const TaperMode(this.label, this.days);
+  const TaperMode(this._polish, this._english, this.days);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 
   /// Długość taperu razem z ostatnimi dniami odpoczynku; 0 przy własnym.
   final int days;
@@ -147,17 +176,20 @@ enum TaperMode {
 /// Faza przygotowania do testu w danym dniu.
 enum TaperPhase {
   /// Taper: mniej serii, te same powtórzenia i RIR, bez izolacji.
-  taper('Taper'),
+  taper('Taper', 'Taper'),
 
   /// Ostatnie dni przed testem: najlepiej odpoczynek, a trening bardzo lekki.
-  finalDays('Lekko przed testem'),
+  finalDays('Lekko przed testem', 'Light before the test'),
 
   /// Dzień testu.
-  testDay('Dzień testu');
+  testDay('Dzień testu', 'Test day');
 
-  const TaperPhase(this.label);
+  const TaperPhase(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Dzień testu w planie: data, ćwiczenia z rodzajem testu i taper.
@@ -169,15 +201,21 @@ class TestDay {
   }) : date = DateTime(date.year, date.month, date.day),
        exercises = List.unmodifiable(exercises) {
     if (exercises.isEmpty) {
-      throw const ValidationException(
-        'Test: wybierz co najmniej jedno ćwiczenie.',
+      throw ValidationException(
+        tr(
+          'Test: wybierz co najmniej jedno ćwiczenie.',
+          'Test: choose at least one exercise.',
+        ),
       );
     }
     final names = <String>{};
     for (final exercise in exercises) {
       if (!names.add(exerciseKey(exercise.name))) {
         throw ValidationException(
-          'Test: ćwiczenie „${exercise.name}” jest dwa razy.',
+          tr(
+            'Test: ćwiczenie „${exercise.name}” jest dwa razy.',
+            'Test: the exercise “${exercise.name}” appears twice.',
+          ),
         );
       }
     }

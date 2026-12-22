@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 
 /// Zapisany wpis, którego nie da się odczytać, np. po uszkodzeniu pliku.
 class DamagedEntry {
@@ -17,9 +18,15 @@ T decodeEntry<T>(String label, String text, T Function(Object? json) decode) {
   try {
     return decode(jsonDecode(text));
   } on FormatException catch (error) {
-    throw StorageException('Wpis jest uszkodzony: $label', cause: error);
+    throw StorageException(
+      tr('Wpis jest uszkodzony: $label', 'The entry is damaged: $label'),
+      cause: error,
+    );
   } on AppException catch (error) {
-    throw StorageException('Wpis $label: ${error.message}', cause: error);
+    throw StorageException(
+      tr('Wpis $label: ${error.message}', 'Entry $label: ${error.message}'),
+      cause: error,
+    );
   }
 }
 

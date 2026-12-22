@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
 import '../countdown_controller.dart';
 import '../formatting.dart';
 import '../theme.dart';
@@ -39,7 +40,7 @@ class RestBar extends StatelessWidget {
             shape: const StadiumBorder(),
             clipBehavior: Clip.antiAlias,
             child: Tooltip(
-              message: 'Pokaż przerwę',
+              message: tr('Pokaż przerwę', 'Show rest'),
               child: InkWell(
                 onTap: onExpand,
                 child: Padding(
@@ -50,7 +51,7 @@ class RestBar extends StatelessWidget {
                       Expanded(
                         child: Text(
                           isFinished
-                              ? 'Koniec przerwy'
+                              ? tr('Koniec przerwy', 'Rest is over')
                               : formatClock(controller.remaining),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -66,7 +67,7 @@ class RestBar extends StatelessWidget {
                           foregroundColor: foreground,
                           minimumSize: const Size(64, 52),
                         ),
-                        child: Text(isFinished ? 'OK' : 'Pomiń'),
+                        child: Text(isFinished ? 'OK' : tr('Pomiń', 'Skip')),
                       ),
                     ],
                   ),

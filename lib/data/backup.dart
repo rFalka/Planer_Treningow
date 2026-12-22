@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
@@ -32,7 +33,7 @@ const _format = 'planer-treningow-kopia';
 const _version = 1;
 
 /// Dopisek do nazwy planu, który w aplikacji jest już zmieniony.
-const _copySuffix = ' (z kopii)';
+String get _copySuffix => tr(' (z kopii)', ' (from backup)');
 
 Uint8List encodeBackup(Backup backup, {required DateTime createdAt}) =>
     utf8.encode(
@@ -58,11 +59,15 @@ Backup decodeBackup(Uint8List bytes) {
     final Map<String, Object?> map when map['format'] == _format => JsonFields(
       map,
     ),
-    _ => throw const StorageException(_notBackup),
+    _ => throw StorageException(_notBackup),
   };
   if (fields.number('version') > _version) {
-    throw const StorageException(
-      'Kopia pochodzi z nowszej wersji aplikacji. Najpierw ją zaktualizuj.',
+    throw StorageException(
+      tr(
+        'Kopia pochodzi z nowszej wersji aplikacji. Najpierw ją zaktualizuj.',
+        'This backup comes from a newer version of the app. Update '
+            'the app first.',
+      ),
     );
   }
   return Backup(
@@ -76,7 +81,10 @@ Backup decodeBackup(Uint8List bytes) {
   );
 }
 
-const _notBackup = 'Ten plik nie jest kopią zapasową Planera Treningów.';
+String get _notBackup => tr(
+  'Ten plik nie jest kopią zapasową Planera Treningów.',
+  'This file is not a Planer Treningów backup.',
+);
 
 /// Tworzenie i wczytywanie kopii.
 ///

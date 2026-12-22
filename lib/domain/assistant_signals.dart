@@ -4,18 +4,22 @@ import 'app_settings.dart';
 import 'completed_workout.dart';
 import 'exercise.dart';
 import 'formatting.dart';
+import 'language.dart';
 import 'progress.dart';
 import 'strength_model.dart';
 
 enum SignalKind {
-  plateau('Zastój'),
-  decline('Spadek'),
-  calibration('Kalibracja RIR'),
-  comeback('Powrót po przerwie');
+  plateau('Zastój', 'Plateau'),
+  decline('Spadek', 'Decline'),
+  calibration('Kalibracja RIR', 'RIR calibration'),
+  comeback('Powrót po przerwie', 'Back after a break');
 
-  const SignalKind(this.label);
+  const SignalKind(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Sygnał asystenta na podsumowaniu po treningu.
@@ -61,7 +65,8 @@ class SignalFinder {
   static const calibrationMinSets = 3;
   static const calibrationMinShift = 1.0;
 
-  static const _trainerNote = ' Do omówienia z trenerem.';
+  static String get _trainerNote =>
+      tr(' Do omówienia z trenerem.', ' Discuss it with your coach.');
 
   ExperimentalModel get _model =>
       ExperimentalModel(reserveCorrection: reserveCorrection);
@@ -84,12 +89,18 @@ class SignalFinder {
       return [
         AssistantSignal(
           kind: SignalKind.comeback,
-          message:
-              'Pierwszy trening po ${comeback.pause.days} dniach przerwy: '
-              'ciężary o ${formatPercent(comeback.startReduction)}% niższe '
-              'niż przed przerwą'
-              '${hasFewerSets ? ', w tym tygodniu także mniej serii' : ''}. '
-              '${comeback.plan} Do tego czasu progresja czeka.',
+          message: tr(
+            'Pierwszy trening po ${comeback.pause.days} dniach przerwy: '
+                'ciężary o ${formatPercent(comeback.startReduction)}% niższe '
+                'niż przed przerwą'
+                '${hasFewerSets ? ', w tym tygodniu także mniej serii' : ''}. '
+                '${comeback.plan} Do tego czasu progresja czeka.',
+            'First workout after a ${comeback.pause.days}-day break: '
+                'weights ${formatPercent(comeback.startReduction)}% lower '
+                'than before '
+                'it${hasFewerSets ? ', and fewer sets this week' : ''}. '
+                '${comeback.plan} Until then, progression waits.',
+          ),
         ),
         ?calibration,
       ];
@@ -135,8 +146,12 @@ class SignalFinder {
       final mean = (shortfalls[0]! + shortfalls[1]!) / 2;
       return _forPlan(
         SignalKind.decline,
-        '$name: w dwóch ostatnich treningach RIR średnio o '
-        '${_oneDecimal(-mean)} niższy niż w planie.',
+        tr(
+          '$name: w dwóch ostatnich treningach RIR średnio o '
+              '${_oneDecimal(-mean)} niższy niż w planie.',
+          '$name: in the last two workouts your RIR was on average '
+              '${_oneDecimal(-mean)} lower than planned.',
+        ),
       );
     }
 
@@ -153,8 +168,12 @@ class SignalFinder {
       final worst = drops.reduce(math.min);
       return _forPlan(
         SignalKind.decline,
-        '$name: dwa ostatnie treningi poniżej Twojego szacunku 1RM '
-        '(do ${_percent(-worst)}% mniej).',
+        tr(
+          '$name: dwa ostatnie treningi poniżej Twojego szacunku 1RM '
+              '(do ${_percent(-worst)}% mniej).',
+          '$name: the last two workouts were below your estimated '
+              '1RM (up to ${_percent(-worst)}% less).',
+        ),
       );
     }
     return null;
@@ -190,8 +209,12 @@ class SignalFinder {
     final weeks = latest.date.difference(reference.date).inDays ~/ 7;
     return _forPlan(
       SignalKind.plateau,
-      '$name: szacunek 1RM bez wyraźnego wzrostu od $weeks tygodni '
-      '(${growth >= 0 ? '+' : '−'}${_percent(growth.abs())}%).',
+      tr(
+        '$name: szacunek 1RM bez wyraźnego wzrostu od $weeks tygodni '
+            '(${growth >= 0 ? '+' : '−'}${_percent(growth.abs())}%).',
+        '$name: no clear growth in estimated 1RM for $weeks weeks '
+            '(${growth >= 0 ? '+' : '−'}${_percent(growth.abs())}%).',
+      ),
     );
   }
 
@@ -228,14 +251,19 @@ class SignalFinder {
     if ((suggested - reserveCorrection).abs() < calibrationMinShift) {
       return null;
     }
-    final direction = mean > 0 ? 'więcej' : 'mniej';
+    final direction = mean > 0 ? tr('więcej', 'more') : tr('mniej', 'fewer');
     return AssistantSignal(
       kind: SignalKind.calibration,
-      message:
-          'W ${residuals.length} seriach do upadku robiłeś średnio o '
-          '${_oneDecimal(mean.abs())} powt. $direction, niż wynika z Twoich '
-          'RIR. Poprawka RIR ${_signed(suggested)} zamiast '
-          '${_signed(reserveCorrection)} lepiej by pasowała.',
+      message: tr(
+        'W ${residuals.length} seriach do upadku robiłeś średnio o '
+            '${_oneDecimal(mean.abs())} powt. $direction, niż wynika z Twoich '
+            'RIR. Poprawka RIR ${_signed(suggested)} zamiast '
+            '${_signed(reserveCorrection)} lepiej by pasowała.',
+        'In ${residuals.length} sets to failure you did on average '
+            '${_oneDecimal(mean.abs())} reps $direction than your RIR '
+            'suggests. An RIR adjustment of ${_signed(suggested)} '
+            'instead of ${_signed(reserveCorrection)} would fit better.',
+      ),
       suggestedCorrection: suggested,
     );
   }

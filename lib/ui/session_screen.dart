@@ -10,6 +10,7 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/exercise.dart';
+import '../domain/language.dart';
 import '../domain/strength_test.dart';
 import '../domain/test_prediction.dart';
 import '../domain/todays_workout.dart';
@@ -402,7 +403,9 @@ class _SessionScreenState extends State<SessionScreen> {
   Future<void> _askBodyWeight(double? known, {required bool isStarting}) async {
     final kilograms = await showBodyWeightSheet(
       context,
-      action: isStarting ? 'Zacznij trening' : 'Zapisz',
+      action: isStarting
+          ? tr('Zacznij trening', 'Start workout')
+          : tr('Zapisz', 'Save'),
       initial: known,
       isRequired: isStarting && known == null,
     );
@@ -485,8 +488,12 @@ class _SessionScreenState extends State<SessionScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Postęp treningu nie zapisuje się na wypadek zamknięcia '
-              'aplikacji.$reason',
+              tr(
+                'Postęp treningu nie zapisuje się na wypadek zamknięcia '
+                    'aplikacji.$reason',
+                'Workout progress is not being saved in case the app '
+                    'closes.$reason',
+              ),
             ),
           ),
         );
@@ -542,7 +549,7 @@ class _SessionScreenState extends State<SessionScreen> {
       return _startRest(
         _Rest(
           duration: exercise.sideRest,
-          title: 'Zmiana strony',
+          title: tr('Zmiana strony', 'Switch sides'),
           nextStep: _current,
           isBetweenSides: true,
           savedSet: _describeResult(result),
@@ -557,7 +564,7 @@ class _SessionScreenState extends State<SessionScreen> {
     _startRest(
       _Rest(
         duration: exercise.rest,
-        title: 'Przerwa po serii',
+        title: tr('Przerwa po serii', 'Rest after the set'),
         nextStep: next,
         savedSet: _describeResult(result),
       ),
@@ -565,7 +572,10 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   static String _describeResult(SetResult result) => switch (result.side) {
-    final side? => '${side.label} strona, ${result.summary}',
+    final side? => tr(
+      '${side.label} strona, ${result.summary}',
+      '${side.label} side, ${result.summary}',
+    ),
     null => result.summary,
   };
 
@@ -573,7 +583,7 @@ class _SessionScreenState extends State<SessionScreen> {
   void _restNow() => _startRest(
     _Rest(
       duration: _steps[_current].exercise.rest,
-      title: 'Przerwa',
+      title: tr('Przerwa', 'Rest'),
       nextStep: _current,
     ),
   );
@@ -600,8 +610,11 @@ class _SessionScreenState extends State<SessionScreen> {
     if (done == planned) return _finish();
     final choice = await showWorkoutChoiceSheet(
       context,
-      title: 'Zakończyć trening?',
-      details: 'Zapisane serie: $done z $planned.',
+      title: tr('Zakończyć trening?', 'Finish the workout?'),
+      details: tr(
+        'Zapisane serie: $done z $planned.',
+        'Saved sets: $done of $planned.',
+      ),
       choices: const [
         WorkoutChoice.save,
         WorkoutChoice.discard,
@@ -669,16 +682,21 @@ class _SessionScreenState extends State<SessionScreen> {
     final block = _session.workout.blockAt(index);
     return (
       label: switch (index) {
-        _ when rest.isBetweenSides => 'Druga strona',
-        _ when index == _current => 'Następna seria',
-        _ when _current >= block.start && _current < block.end =>
+        _ when rest.isBetweenSides => tr('Druga strona', 'Other side'),
+        _ when index == _current => tr('Następna seria', 'Next set'),
+        _ when _current >= block.start && _current < block.end => tr(
           'Następne w superserii',
-        _ => 'Następne ćwiczenie',
+          'Next in the superset',
+        ),
+        _ => tr('Następne ćwiczenie', 'Next exercise'),
       },
       title: exercise.name,
       subtitle: [
-        'Seria ${set + 1} z ${exercise.sets}',
-        if (side != null) '${side.label} strona',
+        tr(
+          'Seria ${set + 1} z ${exercise.sets}',
+          'Set ${set + 1} of ${exercise.sets}',
+        ),
+        if (side != null) tr('${side.label} strona', '${side.label} side'),
         exercise.target,
         if (reserve != null) '${exercise.measure.reserveLabel} $reserve',
       ].join(' · '),
@@ -697,14 +715,14 @@ class _SessionScreenState extends State<SessionScreen> {
           children: [
             CircleButton(
               icon: Icons.close_rounded,
-              tooltip: 'Zakończ trening',
+              tooltip: tr('Zakończ trening', 'Finish workout'),
               onPressed: _leave,
             ),
             Expanded(child: _Progress(_session.workout, _current)),
             if (hasExerciseNotes(exercise))
               CircleButton(
                 icon: Icons.info_outline_rounded,
-                tooltip: 'Opis ćwiczenia',
+                tooltip: tr('Opis ćwiczenia', 'Exercise description'),
                 onPressed: () => showExerciseNotes(context, exercise),
               )
             else
@@ -760,7 +778,11 @@ class _SessionScreenState extends State<SessionScreen> {
     );
     final label = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(next == null ? 'Zakończ trening' : 'Następne'),
+      child: Text(
+        next == null
+            ? tr('Zakończ trening', 'Finish workout')
+            : tr('Następne', 'Next'),
+      ),
     );
     final onPressed = next == null ? _leave : () => _goTo(next);
     return Padding(
@@ -770,13 +792,13 @@ class _SessionScreenState extends State<SessionScreen> {
         children: [
           CircleButton(
             icon: Icons.chevron_left_rounded,
-            tooltip: 'Poprzednie',
+            tooltip: tr('Poprzednie', 'Previous'),
             size: 52,
             onPressed: _current == 0 ? null : () => _goTo(_current - 1),
           ),
           if (step.exercise.hasRest && _rest == null)
             Tooltip(
-              message: 'Zacznij przerwę',
+              message: tr('Zacznij przerwę', 'Start rest'),
               child: FilledButton.tonalIcon(
                 onPressed: _restNow,
                 style: style,
@@ -842,7 +864,10 @@ class _Progress extends StatelessWidget {
           ],
         ),
         Text(
-          '${phase.label} · ${position + 1} z $total',
+          tr(
+            '${phase.label} · ${position + 1} z $total',
+            '${phase.label} · ${position + 1} of $total',
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelMedium?.copyWith(

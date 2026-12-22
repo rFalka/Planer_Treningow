@@ -5,6 +5,7 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import 'json_store.dart';
 
 /// Baza IndexedDB przeglądarki, wspólna dla wszystkich [IndexedDbStore].
@@ -25,9 +26,13 @@ class BrowserDatabase {
   /// połączenia może nie odpowiedzieć wcale.
   static const patience = Duration(seconds: 10);
 
-  static const _noAccess = StorageException(
-    'Przeglądarka nie daje dostępu do zapisanych danych. '
-    'Zamknij Planer i otwórz go ponownie.',
+  static StorageException get _noAccess => StorageException(
+    tr(
+      'Przeglądarka nie daje dostępu do zapisanych danych. '
+          'Zamknij Planer i otwórz go ponownie.',
+      'The browser does not give access to the saved data. '
+          'Close Planer and open it again.',
+    ),
   );
 
   Future<web.IDBDatabase>? _opening;
@@ -109,7 +114,10 @@ class IndexedDbStore implements JsonStore {
     void Function(DamagedEntry entry)? onDamaged,
   }) async {
     final entries = await _run(
-      'Nie udało się odczytać zapisanych danych.',
+      tr(
+        'Nie udało się odczytać zapisanych danych.',
+        'Could not read the saved data.',
+      ),
       'readonly',
       (transaction) async {
         final store = transaction.objectStore(_storeName);
@@ -140,18 +148,25 @@ class IndexedDbStore implements JsonStore {
   @override
   Future<void> write(String name, Object? json) {
     final text = jsonEncode(json);
-    return _run('Nie udało się zapisać danych.', 'readwrite', (transaction) {
-      transaction.objectStore(_storeName).put(text.toJS, name.toJS);
-      return _completion(transaction);
-    });
+    return _run(
+      tr('Nie udało się zapisać danych.', 'Could not save the data.'),
+      'readwrite',
+      (transaction) {
+        transaction.objectStore(_storeName).put(text.toJS, name.toJS);
+        return _completion(transaction);
+      },
+    );
   }
 
   @override
-  Future<void> delete(String name) =>
-      _run('Nie udało się usunąć danych.', 'readwrite', (transaction) {
-        transaction.objectStore(_storeName).delete(name.toJS);
-        return _completion(transaction);
-      });
+  Future<void> delete(String name) => _run(
+    tr('Nie udało się usunąć danych.', 'Could not delete the data.'),
+    'readwrite',
+    (transaction) {
+      transaction.objectStore(_storeName).delete(name.toJS);
+      return _completion(transaction);
+    },
+  );
 
   /// Wykonuje [action] w transakcji. Gdy się nie uda, otwiera bazę od nowa
   /// i próbuje drugi raz: połączenie mogło zostać zerwane w tle. Zapis tego
@@ -191,7 +206,7 @@ class IndexedDbStore implements JsonStore {
     }.toJS;
     request.onerror = (web.Event event) {
       event.preventDefault();
-      done.completeError(request.error ?? 'błąd odczytu');
+      done.completeError(request.error ?? tr('błąd odczytu', 'read error'));
     }.toJS;
     return done.future;
   }
@@ -200,7 +215,10 @@ class IndexedDbStore implements JsonStore {
     final done = Completer<void>();
     void fail(web.Event _) {
       if (!done.isCompleted) {
-        done.completeError(transaction.error ?? 'transakcja przerwana');
+        done.completeError(
+          transaction.error ??
+              tr('transakcja przerwana', 'transaction aborted'),
+        );
       }
     }
 

@@ -24,6 +24,11 @@ bool get runsFromHomeScreen {
   return standalone.isA<JSBoolean>() && (standalone! as JSBoolean).toDart;
 }
 
+/// Język strony. Bez zmiany przeglądarka proponowałaby tłumaczenie
+/// angielskiej wersji, bo `index.html` jest po polsku.
+void setBrowserLanguage(String code) =>
+    web.document.documentElement?.setAttribute('lang', code);
+
 /// iPhone albo iPad. iPad w Safari przedstawia się jako Mac, więc rozpoznaje
 /// się go po ekranie dotykowym.
 bool get isAppleTouchDevice {

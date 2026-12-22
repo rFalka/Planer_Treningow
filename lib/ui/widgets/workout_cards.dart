@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
+import '../../domain/language.dart';
 import '../../domain/workout.dart';
 import '../session_screen.dart';
 import '../theme.dart';
@@ -90,7 +91,10 @@ class _WorkoutCard extends StatelessWidget {
                             history,
                           )
                         : null,
-                    tooltip: 'Rozpocznij: ${workout.name}',
+                    tooltip: tr(
+                      'Rozpocznij: ${workout.name}',
+                      'Start: ${workout.name}',
+                    ),
                     iconSize: 34,
                     style: IconButton.styleFrom(
                       fixedSize: const Size.square(60),

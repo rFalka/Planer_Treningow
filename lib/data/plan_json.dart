@@ -1,6 +1,7 @@
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
+import '../domain/language.dart';
 import '../domain/ramp_up.dart';
 import '../domain/set_result.dart';
 import '../domain/tempo.dart';
@@ -89,7 +90,9 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
 Side? sideFromJson(String? name) {
   if (name == null) return null;
   return Side.values.asNameMap()[name] ??
-      (throw StorageException('Nieznana strona „$name”.'));
+      (throw StorageException(
+        tr('Nieznana strona „$name”.', 'Unknown side “$name”.'),
+      ));
 }
 
 String _rangeToText(IntRange range) =>
@@ -214,6 +217,11 @@ Exercise exerciseFromFields(JsonFields fields) {
         notes: notes,
       );
     case final type:
-      throw StorageException('$name: nieznany typ ćwiczenia „$type”.');
+      throw StorageException(
+        tr(
+          '$name: nieznany typ ćwiczenia „$type”.',
+          '$name: unknown exercise type “$type”.',
+        ),
+      );
   }
 }

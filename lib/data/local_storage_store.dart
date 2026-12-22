@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:web/web.dart' as web;
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import 'json_store.dart';
 
 /// Prosta pamięć przeglądarki (localStorage). Mieści mało, ale nie wymaga
@@ -43,7 +44,10 @@ class LocalStorageStore implements JsonStore {
     try {
       web.window.localStorage.setItem(_key(name), text);
     } catch (error) {
-      throw StorageException('Nie udało się zapisać danych.', cause: error);
+      throw StorageException(
+        tr('Nie udało się zapisać danych.', 'Could not save the data.'),
+        cause: error,
+      );
     }
   }
 

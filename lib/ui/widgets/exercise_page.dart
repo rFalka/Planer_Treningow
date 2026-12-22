@@ -5,6 +5,7 @@ import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/progress.dart';
 import '../../domain/set_correction.dart';
 import '../../domain/set_result.dart';
@@ -233,8 +234,12 @@ class _ExercisePageState extends State<ExercisePage>
             children: [
               Text(
                 [
-                  'Seria ${setsDone + 1} z ${exercise.sets}',
-                  if (side != null && !_choosesSide) '${side.label} strona',
+                  tr(
+                    'Seria ${setsDone + 1} z ${exercise.sets}',
+                    'Set ${setsDone + 1} of ${exercise.sets}',
+                  ),
+                  if (side != null && !_choosesSide)
+                    tr('${side.label} strona', '${side.label} side'),
                 ].join(' · '),
                 style: styles.titleLarge,
               ),
@@ -245,7 +250,10 @@ class _ExercisePageState extends State<ExercisePage>
         ),
         if (_choosesSide && side != null)
           SegmentedPills(
-            labels: const ['Lewa strona', 'Prawa strona'],
+            labels: [
+              tr('Lewa strona', 'Left side'),
+              tr('Prawa strona', 'Right side'),
+            ],
             selected: side.index,
             onSelected: (index) =>
                 setState(() => _chosenStart = Side.values[index]),
@@ -312,12 +320,15 @@ class _ExercisePageState extends State<ExercisePage>
     );
     final planned = previous.log.exercise;
     final label = previous.advice?.isAfterBreak ?? false
-        ? 'Przed przerwą'
+        ? tr('Przed przerwą', 'Before the break')
         : previous.isComparable
-        ? 'Poprzednio'
+        ? tr('Poprzednio', 'Last time')
         : planned == null
-        ? 'Ostatnio'
-        : 'Ostatnio przy ${planned.sets} × ${planned.target}';
+        ? tr('Ostatnio', 'Most recent')
+        : tr(
+            'Ostatnio przy ${planned.sets} × ${planned.target}',
+            'Most recent at ${planned.sets} × ${planned.target}',
+          );
     final advice = previous.advice;
     final repTarget = result == null ? null : advice?.repTarget(result.value);
     return [
@@ -330,13 +341,20 @@ class _ExercisePageState extends State<ExercisePage>
         Text(note, style: accent)
       else if (previous.weightIncreaseKg case final step?)
         Text(
-          '+${formatWeight(step)} kg: poprzednio wszystkie serie '
-          'na górze zakresu',
+          tr(
+            '+${formatWeight(step)} kg: poprzednio wszystkie serie '
+                'na górze zakresu',
+            '+${formatWeight(step)} kg: last time every set hit the '
+                'top of the range',
+          ),
           style: accent,
         ),
       if (repTarget != null)
         Text(
-          'Ten sam ciężar, cel: $repTarget powt.',
+          tr(
+            'Ten sam ciężar, cel: $repTarget powt.',
+            'Same weight, target: ${formatReps(repTarget)}',
+          ),
           style: advice?.note == null ? accent : muted,
         ),
     ];
@@ -352,8 +370,11 @@ class _ExercisePageState extends State<ExercisePage>
           onPressed: () => _form.currentState?.save(),
           style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
           child: Text(switch (_side) {
-            final side? => 'Zapisz ${side.accusative} stronę',
-            null => 'Zapisz serię',
+            final side? => tr(
+              'Zapisz ${side.accusative} stronę',
+              'Save ${side.accusative} side',
+            ),
+            null => tr('Zapisz serię', 'Save set'),
           }),
         ),
       ],
@@ -376,7 +397,10 @@ class _BodyWeightRow extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 4),
           child: Text(
-            'Masa ciała: ${formatWeight(kilograms)} kg',
+            tr(
+              'Masa ciała: ${formatWeight(kilograms)} kg',
+              'Body weight: ${formatWeight(kilograms)} kg',
+            ),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -384,7 +408,7 @@ class _BodyWeightRow extends StatelessWidget {
         ),
         const Spacer(),
         if (onChange != null)
-          TextButton(onPressed: onChange, child: const Text('Zmień')),
+          TextButton(onPressed: onChange, child: Text(tr('Zmień', 'Change'))),
       ],
     );
   }
@@ -406,14 +430,17 @@ class _SavedSet extends StatelessWidget {
       leading: Icon(Icons.check_circle_rounded, color: colors.secondary),
       title: Text(result.summary),
       subtitle: TileDescription(switch (result.side) {
-        final side? => 'Seria $number · ${side.label} strona',
-        null => 'Seria $number',
+        final side? => tr(
+          'Seria $number · ${side.label} strona',
+          'Set $number · ${side.label} side',
+        ),
+        null => tr('Seria $number', 'Set $number'),
       }),
       trailing: onUndo == null
           ? null
           : IconButton(
               onPressed: onUndo,
-              tooltip: 'Cofnij serię',
+              tooltip: tr('Cofnij serię', 'Undo set'),
               icon: const Icon(Icons.undo_rounded),
             ),
     );
@@ -431,7 +458,12 @@ class _Heading extends StatelessWidget {
   /// Np. „Shoulder Superset · 1 z 2”.
   String _describeBlock(String name) {
     final size = block.end - block.start;
-    return size == 1 ? name : '$name · ${stepIndex - block.start + 1} z $size';
+    return size == 1
+        ? name
+        : tr(
+            '$name · ${stepIndex - block.start + 1} z $size',
+            '$name · ${stepIndex - block.start + 1} of $size',
+          );
   }
 
   @override
@@ -512,7 +544,7 @@ class _CorrectionCard extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onDismiss,
-                  tooltip: 'Bez zmian',
+                  tooltip: tr('Bez zmian', 'No change'),
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
                     Icons.close_rounded,

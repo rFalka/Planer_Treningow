@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/plan_share.dart';
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
@@ -68,11 +69,16 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
     String result;
     try {
       await widget.sharing.copy(_message);
-      result = 'Skopiowano wiadomość z kodem. Wklej ją klientowi.';
+      result = tr(
+        'Skopiowano wiadomość z kodem. Wklej ją klientowi.',
+        'Message with the code copied. Paste it to your client.',
+      );
     } catch (_) {
-      result =
-          'Nie udało się skopiować. Zezwól na dostęp do schowka i spróbuj '
-          'ponownie.';
+      result = tr(
+        'Nie udało się skopiować. Zezwól na dostęp do schowka i spróbuj '
+            'ponownie.',
+        'Could not copy. Allow clipboard access and try again.',
+      );
     }
     messenger.showSnackBar(SnackBar(content: Text(result)));
   }
@@ -82,13 +88,19 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
     try {
       await widget.sharing.send(
         _message,
-        subject: 'Plan treningowy: ${widget.plan.name}',
+        subject: tr(
+          'Plan treningowy: ${widget.plan.name}',
+          'Training plan: ${widget.plan.name}',
+        ),
       );
     } on Exception {
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Nie udało się otworzyć udostępniania. Skopiuj wiadomość.',
+            tr(
+              'Nie udało się otworzyć udostępniania. Skopiuj wiadomość.',
+              'Could not open sharing. Copy the message instead.',
+            ),
           ),
         ),
       );
@@ -108,7 +120,7 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
       (count, workout) => count + workout.steps.length,
     );
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Udostępnij plan'),
+      appBar: LargeTitleBar(title: tr('Udostępnij plan', 'Share plan')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
@@ -126,11 +138,16 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
                     [
                       countOf(
                         plan.workouts.length,
-                        'trening',
-                        'treningi',
-                        'treningów',
+                        tr('trening', 'workout'),
+                        tr('treningi', 'workouts'),
+                        tr('treningów', 'workouts'),
                       ),
-                      countOf(exercises, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń'),
+                      countOf(
+                        exercises,
+                        tr('ćwiczenie', 'exercise'),
+                        tr('ćwiczenia', 'exercises'),
+                        tr('ćwiczeń', 'exercises'),
+                      ),
                     ].join(' · '),
                     style: muted,
                   ),
@@ -142,10 +159,13 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
           GroupedCard(
             children: [
               ListTile(
-                title: const Text('Podpis'),
+                title: Text(tr('Podpis', 'Signature')),
                 subtitle: TileDescription(
                   author.isEmpty
-                      ? 'Brak: klient nie zobaczy, od kogo jest plan'
+                      ? tr(
+                          'Brak: klient nie zobaczy, od kogo jest plan',
+                          'None: the client will not see who the plan is from',
+                        )
                       : author,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -155,16 +175,27 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Wyślij klientowi całą wiadomość, np. WhatsAppem. W aplikacji '
-            'wybierze „Dodaj plan z kodu” i ją wklei. Gdy zmienisz plan, '
-            'udostępnij go jeszcze raz: u klienta plan się zaktualizuje, '
-            'a historia treningów zostanie.',
+            tr(
+              'Wyślij klientowi całą wiadomość, np. WhatsAppem. W aplikacji '
+                  'wybierze „Dodaj plan z kodu” i ją wklei. Gdy zmienisz plan, '
+                  'udostępnij go jeszcze raz: u klienta plan się zaktualizuje, '
+                  'a historia treningów zostanie.',
+              'Send your client the whole message, e.g. on WhatsApp. In '
+                  'the app they choose “Add a plan from a code” and paste '
+                  'it. When you change the plan, share it again: the '
+                  'client’s plan will update and their workout history will '
+                  'stay.',
+            ),
             style: muted,
           ),
           const SizedBox(height: 8),
           Text(
-            'Wiadomość ma '
-            '${countOf(_message.length, 'znak', 'znaki', 'znaków')}.',
+            tr(
+              'Wiadomość ma '
+                  '${countOf(_message.length, 'znak', 'znaki', 'znaków')}.',
+              'The message has '
+                  '${countOf(_message.length, 'character', 'characters', 'characters')}.',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -183,7 +214,7 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
                 onPressed: _send,
                 style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
                 icon: const Icon(Icons.ios_share_rounded),
-                label: const Text('Wyślij…'),
+                label: Text(tr('Wyślij…', 'Send…')),
               ),
             // Na komputerze kopiowanie jest jedynym sposobem, więc jest
             // głównym przyciskiem.
@@ -192,14 +223,14 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
                 onPressed: _copy,
                 style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Kopiuj wiadomość'),
+                label: Text(tr('Kopiuj wiadomość', 'Copy message')),
               )
             else
               FilledButton.icon(
                 onPressed: _copy,
                 style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Kopiuj wiadomość'),
+                label: Text(tr('Kopiuj wiadomość', 'Copy message')),
               ),
           ],
         ),

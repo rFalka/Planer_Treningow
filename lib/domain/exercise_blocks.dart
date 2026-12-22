@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'exercise.dart';
+import 'language.dart';
 import 'list_editing.dart';
 
 /// Zakres indeksów bloku; [end] wskazuje pierwsze ćwiczenie za nim.
@@ -56,8 +57,13 @@ extension ExerciseBlocks on List<Exercise> {
       final members = getRange(block.start, block.end).toList();
       final sets = members.map((exercise) => exercise.sets);
       if (sets.reduce(max) - sets.reduce(min) > 1) {
-        return 'Superseria „${members.first.group}”: liczba serii może się '
-            'różnić najwyżej o 1 (${[for (final exercise in members) '${exercise.name}: ${exercise.sets}'].join(', ')}).';
+        return tr(
+          'Superseria „${members.first.group}”: liczba serii może się '
+              'różnić najwyżej o 1 (${[for (final exercise in members) '${exercise.name}: ${exercise.sets}'].join(', ')}).',
+          'Superset “${members.first.group}”: the number of sets may '
+              'differ by at most 1 '
+              '(${[for (final exercise in members) '${exercise.name}: ${exercise.sets}'].join(', ')}).',
+        );
       }
       index = block.end;
     }

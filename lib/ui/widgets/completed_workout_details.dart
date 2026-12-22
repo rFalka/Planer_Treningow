@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/completed_workout.dart';
+import '../../domain/language.dart';
 
 /// Wyniki ukończonego treningu, ćwiczenie po ćwiczeniu.
 class CompletedWorkoutDetails extends StatelessWidget {
@@ -73,10 +74,16 @@ class ExerciseLogLines extends StatelessWidget {
         for (final (index, result) in log.results.indexed)
           Text(
             switch (result.side) {
-              final side? =>
+              final side? => tr(
                 'Seria ${log.setNumber(index)}, ${side.label}: '
                     '${result.summary}',
-              null => 'Seria ${index + 1}: ${result.summary}',
+                'Set ${log.setNumber(index)}, ${side.label}: '
+                    '${result.summary}',
+              ),
+              null => tr(
+                'Seria ${index + 1}: ${result.summary}',
+                'Set ${index + 1}: ${result.summary}',
+              ),
             },
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

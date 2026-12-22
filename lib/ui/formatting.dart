@@ -1,5 +1,7 @@
 import 'package:clock/clock.dart';
 
+import '../domain/language.dart';
+
 /// Czas na tarczy odliczania, np. „1:05”.
 ///
 /// Zaokrągla w górę, żeby zero pojawiło się dopiero na koniec odliczania.
@@ -8,10 +10,15 @@ String formatClock(Duration duration) {
   return '${seconds ~/ 60}:${_twoDigits(seconds % 60)}';
 }
 
-/// Data i godzina po polsku, np. „15.12.2026, 18:05”.
-String formatDateTime(DateTime date) =>
-    '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}, '
-    '${date.hour}:${_twoDigits(date.minute)}';
+/// Data i godzina: „15.12.2026, 18:05”, a po angielsku „15 Dec 2026, 18:05”,
+/// bo same liczby Amerykanin przeczyta w innej kolejności.
+String formatDateTime(DateTime date) {
+  final day = tr(
+    '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}',
+    '${date.day} ${_months[date.month - 1]} ${date.year}',
+  );
+  return '$day, ${date.hour}:${_twoDigits(date.minute)}';
+}
 
 /// Krótka data, np. „15 gru”, a z innego roku „15 gru 2025”.
 String formatShortDate(DateTime date, {DateTime? today}) {
@@ -22,28 +29,18 @@ String formatShortDate(DateTime date, {DateTime? today}) {
 
 /// Za ile dni jest test: „dziś”, „jutro” albo „za 5 dni”.
 String formatDaysLeft(int days) => switch (days) {
-  0 => 'dziś',
-  1 => 'jutro',
-  _ => 'za $days dni',
+  0 => tr('dziś', 'today'),
+  1 => tr('jutro', 'tomorrow'),
+  _ => tr('za $days dni', 'in $days days'),
 };
 
-const _months = [
-  'sty',
-  'lut',
-  'mar',
-  'kwi',
-  'maj',
-  'cze',
-  'lip',
-  'sie',
-  'wrz',
-  'paź',
-  'lis',
-  'gru',
-];
+List<String> get _months => tr(
+  'sty lut mar kwi maj cze lip sie wrz paź lis gru',
+  'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
+).split(' ');
 
 /// Liczba z rzeczownikiem w dobrej formie, np. „1 trening”, „3 treningi”,
-/// „5 treningów”.
+/// „5 treningów”. Po angielsku [few] i [many] są takie same.
 String countOf(int count, String one, String few, String many) {
   final tens = count % 100;
   final units = count % 10;

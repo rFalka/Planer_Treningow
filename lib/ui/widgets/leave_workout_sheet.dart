@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/language.dart';
+
 /// Co zrobić z rozpoczętym treningiem.
 enum WorkoutChoice {
-  resume('Wróć do treningu'),
-  save('Zakończ i zapisz'),
-  discard('Porzuć bez zapisu');
+  resume('Wróć do treningu', 'Back to the workout'),
+  save('Zakończ i zapisz', 'Finish and save'),
+  discard('Porzuć bez zapisu', 'Discard without saving');
 
-  const WorkoutChoice(this.label);
+  const WorkoutChoice(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Pyta, co zrobić z treningiem, w którym są zapisane serie. Pierwsza

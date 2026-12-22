@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
+import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
 import '../formatting.dart';
@@ -77,32 +78,46 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ListTile(
-          contentPadding: EdgeInsets.only(left: 18, right: 12),
-          title: Text('Daty testu'),
+        ListTile(
+          contentPadding: const EdgeInsets.only(left: 18, right: 12),
+          title: Text(tr('Daty testu', 'Test dates')),
           subtitle: TileDescription(
-            'Test 1RM, xRM, maks. powtórzeń albo AMRAP. Przed testem '
-            'aplikacja robi taper albo zostawia własny taper planu.',
+            tr(
+              'Test 1RM, xRM, maks. powtórzeń albo AMRAP. Przed testem '
+                  'aplikacja robi taper albo zostawia własny taper planu.',
+              '1RM, xRM, max reps or AMRAP test. Before the test the app '
+                  'adds a taper or keeps the plan’s own one.',
+            ),
           ),
         ),
         for (final (index, test) in _plan.tests.indexed)
           ListTile(
             contentPadding: const EdgeInsets.only(left: 18, right: 4),
             title: Text(
-              '${formatShortDate(test.date)} · taper ${test.taper.label.toLowerCase()}',
+              tr(
+                '${formatShortDate(test.date)} · taper ${test.taper.label.toLowerCase()}',
+                '${formatShortDate(test.date)} · taper: '
+                    '${test.taper.label.toLowerCase()}',
+              ),
             ),
             subtitle: TileDescription(
               [
                 for (final exercise in test.exercises)
                   if (_plan.strengthExerciseNamed(exercise.name) == null)
-                    '${exercise.name} (nie ma go w planie)'
+                    tr(
+                      '${exercise.name} (nie ma go w planie)',
+                      '${exercise.name} (not in the plan)',
+                    )
                   else
                     '${exercise.name} ${exercise.label}',
               ].join(', '),
             ),
             onTap: () => _editTest(index),
             trailing: IconButton(
-              tooltip: 'Usuń test ${formatShortDate(test.date)}',
+              tooltip: tr(
+                'Usuń test ${formatShortDate(test.date)}',
+                'Delete the ${formatShortDate(test.date)} test',
+              ),
               icon: const Icon(Icons.delete_outline_rounded),
               onPressed: () => _removeTest(index),
             ),
@@ -114,7 +129,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
             child: TextButton.icon(
               onPressed: () => _editTest(null),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Dodaj datę testu'),
+              label: Text(tr('Dodaj datę testu', 'Add a test date')),
             ),
           ),
         ),
@@ -136,7 +151,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
       await widget.repository.save(_plan);
     } on AppException catch (error) {
       if (!mounted) return;
-      showMessage(error.message, action: 'Ponów', onAction: _save);
+      showMessage(error.message, action: tr('Ponów', 'Redo'), onAction: _save);
     }
   }
 
@@ -144,8 +159,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     final before = _plan;
     _setWorkouts(left);
     showMessage(
-      'Usunięto: $name',
-      action: 'Cofnij',
+      tr('Usunięto: $name', 'Deleted: $name'),
+      action: tr('Cofnij', 'Undo'),
       onAction: () => _update(before),
     );
   }
@@ -153,9 +168,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
   Future<void> _rename() async {
     final result = await showNameDialog(
       context,
-      title: 'Nazwa planu',
-      nameHint: 'np. OHP + podciąganie',
-      descriptionHint: 'np. Blok 1, 6 tygodni',
+      title: tr('Nazwa planu', 'Plan name'),
+      nameHint: tr('np. OHP + podciąganie', 'e.g. OHP + pull-ups'),
+      descriptionHint: tr('np. Blok 1, 6 tygodni', 'e.g. Block 1, 6 weeks'),
       name: _plan.name,
       description: _plan.description,
     );
@@ -166,9 +181,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
   Future<void> _add() async {
     final result = await showNameDialog(
       context,
-      title: 'Nowy trening',
-      nameHint: 'np. Workout A',
-      descriptionHint: 'np. Poniedziałek',
+      title: tr('Nowy trening', 'New workout'),
+      nameHint: tr('np. Workout A', 'e.g. Workout A'),
+      descriptionHint: tr('np. Poniedziałek', 'e.g. Monday'),
     );
     if (result == null || !mounted) return;
     _setWorkouts(
@@ -198,7 +213,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
           actions: [
             CircleButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Zmień nazwę',
+              tooltip: tr('Zmień nazwę', 'Rename'),
               onPressed: _rename,
             ),
           ],
@@ -213,12 +228,16 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
                 '${phase.label}: ${workout.exercisesIn(phase).length}',
             ].join(' · '),
           ),
-          duplicate: (workout) =>
-              workout.copyWith(name: '${workout.name} (kopia)'),
+          duplicate: (workout) => workout.copyWith(
+            name: tr('${workout.name} (kopia)', '${workout.name} (copy)'),
+          ),
           onOpen: _open,
           onChanged: _setWorkouts,
           onRemoved: _remove,
-          emptyMessage: 'Plan nie ma jeszcze treningów.',
+          emptyMessage: tr(
+            'Plan nie ma jeszcze treningów.',
+            'The plan has no workouts yet.',
+          ),
           footer: Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Column(
@@ -228,11 +247,18 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
                 Card(
                   child: SwitchListTile(
                     contentPadding: const EdgeInsets.only(left: 18, right: 12),
-                    title: const Text('Podpowiedzi asystenta'),
-                    subtitle: const TileDescription(
-                      'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, '
-                      'jeśli plan ma być wykonywany dokładnie tak, jak jest '
-                      'napisany, także u osób, którym go udostępnisz.',
+                    title: Text(
+                      tr('Podpowiedzi asystenta', 'Assistant suggestions'),
+                    ),
+                    subtitle: TileDescription(
+                      tr(
+                        'Ciężar i cel powtórzeń na kolejny trening. Wyłącz, '
+                            'jeśli plan ma być wykonywany dokładnie tak, jak jest '
+                            'napisany, także u osób, którym go udostępnisz.',
+                        'Weight and rep target for the next workout. Turn off if '
+                            'the plan should be done exactly as written, also by the '
+                            'people you share it with.',
+                      ),
                     ),
                     value: _plan.assistantEnabled,
                     onChanged: (value) =>
@@ -248,8 +274,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
           children: [
             EditorAction(
               icon: Icons.add_rounded,
-              label: 'Trening',
-              description: 'Dodaj trening',
+              label: tr('Trening', 'Workout'),
+              description: tr('Dodaj trening', 'Add a workout'),
               isMain: true,
               onPressed: _add,
             ),

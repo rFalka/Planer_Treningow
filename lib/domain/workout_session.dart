@@ -2,6 +2,7 @@ import 'comeback.dart';
 import 'completed_workout.dart';
 import 'errors.dart';
 import 'formatting.dart';
+import 'language.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'workout.dart';
@@ -24,7 +25,10 @@ class WorkoutSession {
        _results = [for (final _ in workout.steps) <SetResult>[]] {
     if (!workout.canStart) {
       throw SessionStateException(
-        '${workout.name}: dodaj co najmniej 1 ćwiczenie główne.',
+        tr(
+          '${workout.name}: dodaj co najmniej 1 ćwiczenie główne.',
+          '${workout.name}: add at least 1 main exercise.',
+        ),
       );
     }
   }
@@ -161,11 +165,19 @@ class WorkoutSession {
     _requireActive();
     final step = workout.steps[_checkedIndex(stepIndex)];
     if (!step.recordsResults) {
-      throw const SessionStateException('W rozgrzewce nie zapisuje się serii.');
+      throw SessionStateException(
+        tr(
+          'W rozgrzewce nie zapisuje się serii.',
+          'Sets are not recorded in the warm-up.',
+        ),
+      );
     }
     if (isStepComplete(stepIndex)) {
       throw SessionStateException(
-        '${step.exercise.name}: wszystkie serie są już zapisane.',
+        tr(
+          '${step.exercise.name}: wszystkie serie są już zapisane.',
+          '${step.exercise.name}: all sets are already saved.',
+        ),
       );
     }
     final exercise = step.exercise;
@@ -173,13 +185,21 @@ class WorkoutSession {
     final pending = pendingSide(stepIndex);
     if (pending != null && result.side != pending) {
       throw SessionStateException(
-        '${exercise.name}: teraz kolej na ${pending.accusative} stronę.',
+        tr(
+          '${exercise.name}: teraz kolej na ${pending.accusative} stronę.',
+          '${exercise.name}: now it is time for the '
+              '${pending.accusative} side.',
+        ),
       );
     }
     final start = exercise.startSide;
     if (pending == null && start != null && result.side != start) {
       throw SessionStateException(
-        '${exercise.name}: plan każe zaczynać od ${start.genitive} strony.',
+        tr(
+          '${exercise.name}: plan każe zaczynać od ${start.genitive} strony.',
+          '${exercise.name}: the plan says to start with the '
+              '${start.genitive} side.',
+        ),
       );
     }
     _results[stepIndex].add(result);
@@ -191,7 +211,9 @@ class WorkoutSession {
     _requireActive();
     final results = _results[_checkedIndex(stepIndex)];
     if (results.isEmpty) {
-      throw const SessionStateException('Nie ma serii do cofnięcia.');
+      throw SessionStateException(
+        tr('Nie ma serii do cofnięcia.', 'There is no set to undo.'),
+      );
     }
     return results.removeLast();
   }
@@ -225,7 +247,10 @@ class WorkoutSession {
     _requireActive();
     if (setIndex < 0 || setIndex >= _rampUpOf(stepIndex).sets.length) {
       throw SessionStateException(
-        'Nie ma serii rozgrzewkowej numer ${setIndex + 1}.',
+        tr(
+          'Nie ma serii rozgrzewkowej numer ${setIndex + 1}.',
+          'There is no warm-up set number ${setIndex + 1}.',
+        ),
       );
     }
     final done = _doneRampSets.putIfAbsent(stepIndex, () => {});
@@ -236,7 +261,10 @@ class WorkoutSession {
     final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
     return exercise.rampUp ??
         (throw SessionStateException(
-          '${exercise.name}: brak serii rozgrzewkowych w planie.',
+          tr(
+            '${exercise.name}: brak serii rozgrzewkowych w planie.',
+            '${exercise.name}: the plan has no warm-up sets.',
+          ),
         ));
   }
 
@@ -248,8 +276,11 @@ class WorkoutSession {
   CompletedWorkout finish(DateTime finishedAt) {
     _requireActive();
     if (!hasResults) {
-      throw const SessionStateException(
-        'Zapisz przynajmniej jedną serię, żeby zakończyć trening.',
+      throw SessionStateException(
+        tr(
+          'Zapisz przynajmniej jedną serię, żeby zakończyć trening.',
+          'Save at least one set to finish the workout.',
+        ),
       );
     }
     final completed = CompletedWorkout(
@@ -278,13 +309,23 @@ class WorkoutSession {
 
   void _requireActive() {
     if (_isFinished) {
-      throw const SessionStateException('Ten trening jest już zakończony.');
+      throw SessionStateException(
+        tr(
+          'Ten trening jest już zakończony.',
+          'This workout is already finished.',
+        ),
+      );
     }
   }
 
   int _checkedIndex(int stepIndex) {
     if (stepIndex < 0 || stepIndex >= workout.steps.length) {
-      throw SessionStateException('Nie ma ćwiczenia numer ${stepIndex + 1}.');
+      throw SessionStateException(
+        tr(
+          'Nie ma ćwiczenia numer ${stepIndex + 1}.',
+          'There is no exercise number ${stepIndex + 1}.',
+        ),
+      );
     }
     return stepIndex;
   }

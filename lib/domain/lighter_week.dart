@@ -11,7 +11,6 @@ import 'workout_variant.dart';
 /// wielostawowe zostają, żeby utrzymać częstotliwość.
 abstract final class LighterWeek {
   static const reserveIncrease = 2;
-  static const nameSuffix = ' · lżejszy tydzień';
 
   /// Trening na lżejszy tydzień. Rozgrzewka zostaje bez zmian. Gdy
   /// w części głównej są same izolacje, zostają wszystkie.

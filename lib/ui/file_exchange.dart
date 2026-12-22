@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/errors.dart';
+import '../domain/language.dart';
 import 'browser.dart';
 
 /// Zapis i odczyt plików wskazanych przez użytkownika w oknie systemu.
@@ -29,14 +30,16 @@ class PickerFileExchange implements FileExchange {
                 fileName: fileName,
                 bytes: bytes,
                 mimeType: 'application/json',
-                dialogTitle: 'Zapisz kopię',
+                dialogTitle: tr('Zapisz kopię', 'Save backup'),
               ) !=
               null,
   );
 
   @override
   Future<Uint8List?> open() => guardFileDialog(() async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Wczytaj kopię');
+    final file = await FilePicker.pickFile(
+      dialogTitle: tr('Wczytaj kopię', 'Load backup'),
+    );
     return file?.xFile.readAsBytes();
   });
 }
@@ -47,11 +50,17 @@ Future<T> guardFileDialog<T>(Future<T> Function() action) async {
   try {
     return await action();
   } on FileSystemException catch (error) {
-    throw StorageException('Nie udało się odczytać pliku.', cause: error);
+    throw StorageException(
+      tr('Nie udało się odczytać pliku.', 'Could not read the file.'),
+      cause: error,
+    );
   } on Exception catch (error) {
     // Np. PlatformException albo brak usługi okien plików w systemie.
     throw StorageException(
-      'Nie udało się otworzyć okna wyboru pliku.',
+      tr(
+        'Nie udało się otworzyć okna wyboru pliku.',
+        'Could not open the file picker.',
+      ),
       cause: error,
     );
   }

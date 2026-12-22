@@ -1122,7 +1122,7 @@ void main() {
   ) async {
     _useScreen(tester, _smallPhone);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final samples = await tester.runAsync(
       AssetPlanRepository(rootBundle).loadAll,
     );
@@ -1624,7 +1624,7 @@ void main() {
     _useScreen(tester, _smallPhone);
     // Tekst powiększony w ustawieniach telefonu.
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final plans = await tester.runAsync(
       AssetPlanRepository(rootBundle).loadAll,

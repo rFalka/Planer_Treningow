@@ -7,6 +7,7 @@ import '../data/backup.dart';
 import '../domain/app_settings.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
+import '../domain/language.dart';
 import 'file_exchange.dart';
 import 'formatting.dart';
 import 'palette.dart';
@@ -42,9 +43,14 @@ class SettingsScreen extends StatelessWidget {
       final damaged = await backup.countDamaged();
       _show(
         messenger,
-        'Zapisano kopię. Plany: ${copy.plans.length}, '
-        'treningi w historii: ${copy.history.length}.'
-        '${damaged == 0 ? '' : ' Pominięte uszkodzone wpisy: $damaged.'}',
+        tr(
+          'Zapisano kopię. Plany: ${copy.plans.length}, '
+              'treningi w historii: ${copy.history.length}.'
+              '${damaged == 0 ? '' : ' Pominięte uszkodzone wpisy: $damaged.'}',
+          'Backup saved. Plans: ${copy.plans.length}, workouts in '
+              'history: '
+              '${copy.history.length}.${damaged == 0 ? '' : ' Damaged entries skipped: $damaged.'}',
+        ),
       );
     } on AppException catch (error) {
       _show(messenger, error.message);
@@ -62,22 +68,32 @@ class SettingsScreen extends StatelessWidget {
         newId: (index) => 'plan-$stamp-$index',
       );
       if (additions.plans.isEmpty && additions.history.isEmpty) {
-        return _show(messenger, 'Wszystko z tej kopii już jest w aplikacji.');
+        return _show(
+          messenger,
+          tr(
+            'Wszystko z tej kopii już jest w aplikacji.',
+            'Everything from this backup is already in the app.',
+          ),
+        );
       }
       if (!context.mounted) return;
       final confirmed = await confirm(
         context,
-        title: 'Wczytać kopię?',
-        message:
-            'Nowe plany: ${additions.plans.length}\n'
-            'Nowe treningi w historii: ${additions.history.length}\n\n'
-            'To, co już jest w aplikacji, się nie zmieni.',
-        action: 'Wczytaj',
-        cancel: 'Anuluj',
+        title: tr('Wczytać kopię?', 'Load the backup?'),
+        message: tr(
+          'Nowe plany: ${additions.plans.length}\n'
+              'Nowe treningi w historii: ${additions.history.length}\n\n'
+              'To, co już jest w aplikacji, się nie zmieni.',
+          'New plans: ${additions.plans.length}\nNew workouts in '
+              'history: ${additions.history.length}\n\nWhat is already '
+              'in the app will not change.',
+        ),
+        action: tr('Wczytaj', 'Load'),
+        cancel: tr('Anuluj', 'Cancel'),
       );
       if (!confirmed) return;
       await backup.add(additions);
-      _show(messenger, 'Wczytano kopię.');
+      _show(messenger, tr('Wczytano kopię.', 'Backup loaded.'));
     } on AppException catch (error) {
       _show(messenger, error.message);
     }
@@ -103,65 +119,86 @@ class SettingsScreen extends StatelessWidget {
     );
     void change(AppSettings settings) => _change(context, settings);
     return Scaffold(
-      appBar: const LargeTitleBar(title: 'Ustawienia'),
+      appBar: LargeTitleBar(title: tr('Ustawienia', 'Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
-          const _SectionTitle('Trening'),
+          _SectionTitle(tr('Trening', 'Workout')),
           Card(
             child: SwitchListTile(
               contentPadding: const EdgeInsets.only(left: 18, right: 12),
-              title: const Text('Ekran nie gaśnie'),
-              subtitle: const TileDescription(
-                'W trakcie treningu, także w przerwie. Dzięki temu telefon '
-                'da sygnał na koniec przerwy.$_browserSignalNote',
+              title: Text(tr('Ekran nie gaśnie', 'Keep screen on')),
+              subtitle: TileDescription(
+                tr(
+                  'W trakcie treningu, także w przerwie. Dzięki temu telefon '
+                      'da sygnał na koniec przerwy.$_browserSignalNote',
+                  'During a workout, also while resting. This lets the phone '
+                      'signal the end of the rest.$_browserSignalNote',
+                ),
               ),
               value: current.keepScreenOn,
               onChanged: (keep) => change(current.withKeepScreenOn(keep)),
             ),
           ),
-          const _SectionTitle('Asystent progresji'),
+          _SectionTitle(tr('Asystent progresji', 'Progression assistant')),
           GroupedCard(
             children: [
               _switch(
-                title: 'Podpowiedź ciężaru',
-                subtitle:
-                    'Ciężar i cel powtórzeń na dziś z historii i szacunku 1RM, '
-                    'mniej po przerwie. Wyłączona: ciężar z poprzedniego '
-                    'razu, a skok tylko po wszystkich seriach na górze '
-                    'zakresu.',
+                title: tr('Podpowiedź ciężaru', 'Weight suggestions'),
+                subtitle: tr(
+                  'Ciężar i cel powtórzeń na dziś z historii i szacunku 1RM, '
+                      'mniej po przerwie. Wyłączona: ciężar z poprzedniego '
+                      'razu, a skok tylko po wszystkich seriach na górze '
+                      'zakresu.',
+                  'Today’s weight and rep target from your history and '
+                      'estimated 1RM, lower after a break. Off: the weight from '
+                      'last time, and an increase only after every set hit the '
+                      'top of the range.',
+                ),
                 value: current.suggestsWeights,
                 onChanged: (value) =>
                     change(current.withSuggestsWeights(value)),
               ),
               _switch(
-                title: 'Korekta w trakcie treningu',
-                subtitle:
-                    'Po serii wyraźnie lżejszej albo cięższej niż w planie '
-                    'przycisk z ciężarem na następną serię.',
+                title: tr(
+                  'Korekta w trakcie treningu',
+                  'Mid-workout adjustment',
+                ),
+                subtitle: tr(
+                  'Po serii wyraźnie lżejszej albo cięższej niż w planie '
+                      'przycisk z ciężarem na następną serię.',
+                  'After a set clearly lighter or heavier than planned, a '
+                      'button with the weight for the next set.',
+                ),
                 value: current.correctsSets,
                 onChanged: (value) => change(current.withCorrectsSets(value)),
               ),
               _switch(
-                title: 'Sygnały po treningu',
-                subtitle:
-                    'Zastój, spadek, kalibracja RIR i powrót po przerwie na '
-                    'podsumowaniu treningu.',
+                title: tr('Sygnały po treningu', 'Post-workout signals'),
+                subtitle: tr(
+                  'Zastój, spadek, kalibracja RIR i powrót po przerwie na '
+                      'podsumowaniu treningu.',
+                  'Plateau, decline, RIR calibration and return after a '
+                      'break on the workout summary.',
+                ),
                 value: current.showsSignals,
                 onChanged: (value) => change(current.withShowsSignals(value)),
               ),
               _LighterWeekTile(current: current, onChanged: change),
             ],
           ),
-          const _SectionTitle('Szacunek 1RM'),
+          _SectionTitle(tr('Szacunek 1RM', 'Estimated 1RM')),
           _EstimateSettings(current: current, onChanged: change),
-          const _SectionTitle('Udostępnianie planów'),
+          _SectionTitle(tr('Udostępnianie planów', 'Sharing plans')),
           Card(
             child: ListTile(
-              title: const Text('Podpis w planach'),
+              title: Text(tr('Podpis w planach', 'Signature in plans')),
               subtitle: TileDescription(
                 current.authorName.isEmpty
-                    ? 'Brak: klient nie zobaczy, od kogo jest plan'
+                    ? tr(
+                        'Brak: klient nie zobaczy, od kogo jest plan',
+                        'None: the client will not see who the plan is from',
+                      )
                     : current.authorName,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -176,24 +213,30 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
           ),
-          const _SectionTitle('Kopia zapasowa'),
+          _SectionTitle(tr('Kopia zapasowa', 'Backup')),
           Card(
             child: Column(
               children: [
                 ListTile(
                   leading: const Icon(Icons.save_alt_rounded),
-                  title: const Text('Zapisz kopię'),
-                  subtitle: const TileDescription(
-                    'Plany i historia w jednym pliku',
+                  title: Text(tr('Zapisz kopię', 'Save backup')),
+                  subtitle: TileDescription(
+                    tr(
+                      'Plany i historia w jednym pliku',
+                      'Plans and history in one file',
+                    ),
                   ),
                   onTap: () => _saveBackup(context),
                 ),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.restore_page_outlined),
-                  title: const Text('Wczytaj kopię'),
-                  subtitle: const TileDescription(
-                    'Dodaje to, czego brakuje. Niczego nie usuwa.',
+                  title: Text(tr('Wczytaj kopię', 'Load backup')),
+                  subtitle: TileDescription(
+                    tr(
+                      'Dodaje to, czego brakuje. Niczego nie usuwa.',
+                      'Adds what is missing. Deletes nothing.',
+                    ),
                   ),
                   onTap: () => _loadBackup(context),
                 ),
@@ -201,9 +244,11 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           if (kIsWeb) const _BrowserDataNote(),
-          const _SectionTitle('Wygląd'),
+          _SectionTitle(tr('Język', 'Language')),
+          _LanguageSettings(current: current, onChanged: change),
+          _SectionTitle(tr('Wygląd', 'Appearance')),
           const _Sample(),
-          const _Subtitle('Motyw'),
+          _Subtitle(tr('Motyw', 'Theme')),
           Row(
             spacing: 8,
             children: [
@@ -226,25 +271,34 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: SwitchListTile(
               contentPadding: const EdgeInsets.only(left: 18, right: 12),
-              title: const Text('Dopasuj do systemu'),
-              subtitle: const TileDescription(
-                'Jasny albo czarny, tak jak telefon',
+              title: Text(tr('Dopasuj do systemu', 'Match system')),
+              subtitle: TileDescription(
+                tr(
+                  'Jasny albo czarny, tak jak telefon',
+                  'Light or black, like your phone',
+                ),
               ),
               value: current.followsSystem,
               onChanged: (follows) =>
                   change(current.withStyle(follows ? null : shown)),
             ),
           ),
-          const _Subtitle('Kolor główny', 'Przyciski, superserie, postęp'),
+          _Subtitle(
+            tr('Kolor główny', 'Main color'),
+            tr('Przyciski, superserie, postęp', 'Buttons, supersets, progress'),
+          ),
           _Palette(
-            group: 'Kolor główny',
+            group: tr('Kolor główny', 'Main color'),
             selected: current.actions,
             isDark: shown.isDark,
             onSelected: (color) => change(current.withActions(color)),
           ),
-          const _Subtitle('Kolor odliczania', 'Przerwa, RIR, zapisane serie'),
+          _Subtitle(
+            tr('Kolor odliczania', 'Timer color'),
+            tr('Przerwa, RIR, zapisane serie', 'Rest, RIR, saved sets'),
+          ),
           _Palette(
-            group: 'Kolor odliczania',
+            group: tr('Kolor odliczania', 'Timer color'),
             selected: current.timer,
             isDark: shown.isDark,
             onSelected: (color) => change(current.withTimer(color)),
@@ -254,13 +308,38 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(top: 12),
               child: TextButton(
                 onPressed: () => change(current.withDefaultAppearance()),
-                child: const Text('Przywróć domyślny wygląd'),
+                child: Text(
+                  tr('Przywróć domyślny wygląd', 'Restore default appearance'),
+                ),
               ),
             ),
         ],
       ),
     );
   }
+}
+
+/// Język aplikacji: z telefonu albo wybrany na stałe.
+class _LanguageSettings extends StatelessWidget {
+  const _LanguageSettings({required this.current, required this.onChanged});
+
+  final AppSettings current;
+  final ValueChanged<AppSettings> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedPills(
+    labels: [
+      tr('Jak telefon', 'Same as phone'),
+      for (final language in Language.values) language.label,
+    ],
+    selected: switch (current.language) {
+      null => 0,
+      final language => language.index + 1,
+    },
+    onSelected: (index) => onChanged(
+      current.withLanguage(index == 0 ? null : Language.values[index - 1]),
+    ),
+  );
 }
 
 /// Wybór modelu 1RM i poprawki RIR.
@@ -271,11 +350,17 @@ class _EstimateSettings extends StatelessWidget {
   final ValueChanged<AppSettings> onChanged;
 
   static String _describe(EstimateMethod method) => switch (method) {
-    EstimateMethod.classic =>
+    EstimateMethod.classic => tr(
       'Wzór Epleya z wpisanym RIR, z najlepszej serii treningu.',
-    EstimateMethod.experimental =>
+      'Epley formula with the RIR you enter, from the best set '
+          'of the workout.',
+    ),
+    EstimateMethod.experimental => tr(
       'Osobista krzywa dla każdego ćwiczenia i siła śledzona w czasie, '
           'zawsze z przedziałem.',
+      'A personal curve for each exercise and strength tracked '
+          'over time, always with a range.',
+    ),
   };
 
   @override
@@ -326,13 +411,17 @@ class _EstimateSettings extends StatelessWidget {
                       spacing: TileDescription.gap,
                       children: [
                         Text(
-                          'Poprawka RIR',
+                          tr('Poprawka RIR', 'RIR adjustment'),
                           style: theme.textTheme.titleMedium,
                         ),
                         Text(
-                          'Ludzie zwykle mają w zapasie ok. 1 powtórzenie '
-                          'więcej, niż oceniają. Tyle model dolicza do '
-                          'wpisanego RIR.',
+                          tr(
+                            'Ludzie zwykle mają w zapasie ok. 1 powtórzenie '
+                                'więcej, niż oceniają. Tyle model dolicza do '
+                                'wpisanego RIR.',
+                            'People usually have about 1 more rep in reserve than they '
+                                'think. The model adds this much to the RIR you enter.',
+                          ),
                           style: muted,
                         ),
                       ],
@@ -342,10 +431,12 @@ class _EstimateSettings extends StatelessWidget {
                     value: correction == 0
                         ? '0'
                         : '+${formatWeight(correction)}',
-                    semanticsLabel:
-                        'Poprawka ${formatWeight(correction)} powtórzenia',
-                    lessTooltip: 'Mniejsza poprawka',
-                    moreTooltip: 'Większa poprawka',
+                    semanticsLabel: tr(
+                      'Poprawka ${formatWeight(correction)} powtórzenia',
+                      'Adjustment of ${formatWeight(correction)} reps',
+                    ),
+                    lessTooltip: tr('Mniejsza poprawka', 'Smaller adjustment'),
+                    moreTooltip: tr('Większa poprawka', 'Larger adjustment'),
                     onLess: correction > 0
                         ? () => onChanged(
                             current.withReserveCorrection(
@@ -387,8 +478,11 @@ class _SectionTitle extends StatelessWidget {
 }
 
 /// Safari nie wibruje, a wyciszony iPhone nie gra dźwięków ze stron.
-const _browserSignalNote = kIsWeb
-    ? ' Na iPhonie tylko dźwięk, gdy telefon nie jest wyciszony.'
+String get _browserSignalNote => kIsWeb
+    ? tr(
+        ' Na iPhonie tylko dźwięk, gdy telefon nie jest wyciszony.',
+        ' On an iPhone only sound, when the phone is not muted.',
+      )
     : '';
 
 /// W przeglądarce kopia to jedyna droga, żeby dane nie przepadły.
@@ -401,9 +495,15 @@ class _BrowserDataNote extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
       child: Text(
-        'Plany i historia są tylko w tej przeglądarce, na tym urządzeniu. '
-        'Zapisz kopię, zanim wyczyścisz dane Safari albo zmienisz telefon. '
-        'Kopię wczytasz też w aplikacji na Androida, i odwrotnie.',
+        tr(
+          'Plany i historia są tylko w tej przeglądarce, na tym urządzeniu. '
+              'Zapisz kopię, zanim wyczyścisz dane Safari albo zmienisz telefon. '
+              'Kopię wczytasz też w aplikacji na Androida, i odwrotnie.',
+          'Your plans and history exist only in this browser, on '
+              'this device. Save a backup before you clear Safari data '
+              'or change phones. You can also load it in the Android '
+              'app, and the other way round.',
+        ),
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -483,7 +583,7 @@ class _Sample extends StatelessWidget {
                         shape: const StadiumBorder(),
                       ),
                       child: Text(
-                        'Zapisz serię',
+                        tr('Zapisz serię', 'Save set'),
                         style: styles.titleSmall?.copyWith(
                           color: colors.onPrimary,
                         ),
@@ -696,18 +796,26 @@ class _LighterWeekTile extends StatelessWidget {
     final isOn = current.isLighterWeek(now);
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 18, right: 12),
-      title: const Text('Lżejszy tydzień'),
+      title: Text(tr('Lżejszy tydzień', 'Deload week')),
       subtitle: TileDescription(
         isOn
-            ? 'Trwa do ${formatShortDate(current.lighterWeekUntil!)}. '
-                  'Mniej serii, RIR o 2 wyżej, bez ćwiczeń izolowanych.'
-            : 'Na 7 dni: serie mniej więcej o połowę, RIR o 2 wyżej, '
-                  'bez ćwiczeń izolowanych. Plany od trenera bez zmian.',
+            ? tr(
+                'Trwa do ${formatShortDate(current.lighterWeekUntil!)}. '
+                    'Mniej serii, RIR o 2 wyżej, bez ćwiczeń izolowanych.',
+                'Until ${formatShortDate(current.lighterWeekUntil!)}. '
+                    'Fewer sets, RIR 2 higher, no isolation exercises.',
+              )
+            : tr(
+                'Na 7 dni: serie mniej więcej o połowę, RIR o 2 wyżej, '
+                    'bez ćwiczeń izolowanych. Plany od trenera bez zmian.',
+                'For 7 days: about half the sets, RIR 2 higher, no '
+                    'isolation exercises. Plans from a coach stay unchanged.',
+              ),
       ),
       trailing: TextButton(
         onPressed: () =>
             onChanged(current.withLighterWeekFrom(isOn ? null : now)),
-        child: Text(isOn ? 'Zakończ' : 'Zacznij'),
+        child: Text(isOn ? tr('Zakończ', 'End') : tr('Zacznij', 'Start')),
       ),
     );
   }

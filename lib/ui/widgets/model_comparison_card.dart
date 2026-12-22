@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import '../../domain/strength_model.dart';
 import 'stat_tile.dart';
 
@@ -20,15 +22,23 @@ class ModelComparisonCard extends StatelessWidget {
   static const _tie = 0.2;
 
   static String _reps(double value) =>
-      '± ${value.toStringAsFixed(1).replaceFirst('.', ',')} powt.';
+      '± ${formatReps(value.toStringAsFixed(1).replaceFirst('.', decimalSeparator))}';
 
   String get _verdict {
     final difference =
         comparison.classicErrorReps - comparison.experimentalErrorReps;
-    if (difference.abs() < _tie) return 'Na razie bez wyraźnej różnicy.';
+    if (difference.abs() < _tie) {
+      return tr(
+        'Na razie bez wyraźnej różnicy.',
+        'No clear difference so far.',
+      );
+    }
     return difference > 0
-        ? 'Eksperymentalny myli się mniej.'
-        : 'Klasyczny myli się mniej.';
+        ? tr(
+            'Eksperymentalny myli się mniej.',
+            'The experimental model is closer.',
+          )
+        : tr('Klasyczny myli się mniej.', 'The classic model is closer.');
   }
 
   @override
@@ -44,27 +54,36 @@ class ModelComparisonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            Text('Trafność modeli $scope', style: theme.textTheme.titleMedium),
+            Text(
+              tr('Trafność modeli $scope', 'Model accuracy $scope'),
+              style: theme.textTheme.titleMedium,
+            ),
             Row(
               children: [
                 Expanded(
                   child: StatTile(
-                    label: 'Klasyczny',
+                    label: tr('Klasyczny', 'Classic'),
                     value: _reps(comparison.classicErrorReps),
                   ),
                 ),
                 Expanded(
                   child: StatTile(
-                    label: 'Eksperymentalny',
+                    label: tr('Eksperymentalny', 'Experimental'),
                     value: _reps(comparison.experimentalErrorReps),
                   ),
                 ),
               ],
             ),
             Text(
-              '$_verdict Przed każdym treningiem z wpisanym RIR oba modele '
-              'przewidywały, ile powtórzeń z RIR wyjdzie przy użytym '
-              'ciężarze. Średni błąd z ${comparison.count} treningów.',
+              tr(
+                '$_verdict Przed każdym treningiem z wpisanym RIR oba modele '
+                    'przewidywały, ile powtórzeń z RIR wyjdzie przy użytym '
+                    'ciężarze. Średni błąd z ${comparison.count} treningów.',
+                '$_verdict Before every workout with RIR entered, both '
+                    'models predicted how many reps, RIR included, you would '
+                    'get at the weight you used. Average error over '
+                    '${comparison.count} workouts.',
+              ),
               style: muted,
             ),
           ],

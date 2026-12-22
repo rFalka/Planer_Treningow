@@ -3,46 +3,55 @@ import 'strength_model.dart';
 
 /// Motyw, czyli kolory tła, kart i tekstu.
 enum AppStyle {
-  light('Jasny', isDark: false),
-  sand('Piaskowy', isDark: false),
-  graphite('Grafitowy', isDark: true),
-  black('Czarny', isDark: true);
+  light('Jasny', 'Light', isDark: false),
+  sand('Piaskowy', 'Sand', isDark: false),
+  graphite('Grafitowy', 'Graphite', isDark: true),
+  black('Czarny', 'Black', isDark: true);
 
-  const AppStyle(this.label, {required this.isDark});
+  const AppStyle(this._polish, this._english, {required this.isDark});
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
   final bool isDark;
 }
 
 /// Kolory do wyboru w palecie. Same odcienie zależą od motywu, więc są
 /// w warstwie interfejsu.
 enum AccentColor {
-  orange('Pomarańczowy'),
-  yellow('Żółty'),
-  lime('Limonkowy'),
-  green('Zielony'),
-  mint('Miętowy'),
-  cyan('Turkusowy'),
-  blue('Niebieski'),
-  indigo('Indygo'),
-  violet('Fioletowy'),
-  pink('Różowy'),
-  red('Czerwony'),
-  mono('Czarno-biały');
+  orange('Pomarańczowy', 'Orange'),
+  yellow('Żółty', 'Yellow'),
+  lime('Limonkowy', 'Lime'),
+  green('Zielony', 'Green'),
+  mint('Miętowy', 'Mint'),
+  cyan('Turkusowy', 'Turquoise'),
+  blue('Niebieski', 'Blue'),
+  indigo('Indygo', 'Indigo'),
+  violet('Fioletowy', 'Violet'),
+  pink('Różowy', 'Pink'),
+  red('Czerwony', 'Red'),
+  mono('Czarno-biały', 'Black and white');
 
-  const AccentColor(this.label);
+  const AccentColor(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Sposób szacowania 1RM wybrany w ustawieniach.
 enum EstimateMethod {
-  classic('Klasyczny'),
-  experimental('Eksperymentalny');
+  classic('Klasyczny', 'Classic'),
+  experimental('Eksperymentalny', 'Experimental');
 
-  const EstimateMethod(this.label);
+  const EstimateMethod(this._polish, this._english);
 
-  final String label;
+  final String _polish;
+  final String _english;
+
+  String get label => tr(_polish, _english);
 }
 
 /// Ustawienia aplikacji: wygląd i zachowanie w trakcie treningu.

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/formatting.dart';
+import '../../domain/language.dart';
 import 'circle_button.dart';
 
 /// Pole liczbowe z przyciskami − i +, wygodnymi w trakcie treningu.
@@ -146,7 +147,7 @@ class NumberField extends StatelessWidget {
 
   Widget _less(BuildContext context, double size) => CircleButton(
     icon: Icons.remove_rounded,
-    tooltip: '$label: mniej',
+    tooltip: tr('$label: mniej', '$label: less'),
     size: size,
     background: Theme.of(context).colorScheme.surfaceContainerHighest,
     onPressed: () => _change(-step),
@@ -154,7 +155,7 @@ class NumberField extends StatelessWidget {
 
   Widget _more(BuildContext context, double size) => CircleButton(
     icon: Icons.add_rounded,
-    tooltip: '$label: więcej',
+    tooltip: tr('$label: więcej', '$label: more'),
     size: size,
     background: Theme.of(context).colorScheme.surfaceContainerHighest,
     onPressed: () => _change(step),
