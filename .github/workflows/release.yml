@@ -38,12 +38,18 @@ jobs:
             **Windows:** pobierz i rozpakuj plik `.zip`, a potem uruchom `planer_treningow.exe`.
             **Android:** pobierz plik `.apk` na telefon i otwórz go.
             **iPhone:** otwórz w Safari stronę z opisu repozytorium i dodaj ją do ekranu początkowego (Udostępnij → Do ekranu początkowego).
+          GH_REPO: ${{ github.repository }}
+        # Po ponownym uruchomieniu wydanie już jest, więc tylko podmienia
+        # w nim pliki, zamiast kończyć się błędem.
         run: |
-          gh release create "$GITHUB_REF_NAME" paczki/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "Planer Treningów $GITHUB_REF_NAME" \
-            --notes "$NOTES"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" paczki/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" paczki/* \
+              --verify-tag \
+              --title "Planer Treningów $GITHUB_REF_NAME" \
+              --notes "$NOTES"
+          fi
 
   # Wersja w przeglądarce na GitHub Pages. Jednorazowe włączenie opisuje
   # README, w części o wersji na iPhone'a.
