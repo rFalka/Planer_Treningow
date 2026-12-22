@@ -15,7 +15,10 @@ Wersja końcowa jest opisana w
 **Trening**
 
 - przebieg treningu: ćwiczenia przesuwane w bok, od rozgrzewki do końca,
-- odliczanie ćwiczeń na czas,
+- odliczanie ćwiczeń na czas; przed startem idzie przygotowanie, żeby zdążyć
+  wejść w pozycję (np. front lever, krzyż): domyślnie 10 s, od 0 do 60 s,
+  zapamiętane osobno dla każdego ćwiczenia; ostatnie trzy sekundy, start
+  i koniec mają różne dźwięki, a „Zacznij teraz” pomija przygotowanie,
 - przerwa, która rusza sama po zapisaniu serii i zajmuje cały ekran: można ją
   przedłużyć, pominąć albo zwinąć do paska, a koniec sygnalizuje dźwięk
   i wibracja; osobna przerwa przy zmianie strony,
@@ -143,7 +146,11 @@ Wersja końcowa jest opisana w
 **Narzędzia**
 
 - kalkulator 1RM z ciężaru, powtórzeń i RIR, z tabelą ciężarów na 1–10
-  powtórzeń; w trybie z masą ciała tabela podaje obciążenie.
+  powtórzeń; w trybie z masą ciała tabela podaje obciążenie,
+- kalkulator talerzy: jakie talerze założyć na stronę dla sztangi 10, 15, 20
+  (domyślnie) albo 25 kg, z rysunkiem sztangi; można odznaczyć talerze,
+  których nie ma na siłowni, a ciężar niemożliwy do złożenia dostaje
+  najbliższy lżejszy i cięższy.
 
 **Dane**
 
@@ -157,6 +164,14 @@ Wersja końcowa jest opisana w
 - cztery motywy (jasny, piaskowy, grafitowy, czarny) albo dopasowanie do
   ustawienia systemu,
 - paleta 12 kolorów, osobno dla przycisków i dla odliczania.
+
+**Język**
+
+- polski i angielski: na początku język telefonu (na telefonie w innym języku
+  angielski), a w ustawieniach można go wybrać na stałe; zmiana działa od
+  razu, bez zamykania otwartych ekranów,
+- po angielsku liczby mają kropkę, a daty nazwę miesiąca; plan wysłany
+  w jednym języku można dodać w aplikacji ustawionej na drugi.
 
 **Kreator**
 
@@ -756,8 +771,12 @@ classDiagram
     class Countdown {
         -Duration elapsedBefore
         -DateTime startedAt
+        +Duration preparation
+        +Duration preparationLeft
+        +bool isPreparing
         +Duration remaining
         +start()
+        +skipPreparation()
         +pause()
         +reset()
         +extend(by)
@@ -765,6 +784,29 @@ classDiagram
     class CountdownController {
         -Countdown countdown
         -Timer timer
+    }
+    class Signal {
+        <<enumeration>>
+        tick
+        start
+        end
+    }
+    class PlateCalculator {
+        +double barKg
+        +List~double~ plates
+        +solve(totalKg) PlateSolution
+    }
+    class LoadedBar {
+        +double barKg
+        +List~double~ platesPerSide
+        +double totalKg
+    }
+    class Language {
+        <<enumeration>>
+        polish
+        english
+        +String code
+        +forSystem(code)$ Language
     }
     class PlanRepository {
         <<interface>>
@@ -847,7 +889,12 @@ classDiagram
         +bool correctsSets
         +bool showsSignals
         +DateTime lighterWeekFrom
+        +Map~String, Duration~ preparations
+        +Set~double~ missingPlates
+        +Language language
         +isLighterWeek(now) bool
+        +languageFor(systemCode) Language
+        +preparationFor(exerciseName) Duration
         +OneRepMaxModel oneRepMaxModel
         +styleFor(systemIsDark) AppStyle
         +withStyle(style) AppSettings
@@ -946,6 +993,9 @@ classDiagram
     AttemptCorrector ..> SetCorrection : tworzy
     Exercise --> "0..1" Side : startSide
     CountdownController *-- Countdown
+    CountdownController ..> Signal : gra
+    PlateCalculator ..> LoadedBar : tworzy
+    AppSettings --> "0..1" Language
     PlanRepository <|.. AssetPlanRepository
     PlanRepository <|-- EditablePlanRepository
     EditablePlanRepository <|.. StoredPlanRepository
@@ -1011,6 +1061,7 @@ autor dopisuje na bieżąco.
 | wersja w przeglądarce: `lib/data/json_store.dart`, `lib/data/indexed_db_store.dart`, `lib/data/app_stores*.dart`, `lib/ui/browser*.dart`, `lib/ui/widgets/install_hint.dart`, `web/`, `tool/service_worker.dart`, zadania `web` i `pages` w `.github/workflows/` | Claude | Wersję w przeglądarce na iPhone'a jako następny krok po asystencie ustalił autor, gdy testował 0.2.3. Claude dobrał rozwiązania: zapis w IndexedDB za wspólnym interfejsem z plikami, własny service worker (Flutter od 3.41 nie tworzy go sam), silnik w paczce zamiast z serwerów Google, dźwięk odblokowywany dotknięciem (wymóg Safari), kopia przez okno „Udostępnij” i hosting na GitHub Pages. Ograniczenia Safari (wibracja, wyciszenie, niewygaszanie ekranu w aplikacji z ekranu początkowego, 7 dni przechowywania danych strony) sprawdził w zgłoszeniach WebKit i dokumentacji MDN. Sprawdzone testami z `test/data/json_store_contract.dart` (te same dla plików i IndexedDB), `test/browser/` w Chrome, `test/tool/service_worker_test.dart` i `test/ui/install_hint_test.dart` oraz w Chrome bez okna, w rozmiarze iPhone'a: zapis planu, ponowne uruchomienie, otwarcie z wyłączonym serwerem, trening z odliczaniem (trzy piknięcia, blokada ekranu), powrót do treningu po odświeżeniu, kopia zapasowa pobrana i wczytana w drugim profilu, kod planu przez schowek i aktualizacja do nowej wersji przy drugim otwarciu. Na prawdziwym iPhonie nie była sprawdzana. |
 | poprawki 0.3.1: `lib/data/spare_store.dart`, `lib/data/local_storage_store.dart`, `lib/data/indexed_db_store.dart`, `lib/data/backup.dart`, `lib/ui/widgets/day_builder.dart`, `lib/ui/widgets/damage_notice.dart`, `lib/ui/session_screen.dart` i drobne zmiany w innych plikach | Claude | Autor zlecił przegląd kodu pod kątem błędów, a potem poprawienie wszystkich znalezionych wraz z testami. Claude znalazł 21 błędów i odtworzył je testami, zanim je poprawił. Najważniejsze: kod planu gubił testy i ustawienie asystenta, Safari mogło zerwać połączenie z bazą na stałe, taper i dzień testu nie zmieniały się w aplikacji otwartej przez noc, lżejszy tydzień zaniżał podpowiedzi przy 1–2 seriach, a zmiana nazwy ćwiczenia psuła test. Każda poprawka ma test w `test/data/`, `test/domain/`, `test/ui/` albo `test/browser/`. Zerwanie bazy w trakcie treningu sprawdzone też w Chrome bez okna: seria zapisana po zerwaniu wróciła po ponownym otwarciu strony. |
 | ulga po przerwie w 0.3.1: `lib/domain/comeback.dart`, `lib/domain/todays_workout.dart`, `lib/domain/progression.dart`, `lib/domain/set_correction.dart`, `lib/domain/assistant_signals.dart`, `lib/ui/workout_preview_screen.dart` | Claude | Zasadę podał autor: ulga maleje najwyżej o 5% na tydzień, np. −17,5%, −12,5%, −7,5%, −2,5% i powrót do pełnych ciężarów. Przed pisaniem poprosił Claude o opinię; Claude porównał zasadę z badaniami nad przerwą w treningu siłowym (McMaster 2013, Halonen 2024, streszczenia) i wytycznymi NSCA i CSCCa. Zaproponował liczenie od ciężarów sprzed przerwy, wstrzymaną progresję, korektę tylko w dół, sygnały bez tych tygodni, sumowanie przerw i mniej serii w pierwszym tygodniu, a autor to zatwierdził. Przy pisaniu Claude dodał dwie zasady: pełny ciężar wzięty mimo ulgi ją kończy, a szacunek 1RM pomija treningi z ulgą. Sprawdzone testami z `test/domain/comeback_test.dart`, `progression_test.dart`, `set_correction_test.dart`, `assistant_signals_test.dart` i `test/ui/workouts_tab_test.dart` oraz w uruchomionej aplikacji na historii z przerwą 43 dni. |
+| 0.3.2: `lib/domain/language.dart`, `lib/domain/plates.dart`, `lib/domain/countdown.dart`, `lib/ui/signal_player.dart`, `lib/ui/plate_calculator_screen.dart`, `lib/ui/widgets/countdown_dial.dart`, `assets/plans/english.json` i angielskie teksty w całym `lib/` | Claude | Autor zgłosił: angielską wersję, odliczanie przed ćwiczeniem na czas (domyślnie 10 s, do zmiany), kalkulator talerzy ze sztangami 10, 15, 20 i 25 kg oraz za mały odstęp między tytułem a opisem w ustawieniach. Claude zaproponował: czas przygotowania zapamiętany dla ćwiczenia, dźwięki ostatnich trzech sekund i startu, odznaczanie brakujących talerzy, język z telefonu z wyborem w ustawieniach oraz obie wersje tekstu obok siebie w kodzie. Tłumaczenie wygenerował Claude; test przechodzi po angielskich ekranach i szuka polskich tekstów. Sprawdzone testami oraz w uruchomionej aplikacji i w Chrome, także bez internetu. Kod dźwięków na Androida skompiluje dopiero GitHub przy wydaniu, bo serwer z narzędziami odmawiał pobrania w czasie pracy. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint; zadania `web` i `pages` z wersji 0.3.0 parserem YAML i przy wydaniu 0.3.0 na GitHubie. Ponowne uruchomienie publikacji (podmiana plików w istniejącym wydaniu) sprawdzone z atrapą polecenia `gh`. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |

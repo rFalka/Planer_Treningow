@@ -20,19 +20,23 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     // Ostatnie sekundy przygotowania.
-                    "tick" -> beep(ToneGenerator.TONE_PROP_BEEP, 90)
+                    "tick" -> {
+                        beep(ToneGenerator.TONE_PROP_BEEP, 90)
+                        result.success(null)
+                    }
                     // Początek ćwiczenia: jeden dłuższy dźwięk.
                     "start" -> {
                         beep(ToneGenerator.TONE_PROP_PROMPT, 500)
-                        vibrate(0, 350)
+                        vibrate(longArrayOf(0, 350))
+                        result.success(null)
                     }
                     "end" -> {
                         beep(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 750)
-                        vibrate(0, 250, 120, 250)
+                        vibrate(longArrayOf(0, 250, 120, 250))
+                        result.success(null)
                     }
-                    else -> return@setMethodCallHandler result.notImplemented()
+                    else -> result.notImplemented()
                 }
-                result.success(null)
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "planer_treningow/screen")
             .setMethodCallHandler { call, result ->
@@ -58,7 +62,7 @@ class MainActivity : FlutterActivity() {
         Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, milliseconds + 250L)
     }
 
-    private fun vibrate(vararg pattern: Long) {
+    private fun vibrate(pattern: LongArray) {
         val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))

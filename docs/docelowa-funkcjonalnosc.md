@@ -53,6 +53,18 @@ w wiadomości, którą podopieczny wkleja. Plan od trenera nie ma edycji,
 a nowsza wersja z kolejnego kodu zastępuje poprzednią. Krótki kod do
 przepisania wymagałby serwera, który przechowuje plany.
 
+### Panel trenerski
+
+Trener ma widzieć postępy każdego podopiecznego, któremu udostępnił plan, tak
+jak widzi własne. Propozycja z 22 grudnia 2026, czeka na decyzję autora:
+
+1. najpierw bez serwera: podopieczny wysyła wyniki wiadomością z kodem, tak
+   jak trener wysyła plan, a zakładka „Podopieczni” pokazuje jego Postępy,
+2. później serwer i automatyczna synchronizacja; ekrany zostają, zmienia się
+   tylko sposób dostarczenia danych.
+
+Wysyłka wyników jest zawsze decyzją podopiecznego, a masa ciała osobną zgodą.
+
 ## 5. Historia i postępy
 
 Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
@@ -81,9 +93,9 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 ## 6. Narzędzia
 
 Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
-żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM. Kolejne są do
-omówienia, np. kalkulator talerzy, tabela % 1RM, przelicznik RIR ↔ RPE
-i minutnik interwałów poza treningiem.
+żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM, a wersja 0.3.2
+dodaje kalkulator talerzy. Kolejne są do omówienia, np. tabela % 1RM,
+przelicznik RIR ↔ RPE i minutnik interwałów poza treningiem.
 
 ## 7. Asystent progresji
 
@@ -164,6 +176,9 @@ wymienia rejestr LLM w README) i zmienia powrót po przerwie:
 - po przerwie od 2 tygodni pierwszy tydzień ma ok. 1/3 serii mniej (najmniej
   2), poza planem od trenera.
 
+Wersja 0.3.2 dodaje angielską wersję aplikacji, odliczanie na wejście
+w pozycję przed ćwiczeniem na czas (domyślnie 10 s) i kalkulator talerzy.
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -187,5 +202,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
 | **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
+| **v0.3.3** | panel trenerski (propozycja, zakres do decyzji autora) |
 | **v1.0.0** | interwały, wersja w przeglądarce na iPhone'a sprawdzona na telefonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania (serwer), kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
