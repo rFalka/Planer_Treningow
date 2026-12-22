@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'exercise.dart';
 import 'formatting.dart';
 
 /// Rodzaj testu jednego ćwiczenia.
@@ -174,7 +175,7 @@ class TestDay {
     }
     final names = <String>{};
     for (final exercise in exercises) {
-      if (!names.add(_key(exercise.name))) {
+      if (!names.add(exerciseKey(exercise.name))) {
         throw ValidationException(
           'Test: ćwiczenie „${exercise.name}” jest dwa razy.',
         );
@@ -190,16 +191,36 @@ class TestDay {
   final TaperMode taper;
   final List<TestedExercise> exercises;
 
-  static String _key(String name) =>
-      name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-
   /// Ćwiczenie o nazwie [name]; `null`, gdy go nie ma w teście.
   TestedExercise? exerciseNamed(String name) {
-    final key = _key(name);
+    final key = exerciseKey(name);
     for (final exercise in exercises) {
-      if (_key(exercise.name) == key) return exercise;
+      if (exerciseKey(exercise.name) == key) return exercise;
     }
     return null;
+  }
+
+  /// Ten sam test po zmianie nazwy ćwiczenia w planie z [from] na [to].
+  /// Gdy [to] już jest w teście, zostaje jedno.
+  TestDay withRenamed(String from, String to) {
+    final renamed = exerciseNamed(from);
+    if (renamed == null) return this;
+    final isTaken =
+        exerciseKey(from) != exerciseKey(to) && exerciseNamed(to) != null;
+    return copyWith(
+      exercises: [
+        for (final exercise in exercises)
+          if (exercise != renamed)
+            exercise
+          else if (!isTaken)
+            TestedExercise(
+              name: to,
+              kind: exercise.kind,
+              reps: exercise.reps,
+              load: exercise.load,
+            ),
+      ],
+    );
   }
 
   /// Dni kalendarzowe od [now] do testu; ujemne po teście.

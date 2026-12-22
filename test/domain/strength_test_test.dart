@@ -169,6 +169,7 @@ void main() {
 
     test('znajduje ćwiczenie planu po nazwie', () {
       expect(plan.strengthExerciseNamed(' back squat'), squat);
+      expect(plan.strengthExerciseNamed('Back   Squat'), squat);
       expect(plan.strengthExerciseNamed('Bench'), isNull);
     });
 

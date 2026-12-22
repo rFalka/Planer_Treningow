@@ -163,6 +163,18 @@ class RampUp {
 
   bool get usesBar => sets.any((set) => set.load is BarLoad);
 
+  /// Sprawdza ciężar docelowy. W ćwiczeniu z masą ciała
+  /// ([usesBodyweight]) to obciążenie, więc 0 oznacza samą masę ciała.
+  void checkTarget(double targetKg, {bool usesBodyweight = false}) {
+    if (!usesBodyweight) {
+      weightsFor(targetKg);
+    } else if (!(targetKg >= 0 && targetKg <= 1000)) {
+      throw const ValidationException(
+        'Obciążenie docelowe: podaj od 0 do 1000 kg.',
+      );
+    }
+  }
+
   /// Sugerowane ciężary kolejnych serii; `null` to seria bez obciążenia.
   List<double?> weightsFor(double targetKg) {
     // Zapis z zaprzeczeniem odrzuca też NaN.
@@ -190,11 +202,7 @@ class RampUp {
     required double bodyWeightKg,
     double stepKg = PercentLoad._stepKg,
   }) {
-    if (!(addedKg >= 0 && addedKg <= 1000)) {
-      throw const ValidationException(
-        'Obciążenie docelowe: podaj od 0 do 1000 kg.',
-      );
-    }
+    checkTarget(addedKg, usesBodyweight: true);
     final total = bodyWeightKg + addedKg;
     return [
       for (final set in sets)

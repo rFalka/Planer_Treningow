@@ -185,9 +185,13 @@ class WeightAdvice {
 
   /// Ciężar na dziś w serii, w której poprzednio było [previousKg].
   double weightAfter(double previousKg) {
-    if (kind != AdviceKind.comeback) return math.max(0, previousKg + changeKg);
+    if (kind != AdviceKind.comeback) {
+      return roundWeight(math.max(0, previousKg + changeKg));
+    }
     final total = (previousKg + bodyKg) * (1 - reduction) - bodyKg;
-    return math.max(0, ((total + 1e-9) / stepKg).floorToDouble() * stepKg);
+    return roundWeight(
+      math.max(0, ((total + 1e-9) / stepKg).floorToDouble() * stepKg),
+    );
   }
 }
 
@@ -242,12 +246,12 @@ class PreviousPerformance {
   /// poprzednio plus ewentualna zmiana; `null`, gdy wynik jest
   /// nieporównywalny albo był bez ciężaru.
   double? suggestedWeight(int setIndex, {Side? side}) {
-    if (advice?.loadKg case final load?) return load;
+    if (advice?.loadKg case final load?) return roundWeight(load);
     if (!isComparable) return null;
     final weight = resultFor(setIndex, side: side)?.weightKg;
     if (weight == null) return null;
     if (advice case final advice?) return advice.weightAfter(weight);
-    return math.max(0, weight + (weightIncreaseKg ?? 0));
+    return roundWeight(math.max(0, weight + (weightIncreaseKg ?? 0)));
   }
 }
 
@@ -373,19 +377,24 @@ class TrainingHistory {
 
   final List<CompletedWorkout> _workouts;
 
-  static String _key(String name) =>
-      name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-
   /// Ostatni wynik [exercise] o tym samym zapisie serii, a gdy takiego nie
   /// ma, po prostu ostatni; `null`, gdy ćwiczenia nie ma w historii.
-  PreviousPerformance? previousFor(Exercise exercise) {
-    final key = _key(exercise.name);
+  ///
+  /// Podstawą porównania są zwykłe treningi, a w teście ([isTest])
+  /// wcześniejsze testy. Lżejszy tydzień i taper mają celowo mniejsze
+  /// ciężary, więc trafiają tu dopiero, gdy nie ma niczego innego.
+  PreviousPerformance? previousFor(Exercise exercise, {bool isTest = false}) {
+    final key = exerciseKey(exercise.name);
     PreviousPerformance? latest;
+    PreviousPerformance? latestVariant;
     for (final workout in _workouts) {
       for (final log in workout.logs) {
-        if (_key(log.exerciseName) != key) continue;
+        if (exerciseKey(log.exerciseName) != key) continue;
         final planned = log.exercise;
-        if (planned != null && planned.hasSameSetsAs(exercise)) {
+        final counts = isTest
+            ? workout.variant == WorkoutVariant.test
+            : workout.variant == null;
+        if (counts && planned != null && planned.hasSameSetsAs(exercise)) {
           return PreviousPerformance(
             date: workout.startedAt,
             log: log,
@@ -393,26 +402,32 @@ class TrainingHistory {
             weightIncreaseKg: _increase(exercise, planned, log),
           );
         }
-        latest ??= PreviousPerformance(
+        final other = PreviousPerformance(
           date: workout.startedAt,
           log: log,
           isComparable: false,
         );
+        if (workout.variant == null) {
+          latest ??= other;
+        } else {
+          latestVariant ??= other;
+        }
       }
     }
-    return latest;
+    return latest ?? latestVariant;
   }
 
-  /// Wcześniejsze wykonania [exercise] o tym samym zapisie serii, od
-  /// najnowszego.
+  /// Wcześniejsze wykonania [exercise] o tym samym zapisie serii ze zwykłych
+  /// treningów, od najnowszego.
   List<ExerciseLog> comparableLogs(Exercise exercise) {
-    final key = _key(exercise.name);
+    final key = exerciseKey(exercise.name);
     return [
       for (final workout in _workouts)
-        for (final log in workout.logs)
-          if (_key(log.exerciseName) == key &&
-              (log.exercise?.hasSameSetsAs(exercise) ?? false))
-            log,
+        if (workout.variant == null)
+          for (final log in workout.logs)
+            if (exerciseKey(log.exerciseName) == key &&
+                (log.exercise?.hasSameSetsAs(exercise) ?? false))
+              log,
     ];
   }
 
@@ -442,7 +457,7 @@ class TrainingHistory {
     for (final workout in _workouts) {
       for (final log in workout.logs) {
         byKey
-            .putIfAbsent(_key(log.exerciseName), () => [])
+            .putIfAbsent(exerciseKey(log.exerciseName), () => [])
             .add(
               ExerciseEntry(
                 date: workout.startedAt,
@@ -480,9 +495,9 @@ class TrainingHistory {
 
   /// Historia ćwiczenia o nazwie [name]; `null`, gdy go nie ma.
   ExerciseSummary? exerciseNamed(String name) {
-    final key = _key(name);
+    final key = exerciseKey(name);
     for (final summary in exercises) {
-      if (_key(summary.name) == key) return summary;
+      if (exerciseKey(summary.name) == key) return summary;
     }
     return null;
   }

@@ -171,13 +171,13 @@ class TrainingPlan {
   /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
   /// ma.
   StrengthExercise? strengthExerciseNamed(String name) {
-    final key = name.trim().toLowerCase();
+    final key = exerciseKey(name);
     for (final workout in workouts) {
       for (final step in workout.steps) {
         final exercise = step.exercise;
         if (step.recordsResults &&
             exercise is StrengthExercise &&
-            exercise.name.trim().toLowerCase() == key) {
+            exerciseKey(exercise.name) == key) {
           return exercise;
         }
       }
@@ -185,7 +185,37 @@ class TrainingPlan {
     return null;
   }
 
-  /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan.
+  /// Plan z treningiem [index] po zmianach w kreatorze.
+  ///
+  /// Test wskazuje ćwiczenie nazwą. Gdy zmiana była zmianą nazwy, a starej
+  /// nie ma już w żadnym treningu, testy przechodzą na nową nazwę.
+  TrainingPlan withWorkout(int index, Workout changed) {
+    final before = workouts[index].exercisesIn(WorkoutPhase.main);
+    final after = changed.exercisesIn(WorkoutPhase.main);
+    final updated = copyWith(workouts: [...workouts]..[index] = changed);
+    if (before.length != after.length) return updated;
+    Iterable<Exercise> missingIn(List<Exercise> all, List<Exercise> from) {
+      final keys = {for (final exercise in all) exerciseKey(exercise.name)};
+      return from.where((item) => !keys.contains(exerciseKey(item.name)));
+    }
+
+    final old = missingIn(after, before).toList();
+    final fresh = missingIn(before, after).toList();
+    if (old.length != 1 || fresh.length != 1) return updated;
+    if (updated.strengthExerciseNamed(old.single.name) != null) return updated;
+    return updated.copyWith(
+      tests: [
+        for (final test in tests)
+          test.withRenamed(old.single.name, fresh.single.name),
+      ],
+    );
+  }
+
+  /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan. [source] podaje
+  /// się jako funkcję, bo `null` też jest wartością.
+  ///
+  /// Wszystkie kopie planu powstają tutaj, żeby nowe pole nie zginęło po
+  /// drodze, np. przy dodawaniu planu z kodu.
   TrainingPlan copyWith({
     String? id,
     String? name,
@@ -193,24 +223,22 @@ class TrainingPlan {
     List<Workout>? workouts,
     bool? assistantEnabled,
     List<TestDay>? tests,
+    PlanSource? Function()? source,
   }) => TrainingPlan(
     id: id ?? this.id,
     name: name ?? this.name,
     description: description ?? this.description,
     workouts: workouts ?? this.workouts,
-    source: source,
+    source: source == null ? this.source : source(),
     assistantEnabled: assistantEnabled ?? this.assistantEnabled,
     tests: tests ?? this.tests,
   );
 
   /// Własna kopia, którą można dowolnie zmieniać, także planu od trenera.
   TrainingPlan ownCopy({required String id, required String name}) =>
-      TrainingPlan(
-        id: id,
-        name: name,
-        description: description,
-        workouts: workouts,
-        assistantEnabled: assistantEnabled,
-        tests: tests,
-      );
+      copyWith(id: id, name: name, source: () => null);
+
+  /// Plan otrzymany z kodu, z informacją o trenerze w [source].
+  TrainingPlan receivedFrom(PlanSource source, {required String id}) =>
+      copyWith(id: id, source: () => source);
 }

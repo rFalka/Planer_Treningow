@@ -209,6 +209,39 @@ void main() {
       expect(session.targetWeightFor(_squat), 60);
     });
 
+    test('przy masie ciała cel 0 kg to sama masa ciała', () {
+      final session = WorkoutSession(
+        workout: Workout(
+          name: 'A',
+          mainExercises: [
+            StrengthExercise(
+              name: 'Pull-up',
+              reps: IntRange(3, 5),
+              tracksWeight: true,
+              usesBodyweight: true,
+              rampUp: RampUp.parse('4 BW, 3 @ 80%'),
+            ),
+          ],
+        ),
+        startedAt: _start,
+      )..setTargetWeight(0, 0);
+      expect(session.targetWeightFor(0), 0);
+      expect(
+        () => session.setTargetWeight(0, -5),
+        throwsA(isA<ValidationException>()),
+      );
+      // W zwykłym ćwiczeniu zero dalej nie ma sensu.
+      expect(
+        () => _session().setTargetWeight(_squat, 0),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('ciężar docelowy nie ma ogona z rachunku na ułamkach', () {
+      final session = _session()..setTargetWeight(_squat, 100.7 - 40.3);
+      expect(session.targetWeightFor(_squat), 60.4);
+    });
+
     test('odhaczenie można cofnąć i nie liczy się ono jako wynik', () {
       final session = _session()..toggleRampSet(_squat, 1);
       expect(session.isRampSetDone(_squat, 0), isFalse);
@@ -375,13 +408,14 @@ void main() {
       expect(() => session.finish(end), _throwsState);
     });
 
-    test('z błędną datą nie zamyka treningu', () {
+    test('udaje się, nawet gdy zegar telefonu się cofnął', () {
       final session = _session()..logSet(_squat, _reps(8));
-      expect(
-        () => session.finish(_start.subtract(const Duration(minutes: 1))),
-        throwsA(isA<ValidationException>()),
+      final completed = session.finish(
+        _start.subtract(const Duration(minutes: 1)),
       );
-      expect(session.isFinished, isFalse);
+      expect(completed.duration, Duration.zero);
+      expect(completed.startedAt, _start);
+      expect(session.isFinished, isTrue);
     });
   });
 

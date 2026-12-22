@@ -195,6 +195,37 @@ void main() {
       expect(target, closeTo((120 + 110 * (1 + 2 / 36)) / 2, 1e-9));
     });
 
+    test('udane podejście bez RIR nie obniża celu', () {
+      double after(double loadKg, {int? rir, bool toFailure = false}) =>
+          Attempts.updatedTarget(
+            100,
+            loadKg: loadKg,
+            result: _attempt(1, loadKg, rir: rir, toFailure: toFailure),
+            reps: 1,
+            curve: curve,
+          );
+      expect(after(90), 100);
+      // Podniesione więcej, niż mówiła prognoza.
+      expect(after(102.5), 102.5);
+      expect(after(90, rir: 0), 90);
+      expect(after(90, toFailure: true), 90);
+    });
+
+    test('bez RIR podejścia idą według planu 91%, 96%, 100%', () {
+      final exercise = StrengthExercise(
+        name: 'OHP',
+        reps: IntRange.exactly(1),
+        sets: 3,
+        tracksWeight: true,
+      );
+      const corrector = AttemptCorrector(targetKg: 100, curve: curve);
+      final today = [_attempt(1, 90)];
+      final second = corrector.after(exercise, today, 1)!.weightKg!;
+      expect(second, 95);
+      today.add(_attempt(1, second));
+      expect(corrector.after(exercise, today, 2)!.weightKg, 100);
+    });
+
     test('następne podejście: rośnie, ale najwyżej o 10%', () {
       final next = Attempts.next(
         1,

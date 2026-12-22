@@ -82,5 +82,10 @@ void main() {
     expect(formatDuration(const Duration(minutes: 6)), '6 min');
     expect(formatWeight(60), '60');
     expect(formatWeight(1.25), '1,25');
+    expect(formatWeight(1.125), '1,125');
+    // Ogony z rachunku na ułamkach dziesiętnych.
+    expect(formatWeight(80.3 - 79.9), '0,4');
+    expect(formatWeight(3 * 0.1), '0,3');
+    expect(formatWeight(-0.0001), '0');
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 StrengthExercise _exercise(String name, {int sets = 1}) =>
@@ -111,6 +112,88 @@ void main() {
           throwsA(isA<ValidationException>()),
         );
       }
+    });
+
+    group('zmiana treningu a testy', () {
+      Workout named(String name, List<String> exercises) => Workout(
+        name: name,
+        mainExercises: [for (final exercise in exercises) _exercise(exercise)],
+      );
+
+      TrainingPlan planned(List<Workout> workouts, List<String> tested) =>
+          TrainingPlan(
+            id: 'a',
+            name: 'Plan',
+            workouts: workouts,
+            tests: [
+              TestDay(
+                date: DateTime(2027, 2, 1),
+                exercises: [
+                  for (final name in tested)
+                    TestedExercise(name: name, kind: TestKind.repMax, reps: 3),
+                ],
+              ),
+            ],
+          );
+
+      List<String> testedIn(TrainingPlan plan) => [
+        for (final exercise in plan.tests.single.exercises) exercise.name,
+      ];
+
+      test('nowa nazwa ćwiczenia przechodzi do testu', () {
+        final plan = planned(
+          [
+            named('A', ['OHP', 'Squat']),
+          ],
+          ['OHP', 'Squat'],
+        ).withWorkout(0, named('A', ['Overhead Press', 'Squat']));
+        expect(testedIn(plan), ['Overhead Press', 'Squat']);
+        expect(plan.tests.single.exercises.first.reps, 3);
+        expect(
+          plan.workouts.single.steps.first.exercise.name,
+          'Overhead Press',
+        );
+      });
+
+      test('stara nazwa zostaje, dopóki jest w innym treningu', () {
+        final first = planned(
+          [
+            named('A', ['OHP']),
+            named('B', ['ohp']),
+          ],
+          ['OHP'],
+        ).withWorkout(0, named('A', ['Overhead Press']));
+        expect(testedIn(first), ['OHP']);
+        final second = first.withWorkout(1, named('B', ['Overhead Press']));
+        expect(testedIn(second), ['Overhead Press']);
+      });
+
+      test('usunięcie, dodanie i zmiana kolejności nie ruszają testu', () {
+        final plan = planned(
+          [
+            named('A', ['OHP', 'Squat']),
+          ],
+          ['OHP'],
+        );
+        for (final exercises in [
+          ['Squat'],
+          ['Squat', 'OHP'],
+          ['OHP', 'Squat', 'Row'],
+        ]) {
+          expect(testedIn(plan.withWorkout(0, named('A', exercises))), ['OHP']);
+        }
+      });
+
+      test('zmiana na nazwę, która już jest w teście, nie dubluje jej', () {
+        final plan = planned(
+          [
+            named('A', ['OHP']),
+            named('B', ['Press']),
+          ],
+          ['OHP', 'Press'],
+        ).withWorkout(0, named('A', ['Press']));
+        expect(testedIn(plan), ['Press']);
+      });
     });
 
     test('kopia z nowym identyfikatorem jest osobnym planem', () {

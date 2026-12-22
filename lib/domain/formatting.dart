@@ -8,11 +8,17 @@ String formatDuration(Duration duration) {
   ].join(' ');
 }
 
+/// Ciężar bez ogona, który zostaje po rachunkach na ułamkach dziesiętnych:
+/// 3 × 0,1 to 0,3, a nie 0,30000000000000004. Zostawia gramy.
+double roundWeight(double kilograms) =>
+    kilograms.abs() < 1e9 ? (kilograms * 1000).round() / 1000 : kilograms;
+
 /// Ciężar z polskim przecinkiem i bez zbędnego zera: „60”, „62,5”.
 String formatWeight(double kilograms) {
-  final text = kilograms == kilograms.roundToDouble()
-      ? kilograms.toStringAsFixed(0)
-      : kilograms.toString();
+  final rounded = roundWeight(kilograms);
+  final text = rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toString();
   return text.replaceFirst('.', ',');
 }
 

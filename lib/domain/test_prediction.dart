@@ -137,7 +137,7 @@ class TestPrediction {
 /// Plan to ok. 91%, 96% i 100% prognozy, jak u trójboistów na zawodach
 /// (otwarcie ok. 91–92% wyniku dnia: Howells 2022, Travis 2020). Po każdym
 /// udanym podejściu cel przesuwa się w połowie drogi do tego, co wynika
-/// z podejścia i wpisanego RIR; po nieudanym następne podejście jest na tym
+/// z podejścia i wpisanego RIR (bez RIR zostaje bez zmian); po nieudanym następne podejście jest na tym
 /// samym ciężarze.
 abstract final class Attempts {
   static const fractions = [0.91, 0.96, 1.0];
@@ -164,6 +164,9 @@ abstract final class Attempts {
   }) {
     if (result.value < reps) return math.min(targetKg, loadKg);
     final reserve = result.toFailure ? 0 : result.reserve;
+    // Udane podejście bez wpisanego RIR nie mówi, ile zostało zapasu, więc
+    // plan się nie zmienia.
+    if (reserve == null) return math.max(targetKg, loadKg);
     if (reserve == 0) return loadKg;
     final fromAttempt = StrengthState.fromSet(
       loadKg,
@@ -281,11 +284,11 @@ abstract final class TestWorkout {
 
   /// Rozgrzewka pierwszego treningu planu z ćwiczeniem [name].
   static List<Exercise> _warmUpFor(TrainingPlan plan, String name) {
-    final key = name.trim().toLowerCase();
+    final key = exerciseKey(name);
     for (final workout in plan.workouts) {
       final hasIt = workout
           .exercisesIn(WorkoutPhase.main)
-          .any((exercise) => exercise.name.trim().toLowerCase() == key);
+          .any((exercise) => exerciseKey(exercise.name) == key);
       if (hasIt) return workout.exercisesIn(WorkoutPhase.warmUp);
     }
     return const [];

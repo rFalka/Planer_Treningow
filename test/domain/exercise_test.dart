@@ -113,6 +113,21 @@ void main() {
       expect(press(reserve: [0], amrap: {0}).isAmrapSet(1), isTrue);
     });
 
+    test('jedna seria do upadku bez zakresu to „maks. powt.”', () {
+      StrengthExercise single(IntRange reps) => StrengthExercise(
+        name: 'Pull-up',
+        reps: reps,
+        reserveTargets: const [0],
+        amrapSets: const {0},
+      );
+      expect(single(IntRange.exactly(1)).goal, 'maks. powt.');
+      expect(single(IntRange(9, 13)).goal, '9–13 powt.');
+      expect(
+        StrengthExercise(name: 'Squat', reps: IntRange.exactly(1)).goal,
+        '1 powt.',
+      );
+    });
+
     test('seria do upadku musi mieć RIR 0 i istnieć w planie', () {
       expect(
         () => press(reserve: [2, 2, 1]),

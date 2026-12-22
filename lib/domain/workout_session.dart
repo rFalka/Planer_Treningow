@@ -1,5 +1,6 @@
 import 'completed_workout.dart';
 import 'errors.dart';
+import 'formatting.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'workout.dart';
@@ -198,8 +199,11 @@ class WorkoutSession {
       return;
     }
     // Zgłosi błąd, jeśli z tego ciężaru nie da się wyliczyć serii.
-    rampUp.weightsFor(kilograms);
-    _targetWeights[stepIndex] = kilograms;
+    rampUp.checkTarget(
+      kilograms,
+      usesBodyweight: workout.steps[stepIndex].exercise.usesBodyweight,
+    );
+    _targetWeights[stepIndex] = roundWeight(kilograms);
   }
 
   bool isRampSetDone(int stepIndex, int setIndex) =>
@@ -228,6 +232,9 @@ class WorkoutSession {
 
   /// Kończy trening i zwraca wpis do historii. Pominięte ćwiczenia nie
   /// trafiają do wpisu.
+  ///
+  /// Zegar telefonu może się w trakcie cofnąć, np. po zmianie strefy albo
+  /// ręcznym ustawieniu. Trening ma wtedy czas zero, ale daje się zapisać.
   CompletedWorkout finish(DateTime finishedAt) {
     _requireActive();
     if (!hasResults) {
@@ -238,7 +245,7 @@ class WorkoutSession {
     final completed = CompletedWorkout(
       workoutName: workout.name,
       startedAt: startedAt,
-      finishedAt: finishedAt,
+      finishedAt: finishedAt.isBefore(startedAt) ? startedAt : finishedAt,
       bodyWeightKg: _bodyWeightKg,
       variant: variant,
       logs: [

@@ -41,6 +41,7 @@ CompletedWorkout _done(
   Exercise planned,
   List<(int, double?, int?)> sets, {
   double? bodyWeightKg,
+  WorkoutVariant? variant,
 }) {
   final day = _today.subtract(Duration(days: daysAgo));
   return CompletedWorkout(
@@ -48,6 +49,7 @@ CompletedWorkout _done(
     startedAt: day,
     finishedAt: day.add(const Duration(hours: 1)),
     bodyWeightKg: bodyWeightKg,
+    variant: variant,
     logs: [
       ExerciseLog(
         exerciseName: planned.name,
@@ -391,5 +393,60 @@ void main() {
         'Lżejszy tydzień: 10 kg jak ostatnio, RIR 4',
       );
     });
+  });
+
+  group('treningi odmienne nie są punktem odniesienia', () {
+    // Lżejszy tydzień z 1 i 2 serii robi tyle samo, więc sam zapis serii go
+    // nie odróżnia.
+    for (final sets in [1, 2, 3]) {
+      for (final variant in [WorkoutVariant.lighter, WorkoutVariant.taper]) {
+        test('$sets serie po odmianie „${variant.label}”', () {
+          final exercise = _exercise(sets: sets);
+          final easier = LighterWeek.lighten(exercise);
+          final previous = _previous(exercise, [
+            _done(9, exercise, [for (var i = 0; i < sets; i++) (9, 60, 2)]),
+            _done(2, easier, [
+              for (var i = 0; i < easier.sets; i++) (9, 45, 4),
+            ], variant: variant),
+          ])!;
+          expect(previous.isComparable, isTrue);
+          expect(previous.resultFor(0)!.weightKg, 60);
+          expect(previous.suggestedWeight(0), 60);
+        });
+      }
+    }
+
+    test('sam lżejszy tydzień w historii nie daje podpowiedzi', () {
+      final exercise = _exercise(sets: 1);
+      final previous = _previous(exercise, [
+        _done(2, exercise, [(9, 45, 4)], variant: WorkoutVariant.lighter),
+      ])!;
+      expect(previous.isComparable, isFalse);
+      expect(previous.suggestedWeight(0), isNull);
+    });
+
+    test('test porównuje się z testem, a nie ze zwykłym treningiem', () {
+      final attempts = _exercise(reps: IntRange.exactly(1));
+      final history = TrainingHistory([
+        _done(60, attempts, [
+          (1, 100, 2),
+          (1, 105, 1),
+          (1, 110, 0),
+        ], variant: WorkoutVariant.test),
+        _done(3, _exercise(), [(9, 80, 2)]),
+      ]);
+      final previous = history.previousFor(attempts, isTest: true)!;
+      expect(previous.resultFor(2)!.weightKg, 110);
+      expect(history.previousFor(attempts)!.isComparable, isFalse);
+    });
+  });
+
+  test('podpowiedź nie ma ogona z rachunku na ułamkach', () {
+    final exercise = _exercise(weightStepKg: 0.2);
+    final previous = _previous(exercise, [
+      _done(3, exercise, [(10, 10.1, 2), (10, 10.1, 2), (10, 10.1, 2)]),
+    ])!;
+    final weight = previous.suggestedWeight(0)!;
+    expect(weight, (weight * 1000).round() / 1000);
   });
 }

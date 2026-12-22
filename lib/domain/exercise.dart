@@ -5,6 +5,12 @@ import 'ramp_up.dart';
 import 'set_result.dart';
 import 'tempo.dart';
 
+/// Nazwa ćwiczenia do porównywania, bez względu na wielkość liter
+/// i nadmiarowe spacje. Historia, testy i plan wskazują ćwiczenie nazwą,
+/// więc wszędzie musi obowiązywać ta sama zasada.
+String exerciseKey(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
 /// Ćwiczenie z planu treningowego.
 ///
 /// Klasa bazowa przechowuje to, co wspólne (serie, przerwa, uwagi), a klasy
@@ -286,8 +292,12 @@ class StrengthExercise extends Exercise {
   @override
   Measure get measure => Measure.reps;
 
+  /// Jedna seria do upadku bez podanego zakresu, np. test maks. powtórzeń
+  /// bez prognozy. Cel „1 powt.” wprowadzałby w błąd.
+  bool get _isOpenEnded => sets == 1 && isAmrapSet(0) && reps.max == 1;
+
   @override
-  String get goal => '$reps powt.';
+  String get goal => _isOpenEnded ? 'maks. powt.' : '$reps powt.';
 
   @override
   int get suggestedValue => reps.min;
