@@ -42,6 +42,7 @@ CompletedWorkout _done(
   List<(int, double?, int?)> sets, {
   double? bodyWeightKg,
   WorkoutVariant? variant,
+  double? relief,
 }) {
   final day = _today.subtract(Duration(days: daysAgo));
   return CompletedWorkout(
@@ -54,6 +55,7 @@ CompletedWorkout _done(
       ExerciseLog(
         exerciseName: planned.name,
         exercise: planned,
+        relief: relief,
         results: [for (final (reps, kg, rir) in sets) _set(reps, kg, rir)],
       ),
     ],
@@ -324,10 +326,116 @@ void main() {
       final bench = _exercise(name: 'Bench Press');
       final previous = _previous(squat, [
         _done(12, squat, [(10, 100, 2), (10, 100, 2), (10, 100, 2)]),
-        _done(3, bench, [(8, 70, 2), (8, 70, 2), (8, 70, 2)]),
+        _done(6, bench, [(8, 70, 2), (8, 70, 2), (8, 70, 2)]),
       ])!;
 
       expect(previous.advice!.kind, AdviceKind.increase);
+    });
+
+    test('ulga obejmuje wszystkie treningi tygodnia, np. górę i dół', () {
+      final squat = _exercise();
+      final bench = _exercise(name: 'Bench Press');
+      // Powrót 3 dni temu od wyciskania, a przysiad jest dopiero dziś.
+      final previous = _previous(squat, [
+        _done(24, squat, [(10, 100, 2), (10, 100, 2), (10, 100, 2)]),
+        _done(3, bench, [(8, 65, 4)], relief: 0.075),
+      ])!;
+
+      expect(previous.advice!.note, contains('−7,5% po 21 dniach'));
+      expect(previous.suggestedWeight(0), 92.5);
+    });
+
+    group('w kolejnych tygodniach', () {
+      final squat = _exercise();
+      const before = [(10, 100.0, 2), (10, 100.0, 2), (10, 100.0, 2)];
+
+      /// Powrót [daysAgo] dni temu po 43 dniach przerwy, czyli z ulgą 17,5%.
+      List<CompletedWorkout> returned(int daysAgo) => [
+        _done(daysAgo + 43, squat, before),
+        _done(daysAgo, squat, [(10, 82.5, 4)], relief: 0.175),
+        if (daysAgo > 7)
+          _done(daysAgo - 7, squat, [(10, 87.5, 4)], relief: 0.125),
+        if (daysAgo > 14)
+          _done(daysAgo - 14, squat, [(10, 92.5, 4)], relief: 0.075),
+        if (daysAgo > 21)
+          _done(daysAgo - 21, squat, [(10, 97.5, 3)], relief: 0.025),
+      ];
+
+      test('procent liczy się od ciężarów sprzed przerwy', () {
+        for (final (daysAgo, weight, percent) in [
+          (3, 82.5, '−17,5%'),
+          (7, 87.5, '−12,5%'),
+          (14, 92.5, '−7,5%'),
+          (21, 97.5, '−2,5%'),
+        ]) {
+          final previous = _previous(squat, returned(daysAgo))!;
+          expect(previous.suggestedWeight(0), weight, reason: percent);
+          expect(previous.advice!.note, startsWith(percent));
+          expect(previous.advice!.relief, isNotNull);
+          expect(previous.date, _today.subtract(Duration(days: daysAgo + 43)));
+        }
+      });
+
+      test('po uldze najpierw pełne ciężary, a potem progresja', () {
+        final first = _previous(squat, returned(28))!;
+        expect(first.suggestedWeight(0), 100);
+        expect(first.advice!.relief, isNull);
+        expect(first.advice!.note, contains('jak przed przerwą'));
+
+        final next = _previous(squat, [
+          ...returned(31),
+          _done(3, squat, before),
+        ])!;
+        expect(next.advice!.kind, AdviceKind.increase);
+        expect(next.suggestedWeight(0), 102.5);
+      });
+
+      test('pełny ciężar wzięty mimo ulgi kończy ją w tym ćwiczeniu', () {
+        final previous = _previous(squat, [
+          _done(50, squat, before),
+          _done(7, squat, before),
+        ])!;
+        expect(previous.advice!.kind, AdviceKind.increase);
+      });
+
+      test('ćwiczenie zaczęte po powrocie idzie zwykłą progresją', () {
+        final press = _exercise(name: 'Leg Press');
+        final previous = _previous(press, [
+          ...returned(7),
+          _done(4, press, before),
+        ])!;
+        expect(previous.advice!.kind, AdviceKind.increase);
+      });
+
+      test('ciężar do RIR liczy się z 1RM sprzed przerwy', () {
+        final heavy = _exercise(reps: IntRange(5, 5));
+        List<CompletedWorkout> history(int daysAgo, int reported) => [
+          _done(daysAgo + 43, heavy, [(5, 100, 2)]),
+          for (var day = daysAgo; day > 0; day -= 7)
+            _done(day, heavy, [(5, 80, reported)], relief: 0.175),
+        ];
+        final full = _previous(heavy, [
+          _done(3, heavy, [(5, 100, 2)]),
+        ])!.suggestedWeight(0)!;
+        // RIR wpisany w tygodniu z ulgą niczego nie zmienia.
+        for (final reported in [2, 4]) {
+          final second = _previous(heavy, history(7, reported))!;
+          expect(second.suggestedWeight(0), full * 0.875);
+          expect(second.advice!.note, contains('−12,5% po 43 dniach'));
+          final last = _previous(heavy, history(28, reported))!;
+          expect(last.suggestedWeight(0), full);
+          expect(last.advice!.relief, isNull);
+        }
+      });
+
+      test('taper i lżejszy tydzień po przerwie też mają ulgę', () {
+        for (final variant in [WorkoutVariant.taper, WorkoutVariant.lighter]) {
+          double suggested(int daysAgo) => _previous(squat, [
+            _done(daysAgo, squat, before),
+          ], variant: variant)!.suggestedWeight(0)!;
+          expect(suggested(22), lessThan(suggested(3)), reason: variant.label);
+        }
+      });
     });
 
     test('w ćwiczeniu z masą ciała procent od masy ciała z obciążeniem', () {

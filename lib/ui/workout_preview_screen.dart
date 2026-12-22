@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
+import '../domain/app_settings.dart';
 import '../domain/exercise.dart';
 import '../domain/exercise_blocks.dart';
-import '../domain/lighter_week.dart';
-import '../domain/taper.dart';
+import '../domain/progress.dart';
+import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
+import '../domain/workout_variant.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -15,7 +17,7 @@ import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
 
 /// Podgląd całego treningu przed rozpoczęciem.
-class WorkoutPreviewScreen extends StatelessWidget {
+class WorkoutPreviewScreen extends StatefulWidget {
   const WorkoutPreviewScreen({
     super.key,
     required this.plan,
@@ -30,36 +32,52 @@ class WorkoutPreviewScreen extends StatelessWidget {
   final HistoryRepository history;
 
   @override
+  State<WorkoutPreviewScreen> createState() => _WorkoutPreviewScreenState();
+}
+
+class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
+  /// Historia mówi, czy trwa ulga po przerwie. Bez niej podgląd działa, tylko
+  /// bez tej informacji.
+  TrainingHistory? _past;
+
+  TrainingPlan get plan => widget.plan;
+  Workout get workout => widget.workout;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.history.loadAll().then((workouts) {
+      if (mounted) setState(() => _past = TrainingHistory(workouts));
+    }, onError: (Object _) {});
+  }
+
+  @override
   Widget build(BuildContext context) => DayBuilder(builder: _build);
 
   Widget _build(BuildContext context, DateTime now) {
-    final settings = SettingsScope.maybeOf(context)?.current;
-    // Taper zmienia trening niezależnie od asystenta.
-    final taperPhase = switch (plan.taperPhaseAt(now)) {
-      final phase? when Taper.variantFor(phase) != null => phase,
-      _ => null,
-    };
-    final lighterUntil =
-        taperPhase == null &&
-            plan.assistantEnabled &&
-            !plan.isFromTrainer &&
-            (settings?.isLighterWeek(now) ?? false)
-        ? settings!.lighterWeekUntil
-        : null;
+    final settings =
+        SettingsScope.maybeOf(context)?.current ?? const AppSettings();
     // Podgląd pokazuje to, co będzie na treningu; trening dostaje plan
     // i sam go zmienia.
-    final shown = taperPhase != null
-        ? Taper.apply(workout, taperPhase)
-        : lighterUntil != null
-        ? LighterWeek.apply(workout)
-        : workout;
+    final today = TodaysWorkout.of(
+      plan,
+      workout,
+      now: now,
+      settings: settings,
+      comeback: _past?.comebackAt(now),
+    );
+    final shown = today.workout;
     return Scaffold(
       appBar: LargeTitleBar(title: workout.name),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 0, screenPadding, 24),
         children: [
-          if (taperPhase != null) TaperNote(phase: taperPhase),
-          if (lighterUntil != null) LighterWeekNote(until: lighterUntil),
+          if (today.taperPhase case final phase?) TaperNote(phase: phase),
+          if (today.variant == WorkoutVariant.lighter)
+            if (settings.lighterWeekUntil case final until?)
+              LighterWeekNote(until: until),
+          if (today.comeback case final comeback?)
+            ComebackNote(comeback: comeback, now: now),
           for (final phase in WorkoutPhase.values)
             if (shown.exercisesIn(phase) case final exercises
                 when exercises.isNotEmpty) ...[
@@ -76,7 +94,7 @@ class WorkoutPreviewScreen extends StatelessWidget {
                   SessionScreen.route(
                     plan,
                     workout,
-                    history,
+                    widget.history,
                     settings: SettingsScope.read(context),
                   ),
                 )

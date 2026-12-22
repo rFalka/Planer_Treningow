@@ -197,6 +197,11 @@ class _HeaviestCard extends StatelessWidget {
   }
 }
 
+String? _reliefNote(List<ExerciseEntry> entries) =>
+    entries.any((entry) => entry.log.isRelieved)
+    ? 'Bez treningów z ulgą po przerwie, bo zaniżałyby szacunek.'
+    : null;
+
 class _ClassicCard extends StatelessWidget {
   const _ClassicCard({required this.entries, required this.samples});
 
@@ -224,6 +229,7 @@ class _ClassicCard extends StatelessWidget {
       chart: ProgressChart(points: points, describe: _estimate),
       notes: [
         if (entries.first.usesBodyweight) _bodyweightNote,
+        ?_reliefNote(entries),
         'Wzór Epleya z doliczonym RIR: '
             'ciężar × (1 + (powt. + RIR) / 30), z najlepszej serii.',
       ],
@@ -281,6 +287,7 @@ class _ExperimentalCard extends StatelessWidget {
       ),
       notes: [
         if (entries.first.usesBodyweight) _bodyweightNote,
+        ?_reliefNote(entries),
         analysis.quality.description,
         _curveNote,
         'Pasmo to przedział, w którym 1RM jest z ok. 80% pewnością. '
@@ -316,6 +323,8 @@ class _EntryCard extends StatelessWidget {
               Text(
                 [
                   'Plan: ${planned.sets} × ${planned.target}',
+                  if (entry.log.relief case final relief?)
+                    'ulga po przerwie −${formatPercent(relief)}%',
                   if (entry.usesBodyweight)
                     if (entry.bodyWeightKg case final body?)
                       'masa ciała ${formatWeight(body)} kg',

@@ -10,10 +10,9 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/exercise.dart';
-import '../domain/lighter_week.dart';
 import '../domain/strength_test.dart';
 import '../domain/test_prediction.dart';
-import '../domain/taper.dart';
+import '../domain/todays_workout.dart';
 import '../domain/workout_variant.dart';
 import '../domain/progress.dart';
 import '../domain/progression.dart';
@@ -59,11 +58,6 @@ class SessionScreen extends StatefulWidget {
   /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
   /// zmienia w treningu ćwiczenie.
   ///
-  /// Taper przed testem nie zależy od asystenta i ma pierwszeństwo przed
-  /// lżejszym tygodniem. W lżejszym tygodniu trening z własnego planu
-  /// z włączonym asystentem ma mniej serii i wyższy RIR; plan od trenera
-  /// zostaje taki, jak go napisał.
-  ///
   /// Trening powstaje tu, a nie w budowaniu strony, bo strona buduje się na
   /// nowo np. po zmianie motywu i nie może wtedy zacząć treningu od zera.
   /// Z tego samego powodu fazę taperu liczy się teraz, a nie przy budowaniu
@@ -75,23 +69,18 @@ class SessionScreen extends StatefulWidget {
     AppSettings? settings,
   }) {
     final now = clock.now();
-    final taper = plan.taperPhaseAt(now);
-    final taperVariant = taper == null ? null : Taper.variantFor(taper);
-    final lighter =
-        taperVariant == null &&
-        plan.assistantEnabled &&
-        !plan.isFromTrainer &&
-        (settings?.isLighterWeek(now) ?? false);
+    final today = TodaysWorkout.of(
+      plan,
+      workout,
+      now: now,
+      settings: settings ?? const AppSettings(),
+    );
     final session = WorkoutSession(
-      workout: taperVariant != null
-          ? Taper.apply(workout, taper!)
-          : lighter
-          ? LighterWeek.apply(workout)
-          : workout,
+      workout: today.workout,
       startedAt: now,
       assistantEnabled: plan.assistantEnabled,
       fromTrainer: plan.isFromTrainer,
-      variant: taperVariant ?? (lighter ? WorkoutVariant.lighter : null),
+      variant: today.variant,
     );
     return MaterialPageRoute(
       fullscreenDialog: true,
@@ -244,6 +233,10 @@ class _SessionScreenState extends State<SessionScreen> {
     ];
     for (final (index, step) in _steps.indexed) {
       _suggestTargetWeight(index, step, previous[index]);
+      if (previous[index]?.advice?.relief case final relief?
+          when !_session.isFinished) {
+        _session.setRelief(index, relief);
+      }
     }
     final model = _settings.oneRepMaxModel;
     final curves = [
@@ -356,7 +349,8 @@ class _SessionScreenState extends State<SessionScreen> {
       return (today, nextSetIndex) =>
           corrector.after(exercise, today, nextSetIndex);
     }
-    return (today, nextSetIndex) => const SetCorrector().after(
+    final corrector = SetCorrector(onlyDown: _session.reliefFor(index) != null);
+    return (today, nextSetIndex) => corrector.after(
       exercise: exercise,
       today: today,
       nextSetIndex: nextSetIndex,

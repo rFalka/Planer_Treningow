@@ -94,8 +94,12 @@ class StrengthSample {
   }
 
   /// Reprezentatywne serie z historii ćwiczenia, od najstarszego treningu.
+  ///
+  /// Bez treningów z ulgą po przerwie: ciężar jest wtedy daleko od granicy,
+  /// a duży zapas trudno ocenić, więc szacunek 1RM wychodziłby zaniżony.
   static List<StrengthSample> fromSummary(ExerciseSummary summary) => [
-    for (final entry in summary.entries.reversed) ?of(entry),
+    for (final entry in summary.entries.reversed)
+      if (!entry.log.isRelieved) ?of(entry),
   ];
 }
 

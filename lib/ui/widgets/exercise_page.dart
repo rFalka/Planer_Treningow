@@ -286,7 +286,9 @@ class _ExercisePageState extends State<ExercisePage>
       fontWeight: FontWeight.w600,
     );
     final planned = previous.log.exercise;
-    final label = previous.isComparable
+    final label = previous.advice?.isAfterBreak ?? false
+        ? 'Przed przerwą'
+        : previous.isComparable
         ? 'Poprzednio'
         : planned == null
         ? 'Ostatnio'

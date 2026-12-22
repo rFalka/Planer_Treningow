@@ -116,6 +116,7 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
         'results': [for (final result in log.results) setResultToJson(result)],
         if (log.exercise case final exercise?)
           'exercise': exerciseToJson(exercise),
+        'relief': ?log.relief,
       },
   ],
 };
@@ -146,6 +147,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
             final fields? => exerciseFromFields(fields),
             null => null,
           },
+          relief: log.optionalDecimal('relief'),
         ),
     ],
   );

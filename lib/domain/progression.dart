@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
+import 'comeback.dart';
 import 'completed_workout.dart';
 import 'exercise.dart';
 import 'progress.dart';
 import 'set_result.dart';
 import 'strength_model.dart';
-import 'training_break.dart';
 import 'workout_variant.dart';
 
 /// Asystent ciężaru na kolejny trening: podwójna progresja albo ciężar
@@ -19,19 +19,19 @@ class ProgressionAdvisor {
   ///
   /// [comparable] to wcześniejsze wykonania o tym samym zapisie serii, od
   /// najnowszego, [samples] historia ćwiczenia od najstarszego, a
-  /// [bodyWeightKg] ostatnia znana masa ciała. [pause] to przerwa przed
-  /// dzisiejszym treningiem, a [variant] mówi, że trwa lżejszy tydzień albo
-  /// taper
-  /// i [exercise] ma już mniej serii i wyższy RIR, a [latest] to ostatnie
-  /// wykonanie ćwiczenia w dowolnym zapisie. `null`, gdy nie ma podstaw do
-  /// podpowiedzi.
+  /// [bodyWeightKg] ostatnia znana masa ciała. [comeback] to powrót po
+  /// przerwie, od której ćwiczenie nie miało jeszcze pełnego ciężaru:
+  /// zmniejsza ciężary o ulgę na dziś, a progresja czeka do jej końca.
+  /// [variant] mówi, że trwa lżejszy tydzień albo taper i [exercise] ma już
+  /// mniej serii i wyższy RIR, a [latest] to ostatnie wykonanie ćwiczenia
+  /// w dowolnym zapisie. `null`, gdy nie ma podstaw do podpowiedzi.
   WeightAdvice? adviseFor(
     StrengthExercise exercise, {
     required List<ExerciseLog> comparable,
     required List<StrengthSample> samples,
     required DateTime today,
     double? bodyWeightKg,
-    TrainingBreak? pause,
+    Comeback? comeback,
     WorkoutVariant? variant,
     ExerciseLog? latest,
   }) {
@@ -40,44 +40,94 @@ class ProgressionAdvisor {
     final state = body == null ? null : model.stateAt(samples, today);
     final step = exercise.weightStepKg;
     final reserve = exercise.reserveForSet(0);
+    final reduction = comeback?.reductionAt(today) ?? 0;
+    final reliefText = reduction > 0 ? comeback!.describe(today) : null;
+
+    /// Obciążenie z całkowitego ciężaru [total] po uldze, w dół do skoku,
+    /// razem z ulgą do zapisania w historii.
+    ({double kg, bool isBodyweightOnly, Relief? relief}) load(double total) {
+      final full = _floorToStep(total - body!, step);
+      final added = _floorToStep(total * (1 - reduction) - body, step);
+      return (
+        kg: math.max(0, added),
+        isBodyweightOnly: exercise.usesBodyweight && added <= 0,
+        relief: reduction > 0
+            ? Relief(reduction: reduction, fullWeightKg: math.max(0, full))
+            : null,
+      );
+    }
 
     if (variant != null) {
       if (!variant.isReduced) return null;
-      return _reduced(
+      final last = samples.lastOrNull;
+      if (last != null && state != null && body != null) {
+        final reps =
+            exercise.effectiveProgression == ProgressionMode.loadToReserve
+            ? exercise.reps.max
+            : last.reps.clamp(exercise.reps.min, exercise.reps.max);
+        final suggestion = load(state.loadFor(reps, reserve ?? 0));
+        return WeightAdvice.reduced(
+          variant,
+          suggestion.kg,
+          reps: reps,
+          reserve: reserve,
+          isBodyweightOnly: suggestion.isBodyweightOnly,
+          relief: suggestion.relief,
+          reliefText: reliefText,
+        );
+      }
+      // Bez szacunku 1RM najwyższy ciężar z ostatniego treningu.
+      final heaviest = _heaviest(comparable.firstOrNull ?? latest);
+      if (heaviest == null) return null;
+      if (reduction == 0 || body == null) {
+        return WeightAdvice.reduced(
+          variant,
+          heaviest,
+          reps: null,
+          reserve: reserve,
+          isBodyweightOnly: exercise.usesBodyweight && heaviest <= 0,
+        );
+      }
+      final lighter = load(heaviest + body);
+      return WeightAdvice.reduced(
         variant,
-        exercise,
-        samples,
-        state,
-        body,
-        comparable.firstOrNull ?? latest,
+        lighter.kg,
+        reps: null,
+        reserve: reserve,
+        isBodyweightOnly: lighter.isBodyweightOnly,
+        relief: lighter.relief,
+        reliefText: reliefText,
       );
     }
 
     if (exercise.effectiveProgression == ProgressionMode.loadToReserve &&
         state != null &&
         reserve != null) {
-      final total =
-          state.loadFor(exercise.reps.max, reserve) *
-          (1 - (pause?.reduction ?? 0));
-      final added = _floorToStep(total - body!, step);
+      final suggestion = load(state.loadFor(exercise.reps.max, reserve));
       return WeightAdvice.load(
-        math.max(0, added),
+        suggestion.kg,
         reps: exercise.reps.max,
         reserve: reserve,
-        isBodyweightOnly: exercise.usesBodyweight && added <= 0,
-        pause: pause,
+        isBodyweightOnly: suggestion.isBodyweightOnly,
+        relief: suggestion.relief,
+        reliefText: reliefText,
       );
     }
 
     if (comparable.isEmpty) return null;
-    if (pause != null) {
+    final last = comparable.first;
+    if (comeback != null) {
+      if (reduction == 0) return WeightAdvice.fullAgain();
       return WeightAdvice.comeback(
-        pause,
+        relief: Relief(
+          reduction: reduction,
+          fullWeightKg: _heaviest(last) ?? 0,
+        ),
+        reliefText: reliefText!,
         stepKg: step,
         bodyKg: exercise.usesBodyweight ? bodyWeightKg ?? 0 : 0,
       );
     }
-    final last = comparable.first;
     if (last.results.any((result) => result.weightKg == null)) return null;
     if (_allAtTop(last, exercise)) {
       if (state != null) {
@@ -102,55 +152,21 @@ class ProgressionAdvisor {
     return WeightAdvice.addReps(exercise.reps.max);
   }
 
-  /// Lżejszy tydzień albo taper: ciężar z szacunku 1RM na RIR z [exercise]
-  /// (w lżejszym tygodniu wyższy, w taperze taki jak w planie), a bez
-  /// szacunku najwyższy ciężar z ostatniego treningu [latest]. Powtórzenia
-  /// jak ostatnio, w granicach zakresu.
-  WeightAdvice? _reduced(
-    WorkoutVariant variant,
-    StrengthExercise exercise,
-    List<StrengthSample> samples,
-    StrengthState? state,
-    double? body,
-    ExerciseLog? latest,
-  ) {
-    final reserve = exercise.reserveForSet(0);
-    final last = samples.lastOrNull;
-    if (last != null && state != null && body != null) {
-      final reps =
-          exercise.effectiveProgression == ProgressionMode.loadToReserve
-          ? exercise.reps.max
-          : last.reps.clamp(exercise.reps.min, exercise.reps.max);
-      final added = _floorToStep(
-        state.loadFor(reps, reserve ?? 0) - body,
-        exercise.weightStepKg,
-      );
-      return WeightAdvice.reduced(
-        variant,
-        math.max(0, added),
-        reps: reps,
-        reserve: reserve,
-        isBodyweightOnly: exercise.usesBodyweight && added <= 0,
-      );
-    }
+  /// Najwyższy ciężar w [log]; `null`, gdy serie były bez ciężaru.
+  static double? _heaviest(ExerciseLog? log) {
     final weights = [
-      for (final result in latest?.results ?? const <SetResult>[])
+      for (final result in log?.results ?? const <SetResult>[])
         ?result.weightKg,
     ];
-    if (weights.isEmpty) return null;
-    final heaviest = weights.reduce(math.max);
-    return WeightAdvice.reduced(
-      variant,
-      heaviest,
-      reps: null,
-      reserve: reserve,
-      isBodyweightOnly: exercise.usesBodyweight && heaviest <= 0,
-    );
+    return weights.isEmpty ? null : weights.reduce(math.max);
   }
 
   /// Wynik [exercise] z poprzedniego razu z podpowiedzią asystenta zamiast
-  /// prostego skoku; `null`, gdy ćwiczenia nie ma w historii. Przerwę
-  /// liczy się od ostatniego treningu w [history].
+  /// prostego skoku; `null`, gdy ćwiczenia nie ma w historii.
+  ///
+  /// Przerwę liczy się od ostatniego treningu w ogóle, ale ulga dotyczy
+  /// tylko ćwiczeń, które od powrotu nie miały jeszcze pełnego ciężaru:
+  /// nowe ćwiczenie nie ma czego odzyskiwać.
   PreviousPerformance? previousFor(
     TrainingHistory history,
     Exercise exercise, {
@@ -164,6 +180,12 @@ class ProgressionAdvisor {
       return previous;
     }
     final summary = history.exerciseNamed(exercise.name);
+    final comeback = history.comebackAt(today);
+    final lastFull = history.lastFullLoadOf(exercise.name);
+    final isStillLighter =
+        comeback != null &&
+        lastFull != null &&
+        lastFull.isBefore(comeback.since);
     return previous.withAdvice(
       adviseFor(
         exercise,
@@ -173,7 +195,7 @@ class ProgressionAdvisor {
             : StrengthSample.fromSummary(summary),
         today: today,
         bodyWeightKg: history.latestBodyWeightKg,
-        pause: TrainingBreak.between(history.lastWorkoutAt, today),
+        comeback: isStillLighter ? comeback : null,
         variant: variant,
         latest: previous.log,
       ),

@@ -2,9 +2,12 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/json_store.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
@@ -45,9 +48,13 @@ TrainingPlan _plan(
 
 void main() {
   late FakeHistoryRepository history;
+  late AppSettings settings;
   final today = DateTime(2026, 12, 21, 12);
 
-  setUp(() => history = FakeHistoryRepository());
+  setUp(() {
+    history = FakeHistoryRepository();
+    settings = const AppSettings();
+  });
 
   Future<void> open(WidgetTester tester, FakePlanRepository plans) async {
     tester.view.physicalSize = const Size(412, 892);
@@ -58,7 +65,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository(),
         history: history,
-        settings: SettingsController(FakeSettingsRepository()),
+        settings: SettingsController(FakeSettingsRepository(), settings),
       ),
     );
     await tester.pumpAndSettle();
@@ -256,6 +263,99 @@ void main() {
         expect(find.byType(SessionScreen), findsOneWidget);
         expect(tester.widget<TextField>(weightField()).controller!.text, '80');
         expect(find.textContaining('1 × maks. powt.'), findsOneWidget);
+      });
+    });
+  });
+
+  group('ulga po przerwie', () {
+    final squat = StrengthExercise(
+      name: 'Squat',
+      reps: IntRange(6, 8),
+      sets: 3,
+      tracksWeight: true,
+      reserveTargets: const [2],
+    );
+    final plan = TrainingPlan(
+      id: 'a',
+      name: 'P',
+      workouts: [
+        Workout(name: 'Trening A', mainExercises: [squat]),
+      ],
+    );
+
+    /// Jedyny trening przed przerwą: 3 × 8 na 100 kg, [daysAgo] dni temu.
+    void trainBefore(int daysAgo) {
+      final start = DateTime(today.year, today.month, today.day - daysAgo, 12);
+      history.saved.add(
+        CompletedWorkout(
+          workoutName: 'Trening A',
+          startedAt: start,
+          finishedAt: start.add(const Duration(hours: 1)),
+          logs: [
+            ExerciseLog(
+              exerciseName: 'Squat',
+              exercise: squat,
+              results: [
+                for (var set = 0; set < 3; set++)
+                  SetResult(
+                    measure: Measure.reps,
+                    value: 8,
+                    weightKg: 100,
+                    reserve: 2,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    String weight(WidgetTester tester) =>
+        tester.widget<TextField>(weightField()).controller!.text;
+
+    /// Zapisuje serię z RIR 4 i kończy trening.
+    Future<void> trainEasily(WidgetTester tester) async {
+      await tap(tester, find.byTooltip('RIR 4'));
+      await tap(tester, find.text('Zapisz serię'));
+      // Zapas większy niż w planie jest tu spodziewany: bez propozycji.
+      expect(find.byTooltip('Bez zmian'), findsNothing);
+      await tap(tester, find.byTooltip('Zakończ trening'));
+      await tap(tester, find.text('Zakończ i zapisz'));
+    }
+
+    testWidgets('maleje z tygodnia na tydzień', (tester) async {
+      trainBefore(43);
+      var now = today;
+      await withClock(Clock(() => now), () async {
+        await open(tester, FakePlanRepository([plan]));
+        await tap(tester, find.text('Trening A'));
+        expect(find.text('Powrót po przerwie: −17,5%'), findsOneWidget);
+        expect(find.textContaining('Tydzień 1 z 4'), findsOneWidget);
+        await tap(tester, find.text('Rozpocznij trening'));
+        expect(weight(tester), '82,5');
+        expect(find.textContaining('Przed przerwą (8 lis)'), findsOneWidget);
+        await trainEasily(tester);
+        expect(history.saved.last.logs.single.relief, closeTo(0.175, 1e-9));
+        expect(find.textContaining('potem −7,5% i −2,5%'), findsOneWidget);
+        await tap(tester, find.text('Wróć do treningów'));
+
+        now = today.add(const Duration(days: 7));
+        await tap(tester, find.byTooltip('Rozpocznij: Trening A'));
+        expect(weight(tester), '87,5');
+        expect(find.textContaining('(tydzień 2 z 4)'), findsOneWidget);
+      });
+    });
+
+    testWidgets('nie działa z wyłączoną podpowiedzią ciężaru', (tester) async {
+      trainBefore(43);
+      await withClock(Clock.fixed(today), () async {
+        settings = const AppSettings().withSuggestsWeights(false);
+        await open(tester, FakePlanRepository([plan]));
+        await tap(tester, find.text('Trening A'));
+        expect(find.textContaining('Powrót po przerwie'), findsNothing);
+        await tap(tester, find.text('Rozpocznij trening'));
+        // Prosty skok, bo poprzednio wszystkie serie były na górze zakresu.
+        expect(weight(tester), '102,5');
       });
     });
   });

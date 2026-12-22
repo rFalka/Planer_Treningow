@@ -13,6 +13,11 @@ String formatDuration(Duration duration) {
 double roundWeight(double kilograms) =>
     kilograms.abs() < 1e9 ? (kilograms * 1000).round() / 1000 : kilograms;
 
+/// Ułamek jako procent z najwyżej jednym miejscem po przecinku: 0,125 to
+/// „12,5”.
+String formatPercent(double fraction) =>
+    formatWeight((fraction * 1000).round() / 10);
+
 /// Ciężar z polskim przecinkiem i bez zbędnego zera: „60”, „62,5”.
 String formatWeight(double kilograms) {
   final rounded = roundWeight(kilograms);

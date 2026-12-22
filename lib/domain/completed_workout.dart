@@ -9,6 +9,7 @@ class ExerciseLog {
     required this.exerciseName,
     required List<SetResult> results,
     this.exercise,
+    this.relief,
   }) : results = List.unmodifiable(results) {
     if (exerciseName.trim().isEmpty) {
       throw const ValidationException('Wpis musi mieć nazwę ćwiczenia.');
@@ -25,6 +26,15 @@ class ExerciseLog {
   /// porównywać tylko serie o tym samym zapisie. `null` we wpisach sprzed
   /// wersji 0.1.6, które go nie zapisywały.
   final Exercise? exercise;
+
+  /// Ułamek, o który ciężar był niższy z powodu ulgi po przerwie; `null`
+  /// w zwykłym wpisie.
+  final double? relief;
+
+  /// Czy ciężar był celowo niższy po przerwie. Taki wpis nie jest punktem
+  /// odniesienia: progresja i szacunek 1RM liczą się od ciężarów sprzed
+  /// przerwy.
+  bool get isRelieved => relief != null;
 
   /// Liczba serii. W ćwiczeniu jednostronnym seria to wynik obu stron,
   /// a sama pierwsza strona też liczy się jako seria.

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/comeback.dart';
+import '../../domain/formatting.dart';
 import '../../domain/strength_test.dart';
 import '../formatting.dart';
 
@@ -47,6 +49,28 @@ class TaperNote extends StatelessWidget {
       TaperPhase.testDay =>
         'Test zaczyna się z karty testu na liście treningów.',
     },
+  );
+}
+
+/// Informacja o uldze po przerwie w podglądzie treningu.
+class ComebackNote extends StatelessWidget {
+  const ComebackNote({super.key, required this.comeback, required this.now});
+
+  final Comeback comeback;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) => InfoNote(
+    icon: Icons.replay_rounded,
+    title: 'Powrót po przerwie: −${formatPercent(comeback.reductionAt(now))}%',
+    text: [
+      if (comeback.weeks > 1)
+        'Tydzień ${comeback.weekAt(now)} z ${comeback.weeks} z lżejszymi '
+            'ciężarami.'
+      else
+        'Tydzień z lżejszymi ciężarami.',
+      'Progresja czeka do powrotu do pełnych.',
+    ].join(' '),
   );
 }
 

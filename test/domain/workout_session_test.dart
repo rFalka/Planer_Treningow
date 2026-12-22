@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/comeback.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -406,6 +407,21 @@ void main() {
       expect(() => session.setTargetWeight(_squat, 60), _throwsState);
       expect(() => session.toggleRampSet(_squat, 0), _throwsState);
       expect(() => session.finish(end), _throwsState);
+    });
+
+    test('zapisuje ulgę po przerwie, o ile serie były lżejsze', () {
+      double? reliefAfter(double kilograms) {
+        final session = _session()
+          ..setRelief(_squat, const Relief(reduction: 0.1, fullWeightKg: 100))
+          ..logSet(
+            _squat,
+            SetResult(measure: Measure.reps, value: 8, weightKg: kilograms),
+          );
+        return session.finish(_start).logs.single.relief;
+      }
+
+      expect(reliefAfter(90), 0.1);
+      expect(reliefAfter(100), isNull);
     });
 
     test('udaje się, nawet gdy zegar telefonu się cofnął', () {

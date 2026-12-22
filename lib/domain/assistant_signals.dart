@@ -6,7 +6,6 @@ import 'exercise.dart';
 import 'formatting.dart';
 import 'progress.dart';
 import 'strength_model.dart';
-import 'training_break.dart';
 
 enum SignalKind {
   plateau('Zastój'),
@@ -42,7 +41,8 @@ class AssistantSignal {
 /// i powrotu po przerwie.
 ///
 /// Zastój i spadek liczy z filtra modelu eksperymentalnego, bez treningów
-/// z lżejszego tygodnia i bez ćwiczeń izolowanych. Przy planie od trenera
+/// z lżejszego tygodnia i z ulgą po przerwie oraz bez ćwiczeń izolowanych.
+/// Zastój liczy się od nowa od powrotu po przerwie. Przy planie od trenera
 /// sygnał jest do omówienia z trenerem i nie proponuje lżejszego tygodnia.
 class SignalFinder {
   const SignalFinder({
@@ -73,18 +73,20 @@ class SignalFinder {
   ) {
     final calibration = _calibration(workout, history);
     if (workout.variant != null) return [?calibration];
-    final pause = TrainingBreak.between(
-      history.before(workout.startedAt).lastWorkoutAt,
-      workout.startedAt,
-    );
-    if (pause != null) {
+    final comeback = history.comebackAt(workout.startedAt);
+    // Bez ulgi w żadnym ćwiczeniu, np. z wyłączoną podpowiedzią ciężaru, nie
+    // ma o czym mówić.
+    if (comeback != null &&
+        comeback.since == workout.startedAt &&
+        workout.logs.any((log) => log.isRelieved)) {
       return [
         AssistantSignal(
           kind: SignalKind.comeback,
           message:
-              'Pierwszy trening po ${pause.days} dniach przerwy: asystent '
-              'proponował ciężary o ${pause.percentText}% niższe niż '
-              'ostatnio. Od następnego treningu wraca zwykła progresja.',
+              'Pierwszy trening po ${comeback.pause.days} dniach przerwy: '
+              'ciężary o ${formatPercent(comeback.startReduction)}% niższe '
+              'niż przed przerwą. ${comeback.plan} Do tego czasu progresja '
+              'czeka.',
         ),
         ?calibration,
       ];
@@ -94,7 +96,8 @@ class SignalFinder {
       final exercise = log.exercise;
       if (exercise is! StrengthExercise ||
           !exercise.tracksWeight ||
-          exercise.isIsolation) {
+          exercise.isIsolation ||
+          log.isRelieved) {
         continue;
       }
       final summary = history.exerciseNamed(log.exerciseName);
@@ -104,7 +107,7 @@ class SignalFinder {
           .toList();
       final signal =
           _decline(log.exerciseName, entries) ??
-          _plateau(log.exerciseName, entries);
+          _plateau(log.exerciseName, entries, comeback?.since);
       if (signal != null) signals.add(signal);
     }
     return [...signals, ?calibration];
@@ -155,9 +158,18 @@ class SignalFinder {
   }
 
   /// Zastój: co najmniej 4 treningi w ostatnich 4 tygodniach, a szacunek
-  /// z filtra wzrósł o mniej niż 1%.
-  AssistantSignal? _plateau(String name, List<ExerciseEntry> entries) {
-    final samples = [for (final entry in entries) ?StrengthSample.of(entry)];
+  /// z filtra wzrósł o mniej niż 1%. Liczą się treningi od [since], czyli od
+  /// powrotu po przerwie: przerwa i tygodnie z ulgą to nie zastój.
+  AssistantSignal? _plateau(
+    String name,
+    List<ExerciseEntry> entries,
+    DateTime? since,
+  ) {
+    final samples = [
+      for (final entry in entries)
+        if (since == null || !entry.date.isBefore(since))
+          ?StrengthSample.of(entry),
+    ];
     if (samples.length < plateauMinSessions + 1) return null;
     final estimates = _model.estimates(samples);
     final latest = estimates.last;

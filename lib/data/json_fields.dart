@@ -19,6 +19,7 @@ class JsonFields {
 
   String text(String key) => _required(key, optionalText(key));
   int number(String key) => _required(key, optionalNumber(key));
+  double decimal(String key) => _required(key, optionalDecimal(key));
 
   String? optionalText(String key) => _typed<String>(key);
   int? optionalNumber(String key) => _typed<int>(key);

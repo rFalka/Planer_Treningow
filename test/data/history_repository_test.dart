@@ -218,6 +218,25 @@ void main() {
     expect(results.last.toFailure, isFalse);
   });
 
+  test('pamięta ulgę po przerwie', () async {
+    final start = DateTime(2026, 12, 21, 12);
+    ExerciseLog log(String name, {double? relief}) => ExerciseLog(
+      exerciseName: name,
+      relief: relief,
+      results: [SetResult(measure: Measure.reps, value: 8, weightKg: 80)],
+    );
+    await repository.add(
+      CompletedWorkout(
+        workoutName: 'A',
+        startedAt: start,
+        finishedAt: start.add(const Duration(hours: 1)),
+        logs: [log('Squat', relief: 0.125), log('Row')],
+      ),
+    );
+    final logs = (await repository.loadAll()).single.logs;
+    expect([for (final log in logs) log.relief], [0.125, null]);
+  });
+
   test('czyta lżejszy tydzień zapisany przez wersję 0.2.2', () {
     final json = completedWorkoutToJson(_workout('A', DateTime(2026, 12, 19)))
       ..['lighter'] = true;

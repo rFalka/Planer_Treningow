@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/session_json.dart';
+import 'package:planer_treningow/domain/comeback.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -46,6 +47,22 @@ void main() {
 
     expect(_roundTrip(saved(false)).session.assistantEnabled, isFalse);
     expect(_roundTrip(saved(true)).session.assistantEnabled, isTrue);
+  });
+
+  test('pamięta ulgę po przerwie', () {
+    final session = WorkoutSession(workout: _workout, startedAt: start);
+    final step = _workout.steps.indexWhere((step) => step.recordsResults);
+    session.setRelief(
+      step,
+      const Relief(reduction: 0.125, fullWeightKg: 102.5),
+    );
+    final restored = _roundTrip((
+      session: session,
+      stepIndex: 0,
+      savedAt: start,
+    )).session.reliefFor(step)!;
+    expect(restored.reduction, 0.125);
+    expect(restored.fullWeightKg, 102.5);
   });
 
   test('pamięta plan od trenera i lżejszy tydzień', () {

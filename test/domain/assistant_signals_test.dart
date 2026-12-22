@@ -33,6 +33,7 @@ CompletedWorkout _day(
   List<SetResult> results, {
   StrengthExercise? exercise,
   bool lighter = false,
+  double? relief,
 }) {
   final planned = exercise ?? _squat();
   final date = _start.add(Duration(days: day));
@@ -45,6 +46,7 @@ CompletedWorkout _day(
       ExerciseLog(
         exerciseName: planned.name,
         exercise: planned,
+        relief: relief,
         results: results,
       ),
     ],
@@ -149,13 +151,54 @@ void main() {
   });
 
   test('pierwszy trening po przerwie', () {
-    final workouts = [..._block(10, (_) => 100), _day(45, _sets(8, 95, 2))];
+    final workouts = [
+      ..._block(10, (_) => 100),
+      _day(45, _sets(8, 95, 2), relief: 0.05),
+    ];
 
     final signal = _signals(workouts).single;
 
     expect(signal.kind, SignalKind.comeback);
     expect(signal.message, contains('po 14 dniach przerwy'));
-    expect(signal.message, contains('o 5% niższe'));
+    expect(signal.message, contains('o 5% niższe niż przed przerwą'));
+    expect(signal.message, contains('Za 7 dni wracasz do pełnych ciężarów'));
+  });
+
+  group('tygodnie z ulgą po przerwie', () {
+    /// 10 treningów bez postępu, 43 dni przerwy i powrót z ulgą.
+    final returned = [
+      ..._block(10, (_) => 100),
+      _day(74, _sets(8, 82.5, 4), relief: 0.175),
+      _day(81, _sets(8, 87.5, 4), relief: 0.125),
+      _day(88, _sets(8, 92.5, 4), relief: 0.075),
+      _day(95, _sets(8, 97.5, 3), relief: 0.025),
+    ];
+
+    test('nie dają zastoju ani spadku', () {
+      for (final count in [12, 13, 14]) {
+        expect(_signals(returned.take(count).toList()), isEmpty);
+      }
+    });
+
+    test('po nich zastój liczy się od nowa', () {
+      List<CompletedWorkout> withFull(int count) => [
+        ...returned,
+        for (var index = 0; index < count; index++)
+          _day(102 + index * 7, _sets(8, 100, 2)),
+      ];
+      // Cztery tygodnie na tym samym ciężarze co przed przerwą to jeszcze
+      // nie zastój.
+      expect(_signals(withFull(4)), isEmpty);
+      expect(_signals(withFull(6)).single.kind, SignalKind.plateau);
+    });
+
+    test('bez ulgi w żadnym ćwiczeniu nie ma sygnału powrotu', () {
+      final workouts = [
+        ..._block(3, (index) => 100 + index * 2.5),
+        _day(30, _sets(8, 105, 2)),
+      ];
+      expect(_signals(workouts), isEmpty);
+    });
   });
 
   group('kalibracja RIR', () {

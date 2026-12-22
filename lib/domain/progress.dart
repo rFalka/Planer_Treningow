@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
+import 'comeback.dart';
 import 'completed_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'formatting.dart';
 import 'set_result.dart';
-import 'training_break.dart';
 import 'workout_variant.dart';
 
 /// Szacowany ciężar na jedno powtórzenie (1RM) wzorem Epleya.
@@ -45,8 +45,8 @@ enum AdviceKind {
   /// Ciężar wyliczony z szacunku 1RM.
   load,
 
-  /// Pierwszy trening po przerwie: ciężary z poprzedniego razu pomniejszone
-  /// o procent.
+  /// Tygodnie po przerwie: ciężary sprzed przerwy pomniejszone o procent,
+  /// a po zakończeniu ulgi te same co przed przerwą.
   comeback,
 }
 
@@ -61,6 +61,7 @@ class WeightAdvice {
     this.reduction = 0,
     this.stepKg = Exercise.defaultWeightStepKg,
     this.bodyKg = 0,
+    this.relief,
   });
 
   /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny.
@@ -96,21 +97,23 @@ class WeightAdvice {
   );
 
   /// Ciężar [kg] do wpisania w formularz (w ćwiczeniu z masą ciała samo
-  /// obciążenie) na [reps] powtórzeń przy RIR [reserve]. Z [pause] ciężar
-  /// jest już pomniejszony po przerwie.
+  /// obciążenie) na [reps] powtórzeń przy RIR [reserve]. Z [relief] ciężar
+  /// jest już pomniejszony po przerwie, co opisuje [reliefText].
   factory WeightAdvice.load(
     double kg, {
     required int reps,
     required int reserve,
     bool isBodyweightOnly = false,
-    TrainingBreak? pause,
+    Relief? relief,
+    String? reliefText,
   }) => WeightAdvice._(
     AdviceKind.load,
     loadKg: kg,
+    relief: relief,
     note: [
       '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
           'przy RIR $reserve',
-      if (pause != null) _pauseText(pause),
+      ?reliefText,
     ].join(' · '),
   );
 
@@ -123,39 +126,53 @@ class WeightAdvice {
     required int? reps,
     required int? reserve,
     bool isBodyweightOnly = false,
+    Relief? relief,
+    String? reliefText,
   }) {
     final title = variant.label[0].toUpperCase() + variant.label.substring(1);
     return WeightAdvice._(
       AdviceKind.load,
       loadKg: kg,
-      note: reps == null
-          ? '$title: ${_loadText(kg, isBodyweightOnly)} jak ostatnio'
-                '${reserve == null ? '' : ', RIR $reserve'}'
-          : '$title: ${_loadText(kg, isBodyweightOnly)} na $reps '
-                'powt.${reserve == null ? '' : ' przy RIR $reserve'}',
+      relief: relief,
+      note: [
+        if (reps != null)
+          '$title: ${_loadText(kg, isBodyweightOnly)} na $reps '
+              'powt.${reserve == null ? '' : ' przy RIR $reserve'}'
+        else
+          '$title: ${_loadText(kg, isBodyweightOnly)}'
+              '${relief == null ? ' jak ostatnio' : ''}'
+              '${reserve == null ? '' : ', RIR $reserve'}',
+        ?reliefText,
+      ].join(' · '),
     );
   }
 
-  /// Ciężary z poprzedniego razu pomniejszone po przerwie, zaokrąglone
-  /// w dół do [stepKg]. W ćwiczeniu z masą ciała procent liczy się od masy
-  /// ciała [bodyKg] z obciążeniem.
-  factory WeightAdvice.comeback(
-    TrainingBreak pause, {
+  /// Ciężary sprzed przerwy pomniejszone o ulgę [relief] opisaną
+  /// w [reliefText], zaokrąglone w dół do [stepKg]. W ćwiczeniu z masą ciała
+  /// procent liczy się od masy ciała [bodyKg] z obciążeniem.
+  factory WeightAdvice.comeback({
+    required Relief relief,
+    required String reliefText,
     required double stepKg,
     double bodyKg = 0,
   }) => WeightAdvice._(
     AdviceKind.comeback,
-    reduction: pause.reduction,
+    reduction: relief.reduction,
+    relief: relief,
     stepKg: stepKg,
     bodyKg: bodyKg,
-    note: '${_pauseText(pause)}, powtórzenia jak ostatnio',
+    note: '$reliefText, powtórzenia jak ostatnio',
+  );
+
+  /// Pierwszy trening po zakończeniu ulgi: dokładnie to, co przed przerwą.
+  /// Progresja rusza dopiero od jego wyniku.
+  factory WeightAdvice.fullAgain() => const WeightAdvice._(
+    AdviceKind.comeback,
+    note: 'Koniec ulgi po przerwie: ciężary jak przed przerwą',
   );
 
   static String _loadText(double kg, bool isBodyweightOnly) =>
       isBodyweightOnly ? 'Masa ciała' : '${formatWeight(kg)} kg';
-
-  static String _pauseText(TrainingBreak pause) =>
-      '−${pause.percentText}% po ${pause.days} dniach przerwy';
 
   final AdviceKind kind;
 
@@ -171,7 +188,13 @@ class WeightAdvice {
   /// Zdanie wyjaśnienia pod „Poprzednio”; `null`, gdy wystarczy cel serii.
   final String? note;
 
-  /// Ułamek, o który zmniejsza się ciężary po przerwie.
+  /// Ulga po przerwie, którą ta podpowiedź już uwzględnia; `null` bez ulgi.
+  final Relief? relief;
+
+  /// Czy punktem odniesienia jest trening sprzed przerwy.
+  bool get isAfterBreak => relief != null || kind == AdviceKind.comeback;
+
+  /// Ułamek, o który zmniejsza się ciężary z poprzedniego razu.
   final double reduction;
   final double stepKg;
   final double bodyKg;
@@ -185,7 +208,8 @@ class WeightAdvice {
 
   /// Ciężar na dziś w serii, w której poprzednio było [previousKg].
   double weightAfter(double previousKg) {
-    if (kind != AdviceKind.comeback) {
+    // Bez ulgi ciężar zostaje dokładnie taki, jaki był, także poza skokiem.
+    if (reduction == 0) {
       return roundWeight(math.max(0, previousKg + changeKg));
     }
     final total = (previousKg + bodyKg) * (1 - reduction) - bodyKg;
@@ -296,7 +320,8 @@ class ExerciseEntry {
   final String workoutName;
   final ExerciseLog log;
 
-  /// Wpis z treningu z celowo mniejszą pracą (lżejszy tydzień, taper).
+  /// Wpis z celowo mniejszą pracą (lżejszy tydzień, taper, ulga po
+  /// przerwie).
   final bool isReduced;
 
   /// Masa ciała z dnia treningu; `null`, gdy jej nie wpisano.
@@ -381,8 +406,9 @@ class TrainingHistory {
   /// ma, po prostu ostatni; `null`, gdy ćwiczenia nie ma w historii.
   ///
   /// Podstawą porównania są zwykłe treningi, a w teście ([isTest])
-  /// wcześniejsze testy. Lżejszy tydzień i taper mają celowo mniejsze
-  /// ciężary, więc trafiają tu dopiero, gdy nie ma niczego innego.
+  /// wcześniejsze testy. Lżejszy tydzień, taper i ulga po przerwie mają
+  /// celowo mniejsze ciężary, więc trafiają tu dopiero, gdy nie ma niczego
+  /// innego.
   PreviousPerformance? previousFor(Exercise exercise, {bool isTest = false}) {
     final key = exerciseKey(exercise.name);
     PreviousPerformance? latest;
@@ -393,7 +419,7 @@ class TrainingHistory {
         final planned = log.exercise;
         final counts = isTest
             ? workout.variant == WorkoutVariant.test
-            : workout.variant == null;
+            : workout.variant == null && !log.isRelieved;
         if (counts && planned != null && planned.hasSameSetsAs(exercise)) {
           return PreviousPerformance(
             date: workout.startedAt,
@@ -407,7 +433,7 @@ class TrainingHistory {
           log: log,
           isComparable: false,
         );
-        if (workout.variant == null) {
+        if (workout.variant == null && !log.isRelieved) {
           latest ??= other;
         } else {
           latestVariant ??= other;
@@ -426,6 +452,7 @@ class TrainingHistory {
         if (workout.variant == null)
           for (final log in workout.logs)
             if (exerciseKey(log.exerciseName) == key &&
+                !log.isRelieved &&
                 (log.exercise?.hasSameSetsAs(exercise) ?? false))
               log,
     ];
@@ -464,7 +491,7 @@ class TrainingHistory {
                 workoutName: workout.workoutName,
                 log: log,
                 bodyWeightKg: workout.bodyWeightKg,
-                isReduced: workout.isReduced,
+                isReduced: workout.isReduced || log.isRelieved,
               ),
             );
       }
@@ -484,6 +511,25 @@ class TrainingHistory {
 
   /// Początek ostatniego treningu; `null`, gdy historia jest pusta.
   DateTime? get lastWorkoutAt => _workouts.firstOrNull?.startedAt;
+
+  /// Ostatni powrót po przerwie, gdy dziś jest [today]; `null`, gdy nie było
+  /// przerwy.
+  Comeback? comebackAt(DateTime today) =>
+      Comeback.latest(_workouts.map((workout) => workout.startedAt), today);
+
+  /// Kiedy ostatnio ćwiczenie [name] było bez ulgi po przerwie; `null`, gdy
+  /// go nie ma w historii.
+  DateTime? lastFullLoadOf(String name) {
+    final key = exerciseKey(name);
+    for (final workout in _workouts) {
+      for (final log in workout.logs) {
+        if (!log.isRelieved && exerciseKey(log.exerciseName) == key) {
+          return workout.startedAt;
+        }
+      }
+    }
+    return null;
+  }
 
   /// Historia bez treningów zaczętych w chwili [moment] i później.
   TrainingHistory before(DateTime moment) => TrainingHistory(

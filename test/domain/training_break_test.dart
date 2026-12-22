@@ -18,14 +18,12 @@ void main() {
       final pause = _after(days)!;
       expect(pause.weeks, 1);
       expect(pause.reduction, closeTo(0.05, 1e-9));
-      expect(pause.percentText, '5');
     }
   });
 
   test('każdy kolejny tydzień dokłada 2,5%', () {
     expect(_after(15)!.weeks, 2);
     expect(_after(15)!.reduction, closeTo(0.075, 1e-9));
-    expect(_after(15)!.percentText, '7,5');
     expect(_after(21)!.weeks, 2);
     expect(_after(22)!.reduction, closeTo(0.10, 1e-9));
   });

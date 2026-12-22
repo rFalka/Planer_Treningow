@@ -159,4 +159,25 @@ void main() {
       expect(correction, isNull);
     },
   );
+
+  group('w czasie ulgi po przerwie', () {
+    SetCorrection? relieved(List<SetResult> today) =>
+        const SetCorrector(onlyDown: true).after(
+          exercise: _exercise(),
+          today: today,
+          nextSetIndex: today.length,
+          curve: _curve,
+        );
+
+    test('duży zapas nie proponuje cięższej serii ani więcej powtórzeń', () {
+      expect(relieved([_set(8, 80, 4)]), isNull);
+      expect(relieved([_set(6, 80, 3)]), isNull);
+      expect(relieved([_set(8, 80, 4), _set(8, 80, 6)]), isNull);
+    });
+
+    test('za ciężka seria dalej obniża ciężar', () {
+      expect(relieved([_set(8, 80, 0)])!.weightKg, lessThan(80));
+      expect(relieved([_set(4, 80, 0)])!.weightKg, lessThan(80));
+    });
+  });
 }

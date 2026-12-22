@@ -1,3 +1,4 @@
+import '../domain/comeback.dart';
 import '../domain/errors.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
@@ -41,6 +42,11 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
               setResultToJson(result),
           ],
           'targetWeightKg': ?session.targetWeightFor(index),
+          if (session.reliefFor(index) case final relief?)
+            'relief': {
+              'reduction': relief.reduction,
+              'fullWeightKg': relief.fullWeightKg,
+            },
           'doneRampSets': [
             for (
               var set = 0;
@@ -94,6 +100,15 @@ SavedSession sessionFromJson(Object? json) {
   for (final (index, step) in steps.indexed) {
     if (step.optionalDecimal('targetWeightKg') case final kilograms?) {
       session.setTargetWeight(index, kilograms);
+    }
+    if (step.optionalObject('relief') case final relief?) {
+      session.setRelief(
+        index,
+        Relief(
+          reduction: relief.decimal('reduction'),
+          fullWeightKg: relief.decimal('fullWeightKg'),
+        ),
+      );
     }
     for (final set in step.list<int>('doneRampSets')) {
       session.toggleRampSet(index, set);

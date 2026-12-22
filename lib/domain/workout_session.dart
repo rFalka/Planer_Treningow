@@ -1,3 +1,4 @@
+import 'comeback.dart';
 import 'completed_workout.dart';
 import 'errors.dart';
 import 'formatting.dart';
@@ -54,6 +55,7 @@ class WorkoutSession {
   /// odhaczonych serii rozgrzewkowych. Kluczem jest numer kroku.
   final Map<int, double> _targetWeights = {};
   final Map<int, Set<int>> _doneRampSets = {};
+  final Map<int, Relief> _reliefs = {};
   bool _isFinished = false;
   double? _bodyWeightKg;
 
@@ -65,6 +67,14 @@ class WorkoutSession {
   void setBodyWeight(double kilograms) {
     _requireActive();
     _bodyWeightKg = checkBodyWeight(kilograms);
+  }
+
+  /// Ulga po przerwie w kroku [stepIndex]; `null`, gdy jej nie ma.
+  Relief? reliefFor(int stepIndex) => _reliefs[_checkedIndex(stepIndex)];
+
+  void setRelief(int stepIndex, Relief relief) {
+    _requireActive();
+    _reliefs[_checkedIndex(stepIndex)] = relief;
   }
 
   /// Liczba pełnych serii. W ćwiczeniu jednostronnym seria to obie strony.
@@ -255,6 +265,10 @@ class WorkoutSession {
               exerciseName: workout.steps[index].exercise.name,
               results: results,
               exercise: workout.steps[index].exercise,
+              relief: switch (_reliefs[index]) {
+                final relief? when relief.wasTaken(results) => relief.reduction,
+                _ => null,
+              },
             ),
       ],
     );

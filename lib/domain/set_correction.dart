@@ -46,7 +46,11 @@ class SetCorrection {
 /// Dzisiejszą siłę liczy z ostatniej serii i krzywej powtórzeń z historii,
 /// a ciężar podnosi najwyżej o jeden skok.
 class SetCorrector {
-  const SetCorrector();
+  const SetCorrector({this.onlyDown = false});
+
+  /// Tylko lżej, bez propozycji cięższej serii. Tak działa ulga po przerwie:
+  /// ciężar jest celowo za lekki, więc duży zapas nie jest niespodzianką.
+  final bool onlyDown;
 
   static const _firstSetThreshold = 1;
   static const _laterSetThreshold = 2;
@@ -87,6 +91,7 @@ class SetCorrector {
         : reported - planned;
     final threshold = done == 0 ? _firstSetThreshold : _laterSetThreshold;
     if (!belowRange && difference.abs() < threshold) return null;
+    if (onlyDown && !belowRange && difference > 0) return null;
 
     final shape =
         curve ?? const StrengthState(oneRepMaxKg: 1, k: 30, offset: 0);
@@ -104,7 +109,7 @@ class SetCorrector {
     final step = exercise.weightStepKg;
     final ideal = todayState.loadFor(targetReps, nextReserve) - body;
     final rounded = math.max(0.0, (ideal / step).roundToDouble() * step);
-    final next = math.min(rounded, weight + step);
+    final next = math.min(rounded, onlyDown ? weight : weight + step);
     final reason = _reason(done, set, planned, reported, belowRange);
 
     if ((next - weight).abs() >= step - 1e-9) {
