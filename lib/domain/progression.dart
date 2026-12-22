@@ -41,7 +41,12 @@ class ProgressionAdvisor {
     final step = exercise.weightStepKg;
     final reserve = exercise.reserveForSet(0);
     final reduction = comeback?.reductionAt(today) ?? 0;
-    final reliefText = reduction > 0 ? comeback!.describe(today) : null;
+    final reliefText = reduction > 0
+        ? comeback!.describe(
+            today,
+            fewerSets: (latest?.exercise?.sets ?? 0) > exercise.sets,
+          )
+        : null;
 
     /// Obciążenie z całkowitego ciężaru [total] po uldze, w dół do skoku,
     /// razem z ulgą do zapisania w historii.
@@ -173,14 +178,18 @@ class ProgressionAdvisor {
     required DateTime today,
     WorkoutVariant? variant,
   }) {
-    final previous = history.previousFor(exercise);
+    final comeback = history.comebackAt(today);
+    final reshape =
+        variant == null && (comeback?.hasFewerSetsAt(today) ?? false)
+        ? Comeback.trimExercise
+        : null;
+    final previous = history.previousFor(exercise, reshape: reshape);
     if (previous == null ||
         exercise is! StrengthExercise ||
         !exercise.tracksWeight) {
       return previous;
     }
     final summary = history.exerciseNamed(exercise.name);
-    final comeback = history.comebackAt(today);
     final lastFull = history.lastFullLoadOf(exercise.name);
     final isStillLighter =
         comeback != null &&
@@ -189,7 +198,7 @@ class ProgressionAdvisor {
     return previous.withAdvice(
       adviseFor(
         exercise,
-        comparable: history.comparableLogs(exercise),
+        comparable: history.comparableLogs(exercise, reshape: reshape),
         samples: summary == null
             ? const []
             : StrengthSample.fromSummary(summary),

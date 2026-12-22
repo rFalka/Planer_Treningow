@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/comeback.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/workout.dart';
 
 final _return = DateTime(2026, 12, 21, 18);
 
@@ -107,6 +110,58 @@ void main() {
       _after(43).plan,
       'Za 7 dni −12,5%, potem −7,5% i −2,5%, a w 5. tygodniu pełne ciężary.',
     );
+  });
+
+  group('mniej serii', () {
+    test('tylko w pierwszym tygodniu po przerwie od 2 tygodni', () {
+      expect(_after(14).hasFewerSetsAt(_day(0)), isFalse);
+      expect(_after(15).hasFewerSetsAt(_day(0)), isTrue);
+      expect(_after(15).hasFewerSetsAt(_day(6)), isTrue);
+      expect(_after(15).hasFewerSetsAt(_day(7)), isFalse);
+    });
+
+    test('ok. 1/3 mniej, najmniej 2', () {
+      expect(
+        [for (var sets = 1; sets <= 8; sets++) Comeback.setsFor(sets)],
+        [1, 2, 2, 3, 3, 4, 5, 5],
+      );
+    });
+
+    test('odpadają ostatnie serie razem z ich RIR i AMRAP', () {
+      final trimmed = Comeback.trimExercise(
+        StrengthExercise(
+          name: 'Squat',
+          reps: IntRange(6, 8),
+          sets: 4,
+          reserveTargets: const [3, 2, 1, 0],
+          amrapSets: const {3},
+        ),
+      );
+      expect(trimmed.sets, 3);
+      expect(trimmed.reserveTargets, [3, 2, 1]);
+      expect(trimmed.amrapSets, isEmpty);
+    });
+
+    test('superseria dalej jest poprawna, a rozgrzewka bez zmian', () {
+      for (var sets = 2; sets <= 8; sets++) {
+        Exercise exercise(String name, int sets) => StrengthExercise(
+          name: name,
+          reps: IntRange(6, 8),
+          sets: sets,
+          group: 'A',
+        );
+        final trimmed = Comeback.trim(
+          Workout(
+            name: 'W',
+            warmUp: [exercise('Rozgrzewka', 3).withGroup(null)],
+            mainExercises: [exercise('Push', sets), exercise('Pull', sets - 1)],
+          ),
+        );
+        final main = trimmed.exercisesIn(WorkoutPhase.main);
+        expect(main.map((exercise) => exercise.name), ['Push', 'Pull']);
+        expect(trimmed.exercisesIn(WorkoutPhase.warmUp).single.sets, 3);
+      }
+    });
   });
 
   group('ulga w ćwiczeniu', () {

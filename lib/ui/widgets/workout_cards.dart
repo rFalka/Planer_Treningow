@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/history_repository.dart';
 import '../../domain/workout.dart';
 import '../session_screen.dart';
-import '../settings_controller.dart';
 import '../theme.dart';
 import '../workout_preview_screen.dart';
 
@@ -84,13 +83,11 @@ class _WorkoutCard extends StatelessWidget {
                   ),
                   IconButton.filled(
                     onPressed: workout.canStart
-                        ? () => Navigator.of(context).push(
-                            SessionScreen.route(
-                              plan,
-                              workout,
-                              history,
-                              settings: SettingsScope.read(context),
-                            ),
+                        ? () => SessionScreen.start(
+                            context,
+                            plan,
+                            workout,
+                            history,
                           )
                         : null,
                     tooltip: 'Rozpocznij: ${workout.name}',

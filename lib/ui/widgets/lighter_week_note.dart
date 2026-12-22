@@ -54,10 +54,16 @@ class TaperNote extends StatelessWidget {
 
 /// Informacja o uldze po przerwie w podglądzie treningu.
 class ComebackNote extends StatelessWidget {
-  const ComebackNote({super.key, required this.comeback, required this.now});
+  const ComebackNote({
+    super.key,
+    required this.comeback,
+    required this.now,
+    required this.hasFewerSets,
+  });
 
   final Comeback comeback;
   final DateTime now;
+  final bool hasFewerSets;
 
   @override
   Widget build(BuildContext context) => InfoNote(
@@ -69,7 +75,8 @@ class ComebackNote extends StatelessWidget {
             'ciężarami.'
       else
         'Tydzień z lżejszymi ciężarami.',
-      'Progresja czeka do powrotu do pełnych.',
+      if (hasFewerSets) 'W pierwszym tygodniu także mniej serii.',
+      'Progresja czeka do pełnych ciężarów.',
     ].join(' '),
   );
 }

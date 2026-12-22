@@ -13,13 +13,15 @@ import 'workout_variant.dart';
 /// Taper przed testem nie zależy od asystenta i ma pierwszeństwo przed
 /// lżejszym tygodniem. W lżejszym tygodniu trening z własnego planu
 /// z włączonym asystentem ma mniej serii i wyższy RIR; plan od trenera
-/// zostaje taki, jak go napisał.
+/// zostaje taki, jak go napisał. Tak samo w pierwszym tygodniu po dłuższej
+/// przerwie: mniej serii ma tylko własny plan.
 class TodaysWorkout {
   const TodaysWorkout._(
     this.workout, {
     this.variant,
     this.taperPhase,
     this.comeback,
+    this.hasFewerSets = false,
   });
 
   factory TodaysWorkout.of(
@@ -51,7 +53,13 @@ class TodaysWorkout {
         plan.assistantEnabled &&
         settings.suggestsWeights &&
         (comeback?.reductionAt(now) ?? 0) > 0;
-    return TodaysWorkout._(workout, comeback: isRelieved ? comeback : null);
+    if (!isRelieved) return TodaysWorkout._(workout);
+    final hasFewerSets = !plan.isFromTrainer && comeback!.hasFewerSetsAt(now);
+    return TodaysWorkout._(
+      hasFewerSets ? Comeback.trim(workout) : workout,
+      comeback: comeback,
+      hasFewerSets: hasFewerSets,
+    );
   }
 
   final Workout workout;
@@ -62,4 +70,7 @@ class TodaysWorkout {
 
   /// Powrót po przerwie, gdy trwa ulga i nie ma ważniejszej zmiany.
   final Comeback? comeback;
+
+  /// Czy po przerwie jest też mniej serii; w planie od trenera nigdy.
+  final bool hasFewerSets;
 }

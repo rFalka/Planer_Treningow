@@ -79,14 +79,17 @@ class SignalFinder {
     if (comeback != null &&
         comeback.since == workout.startedAt &&
         workout.logs.any((log) => log.isRelieved)) {
+      final hasFewerSets =
+          !fromTrainer && comeback.hasFewerSetsAt(workout.startedAt);
       return [
         AssistantSignal(
           kind: SignalKind.comeback,
           message:
               'Pierwszy trening po ${comeback.pause.days} dniach przerwy: '
               'ciężary o ${formatPercent(comeback.startReduction)}% niższe '
-              'niż przed przerwą. ${comeback.plan} Do tego czasu progresja '
-              'czeka.',
+              'niż przed przerwą'
+              '${hasFewerSets ? ', w tym tygodniu także mniej serii' : ''}. '
+              '${comeback.plan} Do tego czasu progresja czeka.',
         ),
         ?calibration,
       ];

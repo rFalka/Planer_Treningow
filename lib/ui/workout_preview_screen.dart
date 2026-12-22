@@ -77,7 +77,11 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
             if (settings.lighterWeekUntil case final until?)
               LighterWeekNote(until: until),
           if (today.comeback case final comeback?)
-            ComebackNote(comeback: comeback, now: now),
+            ComebackNote(
+              comeback: comeback,
+              now: now,
+              hasFewerSets: today.hasFewerSets,
+            ),
           for (final phase in WorkoutPhase.values)
             if (shown.exercisesIn(phase) case final exercises
                 when exercises.isNotEmpty) ...[
@@ -90,13 +94,12 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
         minimum: const EdgeInsets.all(screenPadding),
         child: FilledButton.icon(
           onPressed: workout.canStart
-              ? () => Navigator.of(context).pushReplacement(
-                  SessionScreen.route(
-                    plan,
-                    workout,
-                    widget.history,
-                    settings: SettingsScope.read(context),
-                  ),
+              ? () => SessionScreen.start(
+                  context,
+                  plan,
+                  workout,
+                  widget.history,
+                  replace: true,
                 )
               : null,
           style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),

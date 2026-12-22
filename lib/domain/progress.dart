@@ -110,11 +110,11 @@ class WeightAdvice {
     AdviceKind.load,
     loadKg: kg,
     relief: relief,
-    note: [
-      '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
-          'przy RIR $reserve',
-      ?reliefText,
-    ].join(' · '),
+    // Po przerwie RIR z planu nie pasuje do lżejszego ciężaru, więc go nie ma.
+    note: reliefText == null
+        ? '${_loadText(kg, isBodyweightOnly)} z szacunku 1RM: $reps powt. '
+              'przy RIR $reserve'
+        : '${_loadText(kg, isBodyweightOnly)}: $reliefText',
   );
 
   /// Ciężar na lżejszy tydzień albo taper ([variant]): z szacunku 1RM na RIR
@@ -161,7 +161,7 @@ class WeightAdvice {
     relief: relief,
     stepKg: stepKg,
     bodyKg: bodyKg,
-    note: '$reliefText, powtórzenia jak ostatnio',
+    note: '$reliefText, te same powtórzenia',
   );
 
   /// Pierwszy trening po zakończeniu ulgi: dokładnie to, co przed przerwą.
@@ -409,7 +409,14 @@ class TrainingHistory {
   /// wcześniejsze testy. Lżejszy tydzień, taper i ulga po przerwie mają
   /// celowo mniejsze ciężary, więc trafiają tu dopiero, gdy nie ma niczego
   /// innego.
-  PreviousPerformance? previousFor(Exercise exercise, {bool isTest = false}) {
+  ///
+  /// [reshape] mówi, jak dziś zmieniono plan (np. mniej serii po przerwie):
+  /// tak samo zmienia się dawny plan, zanim porówna się zapisy serii.
+  PreviousPerformance? previousFor(
+    Exercise exercise, {
+    bool isTest = false,
+    Exercise Function(Exercise planned)? reshape,
+  }) {
     final key = exerciseKey(exercise.name);
     PreviousPerformance? latest;
     PreviousPerformance? latestVariant;
@@ -420,7 +427,9 @@ class TrainingHistory {
         final counts = isTest
             ? workout.variant == WorkoutVariant.test
             : workout.variant == null && !log.isRelieved;
-        if (counts && planned != null && planned.hasSameSetsAs(exercise)) {
+        if (counts &&
+            planned != null &&
+            _hasSameSets(planned, exercise, reshape)) {
           return PreviousPerformance(
             date: workout.startedAt,
             log: log,
@@ -444,19 +453,30 @@ class TrainingHistory {
   }
 
   /// Wcześniejsze wykonania [exercise] o tym samym zapisie serii ze zwykłych
-  /// treningów, od najnowszego.
-  List<ExerciseLog> comparableLogs(Exercise exercise) {
+  /// treningów, od najnowszego; [reshape] jak w [previousFor].
+  List<ExerciseLog> comparableLogs(
+    Exercise exercise, {
+    Exercise Function(Exercise planned)? reshape,
+  }) {
     final key = exerciseKey(exercise.name);
     return [
       for (final workout in _workouts)
         if (workout.variant == null)
           for (final log in workout.logs)
-            if (exerciseKey(log.exerciseName) == key &&
-                !log.isRelieved &&
-                (log.exercise?.hasSameSetsAs(exercise) ?? false))
-              log,
+            if (exerciseKey(log.exerciseName) == key && !log.isRelieved)
+              if (log.exercise case final planned?
+                  when _hasSameSets(planned, exercise, reshape))
+                log,
     ];
   }
+
+  static bool _hasSameSets(
+    Exercise planned,
+    Exercise today,
+    Exercise Function(Exercise planned)? reshape,
+  ) =>
+      planned.hasSameSetsAs(today) ||
+      (reshape != null && reshape(planned).hasSameSetsAs(today));
 
   /// Skok ciężaru, gdy poprzednio wszystkie serie były na górnej granicy
   /// zakresu, z ciężarem i z zapasem nie mniejszym niż w planie.

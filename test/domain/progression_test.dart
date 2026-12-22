@@ -296,7 +296,7 @@ void main() {
   });
 
   group('powrót po przerwie', () {
-    test('po 10 dniach ciężary o 5% niżej, powtórzenia jak ostatnio', () {
+    test('po 10 dniach ciężary o 5% niżej, te same powtórzenia', () {
       final squat = _exercise();
       final previous = _previous(squat, [
         _done(10, squat, [(9, 100, 2), (9, 100, 2), (8, 102.5, 2)]),
@@ -307,7 +307,7 @@ void main() {
       expect(previous.suggestedWeight(0), 95);
       // 102,5 × 0,95 = 97,375, w dół do skoku.
       expect(previous.suggestedWeight(2), 95);
-      expect(previous.advice!.note, endsWith('powtórzenia jak ostatnio'));
+      expect(previous.advice!.note, endsWith('te same powtórzenia'));
       expect(previous.advice!.repTarget(9), isNull);
     });
 
@@ -426,6 +426,20 @@ void main() {
           expect(last.suggestedWeight(0), full);
           expect(last.advice!.relief, isNull);
         }
+      });
+
+      test('mniej serii w pierwszym tygodniu nie zrywa porównania', () {
+        final shorter = _exercise(sets: 2);
+        final previous = _previous(shorter, [_done(43, squat, before)])!;
+        expect(previous.isComparable, isTrue);
+        expect(previous.suggestedWeight(1), 82.5);
+        expect(
+          previous.advice!.note,
+          startsWith('−17,5% i mniej serii po 43 dniach przerwy'),
+        );
+        // W drugim tygodniu 2 serie to już inny plan niż 3.
+        final second = _previous(shorter, returned(7))!;
+        expect(second.isComparable, isFalse);
       });
 
       test('taper i lżejszy tydzień po przerwie też mają ulgę', () {

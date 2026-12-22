@@ -53,8 +53,44 @@ class SessionScreen extends StatefulWidget {
   /// Czy ten trening jest już zapisany na wypadek zamknięcia aplikacji.
   final bool isSaved;
 
-  /// Trening [workout] z planu [plan], w odmianie na dziś.
+  /// Otwiera trening [workout] z planu [plan], w odmianie na dziś; z [replace]
+  /// zamiast bieżącego ekranu.
   ///
+  /// Najpierw czyta historię, bo po dłuższej przerwie trening ma mniej serii.
+  /// Drugie dotknięcie w tym czasie nic nie robi, żeby nie otworzyć dwóch
+  /// treningów.
+  static Future<void> start(
+    BuildContext context,
+    TrainingPlan plan,
+    Workout workout,
+    HistoryRepository history, {
+    bool replace = false,
+  }) async {
+    if (_isStarting) return;
+    _isStarting = true;
+    final navigator = Navigator.of(context);
+    final settings = SettingsScope.read(context) ?? const AppSettings();
+    TrainingHistory? past;
+    try {
+      past = TrainingHistory(await history.loadAll().timeout(_patience));
+    } on Exception {
+      // Bez historii nie ma przerwy ani podpowiedzi, a trening i tak działa.
+    } finally {
+      _isStarting = false;
+    }
+    if (!context.mounted) return;
+    final route = _route(plan, workout, history, settings, past);
+    replace
+        ? unawaited(navigator.pushReplacement(route))
+        : unawaited(navigator.push(route));
+  }
+
+  static bool _isStarting = false;
+
+  /// Najdłuższe czekanie na historię: trening ma ruszyć także wtedy, gdy baza
+  /// przeglądarki nie odpowiada.
+  static const _patience = Duration(seconds: 2);
+
   /// Wchodzi z dołu i nie zamyka się przesunięciem od krawędzi, bo ten gest
   /// zmienia w treningu ćwiczenie.
   ///
@@ -62,18 +98,20 @@ class SessionScreen extends StatefulWidget {
   /// nowo np. po zmianie motywu i nie może wtedy zacząć treningu od zera.
   /// Z tego samego powodu fazę taperu liczy się teraz, a nie przy budowaniu
   /// listy treningów, która mogła powstać wczoraj.
-  static Route<void> route(
+  static Route<void> _route(
     TrainingPlan plan,
     Workout workout,
-    HistoryRepository history, {
-    AppSettings? settings,
-  }) {
+    HistoryRepository history,
+    AppSettings settings,
+    TrainingHistory? past,
+  ) {
     final now = clock.now();
     final today = TodaysWorkout.of(
       plan,
       workout,
       now: now,
-      settings: settings ?? const AppSettings(),
+      settings: settings,
+      comeback: past?.comebackAt(now),
     );
     final session = WorkoutSession(
       workout: today.workout,

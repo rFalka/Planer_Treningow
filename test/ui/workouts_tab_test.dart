@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +47,17 @@ TrainingPlan _plan(
     TestDay(date: testDate, exercises: [tested]),
   ],
 );
+
+/// Historia, która odpowiada dopiero po [answer].
+class _SlowHistory extends FakeHistoryRepository {
+  final answer = Completer<void>();
+
+  @override
+  Future<List<CompletedWorkout>> loadAll() async {
+    await answer.future;
+    return super.loadAll();
+  }
+}
 
 void main() {
   late FakeHistoryRepository history;
@@ -331,7 +344,10 @@ void main() {
         await tap(tester, find.text('Trening A'));
         expect(find.text('Powrót po przerwie: −17,5%'), findsOneWidget);
         expect(find.textContaining('Tydzień 1 z 4'), findsOneWidget);
+        expect(find.textContaining('mniej serii'), findsOneWidget);
+        expect(find.text('2 × 6–8 powt.'), findsOneWidget);
         await tap(tester, find.text('Rozpocznij trening'));
+        expect(find.text('Seria 1 z 2'), findsOneWidget);
         expect(weight(tester), '82,5');
         expect(find.textContaining('Przed przerwą (8 lis)'), findsOneWidget);
         await trainEasily(tester);
@@ -342,8 +358,50 @@ void main() {
         now = today.add(const Duration(days: 7));
         await tap(tester, find.byTooltip('Rozpocznij: Trening A'));
         expect(weight(tester), '87,5');
+        expect(find.text('Seria 1 z 3'), findsOneWidget);
         expect(find.textContaining('(tydzień 2 z 4)'), findsOneWidget);
       });
+    });
+
+    testWidgets('plan od trenera ma niższe ciężary, ale te same serie', (
+      tester,
+    ) async {
+      trainBefore(43);
+      await withClock(Clock.fixed(today), () async {
+        final received = plan.receivedFrom(
+          PlanSource(originId: 'x', sharedAt: DateTime(2026, 10)),
+          id: 'a',
+        );
+        await open(tester, FakePlanRepository([received]));
+        await tap(tester, find.byTooltip('Rozpocznij: Trening A'));
+        expect(weight(tester), '82,5');
+        expect(find.text('Seria 1 z 3'), findsOneWidget);
+        expect(find.textContaining('mniej serii'), findsNothing);
+      });
+    });
+
+    testWidgets('podwójne dotknięcie otwiera jeden trening', (tester) async {
+      final slow = history = _SlowHistory();
+      await open(tester, FakePlanRepository([plan]));
+      final start = find.byTooltip('Rozpocznij: Trening A');
+      await tester.tap(start);
+      await tester.pump();
+      await tester.tap(start);
+      await tester.pump();
+      slow.answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionScreen, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('trening rusza, gdy historia nie odpowiada', (tester) async {
+      final slow = history = _SlowHistory();
+      await open(tester, FakePlanRepository([plan]));
+      await tester.tap(find.byTooltip('Rozpocznij: Trening A'));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionScreen), findsOneWidget);
+      slow.answer.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('nie działa z wyłączoną podpowiedzią ciężaru', (tester) async {

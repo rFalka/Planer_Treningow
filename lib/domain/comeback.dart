@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'exercise.dart';
 import 'formatting.dart';
 import 'set_result.dart';
 import 'training_break.dart';
+import 'workout.dart';
 
 /// Powrót po przerwie w treningach: ciężary niższe niż przed przerwą, z ulgą
 /// malejącą co tydzień o 5%.
@@ -72,15 +74,51 @@ class Comeback {
   /// 0 po zakończeniu ulgi.
   double reductionAt(DateTime date) => _reductionInWeek(weekAt(date));
 
+  /// Czy w dniu [date] jest też mniej serii: w pierwszym tygodniu po przerwie
+  /// od 2 tygodni. Wytyczne NSCA i CSCCa o powrocie do treningów ograniczają
+  /// wtedy przede wszystkim objętość.
+  bool hasFewerSetsAt(DateTime date) => pause.weeks >= 2 && weekAt(date) == 1;
+
+  /// Trening z liczbą serii na pierwszy tydzień. Rozgrzewka zostaje.
+  static Workout trim(Workout workout) => Workout(
+    name: workout.name,
+    description: workout.description,
+    warmUp: workout.exercisesIn(WorkoutPhase.warmUp),
+    mainExercises: [
+      for (final exercise in workout.exercisesIn(WorkoutPhase.main))
+        trimExercise(exercise),
+    ],
+  );
+
+  /// Ćwiczenie bez ostatnich serii, bo to one są najcięższe.
+  static Exercise trimExercise(Exercise exercise) {
+    final sets = setsFor(exercise.sets);
+    if (sets == exercise.sets) return exercise;
+    final targets = exercise.reserveTargets.take(sets).toList();
+    return exercise.copyWith(
+      sets: sets,
+      reserveTargets: targets,
+      amrapSets: {
+        for (final position in exercise.amrapSets)
+          if (position < targets.length) position,
+      },
+    );
+  }
+
+  /// Ok. 1/3 serii mniej, ale nie mniej niż 2 (o ile plan miał co najmniej
+  /// 2), np. 3 → 2, 4 → 3, 5 → 3.
+  static int setsFor(int sets) => sets <= 2 ? sets : sets - (sets / 3).round();
+
   double _reductionInWeek(int week) {
     final left = startReduction - weeklyStep * (week - 1);
     return left < _tolerance ? 0 : left;
   }
 
   /// Ulga na dziś w słowach, np. „−12,5% po 37 dniach przerwy (tydzień
-  /// 2 z 4)”.
-  String describe(DateTime date) => [
-    '−${formatPercent(reductionAt(date))}% po ${pause.days} dniach przerwy',
+  /// 2 z 4)”; z [fewerSets] mówi też o mniejszej liczbie serii.
+  String describe(DateTime date, {bool fewerSets = false}) => [
+    '−${formatPercent(reductionAt(date))}%'
+        '${fewerSets ? ' i mniej serii' : ''} po ${pause.days} dniach przerwy',
     if (weeks > 1) '(tydzień ${weekAt(date)} z $weeks)',
   ].join(' ');
 

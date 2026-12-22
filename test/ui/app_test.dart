@@ -361,7 +361,7 @@ void main() {
       await swipeToNext(tester);
 
       expect(
-        find.text('−5% po 10 dniach przerwy, powtórzenia jak ostatnio'),
+        find.text('−5% po 10 dniach przerwy, te same powtórzenia'),
         findsOneWidget,
       );
       expect(
