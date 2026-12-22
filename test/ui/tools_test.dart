@@ -20,7 +20,11 @@ void main() {
 
   setUp(() => history = FakeHistoryRepository());
 
-  Future<void> openCalculator(WidgetTester tester) async {
+  Future<void> openCalculator(
+    WidgetTester tester, {
+    String name = 'Kalkulator 1RM',
+    SettingsController? settings,
+  }) async {
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -29,13 +33,13 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
-        settings: SettingsController(FakeSettingsRepository()),
+        settings: settings ?? SettingsController(FakeSettingsRepository()),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Narzędzia'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kalkulator 1RM'));
+    await tester.tap(find.text(name));
     await tester.pumpAndSettle();
   }
 
@@ -105,5 +109,72 @@ void main() {
     await tester.enterText(_field('Obciążenie (kg)'), '');
     await tester.pumpAndSettle();
     expect(find.text('Szacowany 1RM'), findsOneWidget);
+  });
+
+  group('kalkulator talerzy', () {
+    const weight = 'Ciężar ze sztangą (kg)';
+
+    testWidgets('na początku ma sztangę 20 kg', (tester) async {
+      await openCalculator(tester, name: 'Kalkulator talerzy');
+      expect(find.text('20 kg na stronę'), findsOneWidget);
+      expect(find.text('Razem 60 kg ze sztangą 20 kg'), findsOneWidget);
+    });
+
+    testWidgets('liczy talerze dla wybranej sztangi', (tester) async {
+      await openCalculator(tester, name: 'Kalkulator talerzy');
+      await tester.enterText(_field(weight), '142,5');
+      await tester.pumpAndSettle();
+      expect(find.text('2 × 25 + 10 + 1,25 kg na stronę'), findsOneWidget);
+
+      await tester.tap(find.text('25 kg'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 × 25 + 5 + 2,5 + 1,25 kg na stronę'), findsOneWidget);
+      expect(find.text('Razem 142,5 kg ze sztangą 25 kg'), findsOneWidget);
+    });
+
+    testWidgets('niemożliwy ciężar zamienia na najbliższy', (tester) async {
+      await openCalculator(tester, name: 'Kalkulator talerzy');
+      await tester.enterText(_field(weight), '101');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Z tych talerzy nie da się złożyć 101 kg. Najbliżej:'),
+        findsOneWidget,
+      );
+      expect(find.text('100 kg'), findsOneWidget);
+
+      await tester.tap(find.text('102,5 kg'));
+      await tester.pumpAndSettle();
+      expect(find.text('Razem 102,5 kg ze sztangą 20 kg'), findsOneWidget);
+    });
+
+    testWidgets('pamięta, których talerzy nie ma na siłowni', (tester) async {
+      final repository = FakeSettingsRepository();
+      await openCalculator(
+        tester,
+        name: 'Kalkulator talerzy',
+        settings: SettingsController(repository),
+      );
+      await tester.tap(find.byTooltip('Talerz 20 kg'));
+      await tester.pumpAndSettle();
+      expect(repository.value.missingPlates, {20});
+      expect(find.text('15 + 5 kg na stronę'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Talerz 20 kg'));
+      await tester.pumpAndSettle();
+      expect(repository.value.missingPlates, isEmpty);
+    });
+
+    testWidgets('puste pole i za duży ciężar mają podpowiedź', (tester) async {
+      await openCalculator(tester, name: 'Kalkulator talerzy');
+      await tester.enterText(_field(weight), '');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Wpisz ciężar, który'), findsOneWidget);
+      await tester.enterText(_field(weight), '5000');
+      await tester.pumpAndSettle();
+      expect(find.text('Wpisz ciężar do 1000 kg.'), findsOneWidget);
+      await tester.enterText(_field(weight), '15');
+      await tester.pumpAndSettle();
+      expect(find.text('Sama sztanga waży 20 kg.'), findsOneWidget);
+    });
   });
 }

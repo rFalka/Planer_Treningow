@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import 'choice_box.dart';
 
 /// Wybór RIR jednym kliknięciem. Ponowne kliknięcie usuwa wybór, bo podanie
 /// RIR jest opcjonalne. Cel z planu ma obwódkę.
@@ -44,38 +44,13 @@ class ReserveChips extends StatelessWidget {
   }
 
   Widget _chip(ThemeData theme, int option) {
-    final colors = theme.colorScheme;
     final isSelected = option == value;
-    return Tooltip(
-      message: option == target ? '$label $option (cel)' : '$label $option',
-      child: Semantics(
-        button: true,
-        selected: isSelected,
-        child: Material(
-          color: isSelected ? colors.secondary : colors.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(fieldRadius),
-            side: option == target && !isSelected
-                ? BorderSide(color: colors.secondary, width: 2)
-                : BorderSide.none,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onChanged(isSelected ? null : option),
-            child: SizedBox(
-              height: 48,
-              child: Center(
-                child: Text(
-                  '$option',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: isSelected ? colors.onSecondary : colors.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return ChoiceBox(
+      label: '$option',
+      tooltip: option == target ? '$label $option (cel)' : '$label $option',
+      isSelected: isSelected,
+      isMarked: option == target,
+      onTap: () => onChanged(isSelected ? null : option),
     );
   }
 }
