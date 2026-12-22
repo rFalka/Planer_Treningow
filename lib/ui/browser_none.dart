@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'signal.dart';
+
 // Odpowiedniki funkcji z `browser_web.dart` poza przeglądarką. Opisy są tam.
 
 bool get runsFromHomeScreen => false;
@@ -14,7 +16,7 @@ Future<void> keepBrowserScreenOn(bool keepOn) async {}
 
 void prepareBrowserSignal() {}
 
-Future<void> playBrowserSignal() async {}
+Future<void> playBrowserSignal(Signal signal) async {}
 
 bool get browserCanShareText => false;
 

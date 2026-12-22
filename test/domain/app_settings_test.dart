@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/strength_model.dart';
 
 void main() {
@@ -129,5 +130,33 @@ void main() {
       expect(restored.showsSignals, isFalse);
       expect(restored.lighterWeekFrom, DateTime(2026, 12, 21));
     });
+  });
+
+  test('przygotowanie pamięta się osobno dla każdego ćwiczenia', () {
+    final settings = const AppSettings()
+        .withPreparationFor('Plank', const Duration(seconds: 5))
+        .withPreparationFor('Iron Cross', const Duration(seconds: 90));
+
+    expect(settings.preparationFor('Plank'), const Duration(seconds: 5));
+    expect(settings.preparationFor('Iron Cross'), AppSettings.maxPreparation);
+    expect(settings.preparationFor('Maltese'), AppSettings.defaultPreparation);
+    expect(settings, isNot(const AppSettings()));
+
+    final restored = settings
+        .withPreparationFor('Plank', AppSettings.defaultPreparation)
+        .withPreparationFor('Iron Cross', AppSettings.defaultPreparation);
+    expect(restored, const AppSettings());
+    expect(restored.hashCode, const AppSettings().hashCode);
+  });
+
+  test('język: wybrany albo z telefonu', () {
+    const settings = AppSettings();
+    expect(settings.languageFor('pl'), Language.polish);
+    expect(settings.languageFor('en'), Language.english);
+    expect(settings.languageFor('de'), Language.english);
+
+    final chosen = settings.withLanguage(Language.polish);
+    expect(chosen.languageFor('en'), Language.polish);
+    expect(chosen.withLanguage(null), settings);
   });
 }

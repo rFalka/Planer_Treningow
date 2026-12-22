@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
+import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
 import 'package:planer_treningow/ui/widgets/rest_view.dart';
 
@@ -101,7 +102,7 @@ void main() {
         ]),
       );
       await tester.tap(find.text('Odliczaj'));
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 11));
       await swipe(tester, forward: true);
       await swipe(tester, forward: false);
       expect(find.text('Pauza'), findsOneWidget);
@@ -109,6 +110,43 @@ void main() {
       await tester.tap(find.text('Pauza'));
       await tester.pump();
     });
+  });
+
+  testWidgets('przygotowanie pamięta się dla ćwiczenia, nie dla ekranu', (
+    tester,
+  ) async {
+    final repository = FakeSettingsRepository();
+    final plank = TimedExercise(
+      name: 'Plank',
+      duration: const Duration(seconds: 30),
+    );
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      SettingsScope(
+        controller: SettingsController(repository),
+        child: MaterialApp(
+          home: SessionScreen(
+            session: _session([plank, plank]),
+            history: history,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Oba ekrany są już zbudowane, zanim zmieni się ustawienie.
+    await swipe(tester, forward: true);
+    await tester.tap(find.byTooltip('Krótsze przygotowanie'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 s'), findsOneWidget);
+    expect(
+      repository.value.preparationFor('Plank'),
+      const Duration(seconds: 5),
+    );
+
+    await swipe(tester, forward: false);
+    expect(find.text('5 s'), findsOneWidget);
   });
 
   group('zapis na wypadek zamknięcia aplikacji', () {

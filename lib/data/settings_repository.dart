@@ -1,4 +1,5 @@
 import '../domain/app_settings.dart';
+import '../domain/language.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
 
@@ -40,6 +41,14 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   'correctsSets': settings.correctsSets,
   'showsSignals': settings.showsSignals,
   'lighterWeekFrom': ?settings.lighterWeekFrom?.toUtc().toIso8601String(),
+  if (settings.preparations.isNotEmpty)
+    'preparationSeconds': {
+      for (final entry in settings.preparations.entries)
+        entry.key: entry.value.inSeconds,
+    },
+  if (settings.missingPlates.isNotEmpty)
+    'missingPlates': settings.missingPlates.toList(),
+  'language': ?settings.language?.code,
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -67,6 +76,21 @@ AppSettings settingsFromJson(Object? json) {
       final text? => DateTime.tryParse(text)?.toLocal(),
       null => null,
     },
+    preparations: {
+      if (fields.optionalObject('preparationSeconds') case final saved?)
+        for (final name in saved.keys)
+          name: Duration(
+            seconds: saved
+                .number(name)
+                .clamp(0, AppSettings.maxPreparation.inSeconds),
+          ),
+    },
+    missingPlates: {
+      for (final plate in fields.list<num>('missingPlates')) plate.toDouble(),
+    },
+    language: Language.values
+        .where((language) => language.code == fields.optionalText('language'))
+        .firstOrNull,
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );

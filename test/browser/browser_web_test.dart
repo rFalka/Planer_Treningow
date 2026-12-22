@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/ui/browser.dart';
+import 'package:planer_treningow/ui/signal.dart';
 import 'package:web/web.dart' as web;
 
 @JS('eval')
@@ -65,7 +66,9 @@ void main() {
 
   test('sygnał bez wcześniejszego dotknięcia nie rzuca błędu', () async {
     prepareBrowserSignal();
-    await playBrowserSignal();
+    for (final signal in Signal.values) {
+      await playBrowserSignal(signal);
+    }
   });
 
   test('Chrome na Linuksie nie ma okna Udostępnij, zostaje schowek', () {

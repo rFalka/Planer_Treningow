@@ -110,4 +110,76 @@ void main() {
       throwsA(isA<ValidationException>()),
     );
   });
+
+  group('przygotowanie przed ćwiczeniem', () {
+    setUp(() {
+      countdown = Countdown(
+        const Duration(seconds: 30),
+        preparation: const Duration(seconds: 10),
+        now: () => now,
+      );
+    });
+
+    test('idzie przed właściwym czasem, którego nie skraca', () {
+      expect(countdown.isPreparing, isFalse);
+      countdown.start();
+      wait(4);
+      expect(countdown.isPreparing, isTrue);
+      expect(countdown.preparationLeft, const Duration(seconds: 6));
+      expect(countdown.preparationFractionLeft, 0.6);
+      expect(countdown.remaining, const Duration(seconds: 30));
+      expect(countdown.fractionLeft, 1);
+
+      wait(6);
+      expect(countdown.isPreparing, isFalse);
+      expect(countdown.remaining, const Duration(seconds: 30));
+      wait(12);
+      expect(countdown.remaining, const Duration(seconds: 18));
+      wait(18);
+      expect(countdown.isFinished, isTrue);
+    });
+
+    test('pauza w przygotowaniu nie zaczyna ćwiczenia', () {
+      countdown.start();
+      wait(4);
+      countdown.pause();
+      wait(100);
+      expect(countdown.isPreparing, isTrue);
+      expect(countdown.preparationLeft, const Duration(seconds: 6));
+    });
+
+    test('pominięcie od razu zaczyna ćwiczenie', () {
+      countdown.start();
+      wait(4);
+      countdown.skipPreparation();
+      expect(countdown.isPreparing, isFalse);
+      wait(5);
+      expect(countdown.remaining, const Duration(seconds: 25));
+
+      countdown.skipPreparation();
+      expect(countdown.remaining, const Duration(seconds: 25));
+    });
+
+    test('następna runda też zaczyna się od przygotowania', () {
+      countdown.start();
+      wait(40);
+      countdown.start();
+      expect(countdown.isPreparing, isTrue);
+      expect(countdown.preparationLeft, const Duration(seconds: 10));
+    });
+
+    test('zmienia się tylko przed startem', () {
+      countdown.preparation = const Duration(seconds: 5);
+      countdown.start();
+      countdown.preparation = const Duration(seconds: 60);
+      expect(countdown.preparation, const Duration(seconds: 5));
+    });
+
+    test('odrzuca czas ujemny', () {
+      expect(
+        () => countdown.preparation = const Duration(seconds: -1),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+  });
 }

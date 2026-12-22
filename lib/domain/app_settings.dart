@@ -1,3 +1,4 @@
+import 'language.dart';
 import 'strength_model.dart';
 
 /// Motyw, czyli kolory tła, kart i tekstu.
@@ -59,7 +60,16 @@ class AppSettings {
     this.correctsSets = true,
     this.showsSignals = true,
     this.lighterWeekFrom,
+    this.preparations = const {},
+    this.missingPlates = const {},
+    this.language,
   });
+
+  /// Czas na wejście w pozycję przed ćwiczeniem na czas, dopóki użytkownik
+  /// go nie zmieni.
+  static const defaultPreparation = Duration(seconds: 10);
+  static const maxPreparation = Duration(seconds: 60);
+  static const preparationStep = Duration(seconds: 5);
 
   /// Lżejszy tydzień trwa 7 dni od włączenia.
   static const lighterWeekLength = Duration(days: 7);
@@ -110,6 +120,25 @@ class AppSettings {
 
   /// Kiedy włączono lżejszy tydzień; `null`, gdy nie trwa.
   final DateTime? lighterWeekFrom;
+
+  /// Czas na przygotowanie zmieniony dla poszczególnych ćwiczeń, według
+  /// nazwy. Plank potrzebuje go mniej niż krzyż na kółkach.
+  final Map<String, Duration> preparations;
+
+  /// Talerze w kilogramach, których nie ma siłownia użytkownika. Puste na
+  /// początku, więc kalkulator liczy ze wszystkimi.
+  final Set<double> missingPlates;
+
+  /// Wybrany język; `null` oznacza język telefonu.
+  final Language? language;
+
+  /// Język aplikacji na telefonie ustawionym na [systemCode], np. „pl”.
+  Language languageFor(String systemCode) =>
+      language ?? Language.forSystem(systemCode);
+
+  /// Czas na przygotowanie przed ćwiczeniem [exerciseName].
+  Duration preparationFor(String exerciseName) =>
+      preparations[exerciseName] ?? defaultPreparation;
 
   /// Koniec lżejszego tygodnia; `null`, gdy nie był włączony.
   DateTime? get lighterWeekUntil => lighterWeekFrom?.add(lighterWeekLength);
@@ -162,6 +191,27 @@ class AppSettings {
   AppSettings withLighterWeekFrom(DateTime? from) =>
       _copy(lighterWeekFrom: () => from);
 
+  /// `null` wraca do języka telefonu.
+  AppSettings withLanguage(Language? language) =>
+      _copy(language: () => language);
+
+  /// Przygotowanie dla [exerciseName], ograniczone do 0–60 s. Domyślnego nie
+  /// zapisuje, żeby lista miała tylko zmienione ćwiczenia.
+  AppSettings withPreparationFor(String exerciseName, Duration preparation) {
+    final seconds = preparation.inSeconds.clamp(0, maxPreparation.inSeconds);
+    return _copy(
+      preparations: {
+        for (final entry in preparations.entries)
+          if (entry.key != exerciseName) entry.key: entry.value,
+        if (seconds != defaultPreparation.inSeconds)
+          exerciseName: Duration(seconds: seconds),
+      },
+    );
+  }
+
+  AppSettings withMissingPlates(Set<double> plates) =>
+      _copy(missingPlates: plates);
+
   AppSettings withEstimateMethod(EstimateMethod method) =>
       _copy(estimateMethod: method);
 
@@ -182,9 +232,12 @@ class AppSettings {
     correctsSets: correctsSets,
     showsSignals: showsSignals,
     lighterWeekFrom: lighterWeekFrom,
+    preparations: preparations,
+    missingPlates: missingPlates,
+    language: language,
   );
 
-  /// Motyw i początek lżejszego tygodnia przychodzą jako funkcje, bo `null`
+  /// Motyw, język i początek lżejszego tygodnia przychodzą jako funkcje, bo `null`
   /// też jest wyborem.
   AppSettings _copy({
     AppStyle? Function()? style,
@@ -198,6 +251,9 @@ class AppSettings {
     bool? correctsSets,
     bool? showsSignals,
     DateTime? Function()? lighterWeekFrom,
+    Map<String, Duration>? preparations,
+    Set<double>? missingPlates,
+    Language? Function()? language,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -212,6 +268,9 @@ class AppSettings {
     lighterWeekFrom: lighterWeekFrom == null
         ? this.lighterWeekFrom
         : lighterWeekFrom(),
+    preparations: preparations ?? this.preparations,
+    missingPlates: missingPlates ?? this.missingPlates,
+    language: language == null ? this.language : language(),
   );
 
   @override
@@ -227,7 +286,18 @@ class AppSettings {
       other.suggestsWeights == suggestsWeights &&
       other.correctsSets == correctsSets &&
       other.showsSignals == showsSignals &&
-      other.lighterWeekFrom == lighterWeekFrom;
+      other.lighterWeekFrom == lighterWeekFrom &&
+      _sameEntries(other.preparations, preparations) &&
+      other.missingPlates.length == missingPlates.length &&
+      other.missingPlates.containsAll(missingPlates) &&
+      other.language == language;
+
+  static bool _sameEntries(
+    Map<String, Duration> first,
+    Map<String, Duration> second,
+  ) =>
+      first.length == second.length &&
+      first.entries.every((entry) => second[entry.key] == entry.value);
 
   @override
   int get hashCode => Object.hash(
@@ -242,5 +312,8 @@ class AppSettings {
     correctsSets,
     showsSignals,
     lighterWeekFrom,
+    Object.hashAllUnordered(preparations.keys),
+    Object.hashAllUnordered(missingPlates),
+    language,
   );
 }

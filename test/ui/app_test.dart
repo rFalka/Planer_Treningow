@@ -700,9 +700,16 @@ void main() {
     });
   });
 
-  testWidgets('ćwiczenie na czas odlicza po kliknięciu', (tester) async {
+  testWidgets('ćwiczenie na czas odlicza po przygotowaniu', (tester) async {
     await startWorkout(tester);
+    expect(find.text('10 s'), findsOneWidget);
     await tester.tap(find.text('Odliczaj'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Przygotuj się'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text('Przygotuj się'), findsNothing);
+    expect(find.text('0:30'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
     expect(find.text('0:20'), findsOneWidget);
 
@@ -713,6 +720,32 @@ void main() {
     await tester.tap(find.text('Wznów'));
     await tester.pump(const Duration(seconds: 20));
     expect(find.text('Gotowe'), findsOneWidget);
+  });
+
+  testWidgets('przygotowanie można zmienić, pominąć i wyłączyć', (
+    tester,
+  ) async {
+    await startWorkout(tester);
+    await tapTooltip(tester, 'Dłuższe przygotowanie');
+    expect(find.text('15 s'), findsOneWidget);
+    await tester.tap(find.text('Odliczaj'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byTooltip('Dłuższe przygotowanie'), findsNothing);
+    await tester.tap(find.text('Zacznij teraz'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('0:25'), findsOneWidget);
+
+    await tester.tap(find.text('Od nowa'));
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tapTooltip(tester, 'Krótsze przygotowanie');
+    }
+    expect(find.text('brak'), findsOneWidget);
+    await tester.tap(find.text('Odliczaj'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('0:25'), findsOneWidget);
+    await tester.tap(find.text('Pauza'));
+    await tester.pump();
   });
 
   group('przerwa', () {

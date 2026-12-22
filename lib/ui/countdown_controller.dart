@@ -4,28 +4,48 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/countdown.dart';
-import 'end_signal.dart';
+import 'signal.dart';
+import 'signal_player.dart';
 
 /// Łączy [Countdown] z ekranem: odświeża go w trakcie odliczania i daje sygnał
-/// na koniec.
+/// na koniec. W przygotowaniu gra też ostatnie trzy sekundy i start, bo
+/// w pozycji zwykle nie widać telefonu.
 class CountdownController extends ChangeNotifier {
-  CountdownController(Duration total)
-    : _countdown = Countdown(total, now: clock.now);
+  CountdownController(Duration total, {Duration preparation = Duration.zero})
+    : _countdown = Countdown(total, preparation: preparation, now: clock.now);
 
   static const _refreshInterval = Duration(milliseconds: 100);
 
   final Countdown _countdown;
   Timer? _timer;
 
+  /// Pełne sekundy przygotowania przy ostatnim odświeżeniu; zero po starcie
+  /// ćwiczenia.
+  int _preparationSeconds = 0;
+
   Duration get total => _countdown.total;
   Duration get remaining => _countdown.remaining;
   double get fractionLeft => _countdown.fractionLeft;
+  Duration get preparation => _countdown.preparation;
+  Duration get preparationLeft => _countdown.preparationLeft;
+  double get preparationFractionLeft => _countdown.preparationFractionLeft;
+  bool get isPreparing => _countdown.isPreparing;
   bool get isRunning => _countdown.isRunning;
   bool get isFinished => _countdown.isFinished;
   bool get isUntouched => _countdown.isUntouched;
 
+  /// Nowy czas na przygotowanie. Zakończone odliczanie wraca do początku,
+  /// bo następne ma ruszyć już z nowym czasem.
+  set preparation(Duration preparation) {
+    if (preparation == _countdown.preparation) return;
+    if (_countdown.isFinished) _countdown.reset();
+    _countdown.preparation = preparation;
+    notifyListeners();
+  }
+
   void start() {
     _countdown.start();
+    _preparationSeconds = _secondsLeft(_countdown.preparationLeft);
     _timer ??= Timer.periodic(_refreshInterval, (_) => _refresh());
     notifyListeners();
   }
@@ -42,6 +62,13 @@ class CountdownController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void skipPreparation() {
+    _countdown.skipPreparation();
+    _preparationSeconds = 0;
+    _timer ??= Timer.periodic(_refreshInterval, (_) => _refresh());
+    notifyListeners();
+  }
+
   void extend(Duration by) {
     _countdown.extend(by);
     notifyListeners();
@@ -50,10 +77,25 @@ class CountdownController extends ChangeNotifier {
   void _refresh() {
     if (_countdown.isFinished) {
       _stopTimer();
-      unawaited(playEndSignal());
+      unawaited(playSignal(Signal.end));
+    } else {
+      _signalPreparation();
     }
     notifyListeners();
   }
+
+  void _signalPreparation() {
+    final seconds = _secondsLeft(_countdown.preparationLeft);
+    if (seconds == _preparationSeconds) return;
+    _preparationSeconds = seconds;
+    if (seconds == 0) {
+      unawaited(playSignal(Signal.start));
+    } else if (seconds <= 3) {
+      unawaited(playSignal(Signal.tick));
+    }
+  }
+
+  static int _secondsLeft(Duration left) => (left.inMilliseconds / 1000).ceil();
 
   void _stopTimer() {
     _timer?.cancel();

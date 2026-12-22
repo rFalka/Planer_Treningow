@@ -37,7 +37,53 @@ void main() {
     expect(calls, isEmpty);
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
-    expect(calls, ['play']);
+    expect(calls, ['end']);
+  });
+
+  testWidgets('przygotowanie gra trzy ostatnie sekundy, start i koniec', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('planer_treningow/signal'),
+      (call) async {
+        calls.add(call.method);
+        return null;
+      },
+    );
+    final controller = CountdownController(
+      const Duration(seconds: 2),
+      preparation: const Duration(seconds: 5),
+    );
+    addTearDown(controller.dispose);
+    controller.start();
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(calls, ['tick', 'tick', 'tick', 'start', 'end']);
+  });
+
+  testWidgets('pominięte przygotowanie nie gra startu', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('planer_treningow/signal'),
+      (call) async {
+        calls.add(call.method);
+        return null;
+      },
+    );
+    final controller = CountdownController(
+      const Duration(seconds: 2),
+      preparation: const Duration(seconds: 10),
+    );
+    addTearDown(controller.dispose);
+    controller.start();
+    await tester.pump(const Duration(seconds: 1));
+    controller.skipPreparation();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, ['end']);
   });
 
   testWidgets('pauza zatrzymuje odświeżanie', (tester) async {

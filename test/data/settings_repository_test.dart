@@ -5,6 +5,7 @@ import 'package:planer_treningow/data/settings_repository.dart';
 import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/language.dart';
 
 void main() {
   late Directory directory;
@@ -34,6 +35,12 @@ void main() {
       correctsSets: false,
       showsSignals: false,
       lighterWeekFrom: DateTime(2026, 12, 21, 10),
+      preparations: const {
+        'Plank': Duration.zero,
+        'Iron Cross': Duration(seconds: 15),
+      },
+      missingPlates: {25, 1.25},
+      language: Language.english,
     );
     await repository.save(const AppSettings(style: AppStyle.black));
     await repository.save(chosen);
@@ -78,6 +85,23 @@ void main() {
 
     expect(settings.estimateMethod, EstimateMethod.experimental);
     expect(settings.reserveCorrection, AppSettings.maxReserveCorrection);
+  });
+
+  test('plik sprzed wersji 0.3.2 ma 10 s przygotowania i język telefonu', () {
+    final settings = settingsFromJson({'actions': 'orange', 'timer': 'blue'});
+
+    expect(settings.preparationFor('Plank'), const Duration(seconds: 10));
+    expect(settings.missingPlates, isEmpty);
+    expect(settings.language, isNull);
+  });
+
+  test('przygotowanie spoza zakresu wraca do granicy', () {
+    final settings = settingsFromJson({
+      'preparationSeconds': {'Plank': 900, 'Maltese': -3},
+    });
+
+    expect(settings.preparationFor('Plank'), AppSettings.maxPreparation);
+    expect(settings.preparationFor('Maltese'), Duration.zero);
   });
 
   test('uszkodzony plik zgłasza błąd', () async {

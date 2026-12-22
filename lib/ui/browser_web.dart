@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'signal.dart';
+
 // Funkcje przeglądarki. Każda sprawdza, czy przeglądarka ją ma, i bez niej
 // po prostu nic nie robi: aplikacja działa dalej, tylko bez tej wygody.
 
@@ -118,7 +120,7 @@ void _watchReturn() {
   );
 }
 
-// --- Sygnał końca odliczania -------------------------------------------
+// --- Sygnały odliczania ------------------------------------------------
 
 web.AudioContext? _audio;
 bool _listensForTouch = false;
@@ -150,20 +152,28 @@ void _unlockAudio(web.Event _) {
   }
 }
 
-/// Trzy krótkie piknięcia i wibracja, jak na Androidzie.
+/// Na koniec trzy krótkie piknięcia i wibracja, na start ćwiczenia jeden
+/// długi dźwięk, a w ostatnich sekundach przygotowania pojedyncze ciche.
 ///
 /// Dźwięk miesza się z muzyką ze słuchawek, nie zatrzymuje jej. iPhone
 /// z przełącznikiem wyciszenia na „cicho” go nie zagra, a wibracji Safari
 /// nie obsługuje wcale.
-Future<void> playBrowserSignal() async {
-  _vibrate();
+Future<void> playBrowserSignal(Signal signal) async {
+  if (signal != Signal.tick) _vibrate();
   final audio = _audio;
   if (audio == null) return;
   try {
     if (audio.state != 'running') await audio.resume().toDart;
     final start = audio.currentTime + 0.02;
-    for (var i = 0; i < 3; i++) {
-      _beep(audio, start + i * 0.25, frequency: 1320, length: 0.13);
+    switch (signal) {
+      case Signal.tick:
+        _beep(audio, start, frequency: 880, length: 0.09);
+      case Signal.start:
+        _beep(audio, start, frequency: 1320, length: 0.5);
+      case Signal.end:
+        for (var i = 0; i < 3; i++) {
+          _beep(audio, start + i * 0.25, frequency: 1320, length: 0.13);
+        }
     }
   } catch (_) {
     // Przeglądarka nie pozwoliła zagrać: zostaje obraz.

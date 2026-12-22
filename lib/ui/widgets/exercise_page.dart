@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/app_settings.dart';
+import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/exercise_blocks.dart';
 import '../../domain/formatting.dart';
@@ -9,12 +11,14 @@ import '../../domain/set_result.dart';
 import '../../domain/workout.dart';
 import '../../domain/workout_session.dart';
 import '../formatting.dart';
+import '../settings_controller.dart';
 import '../theme.dart';
 import 'countdown_dial.dart';
 import 'grouped_card.dart';
 import 'segmented_pills.dart';
 import 'ramp_up_card.dart';
 import 'set_form.dart';
+import 'tile_description.dart';
 
 /// Propozycja na serię [nextSetIndex] po dzisiejszych wynikach [today].
 typedef CorrectionFor = SetCorrection? Function(
@@ -126,6 +130,20 @@ class _ExercisePageState extends State<ExercisePage>
     widget.onChanged();
   }
 
+  /// Zapamiętuje czas na przygotowanie dla ćwiczenia o tej nazwie.
+  Future<void> _changePreparation(Duration preparation) async {
+    final settings = SettingsScope.maybeOf(context);
+    if (settings == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await settings.change(
+        settings.current.withPreparationFor(_step.exercise.name, preparation),
+      );
+    } on AppException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
   void _toggleRampSet(int setIndex) {
     _session.toggleRampSet(_index, setIndex);
     widget.onChanged();
@@ -156,7 +174,14 @@ class _ExercisePageState extends State<ExercisePage>
                 if (exercise.countdown case final duration?)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: CountdownDial(duration: duration),
+                    child: CountdownDial(
+                      duration: duration,
+                      preparation:
+                          SettingsScope.maybeOf(context)?.current
+                              .preparationFor(exercise.name) ??
+                          AppSettings.defaultPreparation,
+                      onPreparationChanged: _changePreparation,
+                    ),
                   ),
                 if (_step.recordsResults) ..._sets(context, exercise),
               ],
@@ -380,7 +405,7 @@ class _SavedSet extends StatelessWidget {
       minTileHeight: 60,
       leading: Icon(Icons.check_circle_rounded, color: colors.secondary),
       title: Text(result.summary),
-      subtitle: Text(switch (result.side) {
+      subtitle: TileDescription(switch (result.side) {
         final side? => 'Seria $number · ${side.label} strona',
         null => 'Seria $number',
       }),
