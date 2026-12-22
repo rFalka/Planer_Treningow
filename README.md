@@ -40,8 +40,8 @@ Wersja końcowa jest opisana w
 
 - przy każdej serii wynik tej samej serii z ostatniego treningu o tym samym
   zapisie serii („Poprzednio”), a przy innym zapisie ostatni wynik
-  z dopiskiem; lżejszy tydzień i taper nie są punktem odniesienia dla
-  zwykłego treningu,
+  z dopiskiem; lżejszy tydzień, taper i ulga po przerwie nie są
+  punktem odniesienia dla zwykłego treningu,
 - asystent progresji podpowiada ciężar i cel powtórzeń na dziś; od
   podpowiedzianego ciężaru liczy się też rozgrzewka:
   - przy zakresie powtórzeń (np. 8–12) podwójna progresja: po wszystkich
@@ -53,10 +53,15 @@ Wersja końcowa jest opisana w
     granicy ciężar spada o skok,
   - przy wąskim zakresie z RIR (np. 4 powt. przy RIR 2) ciężar z szacunku
     1RM wybranego modelu, zaokrąglony w dół do skoku,
-  - po przerwie (pełnej, nie lżejszym tygodniu) pierwszy trening jest
-    lżejszy od ostatniego zapisanego: 8–14 dni bez treningu to −5%, każdy
-    kolejny tydzień przerwy dokłada 2,5% (najwyżej 30%), ciężar zaokrąglony
-    w dół do skoku,
+  - po przerwie (pełnej, nie lżejszym tygodniu) ciężary są niższe niż przed
+    nią: 8–14 dni bez treningu to −5%, każdy kolejny tydzień przerwy dokłada
+    2,5% (najwyżej 30%), a potem ulga maleje o 5% na tydzień, np. −17,5%,
+    −12,5%, −7,5%, −2,5% i w piątym tygodniu pełne ciężary; procent liczy się
+    od ciężarów sprzed przerwy, zaokrąglony w dół do skoku, progresja w tym
+    czasie czeka, a nowa przerwa dodaje się do tego, co zostało; kto mimo
+    ulgi weźmie pełny ciężar, kończy ją w tym ćwiczeniu,
+  - po przerwie od 2 tygodni pierwszy tydzień ma też ok. 1/3 serii mniej
+    (najmniej 2), oprócz planu od trenera,
   - tryb można wybrać przy ćwiczeniu w kreatorze, asystenta można wyłączyć
     w ustawieniach (zostaje wtedy ciężar z poprzedniego razu i prosty skok),
     a trener może wyłączyć podpowiedzi zmian w swoim planie, także u osób,
@@ -67,13 +72,13 @@ Wersja końcowa jest opisana w
   „Następna seria: 82,5 kg?”; ciężar liczy się z dzisiejszej serii
   i krzywej powtórzeń z historii, rośnie najwyżej o skok, a gdy zmiana byłaby
   mniejsza niż skok, przycisk zmienia cel powtórzeń; nic nie wpisuje się
-  bez dotknięcia,
+  bez dotknięcia; w tygodniach z ulgą po przerwie może tylko obniżyć ciężar,
 - sygnały na podsumowaniu po treningu: zastój (4 tygodnie bez wzrostu
   szacunku 1RM), spadek (dwa treningi z rzędu ponad 5% poniżej szacunku albo
   RIR stale niższy niż w planie), kalibracja RIR (serie do upadku pokazują,
   czy poprawka RIR pasuje, i pozwalają ją zmienić jednym przyciskiem)
-  i powrót po przerwie; zastój i spadek pomijają ćwiczenia izolowane
-  i lżejszy tydzień, a przy planie od trenera są „do omówienia z trenerem”,
+  i powrót po przerwie; zastój i spadek pomijają ćwiczenia izolowane,
+  lżejszy tydzień i tygodnie z ulgą po przerwie, a przy planie od trenera są „do omówienia z trenerem”,
 - lżejszy tydzień (deload) na 7 dni, z przycisku pod zastojem lub spadkiem
   albo z ustawień: serie mniej więcej o połowę (najmniej 2), RIR o 2 wyżej
   (pierwsza wartość z planu i ostatnie, np. 2-2-2-1-1 → 4-3-3), powtórzenia
@@ -564,6 +569,8 @@ classDiagram
         +String exerciseName
         +List~SetResult~ results
         +Exercise exercise
+        +double relief
+        +bool isRelieved
         +int setCount
         +setNumber(index) int
     }
@@ -578,7 +585,8 @@ classDiagram
     }
     class TrainingHistory {
         -List~CompletedWorkout~ workouts
-        +previousFor(exercise, isTest) PreviousPerformance
+        +previousFor(exercise, isTest, reshape) PreviousPerformance
+        +comebackAt(today) Comeback
         +List~ExerciseSummary~ exercises
         +bodyWeights List
         +double latestBodyWeightKg
@@ -600,20 +608,43 @@ classDiagram
         +double changeKg
         +double loadKg
         +String note
+        +Relief relief
         +double reduction
         +repTarget(previousReps) int
         +weightAfter(previousKg) double
     }
     class ProgressionAdvisor {
         +OneRepMaxModel model
-        +adviseFor(exercise, comparable, samples, today, pause, lighter) WeightAdvice
-        +previousFor(history, exercise, today, lighter) PreviousPerformance
+        +adviseFor(exercise, comparable, samples, today, comeback, variant) WeightAdvice
+        +previousFor(history, exercise, today, variant) PreviousPerformance
     }
     class TrainingBreak {
         +int days
         +int weeks
         +double reduction
         +between(last, today)$ TrainingBreak
+    }
+    class Comeback {
+        +DateTime since
+        +double startReduction
+        +int weeks
+        +latest(workouts, today)$ Comeback
+        +weekAt(date) int
+        +reductionAt(date) double
+        +hasFewerSetsAt(date) bool
+        +trim(workout)$ Workout
+    }
+    class Relief {
+        +double reduction
+        +double fullWeightKg
+        +wasTaken(results) bool
+    }
+    class TodaysWorkout {
+        +Workout workout
+        +WorkoutVariant variant
+        +TaperPhase taperPhase
+        +Comeback comeback
+        +of(plan, workout, now, settings, comeback)$ TodaysWorkout
     }
     class LighterWeek {
         <<utility>>
@@ -623,6 +654,7 @@ classDiagram
         +reserveFor(targets, sets)$ List~int~
     }
     class SetCorrector {
+        +bool onlyDown
         +after(exercise, today, nextSetIndex, curve, bodyWeightKg) SetCorrection
     }
     class SetCorrection {
@@ -886,14 +918,20 @@ classDiagram
     PreviousPerformance --> "0..1" WeightAdvice
     StrengthExercise --> ProgressionMode
     AppSettings ..> OneRepMaxModel : wybiera
-    ProgressionAdvisor ..> TrainingBreak
+    ProgressionAdvisor ..> Comeback
+    TrainingHistory ..> Comeback : wyznacza
+    Comeback *-- TrainingBreak
+    WeightAdvice --> "0..1" Relief
+    WorkoutSession o-- "0..*" Relief
+    TodaysWorkout --> "0..1" Comeback
+    TodaysWorkout ..> LighterWeek
+    TodaysWorkout ..> Taper
     LighterWeek ..> Workout : tworzy lżejszy
     SetCorrector ..> StrengthState
     SetCorrector ..> SetCorrection : tworzy
     SignalFinder ..> TrainingHistory : czyta
     SignalFinder ..> ExperimentalModel
     SignalFinder ..> AssistantSignal : tworzy
-    WorkoutSession ..> LighterWeek
     TrainingPlan *-- "0..*" TestDay
     TestDay *-- "1..*" TestedExercise
     TestedExercise --> TestKind
@@ -972,6 +1010,7 @@ autor dopisuje na bieżąco.
 | data testu i taper 0.2.3: `lib/domain/strength_test.dart`, `lib/domain/taper.dart`, `lib/domain/test_prediction.dart`, `lib/domain/workout_variant.dart`, prognoza w `lib/domain/strength_model.dart`, `lib/ui/widgets/test_card.dart`, `lib/ui/editor/test_day_form_screen.dart` | Claude | Autor ustalił w dwóch ankietach: taper wbudowany do wyboru przez trenera (7 albo 14 dni) albo własny, osobno od przełącznika asystenta, kilka dat testu w planie, cztery rodzaje testu, ekran podejść w dniu testu i prognozę z kierunkiem na karcie planu i w Postępach. Przed pisaniem autor poprosił o sprawdzenie taperu w badaniach: Claude przejrzał przegląd badań nad trójbojem, przegląd systematyczny praktyk zawodników, badania eksperymentalne i dane z zawodów ([docs/taper-przeglad-badan.md](docs/taper-przeglad-badan.md) i sekcja w dokumencie „Model 1RM i asystent progresji”), co zmieniło projekt: od razu ok. połowa serii także w 14 dniach, ten sam RIR zamiast +2, ostatnie 2 dni wolne. Claude dobrał rozgrzewkę przed podejściami, korektę podejść po wpisanym RIR i próg kierunku (4%, z wyboru autora). Sprawdzone testami z `test/domain/strength_test_test.dart`, `taper_test.dart`, `test_prediction_test.dart`, `test/data/plan_repository_test.dart`, `test/ui/app_test.dart` i `test/ui/editor_test.dart` oraz w uruchomionej aplikacji. |
 | wersja w przeglądarce: `lib/data/json_store.dart`, `lib/data/indexed_db_store.dart`, `lib/data/app_stores*.dart`, `lib/ui/browser*.dart`, `lib/ui/widgets/install_hint.dart`, `web/`, `tool/service_worker.dart`, zadania `web` i `pages` w `.github/workflows/` | Claude | Wersję w przeglądarce na iPhone'a jako następny krok po asystencie ustalił autor, gdy testował 0.2.3. Claude dobrał rozwiązania: zapis w IndexedDB za wspólnym interfejsem z plikami, własny service worker (Flutter od 3.41 nie tworzy go sam), silnik w paczce zamiast z serwerów Google, dźwięk odblokowywany dotknięciem (wymóg Safari), kopia przez okno „Udostępnij” i hosting na GitHub Pages. Ograniczenia Safari (wibracja, wyciszenie, niewygaszanie ekranu w aplikacji z ekranu początkowego, 7 dni przechowywania danych strony) sprawdził w zgłoszeniach WebKit i dokumentacji MDN. Sprawdzone testami z `test/data/json_store_contract.dart` (te same dla plików i IndexedDB), `test/browser/` w Chrome, `test/tool/service_worker_test.dart` i `test/ui/install_hint_test.dart` oraz w Chrome bez okna, w rozmiarze iPhone'a: zapis planu, ponowne uruchomienie, otwarcie z wyłączonym serwerem, trening z odliczaniem (trzy piknięcia, blokada ekranu), powrót do treningu po odświeżeniu, kopia zapasowa pobrana i wczytana w drugim profilu, kod planu przez schowek i aktualizacja do nowej wersji przy drugim otwarciu. Na prawdziwym iPhonie nie była sprawdzana. |
 | poprawki 0.3.1: `lib/data/spare_store.dart`, `lib/data/local_storage_store.dart`, `lib/data/indexed_db_store.dart`, `lib/data/backup.dart`, `lib/ui/widgets/day_builder.dart`, `lib/ui/widgets/damage_notice.dart`, `lib/ui/session_screen.dart` i drobne zmiany w innych plikach | Claude | Autor zlecił przegląd kodu pod kątem błędów, a potem poprawienie wszystkich znalezionych wraz z testami. Claude znalazł 21 błędów i odtworzył je testami, zanim je poprawił. Najważniejsze: kod planu gubił testy i ustawienie asystenta, Safari mogło zerwać połączenie z bazą na stałe, taper i dzień testu nie zmieniały się w aplikacji otwartej przez noc, lżejszy tydzień zaniżał podpowiedzi przy 1–2 seriach, a zmiana nazwy ćwiczenia psuła test. Każda poprawka ma test w `test/data/`, `test/domain/`, `test/ui/` albo `test/browser/`. Zerwanie bazy w trakcie treningu sprawdzone też w Chrome bez okna: seria zapisana po zerwaniu wróciła po ponownym otwarciu strony. |
+| ulga po przerwie w 0.3.1: `lib/domain/comeback.dart`, `lib/domain/todays_workout.dart`, `lib/domain/progression.dart`, `lib/domain/set_correction.dart`, `lib/domain/assistant_signals.dart`, `lib/ui/workout_preview_screen.dart` | Claude | Zasadę podał autor: ulga maleje najwyżej o 5% na tydzień, np. −17,5%, −12,5%, −7,5%, −2,5% i powrót do pełnych ciężarów. Przed pisaniem poprosił Claude o opinię; Claude porównał zasadę z badaniami nad przerwą w treningu siłowym (McMaster 2013, Halonen 2024, streszczenia) i wytycznymi NSCA i CSCCa. Zaproponował liczenie od ciężarów sprzed przerwy, wstrzymaną progresję, korektę tylko w dół, sygnały bez tych tygodni, sumowanie przerw i mniej serii w pierwszym tygodniu, a autor to zatwierdził. Przy pisaniu Claude dodał dwie zasady: pełny ciężar wzięty mimo ulgi ją kończy, a szacunek 1RM pomija treningi z ulgą. Sprawdzone testami z `test/domain/comeback_test.dart`, `progression_test.dart`, `set_correction_test.dart`, `assistant_signals_test.dart` i `test/ui/workouts_tab_test.dart` oraz w uruchomionej aplikacji na historii z przerwą 43 dni. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint; zadania `web` i `pages` z wersji 0.3.0 parserem YAML i przy wydaniu 0.3.0 na GitHubie. Ponowne uruchomienie publikacji (podmiana plików w istniejącym wydaniu) sprawdzone z atrapą polecenia `gh`. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |

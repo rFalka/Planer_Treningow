@@ -118,7 +118,8 @@ Szczegóły ustalone przed wersją 0.2.2:
 - powrót po przerwie: po tygodniu pełnej przerwy (nie lżejszego tygodnia)
   pierwszy trening 5% lżej, każdy kolejny tydzień przerwy dokłada 2,5%
   względem ostatniego zapisanego treningu; przerwę liczy się od ostatniego
-  treningu w ogóle (8–14 dni to tydzień, 15–21 dwa tygodnie),
+  treningu w ogóle (8–14 dni to tydzień, 15–21 dwa tygodnie); od wersji
+  0.3.1 ulga maleje o 5% na tydzień zamiast znikać po jednym treningu,
 - lżejszy tydzień z przycisku: na 7 dni serie mniej więcej o połowę
   (najmniej 2), RIR o 2 wyżej, powtórzenia bez zmian, bez ćwiczeń
   izolowanych oznaczonych w kreatorze; nigdy pełna przerwa,
@@ -151,8 +152,17 @@ przerwy, kopia zapasowa przez okno „Udostępnij” i strona na GitHub Pages.
 Ograniczenia iPhone'a opisuje README, w części „iPhone: wersja
 w przeglądarce”.
 
-Wersja 0.3.1 poprawia 21 błędów znalezionych w przeglądzie kodu, bez nowych
-funkcji. Ważniejsze z nich wymienia rejestr LLM w README.
+Wersja 0.3.1 poprawia 21 błędów znalezionych w przeglądzie kodu (ważniejsze
+wymienia rejestr LLM w README) i zmienia powrót po przerwie:
+
+- ulga maleje o 5% na tydzień od pierwszego treningu, np. −17,5%, −12,5%,
+  −7,5%, −2,5% i pełne ciężary; procent liczy się od ciężarów sprzed przerwy
+  i obejmuje wszystkie ćwiczenia w tygodniu,
+- w tym czasie progresja czeka, korekta może tylko obniżyć ciężar, a sygnały
+  zastoju i spadku pomijają te treningi,
+- nowa przerwa dodaje się do tego, co zostało, najwyżej do 30%,
+- po przerwie od 2 tygodni pierwszy tydzień ma ok. 1/3 serii mniej (najmniej
+  2), poza planem od trenera.
 
 ## 8. Publikacja
 
