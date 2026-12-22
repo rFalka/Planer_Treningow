@@ -67,7 +67,9 @@ SharedPlan decodePlanCode(String text) {
       'W tym tekście nie ma kodu planu. Wklej całą wiadomość od trenera.',
     );
   }
-  if (int.parse(match.group(1)!) > _formatVersion) {
+  // Liczba, która nie mieści się w `int`, też nie jest znaną wersją.
+  final version = int.tryParse(match.group(1)!);
+  if (version == null || version > _formatVersion) {
     throw const StorageException(
       'Kod pochodzi z nowszej wersji aplikacji. Zaktualizuj Planer '
       'Treningów i wklej go jeszcze raz.',
@@ -133,13 +135,7 @@ class PlanImport {
         .where((plan) => plan.source?.originId == shared.source.originId)
         .firstOrNull;
     return PlanImport._(
-      plan: TrainingPlan(
-        id: existing?.id ?? newId,
-        name: shared.plan.name,
-        description: shared.plan.description,
-        workouts: shared.plan.workouts,
-        source: shared.source,
-      ),
+      plan: shared.plan.receivedFrom(shared.source, id: existing?.id ?? newId),
       existing: existing,
     );
   }

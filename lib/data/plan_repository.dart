@@ -42,7 +42,8 @@ class AssetPlanRepository implements PlanRepository {
 }
 
 /// Plany, które użytkownik może zmieniać.
-abstract interface class EditablePlanRepository implements PlanRepository {
+abstract interface class EditablePlanRepository
+    implements PlanRepository, DamageReport {
   /// Zapisuje nowy plan albo zastępuje plan o tym samym identyfikatorze.
   Future<void> save(TrainingPlan plan);
 
@@ -57,7 +58,7 @@ class StoredPlanRepository implements EditablePlanRepository {
 
   @override
   Future<List<TrainingPlan>> loadAll() async {
-    final plans = await _store.readAll(planFromJson);
+    final plans = await _store.readSound(planFromJson);
     return plans
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
@@ -68,4 +69,10 @@ class StoredPlanRepository implements EditablePlanRepository {
 
   @override
   Future<void> delete(TrainingPlan plan) => _store.delete(plan.id);
+
+  @override
+  Future<List<DamagedEntry>> loadDamaged() => _store.findDamaged(planFromJson);
+
+  @override
+  Future<void> deleteDamaged(DamagedEntry entry) => _store.delete(entry.name);
 }

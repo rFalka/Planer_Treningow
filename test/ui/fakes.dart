@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:planer_treningow/data/settings_repository.dart';
 import 'package:planer_treningow/data/history_repository.dart';
+import 'package:planer_treningow/data/json_store.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/data/session_json.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
@@ -16,8 +18,19 @@ import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/file_exchange.dart';
 import 'package:planer_treningow/ui/text_sharing.dart';
 
+/// Uszkodzone wpisy podstawiane w testach.
+mixin FakeDamage implements DamageReport {
+  final List<DamagedEntry> damaged = [];
+
+  @override
+  Future<List<DamagedEntry>> loadDamaged() async => [...damaged];
+
+  @override
+  Future<void> deleteDamaged(DamagedEntry entry) async => damaged.remove(entry);
+}
+
 /// Plany w pamięci, które na życzenie zgłaszają błędy zapisu.
-class FakePlanRepository implements EditablePlanRepository {
+class FakePlanRepository with FakeDamage implements EditablePlanRepository {
   FakePlanRepository([List<TrainingPlan> plans = const []])
     : _byId = {for (final plan in plans) plan.id: plan};
 
@@ -41,9 +54,13 @@ class FakePlanRepository implements EditablePlanRepository {
 }
 
 /// Historia w pamięci, która na życzenie zgłasza błędy zapisu.
-class FakeHistoryRepository implements HistoryRepository {
+class FakeHistoryRepository with FakeDamage implements HistoryRepository {
   final List<CompletedWorkout> saved = [];
   int failuresLeft = 0;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
 
   @override
   Future<List<CompletedWorkout>> loadAll() async => List.of(saved.reversed);
@@ -55,21 +72,30 @@ class FakeHistoryRepository implements HistoryRepository {
       throw const StorageException('Brak miejsca na dysku.');
     }
     saved.add(workout);
+    _changes.add(null);
   }
 
   @override
-  Future<void> remove(CompletedWorkout workout) async =>
-      saved.removeWhere((entry) => entry.startedAt == workout.startedAt);
+  Future<void> remove(CompletedWorkout workout) async {
+    saved.removeWhere((entry) => entry.startedAt == workout.startedAt);
+    _changes.add(null);
+  }
 
   /// Trening w toku jako JSON, jak na dysku: odczyt daje nową sesję, a nie
   /// tę samą, którą zmienia ekran treningu.
   Object? unfinishedJson;
 
   @override
-  Future<SavedSession?> loadUnfinished() async => switch (unfinishedJson) {
-    final json? => sessionFromJson(jsonDecode(jsonEncode(json))),
-    null => null,
-  };
+  Future<SavedSession?> loadUnfinished() async {
+    final json = unfinishedJson;
+    if (json == null) return null;
+    try {
+      return sessionFromJson(jsonDecode(jsonEncode(json)));
+    } on AppException {
+      unfinishedJson = null;
+      rethrow;
+    }
+  }
 
   @override
   Future<void> saveUnfinished(SavedSession saved) async =>
@@ -158,6 +184,13 @@ class FakeTextSharing implements TextSharing {
   /// Zawartość schowka.
   String? clipboard;
 
+  /// Czy przeglądarka odmawia dostępu do schowka.
+  bool isDenied = false;
+
+  void _checkAccess() {
+    if (isDenied) throw PlatformException(code: 'odmowa');
+  }
+
   /// Ostatnio wysłana wiadomość i jej temat.
   String? sent;
   String? sentSubject;
@@ -166,10 +199,16 @@ class FakeTextSharing implements TextSharing {
   bool canSend = true;
 
   @override
-  Future<void> copy(String text) async => clipboard = text;
+  Future<void> copy(String text) async {
+    _checkAccess();
+    clipboard = text;
+  }
 
   @override
-  Future<String?> paste() async => clipboard;
+  Future<String?> paste() async {
+    _checkAccess();
+    return clipboard;
+  }
 
   @override
   Future<void> send(String text, {required String subject}) async {

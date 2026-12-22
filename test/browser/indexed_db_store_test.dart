@@ -35,6 +35,28 @@ void main() {
     expect(await history.readAll((json) => json), [2]);
   });
 
+  test('po zerwanym połączeniu otwiera bazę od nowa', () async {
+    final database = BrowserDatabase('zerwana-${DateTime.now()}', ['plany']);
+    final store = IndexedDbStore(database, 'plany');
+    await store.write('a', 1);
+    // Safari robi to samo z aplikacją, która długo leżała w tle.
+    (await database.open()).close();
+    await store.write('b', 2);
+    (await database.open()).close();
+    expect(await store.readAll((json) => json), [1, 2]);
+    (await database.open()).close();
+    await store.delete('a');
+    expect(await store.readAll((json) => json), [2]);
+  });
+
+  test('zapisy równoległe z zerwaniem połączenia nie przepadają', () async {
+    final database = BrowserDatabase('rownolegle-${DateTime.now()}', ['plany']);
+    final store = IndexedDbStore(database, 'plany');
+    (await database.open()).close();
+    await Future.wait([for (var i = 0; i < 10; i++) store.write('$i', i)]);
+    expect(await store.readAll((json) => json), hasLength(10));
+  });
+
   test('dane zostają po ponownym otwarciu bazy, jak po odświeżeniu', () async {
     final name = 'trwala-${DateTime.now()}';
     await IndexedDbStore(

@@ -22,17 +22,28 @@ class JsonFileStore implements JsonStore {
   static const _extension = '.json';
 
   @override
-  Future<List<T>> readAll<T>(T Function(Object? json) decode) =>
-      _enqueue('Nie udało się odczytać zapisanych danych.', () async {
-        final directory = await _openDirectory();
-        if (!directory.existsSync()) return [];
-        final files = await directory
-            .list()
-            .where((entry) => entry is File && entry.path.endsWith(_extension))
-            .cast<File>()
-            .toList();
-        return Future.wait(files.map((file) => _read(file, decode)));
-      });
+  Future<List<T>> readAll<T>(
+    T Function(Object? json) decode, {
+    void Function(DamagedEntry entry)? onDamaged,
+  }) => _enqueue('Nie udało się odczytać zapisanych danych.', () async {
+    final directory = await _openDirectory();
+    if (!directory.existsSync()) return [];
+    final files = await directory
+        .list()
+        .where((entry) => entry is File && entry.path.endsWith(_extension))
+        .cast<File>()
+        .toList();
+    final values = <T>[];
+    for (final file in files) {
+      try {
+        values.add(await _read(file, decode));
+      } on StorageException catch (error) {
+        if (onDamaged == null) rethrow;
+        onDamaged(DamagedEntry(_nameOf(file), error));
+      }
+    }
+    return values;
+  });
 
   @override
   Future<void> write(String name, Object? json) =>
@@ -68,9 +79,16 @@ class JsonFileStore implements JsonStore {
     return result;
   }
 
+  static String _nameOf(File file) {
+    final fileName = file.uri.pathSegments.last;
+    return fileName.substring(0, fileName.length - _extension.length);
+  }
+
   Future<T> _read<T>(File file, T Function(Object? json) decode) async {
     try {
-      return decode(jsonDecode(await file.readAsString()));
+      // Złe bajty zgłasza utf8 jako FormatException, a `readAsString` jako
+      // błąd dysku, który zablokowałby odczyt pozostałych plików.
+      return decode(jsonDecode(utf8.decode(await file.readAsBytes())));
     } on FormatException catch (error) {
       throw StorageException(
         'Plik jest uszkodzony: ${file.path}',

@@ -83,6 +83,17 @@ void main() {
       // Drugie usunięcie nie jest błędem.
       await repository.discardUnfinished();
     });
+
+    test('uszkodzony zapis zgłasza raz, a potem go nie ma', () async {
+      await repository.saveUnfinished(saved(1));
+      File('${directory.parent.path}/w_toku/trening.json')
+          .writeAsStringSync('{"startedAt": "wczoraj"');
+      await expectLater(
+        repository.loadUnfinished(),
+        throwsA(isA<StorageException>()),
+      );
+      expect(await repository.loadUnfinished(), isNull);
+    });
   });
 
   test('przy pierwszym uruchomieniu historia jest pusta', () async {
@@ -226,6 +237,19 @@ void main() {
     ]);
   });
 
+  test('zgłasza zmianę po zapisie i po usunięciu', () async {
+    var changes = 0;
+    final listening = repository.changes.listen((_) => changes++);
+    addTearDown(listening.cancel);
+    final workout = _workout('A', DateTime(2026, 12, 1));
+    await repository.add(workout);
+    await pumpEventQueue();
+    expect(changes, 1);
+    await repository.remove(workout);
+    await pumpEventQueue();
+    expect(changes, 2);
+  });
+
   test('układa treningi od najnowszego', () async {
     await repository.add(_workout('starszy', DateTime(2026, 12, 1)));
     await repository.add(_workout('nowszy', DateTime(2026, 12, 8)));
@@ -241,17 +265,16 @@ void main() {
     expect(await repository.loadAll(), hasLength(1));
   });
 
-  test('zgłasza uszkodzony plik i podaje jego nazwę', () async {
-    directory.createSync();
-    final contents = [
-      '{"workoutName":',
-      '{"workoutName": "A"}',
-      jsonEncode({
+  group('uszkodzony plik', () {
+    final contents = {
+      'ucięty': '{"workoutName":',
+      'bez dat': '{"workoutName": "A"}',
+      'z datą, która nie jest datą': jsonEncode({
         'workoutName': 'A',
         'startedAt': 'wczoraj',
         'finishedAt': 'dzisiaj',
       }),
-      jsonEncode({
+      'z nieznanym pomiarem': jsonEncode({
         'workoutName': 'A',
         'startedAt': '2026-12-15T18:00:00Z',
         'finishedAt': '2026-12-15T19:00:00Z',
@@ -264,19 +287,25 @@ void main() {
           },
         ],
       }),
-    ];
-    for (final content in contents) {
-      File('${directory.path}/trening-1.json').writeAsStringSync(content);
-      await expectLater(
-        repository.loadAll(),
-        throwsA(
-          isA<StorageException>().having(
-            (error) => error.message,
-            'message',
-            contains('trening-1.json'),
-          ),
-        ),
-      );
+    };
+
+    for (final MapEntry(key: name, value: content) in contents.entries) {
+      test('$name nie blokuje reszty historii', () async {
+        await repository.add(_workout('dobry', DateTime(2026, 12, 1)));
+        final file = File('${directory.path}/trening-1.json')
+          ..writeAsStringSync(content);
+
+        expect((await repository.loadAll()).single.workoutName, 'dobry');
+        final damaged = await repository.loadDamaged();
+        expect(damaged.single.name, 'trening-1');
+        expect(damaged.single.error.message, contains('trening-1.json'));
+        // Sam z siebie nic nie znika; usuwa dopiero użytkownik.
+        expect(file.existsSync(), isTrue);
+
+        await repository.deleteDamaged(damaged.single);
+        expect(await repository.loadDamaged(), isEmpty);
+        expect(await repository.loadAll(), hasLength(1));
+      });
     }
   });
 

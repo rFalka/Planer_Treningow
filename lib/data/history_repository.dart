@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/set_result.dart';
@@ -10,7 +12,11 @@ import '../domain/workout_variant.dart';
 export 'session_json.dart' show SavedSession;
 
 /// Historia ukończonych treningów.
-abstract interface class HistoryRepository {
+abstract interface class HistoryRepository implements DamageReport {
+  /// Zdarzenie po każdej zmianie listy ukończonych treningów, żeby ekrany
+  /// pod spodem, np. prognoza na test, mogły się odświeżyć.
+  Stream<void> get changes;
+
   /// Wszystkie treningi, od najnowszego.
   Future<List<CompletedWorkout>> loadAll();
 
@@ -20,7 +26,8 @@ abstract interface class HistoryRepository {
   Future<void> remove(CompletedWorkout workout);
 
   /// Trening w toku zapisany na wypadek zamknięcia aplikacji; `null`, gdy go
-  /// nie ma.
+  /// nie ma. Uszkodzony zapis zgłasza raz i usuwa, żeby nie wracał przy
+  /// każdym starcie.
   Future<SavedSession?> loadUnfinished();
 
   /// Zastępuje poprzednio zapisany trening w toku.
@@ -35,33 +42,58 @@ abstract interface class HistoryRepository {
 /// Trening w toku leży w osobnym miejscu zapisu, żeby nie trafił do listy
 /// ukończonych.
 class StoredHistoryRepository implements HistoryRepository {
-  const StoredHistoryRepository(this._store, {required this._unfinished});
+  StoredHistoryRepository(this._store, {required this._unfinished});
 
   final JsonStore _store;
   final JsonStore _unfinished;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
 
   static const _unfinishedName = 'trening';
 
   @override
   Future<List<CompletedWorkout>> loadAll() async {
-    final workouts = await _store.readAll(completedWorkoutFromJson);
+    final workouts = await _store.readSound(completedWorkoutFromJson);
     return workouts..sort((a, b) => b.startedAt.compareTo(a.startedAt));
   }
 
   @override
-  Future<void> add(CompletedWorkout workout) =>
-      _store.write(_fileName(workout), completedWorkoutToJson(workout));
+  Future<void> add(CompletedWorkout workout) async {
+    await _store.write(_fileName(workout), completedWorkoutToJson(workout));
+    _changes.add(null);
+  }
 
   @override
-  Future<void> remove(CompletedWorkout workout) =>
-      _store.delete(_fileName(workout));
+  Future<void> remove(CompletedWorkout workout) async {
+    await _store.delete(_fileName(workout));
+    _changes.add(null);
+  }
+
+  @override
+  Future<List<DamagedEntry>> loadDamaged() =>
+      _store.findDamaged(completedWorkoutFromJson);
+
+  @override
+  Future<void> deleteDamaged(DamagedEntry entry) => _store.delete(entry.name);
 
   static String _fileName(CompletedWorkout workout) =>
       'trening-${workout.startedAt.millisecondsSinceEpoch}';
 
   @override
-  Future<SavedSession?> loadUnfinished() async =>
-      (await _unfinished.readAll(sessionFromJson)).firstOrNull;
+  Future<SavedSession?> loadUnfinished() async {
+    DamagedEntry? damaged;
+    final saved = await _unfinished.readAll(
+      sessionFromJson,
+      onDamaged: (entry) => damaged = entry,
+    );
+    if (damaged case final entry?) {
+      await _unfinished.delete(entry.name);
+      throw entry.error;
+    }
+    return saved.firstOrNull;
+  }
 
   @override
   Future<void> saveUnfinished(SavedSession saved) =>
@@ -101,8 +133,8 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
   final fields = JsonFields.of(json);
   return CompletedWorkout(
     workoutName: fields.text('workoutName'),
-    startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
-    finishedAt: DateTime.parse(fields.text('finishedAt')).toLocal(),
+    startedAt: fields.dateTime('startedAt'),
+    finishedAt: fields.dateTime('finishedAt'),
     bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
     variant: variantFromJson(fields),
     logs: [

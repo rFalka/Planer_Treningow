@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/backup.dart';
+import 'package:planer_treningow/data/json_store.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/set_result.dart';
@@ -57,6 +58,22 @@ void main() {
     expect(error(utf8.encode(jsonEncode(newer))), contains('nowszej wersji'));
   });
 
+  test('kopia z datą, która nie jest datą, daje komunikat', () {
+    final json = jsonDecode(
+      utf8.decode(
+        encodeBackup(
+          Backup(plans: [], history: [_done(1)]),
+          createdAt: created,
+        ),
+      ),
+    ) as Map<String, Object?>;
+    ((json['history']! as List).single as Map)['startedAt'] = 'wczoraj';
+    expect(
+      () => decodeBackup(utf8.encode(jsonEncode(json))),
+      throwsA(isA<StorageException>()),
+    );
+  });
+
   group('wczytanie', () {
     late FakePlanRepository plans;
     late FakeHistoryRepository history;
@@ -98,6 +115,60 @@ void main() {
         names,
         containsAll(['Plan testowy', 'Plan sprzed zmian (z kopii)']),
       );
+    });
+
+    test('ta sama stara kopia wczytana ponownie nic już nie dodaje', () async {
+      final backup = Backup(
+        plans: [shortPlan.copyWith(name: 'Plan sprzed zmian')],
+        history: [],
+      );
+      var next = 0;
+      for (var i = 0; i < 3; i++) {
+        await service.add(
+          await service.additionsFrom(backup, newId: (_) => 'z-${next++}'),
+        );
+      }
+      expect(await plans.loadAll(), hasLength(2));
+    });
+
+    group('plan od trenera', () {
+      TrainingPlan received(String id, int day) => shortPlan.receivedFrom(
+        PlanSource(originId: 'u-trenera', sharedAt: DateTime(2026, 12, day)),
+        id: id,
+      );
+
+      setUp(() async {
+        await plans.delete(shortPlan);
+        await plans.save(received('na-telefonie', 10));
+      });
+
+      test(
+        'ta sama wersja pod innym identyfikatorem to ten sam plan',
+        () async {
+          final additions = await service.additionsFrom(
+            Backup(plans: [received('na-starym-telefonie', 10)], history: []),
+            newId: _id,
+          );
+          expect(additions.plans, isEmpty);
+        },
+      );
+
+      test('starsza wersja z kopii zostaje własnym planem', () async {
+        final additions = await service.additionsFrom(
+          Backup(plans: [received('na-telefonie', 1)], history: []),
+          newId: _id,
+        );
+        // Dwa plany z tym samym źródłem kłóciłyby się przy aktualizacji.
+        expect(additions.plans.single.isFromTrainer, isFalse);
+      });
+    });
+
+    test('uszkodzony wpis nie blokuje kopii, ale jest policzony', () async {
+      plans.damaged.add(
+        const DamagedEntry('zly', StorageException('Plik jest uszkodzony.')),
+      );
+      expect((await service.create()).plans, hasLength(1));
+      expect(await service.countDamaged(), 1);
     });
 
     test('kopia zrobiona przed chwilą nic nie dodaje', () async {

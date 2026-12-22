@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'app_stores.dart';
 import 'indexed_db_store.dart';
+import 'local_storage_store.dart';
+import 'spare_store.dart';
 
 /// Magazyny jednej bazy IndexedDB w przeglądarce.
 AppStores openAppStores() {
@@ -12,7 +14,10 @@ AppStores openAppStores() {
   return AppStores(
     plans: store(AppStores.plansName),
     history: store(AppStores.historyName),
-    unfinished: store(AppStores.unfinishedName),
+    unfinished: SpareStore(
+      store(AppStores.unfinishedName),
+      spare: const LocalStorageStore('planer/${AppStores.unfinishedName}'),
+    ),
     settings: store(AppStores.settingsName),
   );
 }

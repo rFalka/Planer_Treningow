@@ -285,9 +285,10 @@ void main() {
 
   group('własne plany', () {
     late EditablePlanRepository repository;
+    late Directory directory;
 
     setUp(() {
-      final directory = Directory.systemTemp.createTempSync('plany_');
+      directory = Directory.systemTemp.createTempSync('plany_');
       addTearDown(() => directory.deleteSync(recursive: true));
       repository = StoredPlanRepository(JsonFileStore(() async => directory));
     });
@@ -328,6 +329,18 @@ void main() {
       }
       final names = (await repository.loadAll()).map((plan) => plan.name);
       expect(names, ['A', 'b', 'C']);
+    });
+
+    test('uszkodzony plan nie blokuje pozostałych i da się usunąć', () async {
+      await repository.save(TrainingPlan(id: '1', name: 'A'));
+      File('${directory.path}/2.json').writeAsStringSync('{"id":"2","name":');
+      expect((await repository.loadAll()).single.name, 'A');
+
+      final damaged = (await repository.loadDamaged()).single;
+      expect(damaged.name, '2');
+      await repository.deleteDamaged(damaged);
+      expect(await repository.loadDamaged(), isEmpty);
+      expect(await repository.loadAll(), hasLength(1));
     });
 
     test('usunięcie dotyczy jednego planu i można je powtórzyć', () async {

@@ -55,11 +55,36 @@ void jsonStoreContract(JsonStore Function() create) {
     },
   );
 
-  test('błąd odczytu jednego obiektu jest błędem zapisu', () async {
-    await store.write('plan', 'zły');
-    await expectLater(
-      store.readAll<int>((json) => throw const ValidationException('zły')),
-      throwsA(isA<StorageException>()),
-    );
+  group('uszkodzony wpis', () {
+    int onlyNumbers(Object? json) =>
+        json is int ? json : throw const ValidationException('To nie liczba.');
+
+    setUp(() async {
+      await store.write('a', 1);
+      await store.write('b', 'zły');
+      await store.write('c', 3);
+    });
+
+    test('jest błędem odczytu, gdy nikt o nim nie słucha', () async {
+      await expectLater(
+        store.readAll(onlyNumbers),
+        throwsA(isA<StorageException>()),
+      );
+    });
+
+    test('nie blokuje pozostałych i podaje swoją nazwę', () async {
+      final damaged = <DamagedEntry>[];
+      final sound = await store.readAll(onlyNumbers, onDamaged: damaged.add);
+      expect(sound, unorderedEquals([1, 3]));
+      expect(damaged.single.name, 'b');
+      expect(damaged.single.error.message, contains('To nie liczba.'));
+    });
+
+    test('da się usunąć pod nazwą ze zgłoszenia', () async {
+      final damaged = await store.findDamaged(onlyNumbers);
+      await store.delete(damaged.single.name);
+      expect(await store.findDamaged(onlyNumbers), isEmpty);
+      expect(await store.readSound(onlyNumbers), unorderedEquals([1, 3]));
+    });
   });
 }

@@ -21,14 +21,49 @@ class BrowserDatabase {
   /// więc nowy magazyn w [storeNames] wymaga podniesienia tej liczby.
   static const version = 1;
 
+  /// Ile czekać na bazę. Zwykle odpowiada w milisekundach, a po zerwaniu
+  /// połączenia może nie odpowiedzieć wcale.
+  static const patience = Duration(seconds: 10);
+
+  static const _noAccess = StorageException(
+    'Przeglądarka nie daje dostępu do zapisanych danych. '
+    'Zamknij Planer i otwórz go ponownie.',
+  );
+
   Future<web.IDBDatabase>? _opening;
 
+  /// Otwarte połączenie; `null` przed otwarciem i po zerwaniu.
+  web.IDBDatabase? _connection;
+
   /// Baza otwiera się raz, przy pierwszym odczycie albo zapisie.
-  Future<web.IDBDatabase> open() => _opening ??= _open();
+  Future<web.IDBDatabase> open() => _opening ??= _open().timeout(
+    patience,
+    onTimeout: () {
+      _opening = null;
+      throw _noAccess;
+    },
+  );
+
+  /// Zapomina połączenie, które przestało działać. Safari na iPhonie zrywa je
+  /// czasem, gdy aplikacja długo leży w tle, i samo go nie odnawia.
+  void forget(web.IDBDatabase lost) {
+    // Zamknięcie już zamkniętej bazy nic nie robi.
+    lost.close();
+    // Równoległy zapis mógł już otworzyć nowe połączenie.
+    if (_connection != lost) return;
+    _connection = null;
+    _opening = null;
+  }
 
   Future<web.IDBDatabase> _open() {
     final opened = Completer<web.IDBDatabase>();
-    final request = web.window.indexedDB.open(name, version);
+    final web.IDBOpenDBRequest request;
+    try {
+      request = web.window.indexedDB.open(name, version);
+    } catch (error) {
+      // Np. przeglądarka z całkiem wyłączonym zapisem danych.
+      throw StorageException(_noAccess.message, cause: error);
+    }
     request.onupgradeneeded = (web.Event _) {
       final database = request.result! as web.IDBDatabase;
       for (final store in storeNames) {
@@ -41,20 +76,17 @@ class BrowserDatabase {
       final database = request.result! as web.IDBDatabase;
       // Karta z nowszą wersją aplikacji chce zmienić bazę: ta karta ją oddaje
       // i przy następnym odczycie otworzy na nowo.
-      database.onversionchange = (web.Event _) {
-        database.close();
-        _opening = null;
-      }.toJS;
+      database.onversionchange = ((web.Event _) => forget(database)).toJS;
+      // Przeglądarka sama zerwała połączenie, np. po wyczyszczeniu danych.
+      database.onclose = ((web.Event _) => forget(database)).toJS;
+      _connection = database;
       opened.complete(database);
     }.toJS;
     request.onerror = (web.Event event) {
       event.preventDefault();
       _opening = null;
       opened.completeError(
-        StorageException(
-          'Przeglądarka nie pozwoliła otworzyć zapisanych danych.',
-          cause: request.error,
-        ),
+        StorageException(_noAccess.message, cause: request.error),
       );
     }.toJS;
     return opened.future;
@@ -72,9 +104,15 @@ class IndexedDbStore implements JsonStore {
   final String _storeName;
 
   @override
-  Future<List<T>> readAll<T>(T Function(Object? json) decode) =>
-      _guard('Nie udało się odczytać zapisanych danych.', () async {
-        final store = (await _transaction('readonly')).objectStore(_storeName);
+  Future<List<T>> readAll<T>(
+    T Function(Object? json) decode, {
+    void Function(DamagedEntry entry)? onDamaged,
+  }) async {
+    final entries = await _run(
+      'Nie udało się odczytać zapisanych danych.',
+      'readonly',
+      (transaction) async {
+        final store = transaction.objectStore(_storeName);
         // Oba zapytania w jednej transakcji, więc klucze i wartości idą
         // w tej samej kolejności.
         final keysRequest = store.getAllKeys();
@@ -83,63 +121,64 @@ class IndexedDbStore implements JsonStore {
         final values = (await _result(valuesRequest))! as JSArray<JSString>;
         return [
           for (final (index, value) in values.toDart.indexed)
-            _decode(keys.toDart[index].toDart, value.toDart, decode),
+            (name: keys.toDart[index].toDart, text: value.toDart),
         ];
-      });
+      },
+    );
+    final decoded = <T>[];
+    for (final (:name, :text) in entries) {
+      try {
+        decoded.add(decodeEntry('$_storeName/$name', text, decode));
+      } on StorageException catch (error) {
+        if (onDamaged == null) rethrow;
+        onDamaged(DamagedEntry(name, error));
+      }
+    }
+    return decoded;
+  }
 
   @override
-  Future<void> write(String name, Object? json) =>
-      _guard('Nie udało się zapisać danych.', () async {
-        final text = jsonEncode(json);
-        final transaction = await _transaction('readwrite');
-        transaction.objectStore(_storeName).put(text.toJS, name.toJS);
-        await _completion(transaction);
-      });
+  Future<void> write(String name, Object? json) {
+    final text = jsonEncode(json);
+    return _run('Nie udało się zapisać danych.', 'readwrite', (transaction) {
+      transaction.objectStore(_storeName).put(text.toJS, name.toJS);
+      return _completion(transaction);
+    });
+  }
 
   @override
   Future<void> delete(String name) =>
-      _guard('Nie udało się usunąć danych.', () async {
-        final transaction = await _transaction('readwrite');
+      _run('Nie udało się usunąć danych.', 'readwrite', (transaction) {
         transaction.objectStore(_storeName).delete(name.toJS);
-        await _completion(transaction);
+        return _completion(transaction);
       });
 
-  Future<web.IDBTransaction> _transaction(String mode) async {
-    final database = await _database.open();
-    // „strict”: zapis kończy się dopiero po zapisaniu na dysk, więc
-    // seria zapisana tuż przed zamknięciem karty nie przepada.
-    return database.transaction(
-      _storeName.toJS,
-      mode,
-      web.IDBTransactionOptions(durability: 'strict'),
-    );
-  }
-
-  T _decode<T>(String key, String text, T Function(Object? json) decode) {
-    try {
-      return decode(jsonDecode(text));
-    } on FormatException catch (error) {
-      throw StorageException(
-        'Wpis jest uszkodzony: $_storeName/$key',
-        cause: error,
-      );
-    } on AppException catch (error) {
-      throw StorageException(
-        'Wpis $_storeName/$key: ${error.message}',
-        cause: error,
-      );
-    }
-  }
-
-  /// Błędy przeglądarki zamienia na komunikat, który da się pokazać.
-  static Future<T> _guard<T>(
+  /// Wykonuje [action] w transakcji. Gdy się nie uda, otwiera bazę od nowa
+  /// i próbuje drugi raz: połączenie mogło zostać zerwane w tle. Zapis tego
+  /// samego obiektu po raz drugi niczego nie psuje.
+  Future<T> _run<T>(
     String failureMessage,
-    Future<T> Function() action,
+    String mode,
+    Future<T> Function(web.IDBTransaction transaction) action,
   ) async {
+    Future<T> attempt(web.IDBDatabase database) => action(
+      // „strict”: zapis kończy się dopiero po zapisaniu na dysk, więc
+      // seria zapisana tuż przed zamknięciem karty nie przepada.
+      database.transaction(
+        _storeName.toJS,
+        mode,
+        web.IDBTransactionOptions(durability: 'strict'),
+      ),
+    ).timeout(BrowserDatabase.patience);
+    final database = await _database.open();
     try {
-      return await action();
-    } on AppException {
-      rethrow;
+      return await attempt(database);
+    } catch (_) {
+      _database.forget(database);
+    }
+    final reopened = await _database.open();
+    try {
+      return await attempt(reopened);
     } catch (error) {
       throw StorageException(failureMessage, cause: error);
     }

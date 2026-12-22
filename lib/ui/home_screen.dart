@@ -51,8 +51,6 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       saved = await history.loadUnfinished();
     } on AppException catch (error) {
-      // Bez usunięcia nieczytelny zapis wracałby przy każdym starcie.
-      await history.discardUnfinished().catchError((_) {});
       _showMessage(
         'Nie udało się wczytać przerwanego treningu. ${error.message}',
       );
@@ -99,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _showMessage(error.message);
         }
       case null:
-      // Cofnięcie w telefonie: zapis zostaje do następnego startu.
+      // Panel wymaga wyboru: bez niego następny trening zastąpiłby ten zapis.
     }
   }
 

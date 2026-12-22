@@ -4,40 +4,44 @@ import 'package:planer_treningow/data/plan_share.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 final _sharedAt = DateTime(2026, 12, 20, 16, 45);
 
-TrainingPlan _plan({String name = 'OHP + podciąganie', PlanSource? source}) =>
-    TrainingPlan(
-      id: 'plan-1766233500000000',
-      name: name,
-      description: 'Blok 1, 6 tygodni',
-      source: source,
-      workouts: [
-        Workout(
-          name: 'Poniedziałek',
-          warmUp: [
-            StrengthExercise(
-              name: 'Scapula Pull-up',
-              reps: IntRange.exactly(10),
-            ),
-          ],
-          mainExercises: [
-            StrengthExercise(
-              name: 'Weighted Pull-up',
-              reps: IntRange(3, 5),
-              sets: 5,
-              tracksWeight: true,
-              usesBodyweight: true,
-              weightStepKg: 1.25,
-              reserveTargets: const [2, 2, 2, 1, 1],
-              notes: const ['Pełny zakres, łopatki w dół.'],
-            ),
-          ],
+TrainingPlan _plan({
+  String name = 'OHP + podciąganie',
+  PlanSource? source,
+  bool assistantEnabled = true,
+  List<TestDay> tests = const [],
+}) => TrainingPlan(
+  id: 'plan-1766233500000000',
+  name: name,
+  description: 'Blok 1, 6 tygodni',
+  source: source,
+  assistantEnabled: assistantEnabled,
+  tests: tests,
+  workouts: [
+    Workout(
+      name: 'Poniedziałek',
+      warmUp: [
+        StrengthExercise(name: 'Scapula Pull-up', reps: IntRange.exactly(10)),
+      ],
+      mainExercises: [
+        StrengthExercise(
+          name: 'Weighted Pull-up',
+          reps: IntRange(3, 5),
+          sets: 5,
+          tracksWeight: true,
+          usesBodyweight: true,
+          weightStepKg: 1.25,
+          reserveTargets: const [2, 2, 2, 1, 1],
+          notes: const ['Pełny zakres, łopatki w dół.'],
         ),
       ],
-    );
+    ),
+  ],
+);
 
 Matcher _fails(String text) => throwsA(
   isA<StorageException>().having(
@@ -132,6 +136,15 @@ void main() {
       expect(() => decodePlanCode('PLANER2.abc.'), _fails('nowszej wersji'));
     });
 
+    test('ogromny numer wersji jest nowszą wersją, a nie awarią', () {
+      final code = encodePlanCode(_plan(), sharedAt: _sharedAt);
+      final body = code.substring(code.indexOf('.'));
+      expect(
+        () => decodePlanCode('PLANER${'9' * 30}$body'),
+        _fails('nowszej wersji'),
+      );
+    });
+
     test('plan od trenera udostępnia się bez starego źródła', () {
       final fromTrainer = _plan(
         source: PlanSource(
@@ -194,6 +207,33 @@ void main() {
         expect(import.existing?.name, 'Stara nazwa');
       },
     );
+
+    test('testy i wyłączony asystent dochodzą do klienta', () {
+      final test = TestDay(
+        date: DateTime(2027, 2, 14),
+        taper: TaperMode.days14,
+        exercises: [
+          TestedExercise(name: 'Weighted Pull-up', kind: TestKind.oneRepMax),
+        ],
+      );
+      final received = decodePlanCode(
+        encodePlanCode(
+          _plan(assistantEnabled: false, tests: [test]),
+          sharedAt: _sharedAt,
+          author: 'Jan',
+        ),
+      );
+      for (final own in [
+        <TrainingPlan>[],
+        [installed(DateTime(2026, 12, 1))],
+      ]) {
+        final plan = PlanImport.of(received, ownPlans: own, newId: 'x').plan;
+        expect(plan.assistantEnabled, isFalse, reason: 'własne: $own');
+        expect(plan.tests.single.date, test.date);
+        expect(plan.tests.single.taper, TaperMode.days14);
+        expect(plan.tests.single.exercises.single.name, 'Weighted Pull-up');
+      }
+    });
 
     test('rozpoznaje tę samą i starszą wersję', () {
       expect(

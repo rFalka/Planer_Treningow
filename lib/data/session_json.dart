@@ -76,7 +76,7 @@ SavedSession sessionFromJson(Object? json) {
   }
   final session = WorkoutSession(
     workout: workout,
-    startedAt: DateTime.parse(fields.text('startedAt')).toLocal(),
+    startedAt: fields.dateTime('startedAt'),
     assistantEnabled: fields.optionalFlag('assistant') ?? true,
     fromTrainer: fields.flag('trainer'),
     variant: variantFromJson(fields),
@@ -105,7 +105,7 @@ SavedSession sessionFromJson(Object? json) {
   return (
     session: session,
     stepIndex: fields.number('stepIndex').clamp(0, workout.steps.length - 1),
-    savedAt: DateTime.parse(fields.text('savedAt')).toLocal(),
+    savedAt: fields.dateTime('savedAt'),
   );
 }
 

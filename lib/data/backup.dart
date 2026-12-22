@@ -31,6 +31,9 @@ typedef BackupAdditions = ({
 const _format = 'planer-treningow-kopia';
 const _version = 1;
 
+/// Dopisek do nazwy planu, który w aplikacji jest już zmieniony.
+const _copySuffix = ' (z kopii)';
+
 Uint8List encodeBackup(Backup backup, {required DateTime createdAt}) =>
     utf8.encode(
       jsonEncode({
@@ -88,33 +91,54 @@ class BackupService {
   Future<Backup> create() async =>
       Backup(plans: await _plans.loadAll(), history: await _history.loadAll());
 
+  /// Liczba uszkodzonych wpisów, których nie da się dodać do kopii.
+  Future<int> countDamaged() async =>
+      (await _plans.loadDamaged()).length +
+      (await _history.loadDamaged()).length;
+
   /// Plany i treningi z kopii, których jeszcze nie ma.
   ///
-  /// Plan o tym samym identyfikatorze, ale zmieniony, dostaje nowy
-  /// identyfikator i dopisek w nazwie, żeby obie wersje zostały. Trening
-  /// rozpoznaje się po godzinie rozpoczęcia.
+  /// Plan, który już jest, ale zmieniony, zostaje własną kopią z dopiskiem
+  /// w nazwie, żeby obie wersje zostały. Ten sam plan poznaje się po
+  /// identyfikatorze, a plan od trenera także po identyfikatorze u trenera.
+  /// Trening rozpoznaje się po godzinie rozpoczęcia. Ponowne wczytanie tej
+  /// samej kopii nic już nie dodaje.
   Future<BackupAdditions> additionsFrom(
     Backup backup, {
     required String Function(int index) newId,
   }) async {
-    final plans = {for (final plan in await _plans.loadAll()) plan.id: plan};
+    final own = await _plans.loadAll();
+    final byId = {for (final plan in own) plan.id: plan};
+    final byOrigin = {
+      for (final plan in own)
+        if (plan.source case final source?) source.originId: plan,
+    };
     final started = {
       for (final workout in await _history.loadAll())
         workout.startedAt.millisecondsSinceEpoch,
     };
-    String asText(TrainingPlan plan) => jsonEncode(planToJson(plan));
+    // Treść planu bez identyfikatora, do porównywania.
+    String contentOf(TrainingPlan plan) =>
+        jsonEncode(planToJson(plan.copyWith(id: 'x')));
+    final contents = own.map(contentOf).toSet();
+    TrainingPlan? additionFor(int index, TrainingPlan plan) {
+      final existing = byId[plan.id] ?? byOrigin[plan.source?.originId];
+      if (existing == null) return plan;
+      final copy = plan.ownCopy(
+        id: newId(index),
+        name: '${plan.name}$_copySuffix',
+      );
+      final isKnown =
+          contentOf(existing) == contentOf(plan) ||
+          contents.contains(contentOf(copy));
+      return isKnown ? null : copy;
+    }
+
     return (
       plans: [
         for (final (index, plan) in backup.plans.indexed)
-          switch (plans[plan.id]) {
-            null => plan,
-            final existing when asText(existing) == asText(plan) => null,
-            _ => plan.copyWith(
-              id: newId(index),
-              name: '${plan.name} (z kopii)',
-            ),
-          },
-      ].nonNulls.toList(),
+          ?additionFor(index, plan),
+      ],
       history: [
         for (final workout in backup.history)
           if (!started.contains(workout.startedAt.millisecondsSinceEpoch))
