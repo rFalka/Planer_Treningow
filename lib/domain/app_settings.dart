@@ -1,4 +1,5 @@
 import 'language.dart';
+import 'result_sharing.dart';
 import 'strength_model.dart';
 
 /// Motyw, czyli kolory tła, kart i tekstu.
@@ -72,6 +73,7 @@ class AppSettings {
     this.preparations = const {},
     this.missingPlates = const {},
     this.language,
+    this.resultSharing = const ResultSharing.none(),
   });
 
   /// Czas na wejście w pozycję przed ćwiczeniem na czas, dopóki użytkownik
@@ -102,8 +104,8 @@ class AppSettings {
   /// zgaszonym ekranie telefon może nie dać sygnału końca przerwy.
   final bool keepScreenOn;
 
-  /// Podpis w udostępnianych planach, np. „Jan Kubasiak”; pusty, dopóki
-  /// użytkownik go nie poda.
+  /// Podpis w udostępnianych planach i w wynikach dla trenera, np. „Jan
+  /// Kubasiak”; pusty, dopóki użytkownik go nie poda.
   final String authorName;
 
   /// Model szacowania 1RM w zakładce Postępy. Domyślnie klasyczny, dopóki
@@ -140,6 +142,9 @@ class AppSettings {
 
   /// Wybrany język; `null` oznacza język telefonu.
   final Language? language;
+
+  /// Wysyłanie wyników trenerowi: zgody i to, co już poszło.
+  final ResultSharing resultSharing;
 
   /// Język aplikacji na telefonie ustawionym na [systemCode], np. „pl”.
   Language languageFor(String systemCode) =>
@@ -204,6 +209,9 @@ class AppSettings {
   AppSettings withLanguage(Language? language) =>
       _copy(language: () => language);
 
+  AppSettings withResultSharing(ResultSharing sharing) =>
+      _copy(resultSharing: sharing);
+
   /// Przygotowanie dla [exerciseName], ograniczone do 0–60 s. Domyślnego nie
   /// zapisuje, żeby lista miała tylko zmienione ćwiczenia.
   AppSettings withPreparationFor(String exerciseName, Duration preparation) {
@@ -244,6 +252,7 @@ class AppSettings {
     preparations: preparations,
     missingPlates: missingPlates,
     language: language,
+    resultSharing: resultSharing,
   );
 
   /// Motyw, język i początek lżejszego tygodnia przychodzą jako funkcje, bo `null`
@@ -263,6 +272,7 @@ class AppSettings {
     Map<String, Duration>? preparations,
     Set<double>? missingPlates,
     Language? Function()? language,
+    ResultSharing? resultSharing,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -280,6 +290,7 @@ class AppSettings {
     preparations: preparations ?? this.preparations,
     missingPlates: missingPlates ?? this.missingPlates,
     language: language == null ? this.language : language(),
+    resultSharing: resultSharing ?? this.resultSharing,
   );
 
   @override
@@ -299,7 +310,8 @@ class AppSettings {
       _sameEntries(other.preparations, preparations) &&
       other.missingPlates.length == missingPlates.length &&
       other.missingPlates.containsAll(missingPlates) &&
-      other.language == language;
+      other.language == language &&
+      other.resultSharing == resultSharing;
 
   static bool _sameEntries(
     Map<String, Duration> first,
@@ -324,5 +336,6 @@ class AppSettings {
     Object.hashAllUnordered(preparations.keys),
     Object.hashAllUnordered(missingPlates),
     language,
+    resultSharing,
   );
 }

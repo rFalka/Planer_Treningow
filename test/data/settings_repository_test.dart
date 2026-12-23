@@ -6,6 +6,9 @@ import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/result_sharing.dart';
+import 'package:planer_treningow/domain/skipped_workout.dart';
+import 'package:planer_treningow/domain/training_week.dart';
 
 void main() {
   late Directory directory;
@@ -41,6 +44,30 @@ void main() {
       },
       missingPlates: {25, 1.25},
       language: Language.english,
+      resultSharing: ResultSharing(
+        senderId: 'telefon',
+        includesBodyWeight: true,
+        reminds: false,
+        sent: {
+          'plan-1': SentMark(
+            week: TrainingWeek.of(DateTime(2026, 12, 14)),
+            at: DateTime(2026, 12, 18, 19, 30, 5, 7),
+          ),
+          'plan-2': SentMark(
+            week: TrainingWeek.of(DateTime(2026, 12, 14)),
+            at: DateTime(2026, 12, 16),
+            isWhole: false,
+          ),
+        },
+        reasons: [
+          SkippedWorkout(
+            week: TrainingWeek.of(DateTime(2026, 12, 14)),
+            planId: 'plan-1',
+            workoutName: 'Środa',
+            reason: const SkipReason(SkipCause.other, 'Wyjazd'),
+          ),
+        ],
+      ),
     );
     await repository.save(const AppSettings(style: AppStyle.black));
     await repository.save(chosen);

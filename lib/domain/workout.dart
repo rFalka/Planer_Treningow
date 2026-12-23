@@ -4,6 +4,7 @@ import 'exercise.dart';
 import 'exercise_blocks.dart';
 import 'language.dart';
 import 'strength_test.dart';
+import 'training_week.dart';
 import 'weekday.dart';
 
 enum WorkoutPhase {
@@ -57,7 +58,8 @@ class Workout {
   final String description;
 
   /// Dzień, na który trening jest przewidziany; `null`, gdy można go zrobić
-  /// dowolnego dnia. Dzień niczego nie blokuje.
+  /// dowolnego dnia. Dzień niczego nie blokuje: mówi tylko, kiedy tydzień
+  /// jest gotowy do wysłania trenerowi.
   final Weekday? day;
 
   /// Dzień i opis pod nazwą, np. „Środa · Nacisk na przysiad”. Dnia nie
@@ -126,6 +128,10 @@ class Workout {
             : exercisesIn(WorkoutPhase.main),
       );
 }
+
+/// Co plan przewiduje w danym tygodniu: trening albo test. [day] to dzień
+/// treningu, a trening bez dnia ([isFlexible]) można zrobić do niedzieli.
+typedef PlannedSession = ({String name, DateTime day, bool isFlexible});
 
 /// Skąd pochodzi plan udostępniony przez trenera.
 class PlanSource {
@@ -216,6 +222,29 @@ class TrainingPlan {
     ),
     null => null,
   };
+
+  /// Treningi i testy przewidziane w tygodniu [week].
+  List<PlannedSession> sessionsIn(TrainingWeek week) => [
+    for (final workout in workouts)
+      if (workout.canStart)
+        if (week.dateOf(workout.day ?? Weekday.sunday) case final day
+            when !_isTestTime(day))
+          (name: workout.name, day: day, isFlexible: workout.day == null),
+    for (final test in tests)
+      if (week.contains(test.date))
+        (name: AssignedWorkout.testName, day: test.date, isFlexible: false),
+  ];
+
+  /// Czy dnia [day] zamiast treningu jest test albo odpoczynek przed nim
+  /// i po nim, do końca tygodnia testu.
+  bool _isTestTime(DateTime day) => tests.any(
+    (test) => switch (test.phaseAt(day)) {
+      TaperPhase.testDay || TaperPhase.finalDays => true,
+      TaperPhase.taper => false,
+      null =>
+        day.isAfter(test.date) && TrainingWeek.of(day).contains(test.date),
+    },
+  );
 
   /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
   /// ma.

@@ -1,7 +1,9 @@
 import '../domain/app_settings.dart';
 import '../domain/language.dart';
+import '../domain/result_sharing.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
+import 'results_json.dart';
 
 /// Zapamiętane ustawienia aplikacji.
 abstract interface class SettingsRepository {
@@ -49,6 +51,8 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   if (settings.missingPlates.isNotEmpty)
     'missingPlates': settings.missingPlates.toList(),
   'language': ?settings.language?.code,
+  if (settings.resultSharing != const ResultSharing.none())
+    'resultSharing': resultSharingToJson(settings.resultSharing),
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -91,6 +95,10 @@ AppSettings settingsFromJson(Object? json) {
     language: Language.values
         .where((language) => language.code == fields.optionalText('language'))
         .firstOrNull,
+    resultSharing: switch (fields.optionalObject('resultSharing')) {
+      final saved? => resultSharingFromFields(saved),
+      null => standard.resultSharing,
+    },
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );
