@@ -102,6 +102,12 @@ ThemeData buildTheme(
         textStyle: texts.labelLarge,
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colors.tertiary,
+        textStyle: texts.labelLarge,
+      ),
+    ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.tertiary,

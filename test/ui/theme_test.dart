@@ -53,6 +53,22 @@ void main() {
     });
   }
 
+  test('przycisk z obwódką ma czytelny napis', () {
+    for (final style in AppStyle.values) {
+      for (final accent in AccentColor.values) {
+        final theme = buildTheme(style, actions: accent);
+        expect(
+          contrast(
+            theme.outlinedButtonTheme.style!.foregroundColor!.resolve({})!,
+            theme.colorScheme.surfaceContainer,
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason: '${style.label}: ${accent.label}',
+        );
+      }
+    }
+  });
+
   test('czytelny kolor zostaje bez zmian', () {
     const blue = Color(0xFF0B63CE);
     expect(readable(blue, backgrounds: [Colors.white], minimum: 4.5), blue);
