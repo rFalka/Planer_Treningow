@@ -83,10 +83,10 @@ String planShareMessage(
         '“${plan.name}”${author.trim().isEmpty ? '' : ' from ${author.trim()}'}.',
   ),
   tr(
-    'Żeby go dodać: Planer Treningów → Treningi → „Dodaj plan z kodu” → '
-        'wklej całą tę wiadomość.',
-    'To add it: Planer Treningów → Workouts → “Add a plan from '
-        'a code” → paste this whole message.',
+    'Żeby go dodać: Planer Treningów → Treningi → „Wklej kod” → wklej całą '
+        'tę wiadomość.',
+    'To add it: Planer Treningów → Workouts → “Paste a code” → paste this '
+        'whole message.',
   ),
   '',
   encodePlanCode(plan, sharedAt: sharedAt, author: author),

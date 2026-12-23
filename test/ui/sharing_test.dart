@@ -45,6 +45,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository(),
         history: FakeHistoryRepository(),
+        clients: FakeClientRepository(),
         settings: SettingsController(settings, settings.value),
         sharing: sharing,
       ),
@@ -168,7 +169,7 @@ void main() {
       tester,
     ) async {
       await openApp(tester, own: [_installed()]);
-      await tap(tester, find.byTooltip('Dodaj plan z kodu'));
+      await tap(tester, find.byTooltip('Wklej kod'));
       await tester.enterText(find.byType(TextField), message());
       await tester.pumpAndSettle();
 
@@ -185,7 +186,7 @@ void main() {
         tester,
         own: [_installed(sharedAt: DateTime(2026, 12, 20, 16))],
       );
-      await tap(tester, find.byTooltip('Dodaj plan z kodu'));
+      await tap(tester, find.byTooltip('Wklej kod'));
       await tester.enterText(find.byType(TextField), message());
       await tester.pumpAndSettle();
 
@@ -195,13 +196,13 @@ void main() {
 
     testWidgets('zły tekst i pusty schowek mają objaśnienia', (tester) async {
       await openApp(tester);
-      await tap(tester, find.byTooltip('Dodaj plan z kodu'));
+      await tap(tester, find.byTooltip('Wklej kod'));
       await tap(tester, find.text('Wklej ze schowka'));
       expect(find.textContaining('Schowek jest pusty'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'Cześć, jutro o 18?');
       await tester.pumpAndSettle();
-      expect(find.textContaining('nie ma kodu planu'), findsOneWidget);
+      expect(find.textContaining('nie ma kodu'), findsOneWidget);
       expect(find.text('Dodaj plan'), findsNothing);
     });
 
@@ -210,7 +211,7 @@ void main() {
     ) async {
       sharing.isDenied = true;
       await openApp(tester);
-      await tap(tester, find.byTooltip('Dodaj plan z kodu'));
+      await tap(tester, find.byTooltip('Wklej kod'));
       await tap(tester, find.text('Wklej ze schowka'));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Nie ma dostępu do schowka'), findsOneWidget);
@@ -244,7 +245,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tap(tester, find.text('Podpis w planach'));
+    await tap(tester, find.text('Podpis'));
     await tester.enterText(find.byType(TextField), 'Trener Janek');
     await tap(tester, find.text('Zapisz'));
     expect(settings.value.authorName, 'Trener Janek');

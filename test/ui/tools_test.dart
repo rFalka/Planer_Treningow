@@ -33,6 +33,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
+        clients: FakeClientRepository(),
         settings: settings ?? SettingsController(FakeSettingsRepository()),
       ),
     );

@@ -45,6 +45,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository([shortPlan]),
         history: FakeHistoryRepository(),
+        clients: FakeClientRepository(),
         settings: SettingsController(FakeSettingsRepository()),
       ),
     );

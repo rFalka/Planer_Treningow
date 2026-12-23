@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_stores.dart';
+import 'data/client_repository.dart';
 import 'data/history_repository.dart';
 import 'data/plan_repository.dart';
 import 'data/settings_repository.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
         stores.history,
         unfinished: stores.unfinished,
       ),
+      clients: StoredClientRepository(stores.clients),
       settings: settings,
     ),
   );

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:planer_treningow/data/client_repository.dart';
 import 'package:planer_treningow/data/settings_repository.dart';
 import 'package:planer_treningow/data/history_repository.dart';
 import 'package:planer_treningow/data/json_store.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/data/session_json.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
@@ -105,6 +107,39 @@ class FakeHistoryRepository with FakeDamage implements HistoryRepository {
 
   @override
   Future<void> discardUnfinished() async => unfinishedJson = null;
+}
+
+/// Podopieczni w pamięci, którzy na życzenie zgłaszają błędy zapisu.
+class FakeClientRepository with FakeDamage implements ClientRepository {
+  FakeClientRepository([List<Client> clients = const []])
+    : _byId = {for (final client in clients) client.id: client};
+
+  final Map<String, Client> _byId;
+  int failuresLeft = 0;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<List<Client>> loadAll() async =>
+      [..._byId.values]..sort((a, b) => a.name.compareTo(b.name));
+
+  @override
+  Future<void> save(Client client) async {
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw const StorageException('Brak miejsca na dysku.');
+    }
+    _byId[client.id] = client;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> delete(Client client) async {
+    _byId.remove(client.id);
+    _changes.add(null);
+  }
 }
 
 /// Wygląd w pamięci, który na życzenie zgłasza błędy.

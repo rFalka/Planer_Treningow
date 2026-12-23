@@ -61,6 +61,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository(),
         history: history,
+        clients: FakeClientRepository(),
         settings: SettingsController(settings, settings.value),
         sharing: sharing,
       ),

@@ -177,9 +177,11 @@ class SettingsScreen extends StatelessWidget {
                 title: tr('Sygnały po treningu', 'Post-workout signals'),
                 subtitle: tr(
                   'Zastój, spadek, kalibracja RIR i powrót po przerwie na '
-                      'podsumowaniu treningu.',
+                      'podsumowaniu treningu'
+                      '${current.showsClients ? ' i u podopiecznych' : ''}.',
                   'Plateau, decline, RIR calibration and return after a '
-                      'break on the workout summary.',
+                      'break on the workout summary'
+                      '${current.showsClients ? ' and for your clients' : ''}.',
                 ),
                 value: current.showsSignals,
                 onChanged: (value) => change(current.withShowsSignals(value)),
@@ -189,29 +191,43 @@ class SettingsScreen extends StatelessWidget {
           ),
           _SectionTitle(tr('Szacunek 1RM', 'Estimated 1RM')),
           _EstimateSettings(current: current, onChanged: change),
-          _SectionTitle(tr('Udostępnianie planów', 'Sharing plans')),
-          Card(
-            child: ListTile(
-              title: Text(tr('Podpis w planach', 'Signature in plans')),
-              subtitle: TileDescription(
-                current.authorName.isEmpty
-                    ? tr(
-                        'Brak: klient nie zobaczy, od kogo jest plan',
-                        'None: the client will not see who the plan is from',
-                      )
-                    : current.authorName,
+          _SectionTitle(tr('Trener i podopieczni', 'Coach and clients')),
+          GroupedCard(
+            children: [
+              ListTile(
+                title: Text(tr('Podpis', 'Signature')),
+                subtitle: TileDescription(
+                  current.authorName.isEmpty
+                      ? tr(
+                          'Brak: nie widać, od kogo jest plan albo wyniki',
+                          'None: plans and results do not show who they are '
+                              'from',
+                        )
+                      : current.authorName,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () async {
+                  final name = await showAuthorDialog(
+                    context,
+                    initial: current.authorName,
+                  );
+                  if (name != null && context.mounted) {
+                    await _change(context, current.withAuthorName(name));
+                  }
+                },
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () async {
-                final name = await showAuthorDialog(
-                  context,
-                  initial: current.authorName,
-                );
-                if (name != null && context.mounted) {
-                  await _change(context, current.withAuthorName(name));
-                }
-              },
-            ),
+              _switch(
+                title: tr('Zakładka Podopieczni', 'Clients tab'),
+                subtitle: tr(
+                  'Dla trenera: wyniki, które przysyłają podopieczni. Włącza '
+                      'się sama po wklejeniu pierwszych.',
+                  'For coaches: the results your clients send. Turns on by '
+                      'itself after you paste the first ones.',
+                ),
+                value: current.showsClients,
+                onChanged: (value) => change(current.withShowsClients(value)),
+              ),
+            ],
           ),
           _SectionTitle(tr('Kopia zapasowa', 'Backup')),
           Card(

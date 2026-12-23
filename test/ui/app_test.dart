@@ -78,6 +78,7 @@ void main() {
           shortPlan.copyWith(assistantEnabled: assistantEnabled),
         ]),
         history: history,
+        clients: FakeClientRepository(),
         settings: SettingsController(FakeSettingsRepository(), settings),
       ),
     );
@@ -400,6 +401,7 @@ void main() {
           plans: FakePlanRepository([fromTrainer]),
           samples: FakePlanRepository(),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(
             FakeSettingsRepository(),
             AppSettings(lighterWeekFrom: clock.now()),
@@ -437,6 +439,7 @@ void main() {
           plans: FakePlanRepository([amrapPlan]),
           samples: FakePlanRepository(),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(FakeSettingsRepository()),
         ),
       );
@@ -515,6 +518,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: settings,
         ),
       );
@@ -628,6 +632,7 @@ void main() {
           plans: FakePlanRepository([plan]),
           samples: FakePlanRepository(),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(FakeSettingsRepository()),
         ),
       );
@@ -1095,6 +1100,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([plan]),
         history: history,
+        clients: FakeClientRepository(),
         settings: SettingsController(FakeSettingsRepository()),
       ),
     );
@@ -1131,6 +1137,7 @@ void main() {
         plans: FakePlanRepository(samples!),
         samples: FakePlanRepository(samples),
         history: history,
+        clients: FakeClientRepository(),
         settings: SettingsController(FakeSettingsRepository()),
       ),
     );
@@ -1182,6 +1189,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: await SettingsController.load(settings),
         ),
       );
@@ -1210,6 +1218,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: settings ?? SettingsController(FakeSettingsRepository()),
         ),
       );
@@ -1280,6 +1289,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(FakeSettingsRepository()),
         ),
       );
@@ -1334,6 +1344,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([dipPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(FakeSettingsRepository()),
         ),
       );
@@ -1449,6 +1460,7 @@ void main() {
           plans: FakePlanRepository(),
           samples: FakePlanRepository([shortPlan]),
           history: history,
+          clients: FakeClientRepository(),
           settings: SettingsController(FakeSettingsRepository(), settings),
         ),
       );
@@ -1599,6 +1611,7 @@ void main() {
         plans: FakePlanRepository(),
         samples: FakePlanRepository([shortPlan]),
         history: history,
+        clients: FakeClientRepository(),
         settings: SettingsController(FakeSettingsRepository()),
       ),
     );

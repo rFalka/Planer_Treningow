@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/backup.dart';
+import '../data/client_repository.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
@@ -15,7 +16,7 @@ import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
 import 'file_exchange.dart';
 import 'formatting.dart';
-import 'import_plan_screen.dart';
+import 'paste_code_screen.dart';
 import 'results_outbox.dart';
 import 'send_results_screen.dart';
 import 'share_plan_screen.dart';
@@ -47,6 +48,7 @@ class WorkoutsTab extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.clients,
     required this.files,
     required this.sharing,
   });
@@ -54,6 +56,7 @@ class WorkoutsTab extends StatefulWidget {
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final ClientRepository clients;
   final FileExchange files;
   final TextSharing sharing;
 
@@ -150,11 +153,14 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     );
   }
 
-  Future<void> _import() async {
+  Future<void> _paste() async {
     final name = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) =>
-            ImportPlanScreen(plans: widget.plans, sharing: widget.sharing),
+        builder: (_) => PasteCodeScreen(
+          plans: widget.plans,
+          clients: widget.clients,
+          sharing: widget.sharing,
+        ),
       ),
     );
     if (name == null || !mounted) return;
@@ -230,8 +236,8 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
           ),
           CircleButton(
             icon: Icons.move_to_inbox_rounded,
-            tooltip: tr('Dodaj plan z kodu', 'Add a plan from a code'),
-            onPressed: _import,
+            tooltip: tr('Wklej kod', 'Paste a code'),
+            onPressed: _paste,
           ),
           CircleButton(
             icon: Icons.add_rounded,
@@ -271,8 +277,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             builder: (_, plans) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (plans.isEmpty)
-                  _NoPlans(onCreate: _create, onImport: _import),
+                if (plans.isEmpty) _NoPlans(onCreate: _create, onPaste: _paste),
                 for (final plan in plans) _ownPlan(plan, now),
               ],
             ),
@@ -446,10 +451,10 @@ class _SectionTitle extends StatelessWidget {
 
 /// Zachęta na początek, gdy nie ma jeszcze własnych planów.
 class _NoPlans extends StatelessWidget {
-  const _NoPlans({required this.onCreate, required this.onImport});
+  const _NoPlans({required this.onCreate, required this.onPaste});
 
   final VoidCallback onCreate;
-  final VoidCallback onImport;
+  final VoidCallback onPaste;
 
   @override
   Widget build(BuildContext context) {
@@ -483,7 +488,7 @@ class _NoPlans extends StatelessWidget {
               label: Text(tr('Utwórz plan', 'Create a plan')),
             ),
             OutlinedButton.icon(
-              onPressed: onImport,
+              onPressed: onPaste,
               icon: const Icon(Icons.move_to_inbox_rounded),
               label: Text(
                 tr('Mam kod od trenera', 'I have a code from my coach'),

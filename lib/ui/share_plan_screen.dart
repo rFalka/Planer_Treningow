@@ -178,11 +178,11 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
           Text(
             tr(
               'Wyślij klientowi całą wiadomość, np. WhatsAppem. W aplikacji '
-                  'wybierze „Dodaj plan z kodu” i ją wklei. Gdy zmienisz plan, '
+                  'wybierze „Wklej kod” i ją wklei. Gdy zmienisz plan, '
                   'udostępnij go jeszcze raz: u klienta plan się zaktualizuje, '
                   'a historia treningów zostanie.',
               'Send your client the whole message, e.g. on WhatsApp. In '
-                  'the app they choose “Add a plan from a code” and paste '
+                  'the app they choose “Paste a code” and paste '
                   'it. When you change the plan, share it again: the '
                   'client’s plan will update and their workout history will '
                   'stay.',

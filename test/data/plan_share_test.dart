@@ -84,7 +84,7 @@ void main() {
         message,
         startsWith('Plan treningowy „OHP + podciąganie” od Jan Kubasiak.'),
       );
-      expect(message, contains('„Dodaj plan z kodu”'));
+      expect(message, contains('„Wklej kod”'));
       expect(decodePlanCode(message).plan.name, 'OHP + podciąganie');
     });
 

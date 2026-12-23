@@ -44,6 +44,7 @@ void main() {
       },
       missingPlates: {25, 1.25},
       language: Language.english,
+      showsClients: true,
       resultSharing: ResultSharing(
         senderId: 'telefon',
         includesBodyWeight: true,

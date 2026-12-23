@@ -51,6 +51,7 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   if (settings.missingPlates.isNotEmpty)
     'missingPlates': settings.missingPlates.toList(),
   'language': ?settings.language?.code,
+  if (settings.showsClients) 'showsClients': true,
   if (settings.resultSharing != const ResultSharing.none())
     'resultSharing': resultSharingToJson(settings.resultSharing),
 };
@@ -95,6 +96,7 @@ AppSettings settingsFromJson(Object? json) {
     language: Language.values
         .where((language) => language.code == fields.optionalText('language'))
         .firstOrNull,
+    showsClients: fields.optionalFlag('showsClients') ?? standard.showsClients,
     resultSharing: switch (fields.optionalObject('resultSharing')) {
       final saved? => resultSharingFromFields(saved),
       null => standard.resultSharing,

@@ -1,26 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/client_repository.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
+import 'clients_tab.dart';
 import 'file_exchange.dart';
 import 'text_sharing.dart';
 import 'formatting.dart';
 import 'progress_tab.dart';
 import 'tools_tab.dart';
 import 'session_screen.dart';
+import 'settings_controller.dart';
 import 'summary_screen.dart';
 import 'widgets/leave_workout_sheet.dart';
 import 'workouts_tab.dart';
 
-/// Ekran główny z zakładkami: treningi i historia.
+/// Zakładki ekranu głównego. „Podopieczni” są ostatni, żeby po włączeniu nie
+/// przesunąć pozostałych.
+enum _HomeTab { workouts, progress, tools, clients }
+
+/// Ekran główny z zakładkami: treningi, postępy, narzędzia, a u trenera także
+/// podopieczni.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.plans,
     required this.samples,
     required this.history,
+    required this.clients,
     required this.files,
     required this.sharing,
   });
@@ -28,6 +37,7 @@ class HomeScreen extends StatefulWidget {
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final ClientRepository clients;
   final FileExchange files;
   final TextSharing sharing;
 
@@ -36,7 +46,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0;
+  _HomeTab _tab = _HomeTab.workouts;
 
   @override
   void initState() {
@@ -116,44 +126,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showsClients =
+        SettingsScope.maybeOf(context)?.current.showsClients ?? false;
+    final tabs = [
+      for (final tab in _HomeTab.values)
+        if (tab != _HomeTab.clients || showsClients) tab,
+    ];
+    // Zakładkę można wyłączyć w ustawieniach, gdy jest otwarta.
+    final selected = tabs.contains(_tab) ? _tab : _HomeTab.workouts;
     return Scaffold(
       // Zakładka powstaje przy każdym przełączeniu, więc historia zawsze
       // zawiera ostatnio zapisany trening.
-      body: switch (_tab) {
-        0 => WorkoutsTab(
+      body: switch (selected) {
+        _HomeTab.workouts => WorkoutsTab(
           plans: widget.plans,
           samples: widget.samples,
           history: widget.history,
+          clients: widget.clients,
           files: widget.files,
           sharing: widget.sharing,
         ),
-        1 => ProgressTab(history: widget.history, plans: widget.plans),
-        _ => ToolsTab(history: widget.history),
+        _HomeTab.progress => ProgressTab(
+          history: widget.history,
+          plans: widget.plans,
+        ),
+        _HomeTab.tools => ToolsTab(history: widget.history),
+        _HomeTab.clients => ClientsTab(
+          clients: widget.clients,
+          plans: widget.plans,
+          sharing: widget.sharing,
+        ),
       },
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Divider(indent: 0),
           NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (tab) => setState(() => _tab = tab),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.fitness_center_rounded),
-                label: tr('Treningi', 'Workouts'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.show_chart_rounded),
-                label: tr('Postępy', 'Progress'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.calculate_rounded),
-                label: tr('Narzędzia', 'Tools'),
-              ),
-            ],
+            selectedIndex: tabs.indexOf(selected),
+            onDestinationSelected: (index) =>
+                setState(() => _tab = tabs[index]),
+            destinations: [for (final tab in tabs) _destination(tab)],
           ),
         ],
       ),
     );
+  }
+
+  static NavigationDestination _destination(_HomeTab tab) {
+    final (icon, label) = switch (tab) {
+      _HomeTab.workouts => (
+        Icons.fitness_center_rounded,
+        tr('Treningi', 'Workouts'),
+      ),
+      _HomeTab.progress => (
+        Icons.show_chart_rounded,
+        tr('Postępy', 'Progress'),
+      ),
+      _HomeTab.tools => (Icons.calculate_rounded, tr('Narzędzia', 'Tools')),
+      _HomeTab.clients => (Icons.groups_rounded, tr('Podopieczni', 'Clients')),
+    };
+    return NavigationDestination(icon: Icon(icon), label: label);
   }
 }

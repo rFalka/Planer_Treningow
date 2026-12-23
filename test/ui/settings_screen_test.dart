@@ -17,9 +17,11 @@ void main() {
   late FakeSettingsRepository saved;
   late FakePlanRepository plans;
   late FakeHistoryRepository history;
+  late FakeClientRepository clients;
   late FakeFileExchange files;
 
   setUp(() {
+    clients = FakeClientRepository();
     saved = FakeSettingsRepository();
     plans = FakePlanRepository();
     history = FakeHistoryRepository();
@@ -38,6 +40,7 @@ void main() {
         plans: plans,
         samples: FakePlanRepository([shortPlan]),
         history: history,
+        clients: clients,
         settings: await SettingsController.load(saved),
         files: files,
       ),

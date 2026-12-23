@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/plan_repository.dart';
+import 'package:planer_treningow/data/results_share.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -14,9 +16,11 @@ import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
 
+import '../client_results.dart';
 import 'fakes.dart';
 
 final _polishLetters = RegExp('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]');
@@ -81,9 +85,13 @@ void main() {
   final now = DateTime(2026, 12, 22, 18);
   late FakePlanRepository plans;
   late FakeHistoryRepository history;
+  late FakeClientRepository clients;
   late FakeSettingsRepository saved;
+  late FakeTextSharing sharing;
 
   setUp(() {
+    clients = FakeClientRepository();
+    sharing = FakeTextSharing();
     // Pliki zapamiętane w poprzednim teście nigdy by się nie wczytały.
     rootBundle.clear();
     plans = FakePlanRepository([_plan]);
@@ -130,7 +138,9 @@ void main() {
         plans: plans,
         samples: AssetPlanRepository(rootBundle),
         history: history,
+        clients: clients,
         settings: SettingsController(saved, settings ?? const AppSettings()),
+        sharing: sharing,
       ),
     );
     await tester.pumpAndSettle();
@@ -300,5 +310,105 @@ void main() {
       expect(find.text('Workout complete'), findsOneWidget);
       expectEnglish(tester, 'podsumowanie');
     });
+  });
+
+  testWidgets('wyniki dla trenera i u trenera nie mają polskich tekstów', (
+    tester,
+  ) async {
+    final plan = receivedPlan(name: 'Strength', author: 'Coach');
+    plans = FakePlanRepository([plan]);
+    history = FakeHistoryRepository()
+      ..saved.addAll([
+        workoutFrom(plan, 'A', DateTime(2026, 12, 7, 18), bodyWeightKg: 80),
+        workoutFrom(plan, 'C', DateTime(2026, 12, 11, 18), comment: 'Easy'),
+      ]);
+    // Jeden tydzień z opuszczonym treningiem, drugi cały bez treningu.
+    await withClock(Clock.fixed(now), () async {
+      await open(tester, settings: english, screen: _narrowPhone);
+      expectEnglish(tester, 'przypomnienie o wynikach');
+      await tap(tester, find.text('Review and send'));
+      expect(find.text('Weekly summary'), findsOneWidget);
+      expectEnglish(tester, 'podsumowanie tygodnia: początek');
+      await tap(tester, find.text('Other…'));
+      expectEnglish(tester, 'inny powód');
+      await tester.enterText(find.byType(TextField), 'Trip');
+      await tap(tester, find.text('Save'));
+      expect(find.text('Trip'), findsOneWidget);
+
+      Future<void> scrollTo(String text) async {
+        await tester.scrollUntilVisible(
+          find.text(text),
+          80,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        expectEnglish(tester, 'podsumowanie tygodnia: $text');
+      }
+
+      await scrollTo('Easy');
+      await tap(tester, find.text('Easy'));
+      expectEnglish(tester, 'komentarz');
+      await tap(tester, find.text('Cancel'));
+      await scrollTo('Signature');
+      await scrollTo('Also send body weight');
+      await scrollTo('Remind me every week');
+
+      await tap(tester, find.text('Send…'));
+      expectEnglish(tester, 'podpis do wyników');
+      await tester.enterText(find.byType(TextField), 'Ann');
+      await tester.pump();
+      await tap(tester, find.text('Save'));
+      expect(sharing.sent, startsWith('Workout results: Ann, 7–20 Dec.'));
+      // Nazwa aplikacji zostaje po polsku.
+      final message = sharing.sent!.replaceAll('Planer Treningów', '');
+      expect(_polishLetters.hasMatch(message), isFalse);
+
+      // Te same wyniki u trenera.
+      sharing.clipboard = sharing.sent;
+      await tap(tester, find.byTooltip('Paste a code'));
+      await tap(tester, find.text('Paste from clipboard'));
+      expectEnglish(tester, 'wyniki z kodu');
+      await tap(tester, find.text('Add the client'));
+      expectEnglish(tester, 'tygodnie podopiecznego');
+      expect(find.text('Easy'), findsOneWidget);
+      await tap(tester, find.text('Exercises'));
+      expectEnglish(tester, 'ćwiczenia podopiecznego');
+      await tap(tester, find.byTooltip('More'));
+      expectEnglish(tester, 'menu podopiecznego');
+      await tap(tester, find.text('Delete'));
+      expectEnglish(tester, 'usuwanie podopiecznego');
+      await tap(tester, find.text('Cancel'));
+      await back(tester);
+      await tap(tester, find.text('Clients'));
+      expectEnglish(tester, 'podopieczni');
+
+      // Ta sama osoba z innego telefonu.
+      sharing.clipboard = resultsMessage(
+        ClientReport(
+          senderId: 'new-phone',
+          name: 'Ann',
+          sentAt: now,
+          workouts: [workoutFrom(plan, 'A', DateTime(2026, 12, 21, 8))],
+        ),
+        describeWeeks: formatWeeks,
+      );
+      await tap(tester, find.byTooltip('Paste results'));
+      await tap(tester, find.text('Paste from clipboard'));
+      expect(find.text('Add to: Ann'), findsOneWidget);
+      expectEnglish(tester, 'wybór osoby');
+    });
+  });
+
+  testWidgets('dzień treningu po angielsku', (tester) async {
+    plans = FakePlanRepository([
+      TrainingPlan(id: 'own', name: 'Mine', workouts: receivedPlan().workouts),
+    ]);
+    await open(tester, settings: english, screen: _narrowPhone);
+    expect(find.text('Wednesday'), findsOneWidget);
+    await tap(tester, find.text('Edit'));
+    await tap(tester, find.text('B'));
+    await tap(tester, find.byTooltip('Rename'));
+    expectEnglish(tester, 'nazwa i dzień treningu');
+    expect(find.text('We'), findsOneWidget);
   });
 }

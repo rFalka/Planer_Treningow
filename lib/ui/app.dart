@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/client_repository.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/language.dart';
@@ -21,6 +22,7 @@ class PlannerApp extends StatefulWidget {
     required this.plans,
     required this.samples,
     required this.history,
+    required this.clients,
     required this.settings,
     this.files = const PickerFileExchange(),
     this.sharing = const SystemTextSharing(),
@@ -29,6 +31,7 @@ class PlannerApp extends StatefulWidget {
   final EditablePlanRepository plans;
   final PlanRepository samples;
   final HistoryRepository history;
+  final ClientRepository clients;
   final SettingsController settings;
   final FileExchange files;
   final TextSharing sharing;
@@ -109,6 +112,7 @@ class _PlannerAppState extends State<PlannerApp> with WidgetsBindingObserver {
         plans: widget.plans,
         samples: widget.samples,
         history: widget.history,
+        clients: widget.clients,
         files: widget.files,
         sharing: widget.sharing,
       ),

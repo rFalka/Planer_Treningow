@@ -73,6 +73,7 @@ class AppSettings {
     this.preparations = const {},
     this.missingPlates = const {},
     this.language,
+    this.showsClients = false,
     this.resultSharing = const ResultSharing.none(),
   });
 
@@ -143,6 +144,10 @@ class AppSettings {
   /// Wybrany język; `null` oznacza język telefonu.
   final Language? language;
 
+  /// Czy widać zakładkę „Podopieczni”. Potrzebuje jej tylko trener, więc
+  /// domyślnie jej nie ma; włącza się też sama po wklejeniu wyników.
+  final bool showsClients;
+
   /// Wysyłanie wyników trenerowi: zgody i to, co już poszło.
   final ResultSharing resultSharing;
 
@@ -209,6 +214,8 @@ class AppSettings {
   AppSettings withLanguage(Language? language) =>
       _copy(language: () => language);
 
+  AppSettings withShowsClients(bool value) => _copy(showsClients: value);
+
   AppSettings withResultSharing(ResultSharing sharing) =>
       _copy(resultSharing: sharing);
 
@@ -252,6 +259,7 @@ class AppSettings {
     preparations: preparations,
     missingPlates: missingPlates,
     language: language,
+    showsClients: showsClients,
     resultSharing: resultSharing,
   );
 
@@ -272,6 +280,7 @@ class AppSettings {
     Map<String, Duration>? preparations,
     Set<double>? missingPlates,
     Language? Function()? language,
+    bool? showsClients,
     ResultSharing? resultSharing,
   }) => AppSettings(
     style: style == null ? this.style : style(),
@@ -290,6 +299,7 @@ class AppSettings {
     preparations: preparations ?? this.preparations,
     missingPlates: missingPlates ?? this.missingPlates,
     language: language == null ? this.language : language(),
+    showsClients: showsClients ?? this.showsClients,
     resultSharing: resultSharing ?? this.resultSharing,
   );
 
@@ -311,6 +321,7 @@ class AppSettings {
       other.missingPlates.length == missingPlates.length &&
       other.missingPlates.containsAll(missingPlates) &&
       other.language == language &&
+      other.showsClients == showsClients &&
       other.resultSharing == resultSharing;
 
   static bool _sameEntries(
@@ -336,6 +347,7 @@ class AppSettings {
     Object.hashAllUnordered(preparations.keys),
     Object.hashAllUnordered(missingPlates),
     language,
+    showsClients,
     resultSharing,
   );
 }
