@@ -190,6 +190,8 @@ Uint8List fitFileWith(List<Recording> recordings) {
       Activity.rowing => (4, 14),
       Activity.stairs => (4, 16),
       Activity.walking => (11, 0),
+      Activity.hiking => (17, 0),
+      Activity.skiing => (13, 0),
       _ => (0, 0),
     };
     file.add(1, [

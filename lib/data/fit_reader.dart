@@ -152,6 +152,9 @@ String get _notFit => tr(
 abstract final class _Message {
   static const session = 18;
   static const record = 20;
+
+  /// Zdarzenia, w tym start i stop zegarka.
+  static const event = 21;
   static const fieldDescription = 206;
 
   /// Czas w strefach, a przy nim ich granice.
@@ -242,6 +245,9 @@ class _FitReader {
   final ByteData _data;
   final _samples = <RecordSample>[];
   final _sessions = <_Session>[];
+
+  /// Chwile, w których stoper ruszał i stawał.
+  final _timer = <({DateTime time, bool isRunning})>[];
   HeartRateZones? _zones;
 
   /// Definicje według numeru, którego używają następne wiadomości.
@@ -288,7 +294,7 @@ class _FitReader {
       offset = end + 2;
     }
     return (
-      samples: _withoutStrays(_samples),
+      samples: _withQuietTime(_withoutStrays(_samples)),
       sessions: _sessions,
       zones: _zones,
     );
@@ -305,6 +311,76 @@ class _FitReader {
         if (sample.time.difference(middle).abs() < const Duration(days: 1))
           sample,
     ];
+  }
+
+  /// Najdłuższa przerwa między pomiarami przy włączonym stoperze, którą się
+  /// uzupełnia, i odstęp między dopisanymi pomiarami.
+  static const _longestQuiet = Duration(minutes: 1);
+  static const _quietStep = Duration(seconds: 10);
+
+  /// Dopisuje pomiary tam, gdzie zegarek milczał, bo nic się nie zmieniało.
+  ///
+  /// Garmin w „inteligentnym zapisie” pomija takie sekundy, na wioślarzu
+  /// nawet pół minuty z rzędu. Dopisane leżą na prostej między sąsiednimi,
+  /// a pauzy zostają puste, bo o nich naprawdę nic nie wiadomo.
+  List<RecordSample> _withQuietTime(List<RecordSample> samples) {
+    // Bez zdarzeń stopera nie wiadomo, czy to nie pauza.
+    if (samples.isEmpty || _timer.isEmpty) return samples;
+    final sorted = [...samples]..sort((a, b) => a.time.compareTo(b.time));
+    final pauses = _pauses;
+    return [
+      for (final (index, sample) in sorted.indexed) ...[
+        sample,
+        if (index + 1 < sorted.length)
+          ..._between(sample, sorted[index + 1], pauses),
+      ],
+    ];
+  }
+
+  /// Od zatrzymania stopera do następnego startu.
+  List<({DateTime from, DateTime to})> get _pauses {
+    final events = [..._timer]..sort((a, b) => a.time.compareTo(b.time));
+    final pauses = <({DateTime from, DateTime to})>[];
+    DateTime? stopped;
+    for (final (:time, :isRunning) in events) {
+      if (!isRunning) {
+        stopped ??= time;
+      } else if (stopped != null) {
+        pauses.add((from: stopped, to: time));
+        stopped = null;
+      }
+    }
+    return pauses;
+  }
+
+  static Iterable<RecordSample> _between(
+    RecordSample before,
+    RecordSample after,
+    List<({DateTime from, DateTime to})> pauses,
+  ) sync* {
+    final gap = after.time.difference(before.time);
+    if (gap <= _quietStep ||
+        gap > _longestQuiet ||
+        pauses.any(
+          (pause) =>
+              pause.from.isBefore(after.time) && pause.to.isAfter(before.time),
+        )) {
+      return;
+    }
+    for (var time = _quietStep; time < gap; time += _quietStep) {
+      final share = time.inSeconds / gap.inSeconds;
+      yield (
+        time: before.time.add(time),
+        values: {
+          for (final MapEntry(key: channel, value: from)
+              in before.values.entries)
+            if (after.values[channel] case final to?)
+              channel: channel.stopsAtOnce && (from == 0 || to == 0)
+                  ? from
+                  : from + (to - from) * share,
+        },
+      );
+    }
   }
 
   /// Czy od [offset] zaczyna się nagłówek z podpisem „.FIT”.
@@ -391,6 +467,7 @@ class _FitReader {
     final isNeeded = const {
       _Message.session,
       _Message.record,
+      _Message.event,
       _Message.timeInZone,
       _Message.fieldDescription,
     }.contains(definition.message);
@@ -442,6 +519,8 @@ class _FitReader {
     switch (definition.message) {
       case _Message.record:
         _addSample({...short, ..._RecordField.channelsFrom(values), ...extra});
+      case _Message.event:
+        _addEvent(values);
       case _Message.session:
         _addSession(values);
       case _Message.timeInZone:
@@ -460,6 +539,17 @@ class _FitReader {
     final time = _timeFrom(_time);
     if (time == null || values.isEmpty) return;
     _samples.add((time: time, values: values));
+  }
+
+  /// Zdarzenie zerowe to stoper: 0 znaczy start, a 1, 4, 8 i 9 różne rodzaje
+  /// zatrzymania.
+  void _addEvent(Map<int, double> values) {
+    final time = _timeFrom(_time);
+    final type = values[1]?.round();
+    if (time == null || values[0] != 0 || type == null) return;
+    if (type == 0 || const {1, 4, 8, 9}.contains(type)) {
+      _timer.add((time: time, isRunning: type == 0));
+    }
   }
 
   void _addSession(Map<int, double> values) {

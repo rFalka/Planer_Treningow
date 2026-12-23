@@ -7,12 +7,14 @@ enum Activity {
   running,
   treadmill,
   walking,
+  hiking,
   cycling,
   indoorCycling,
   rowing,
   stairs,
   elliptical,
   swimming,
+  skiing,
   strength,
   other;
 
@@ -28,7 +30,9 @@ enum Activity {
         (1, _) => running,
         (2 || 21, _) => cycling,
         (5, _) => swimming,
-        (11 || 16 || 17, _) => walking,
+        (11, _) => walking,
+        (16 || 17, _) => hiking,
+        (13, _) => skiing,
         (15, _) => rowing,
         _ => other,
       };
@@ -37,12 +41,14 @@ enum Activity {
     running => tr('Bieg', 'Run'),
     treadmill => tr('Bieżnia', 'Treadmill'),
     walking => tr('Marsz', 'Walk'),
+    hiking => tr('Wędrówka', 'Hike'),
     cycling => tr('Rower', 'Cycling'),
     indoorCycling => tr('Rower stacjonarny', 'Indoor cycling'),
     rowing => tr('Wioślarz', 'Rowing'),
     stairs => tr('Schody', 'Stairs'),
     elliptical => tr('Orbitrek', 'Elliptical'),
     swimming => tr('Pływanie', 'Swimming'),
+    skiing => tr('Narty', 'Skiing'),
     strength => tr('Trening siłowy', 'Strength training'),
     other => tr('Trening', 'Workout'),
   };
@@ -57,7 +63,7 @@ enum Activity {
   /// Czy kadencja to kroki. Zegarek liczy wtedy kroki jednej nogi, a trenerzy
   /// i maszyny obu.
   bool get hasSteps => switch (this) {
-    running || treadmill || walking || stairs => true,
+    running || treadmill || walking || hiking || stairs => true,
     _ => false,
   };
 
@@ -70,13 +76,13 @@ enum Activity {
   bool isLike(Activity other) =>
       this == other ||
       const [
-        {running, treadmill, walking},
+        {running, treadmill, walking, hiking},
         {cycling, indoorCycling},
       ].any((kinds) => kinds.contains(this) && kinds.contains(other));
 
   /// Czy wysokość z zegarka coś mówi; na bieżni to tylko wahania ciśnienia.
   bool get hasTerrain => switch (this) {
-    running || walking || cycling || other => true,
+    running || walking || hiking || cycling || skiing || other => true,
     _ => false,
   };
 }

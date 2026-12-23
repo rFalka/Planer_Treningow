@@ -117,6 +117,25 @@ void main() {
     expect(Elevation.of(paused)!.steepestUp, closeTo(0, 0.01));
   });
 
+  test('wspinaczka liczy się, chociaż do przodu prawie nie widać ruchu', () {
+    // 500 m w górę na godzinę i 0,1 m/s w poziomie.
+    final scramble = _terrain(const [
+      (300, 0, 1.2),
+      (720, 100, 0.1),
+      (300, 0, 1.2),
+    ], activity: Activity.hiking);
+    expect(Elevation.of(scramble)!.total.up, closeTo(100, 1));
+    // Winda i powolna zmiana pogody to nie wspinaczka.
+    for (final (seconds, climb) in const [(60, 40.0), (3600, 40.0)]) {
+      final standing = _terrain([
+        (300, 0, 1.2),
+        (seconds, climb, 0.05),
+        (300, 0, 1.2),
+      ], activity: Activity.hiking);
+      expect(Elevation.of(standing)!.total.up, lessThan(6));
+    }
+  });
+
   test('nachylenie to metry w górę na metry drogi', () {
     final slope = Elevation.of(
       _terrain(const [(300, 0, 3), (200, 60, 3), (300, 0, 3)]),

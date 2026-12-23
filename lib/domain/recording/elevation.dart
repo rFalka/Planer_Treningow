@@ -57,13 +57,31 @@ class Elevation {
   bool _isStanding(int second) {
     // Pierwsza sekunda po pauzie: wysokość mogła się zmienić bez ruchu.
     if (_recording.valuesOf(Channel.altitude)[second - 1].isNaN) return true;
-    final from = math.max(0, second - 5);
-    final to = math.min(_meters.length - 1, second + 5);
-    return _meters[to] - _meters[from] < (to - from) * _slowest;
+    double paceOf(List<double> values, int reach) {
+      final from = math.max(0, second - reach);
+      final to = math.min(values.length - 1, second + reach);
+      return (values[to] - values[from]).abs() / (to - from);
+    }
+
+    final pace = paceOf(_meters, 5);
+    if (pace < _leastMove || pace >= _slowest) return pace < _leastMove;
+    return paceOf(_measured, 30) < _slowestClimb ||
+        paceOf(_measured, 5) > _lift;
   }
 
-  /// Wolniej niż tyle metrów na sekundę to już postój.
+  /// Wolniej niż tyle metrów na sekundę to już postój, chyba że szybko
+  /// przybywa wysokości: na stromym szlaku i przy wspinaczce prawie nie
+  /// widać ruchu do przodu.
   static const _slowest = 0.2;
+
+  /// 180 m w górę na godzinę. Ciśnienie w pogodzie zmienia się wolniej.
+  static const _slowestClimb = 0.05;
+
+  /// Tak szybko w miejscu jedzie się tylko windą.
+  static const _lift = 0.5;
+
+  /// Bez żadnego ruchu wysokość zmienia tylko czujnik.
+  static const _leastMove = 0.03;
 
   /// Brakujące sekundy dostają ostatnią znaną wartość.
   static List<double> _withoutGaps(List<double> values) {

@@ -15,6 +15,8 @@ final _start = DateTime.utc(2026, 12, 21, 17);
 
 int _at(int second) => FitFile.secondsOf(_start.add(Duration(seconds: second)));
 
+Duration _s(int seconds) => Duration(seconds: seconds);
+
 /// Czyta plik z jednym treningiem.
 Recording _read(FitFile file) => readRecordings(file.build()).single;
 
@@ -303,6 +305,80 @@ void main() {
     });
   });
 
+  group('sekundy, których zegarek nie zapisał', () {
+    /// Plik z pomiarami tętna i mocy w podanych sekundach oraz z włączeniami
+    /// i zatrzymaniami stopera.
+    Recording read(
+      List<(int second, int beats, int watts)> samples, {
+      List<(int second, int type)> timer = const [],
+    }) {
+      final file = FitFile()
+        ..define(0, fields: const [(253, 4), (3, 1), (7, 2)])
+        ..define(1, message: 21, fields: const [(253, 4), (0, 1), (1, 1)]);
+      for (final (second, type) in timer) {
+        file.add(1, [(_at(second), 4), (0, 1), (type, 1)]);
+      }
+      for (final (second, beats, watts) in samples) {
+        file.add(0, [(_at(second), 4), (beats, 1), (watts, 2)]);
+      }
+      return _read(file);
+    }
+
+    double? beatsAt(Recording recording, int second) =>
+        recording.valueAt(Channel.heartRate, Duration(seconds: second));
+
+    test('przy włączonym stoperze leżą na prostej, nawet przez minutę', () {
+      final recording = read(
+        const [(0, 180, 200), (60, 186, 200), (65, 186, 0), (90, 180, 210)],
+        timer: const [(0, 0), (90, 4)],
+      );
+      expect(beatsAt(recording, 30), closeTo(183, 0.001));
+      expect(recording.measured(Channel.heartRate, recording.whole).length, 91);
+      // Moc nie rośnie stopniowo od zera, bo nikt tak nie rusza.
+      expect(recording.valueAt(Channel.power, _s(80)), 0);
+    });
+
+    test('w pauzie zostają puste', () {
+      final recording = read(
+        const [(0, 180, 200), (10, 180, 200), (50, 120, 200), (60, 125, 200)],
+        timer: const [(0, 0), (12, 1), (49, 0), (60, 4)],
+      );
+      expect(beatsAt(recording, 30), isNull);
+      expect(beatsAt(recording, 5), 180);
+    });
+
+    test('dłuższa cisza to już brak pomiaru', () {
+      final recording = read(
+        const [(0, 180, 200), (61, 186, 200), (70, 186, 200)],
+        timer: const [(0, 0)],
+      );
+      expect(beatsAt(recording, 30), isNull);
+    });
+
+    test('bez zdarzeń stopera uzupełnia się najwyżej 15 s', () {
+      const samples = [(0, 180, 200), (15, 186, 200), (45, 186, 200)];
+      final recording = read(samples);
+      expect(beatsAt(recording, 5), closeTo(182, 0.001));
+      expect(beatsAt(recording, 30), isNull);
+    });
+
+    test('trafiają też do tętna dołączonego do treningu', () {
+      final file = FitFile()
+        ..define(0)
+        ..define(1, message: 21, fields: const [(253, 4), (0, 1), (1, 1)])
+        ..add(1, [(_at(0), 4), (0, 1), (0, 1)])
+        ..heartRate(_start, 150)
+        ..heartRate(_start.add(const Duration(seconds: 40)), 170);
+      final samples = readHeartRate(file.build());
+      expect(
+        [for (final sample in samples) sample.beats],
+        [
+          150, 155, 160, 165, 170, //
+        ],
+      );
+    });
+  });
+
   group('dyscypliny', () {
     test('zegarek podaje rodzaj treningu', () {
       for (final activity in [
@@ -310,6 +386,8 @@ void main() {
         Activity.rowing,
         Activity.stairs,
         Activity.walking,
+        Activity.hiking,
+        Activity.skiing,
       ]) {
         final recording = recordingOf([(60, 0.5)], activity: activity);
         expect(readRecordings(fitFileOf(recording)).single.activity, activity);

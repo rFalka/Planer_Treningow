@@ -9,6 +9,7 @@ import 'heart_rate_track.dart';
 import 'heart_rate_zones.dart';
 import 'intensity.dart';
 import 'stair_machine.dart';
+import 'trend.dart';
 
 /// Tętno w czasie jednego protokołu, rozłożone na jego odcinki.
 ///
@@ -274,17 +275,36 @@ class HeartRateAnalysis {
 
   /// Dryf w ciągłym wysiłku: druga połowa do pierwszej, licząc od 10. minuty,
   /// bo wcześniej tętno dopiero dochodzi do poziomu wysiłku.
+  ///
+  /// Na szlaku, basenie i w mieście tętno idzie za terenem i postojami,
+  /// a nie za zmęczeniem, więc dryfu z takiego treningu nie ma.
   HeartRateDrift? _driftWithin() {
     if (intervals.isEmpty) return null;
     final effort = _longestInterval;
     if (effort.duration < HeartRateDrift.shortestEffort) return null;
     final start = effort.start + HeartRateDrift.settling;
+    if (_wobbleBetween(start, effort.end) > HeartRateDrift.mostWobble) {
+      return null;
+    }
     final middle = start + (effort.end - start) ~/ 2;
     final from = _averageBetween(start, middle);
     final to = _averageBetween(middle, effort.end);
     return from == null || to == null
         ? null
         : HeartRateDrift(from: from, to: to);
+  }
+
+  /// Jak mocno średnie z kolejnych minut odbiegają od prostej, czyli od
+  /// równego narastania; odchylenie standardowe w uderzeniach.
+  double _wobbleBetween(Duration from, Duration to) {
+    const minute = Duration(minutes: 1);
+    final points = [
+      for (var time = from; time + minute <= to; time += minute)
+        if (_averageBetween(time, time + minute) case final beats?)
+          (x: time.inMinutes.toDouble(), y: beats),
+    ];
+    final line = Trend.through(points);
+    return line == null ? 0 : line.scatter;
   }
 
   /// Ile pracy przypada na jedno uderzenie serca; `null` bez wyniku ze
@@ -359,6 +379,12 @@ class HeartRateDrift {
 
   /// Tyle czasu na początku wysiłku tętno dopiero się ustala.
   static const settling = Duration(minutes: 10);
+
+  /// Największe wahania, przy których wysiłek jest jeszcze równy.
+  ///
+  /// W sprawdzonych treningach na maszynach wychodziło od 0,3 do 3,9
+  /// uderzenia, a na szlaku, basenie i rowerze w mieście od 6 do 22.
+  static const mostWobble = 5.0;
 
   final double from;
   final double to;

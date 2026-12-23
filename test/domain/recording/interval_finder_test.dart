@@ -166,6 +166,19 @@ void main() {
       expect(findIntervals(recording), isEmpty);
     });
 
+    test('wycieczka z długim postojem', () {
+      final recording = recordingOf(const [
+        (1500, 0.7),
+        (180, 0.1),
+        (1400, 0.7),
+        (1700, 0.1),
+        (1300, 0.7),
+        (240, 0.1),
+        (1200, 0.7),
+      ], activity: Activity.cycling);
+      expect(findIntervals(recording), isEmpty);
+    });
+
     test('dwa mocne odcinki różnej długości', () {
       final recording = recordingOf(const [(420, 0.9), (390, 0.6), (240, 0.9)]);
       expect(findIntervals(recording), isEmpty);

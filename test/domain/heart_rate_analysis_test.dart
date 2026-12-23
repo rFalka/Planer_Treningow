@@ -230,6 +230,18 @@ void main() {
       expect(_analyze('20 min', [(1200, 150)]).drift!.beats, 0);
     });
 
+    test('nie liczy się, gdy tętno idzie za terenem i postojami', () {
+      List<(int, int)> waves(int size) => [
+        (600, 130),
+        for (var hill = 0; hill < 6; hill++) ...[
+          (300, 140 + size),
+          (300, 140 - size),
+        ],
+      ];
+      expect(_analyze('70 min', waves(12)).drift, isNull);
+      expect(_analyze('70 min', waves(3)).drift, isNotNull);
+    });
+
     test('w interwałach porównuje końcówkę drugiego i ostatniego', () {
       final analysis = _analyze('4 × 2 min, 1 min', [
         (90, 120), (30, 140), (60, 110), //

@@ -153,6 +153,11 @@ class _Candidate {
   int get _workTime => _works.fold(0, (sum, work) => sum + work.to - work.from);
   int get _restTime => _works.last.to - _works.first.from - _workTime;
 
+  int get _longestRest => [
+    for (var index = 1; index < _works.length; index++)
+      _works[index].from - _works[index - 1].to,
+  ].reduce(math.max);
+
   late final double _workLevel =
       _works.fold(0.0, (sum, work) => sum + _sums.sum(work.from, work.to)) /
       _workTime;
@@ -195,7 +200,9 @@ class _Candidate {
   bool get areIntervals {
     if (_works.length < 2 || _restTime == 0) return false;
     // Godzina jazdy, postój i następna godzina to jeszcze nie interwały.
-    if (_workTime > _works.length * 30 * 60) return false;
+    if (_workTime > _works.length * 30 * 60 || _longestRest > 15 * 60) {
+      return false;
+    }
     final difference = _workLevel - _restLevel;
     if (difference < 0.25 || _levelSpread > difference / 2) return false;
     final needed = 0.1 + 0.4 * _lengthSpread + (_works.length == 2 ? 0.1 : 0);
