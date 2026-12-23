@@ -66,7 +66,7 @@ void main() {
     testWidgets('pokazuje pracę, tętno i średnie', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
       expect(find.text('min/km'), findsOneWidget);
-      expect(find.text('⌀'), findsOneWidget);
+      expect(find.text('Śr.'), findsOneWidget);
       expect(find.text('3:00'), findsWidgets);
       await tool.tapText('Tętno');
       expect(find.text('Spadek'), findsOneWidget);

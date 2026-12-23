@@ -59,7 +59,7 @@ class _IntervalNumbersCardState extends State<IntervalNumbersCard> {
             for (var index = 0; index < work.length; index++)
               ['${index + 1}', ...view.cellsOf(index)],
           ],
-          summary: ['⌀', ...view.averages],
+          summary: [tr('Śr.', 'Avg'), ...view.averages],
           onSelected: widget.onSelected,
         ),
       ],
