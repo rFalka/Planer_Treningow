@@ -145,27 +145,7 @@ class _SchemeFieldsState extends State<SchemeFields> {
           icon: const Icon(Icons.format_list_bulleted_rounded),
           label: Text(tr('Wybierz schemat', 'Choose a scheme')),
         ),
-        PlanField(
-          controller: _warmUp,
-          label: tr('Rozgrzewka (opcjonalnie)', 'Warm-up (optional)'),
-          hint: tr('np. 6 min', 'e.g. 6 min'),
-          check: parseProtocolParts,
-        ),
-        PlanField(
-          controller: _main,
-          label: tr('Część główna', 'Main part'),
-          hint: tr(
-            'np. 4 × 4 min, przerwa 3 min',
-            'e.g. 4 × 4 min, 3 min recovery',
-          ),
-          check: _checkMain,
-        ),
-        PlanField(
-          controller: _coolDown,
-          label: tr('Rozchodzenie (opcjonalnie)', 'Cooldown (optional)'),
-          hint: tr('np. 9 min', 'e.g. 9 min'),
-          check: parseProtocolParts,
-        ),
+        _fields(Theme.of(context)),
         if (_error case final error?)
           Text(
             error,
@@ -189,6 +169,41 @@ class _SchemeFieldsState extends State<SchemeFields> {
         ),
         if (widget.setup.placed case final placed?)
           ..._placement(widget.setup, placed),
+      ],
+    ),
+  );
+
+  Widget _fields(ThemeData theme) => Theme(
+    // Zwykłe tło pola jest takie samo jak karty, na której leży.
+    data: theme.copyWith(
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        fillColor: theme.colorScheme.surfaceContainerHighest,
+      ),
+    ),
+    child: Column(
+      spacing: 10,
+      children: [
+        PlanField(
+          controller: _warmUp,
+          label: tr('Rozgrzewka (opcjonalnie)', 'Warm-up (optional)'),
+          hint: tr('np. 6 min', 'e.g. 6 min'),
+          check: parseProtocolParts,
+        ),
+        PlanField(
+          controller: _main,
+          label: tr('Część główna', 'Main part'),
+          hint: tr(
+            'np. 4 × 4 min, przerwa 3 min',
+            'e.g. 4 × 4 min, 3 min recovery',
+          ),
+          check: _checkMain,
+        ),
+        PlanField(
+          controller: _coolDown,
+          label: tr('Rozchodzenie (opcjonalnie)', 'Cooldown (optional)'),
+          hint: tr('np. 9 min', 'e.g. 9 min'),
+          check: parseProtocolParts,
+        ),
       ],
     ),
   );

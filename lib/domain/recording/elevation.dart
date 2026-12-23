@@ -39,6 +39,11 @@ class Elevation {
 
   late final List<double> _altitude = smoothed(_measured, 11);
 
+  /// Zmiana wysokości w sekundzie [second], bez tego, co w niej zrobiła
+  /// pogoda albo winda.
+  double climbedAt(int second) =>
+      second == 0 ? 0 : _climbed[second] - _climbed[second - 1];
+
   /// Wysokość bez zmian z pauz i postojów: wtedy rusza się tylko ciśnienie
   /// powietrza albo winda. Od niej zależą podejścia i nachylenie.
   late final List<double> _climbed = () {
@@ -46,7 +51,7 @@ class Elevation {
     return smoothed([
       for (final (second, value) in _measured.indexed)
         () {
-          if (second > 0 && _isStanding(second)) {
+          if (isStanding(second)) {
             skipped += value - _measured[second - 1];
           }
           return value - skipped;
@@ -54,7 +59,9 @@ class Elevation {
     ], 11);
   }();
 
-  bool _isStanding(int second) {
+  /// Czy w tej sekundzie nikt nie szedł: postój albo pauza zegarka.
+  bool isStanding(int second) {
+    if (second == 0) return false;
     // Pierwsza sekunda po pauzie: wysokość mogła się zmienić bez ruchu.
     if (_recording.valuesOf(Channel.altitude)[second - 1].isNaN) return true;
     double paceOf(List<double> values, int reach) {

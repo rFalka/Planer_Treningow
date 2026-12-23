@@ -1,11 +1,39 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/ui/formatting.dart';
+import 'package:planer_treningow/ui/widgets/chart_axis.dart';
 
 /// Miejsca, w których wiersz może się złamać, zaznaczone jako „|”.
 String _breaks(String text) =>
     keepUnits(text).replaceAll(' ', '|').replaceAll('\u00A0', ' ');
 
 void main() {
+  test('czas ma godziny dopiero od 100 minut', () {
+    String clock(int seconds) => formatClock(Duration(seconds: seconds));
+    expect(clock(0), '0:00');
+    expect(clock(65), '1:05');
+    expect(clock(5999), '99:59');
+    expect(clock(6000), '1:40:00');
+    expect(clock(10 * 3600 + 47 * 60 + 3), '10:47:03');
+  });
+
+  test('na długiej osi zostają same godziny', () {
+    const axis = TimeAxis();
+    String label(int minutes, int length) => axis.label(
+      Duration(minutes: minutes),
+      (from: Duration.zero, to: Duration(minutes: length)),
+    );
+    expect(label(60, 90), '60:00');
+    expect([label(120, 600), label(600, 600)], ['2 h', '10 h']);
+    expect(label(150, 160), '2:30:00');
+  });
+
+  test('różnica ma prawdziwy minus', () {
+    expect(
+      [formatSigned(14), formatSigned(0), formatSigned(-3)],
+      ['+14', '0', '−3'],
+    );
+  });
+
   test('liczba zostaje w wierszu z tym, czego dotyczy', () {
     expect(_breaks('3 × 8–10 powt.'), '3 × 8–10 powt.');
     expect(_breaks('3 × 45 s'), '3 × 45 s');

@@ -299,6 +299,17 @@ class Recording {
     return time == 0 ? null : sum / time;
   }
 
+  /// Czy przez większość czasu w [ranges] nic się nie działo. Średnia z tych
+  /// kilku kroków, które ktoś zrobił w przerwie, nie mówi wtedy nic o całości.
+  bool isIdle(Channel channel, Iterable<TimeRange> ranges) {
+    var all = 0, idle = 0;
+    for (final value in ranges.expand((range) => measured(channel, range))) {
+      all++;
+      if (value == 0) idle++;
+    }
+    return idle * 2 > all;
+  }
+
   /// Liczby jednego kanału we fragmencie; `null` bez pomiaru.
   ChannelRange? rangeOf(Channel channel, [TimeRange? range]) {
     final values = [

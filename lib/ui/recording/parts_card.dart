@@ -55,7 +55,7 @@ class PartsCard extends StatelessWidget {
           ?recording.rangeOf(Channel.heartRate, range)?.highest,
       ];
       final beats = recording.averageAcross(Channel.heartRate, ranges);
-      final output = work == null
+      final output = work == null || recording.isIdle(work, ranges)
           ? null
           : recording.averageAcross(work, ranges);
       return [

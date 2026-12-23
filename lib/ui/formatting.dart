@@ -6,12 +6,22 @@ import '../domain/training_week.dart';
 export '../domain/formatting.dart'
     show countOf, formatNumber, formatWeekCount, nounFor;
 
-/// Czas na tarczy odliczania, np. „1:05”.
+/// Czas na tarczy odliczania, np. „1:05”, a od 100 minut z godzinami, np.
+/// „10:47:03”.
 ///
 /// Zaokrągla w górę, żeby zero pojawiło się dopiero na koniec odliczania.
 String formatClock(Duration duration) {
   final seconds = (duration.inMilliseconds / 1000).ceil();
-  return '${seconds ~/ 60}:${_twoDigits(seconds % 60)}';
+  final minutes = seconds ~/ 60;
+  return [
+    if (minutes < 100)
+      '$minutes'
+    else ...[
+      '${minutes ~/ 60}',
+      _twoDigits(minutes % 60),
+    ],
+    _twoDigits(seconds % 60),
+  ].join(':');
 }
 
 /// Data i godzina: „15.12.2026, 18:05”, a po angielsku „15 Dec 2026, 18:05”,

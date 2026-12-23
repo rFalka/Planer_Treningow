@@ -5,6 +5,7 @@ import '../time_range.dart';
 import 'channel.dart';
 import 'effort_signal.dart';
 import 'elevation.dart';
+import 'heart_cost.dart';
 import 'recording.dart';
 import 'workout_split.dart';
 
@@ -33,7 +34,11 @@ class Efficiency {
     Elevation? elevation,
   }) {
     final channel = EffortSignal.outputOf(recording);
-    if (channel == null || !recording.has(Channel.heartRate)) return null;
+    if (channel == null ||
+        !recording.has(Channel.heartRate) ||
+        recording.activity.isLedByTerrain) {
+      return null;
+    }
     final efficiency = Efficiency._(
       recording,
       split,
@@ -58,7 +63,8 @@ class Efficiency {
 
   double? get _flatIn => _elevation?.flatSpeedIn(_recording.whole);
 
-  double? _outputIn(TimeRange range) =>
+  /// Średnia praca we fragmencie, w jednostce kanału [channel].
+  double? outputIn(TimeRange range) =>
       (isFlattened ? _elevation?.flatSpeedIn(range) : null) ??
       _recording.average(channel, range);
 
@@ -71,7 +77,7 @@ class Efficiency {
     var seconds = 0;
     for (final range in _work) {
       final (work, heart) = (
-        _outputIn(range),
+        outputIn(range),
         _recording.average(Channel.heartRate, range),
       );
       if (work == null || heart == null) continue;
@@ -91,6 +97,10 @@ class Efficiency {
   /// Średnie tętno w odcinkach wysiłku.
   double get beats => _average!.beats;
 
+  /// O tyle może się różnić praca w porównywanych fragmentach. Przy większej
+  /// różnicy sama zmiana tempa zmienia stosunek tętna do pracy.
+  static const mostDifferent = 0.15;
+
   /// Praca na jedno uderzenie serca w odcinkach wysiłku.
   BeatOutput get perBeat => _perBeat(_average!.output, _average.beats);
 
@@ -100,10 +110,23 @@ class Efficiency {
     _ => BeatOutput.meters(output * 60 / beats),
   };
 
+  /// Czy zmiana tętna przy tej samej pracy coś mówi. Prędkość w terenie bez
+  /// czujnika mocy to za mało, bo decydują podjazdy i wiatr.
+  bool get _isComparable =>
+      channel != Channel.speed || _recording.activity.isPacedByEffort;
+
   /// O ile spadła wydajność; `null`, gdy nie da się tego uczciwie policzyć.
-  late final EfficiencyChange? change = _split.hasIntervals
+  late final EfficiencyChange? change = !_isComparable
+      ? null
+      : _split.hasIntervals
       ? _changeAcross()
       : _changeWithin();
+
+  /// Koszt pracy w kolejnych minutach długiego wysiłku; `null`, gdy nie ma
+  /// czego porównywać.
+  late final HeartCost? cost = !_isComparable || _split.hasIntervals
+      ? null
+      : HeartCost.of(_recording, this, _work.single);
 
   /// Od drugiego interwału do ostatniego, bo pierwszy zaczyna się z niższego
   /// tętna. Interwały muszą być podobnej długości.
@@ -123,7 +146,7 @@ class Efficiency {
   /// Praca z całego interwału i tętno z jego drugiej połowy, gdy serce już
   /// dogoniło wysiłek.
   ({double output, double beats})? _effortIn(TimeRange range) {
-    final output = _outputIn(range);
+    final output = outputIn(range);
     final beats = _recording.average(Channel.heartRate, (
       from: range.from + range.length ~/ 2,
       to: range.to,
@@ -140,7 +163,7 @@ class Efficiency {
     final start = from + HeartRateDrift.settling;
     final middle = start + (to - start) ~/ 2;
     ({double output, double beats})? averages(TimeRange range) {
-      final output = _outputIn(range);
+      final output = outputIn(range);
       final beats = _recording.average(Channel.heartRate, range);
       return output == null || beats == null || output == 0
           ? null
@@ -157,7 +180,10 @@ class Efficiency {
     ({double output, double beats})? from,
     ({double output, double beats})? to, {
     int? intervals,
-  }) => from == null || to == null
+  }) =>
+      from == null ||
+          to == null ||
+          (to.output / from.output - 1).abs() > mostDifferent
       ? null
       : EfficiencyChange(
           from: _perBeat(from.output, from.beats),
@@ -189,7 +215,7 @@ class Efficiency {
     final middle = from + (to - from) ~/ 2;
     for (var time = from + start; time + step <= to; time += step) {
       final range = (from: time, to: time + step);
-      final output = _outputIn(range);
+      final output = outputIn(range);
       final beats = _recording.average(Channel.heartRate, range);
       if (output == null || beats == null || output == 0) continue;
       yield (output: output, beats: beats, order: time < middle ? 0 : 1);

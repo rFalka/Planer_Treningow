@@ -204,10 +204,25 @@ void main() {
     );
     final plain = _of(recording)!;
     expect(plain.isFlattened, isFalse);
-    expect(plain.change!.percent, lessThan(-30));
+    expect(plain.change, isNull, reason: 'prędkość spadła o 40%');
     final flat = _of(recording, elevation: Elevation.of(recording))!;
     expect(flat.isFlattened, isTrue);
     expect(flat.change!.percent, closeTo(0, 1));
+  });
+
+  test('zmiany nie ma, gdy połowy różnią się samą pracą', () {
+    EfficiencyChange? changeAt(double speed) =>
+        _of(_work([(1800, 3, 150), (1200, speed, 150)]))!.change;
+    expect(changeAt(2.6)!.percent, closeTo(-13.3, 0.2));
+    // Przy dużo wolniejszym biegu liczba mówiłaby tylko o tempie.
+    expect(changeAt(2.4), isNull);
+    expect(changeAt(3.6), isNull);
+  });
+
+  test('w górach i na nartach sama prędkość nic nie mówi', () {
+    for (final activity in [Activity.hiking, Activity.skiing]) {
+      expect(_of(recordingOf(const [(1800, 0.5)], activity: activity)), isNull);
+    }
   });
 
   test('bez tętna albo bez pracy nie ma wydajności', () {

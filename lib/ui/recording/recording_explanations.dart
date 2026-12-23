@@ -33,6 +33,46 @@ List<Explanation> recordingExplanations(RecordingAnalysis analysis) => [
         ),
       ),
   ],
+  if (analysis.efficiency?.cost != null)
+    (
+      tr('Koszt tej samej pracy', 'Cost of the same work'),
+      tr(
+        'Średnie z 10 minut: tętno podzielone przez pracę, względem minut '
+            '10–20. Liczą się tylko fragmenty, w których praca różniła się '
+            'najwyżej o 15%. U maratończyków późniejszy i mniejszy wzrost '
+            'szedł w parze z lepszym czasem, a trening przesuwał go dalej.',
+        'Averages of 10 minutes: the heart rate divided by the work, against '
+            'minutes 10–20. Only parts where the work differed by at most '
+            '15% count. In marathon runners a later and smaller rise went '
+            'with a better time, and training moved it further away.',
+      ),
+    ),
+  if (analysis.terrain != null)
+    (
+      tr('Teren i podejścia', 'Terrain and climbs'),
+      tr(
+        'Nachylenie liczy się z 100 m drogi. Na trudnym szlaku prędkość '
+            'i nachylenie słabo tłumaczą tętno, bo dochodzą kamienie, '
+            'wspinanie i plecak. Dlatego zamiast jednej oceny są podejścia '
+            'obok siebie, a porównanie dotyczy tylko podobnie stromych.',
+        'The gradient comes from 100 m of the route. On a hard trail speed '
+            'and gradient explain the heart rate poorly, because rocks, '
+            'scrambling and a backpack matter too. So instead of one score '
+            'there are climbs side by side, and only climbs of a similar '
+            'gradient are compared.',
+      ),
+    ),
+  if (analysis.recording.activity == Activity.swimming)
+    (
+      tr('Strefy w wodzie', 'Zones in water'),
+      tr(
+        'W pływaniu tętno maksymalne jest zwykle o kilka uderzeń niższe niż '
+            'w biegu, więc te same strefy znaczą w wodzie trochę więcej '
+            'wysiłku.',
+        'In swimming the maximum heart rate is usually a few beats lower than '
+            'in running, so the same zones mean a bit more effort in water.',
+      ),
+    ),
   if (analysis.power?.normalized != null)
     (
       tr('Moc znormalizowana', 'Normalized power'),

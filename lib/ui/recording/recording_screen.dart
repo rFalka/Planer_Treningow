@@ -5,6 +5,7 @@ import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
+import '../../domain/recording/activity.dart';
 import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/recording_comparison.dart';
@@ -27,9 +28,11 @@ import '../widgets/lighter_week_note.dart';
 import '../widgets/segmented_pills.dart';
 import 'best_efforts_card.dart';
 import 'channel_charts_card.dart';
+import 'climbs_card.dart';
 import 'comparison_screen.dart';
-import 'efficiency_card.dart';
 import 'correction_notes.dart';
+import 'efficiency_card.dart';
+import 'heart_cost_card.dart';
 import 'interval_numbers_card.dart';
 import 'parts_card.dart';
 import 'recording_explanations.dart';
@@ -381,6 +384,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
     HeartRateAnalysis? heart,
     Widget gap,
   ) {
+    final activity = analysis.recording.activity;
+    final terrain = analysis.terrain;
     final parts = PartsCard(analysis, onSelected: _reveal);
     final tabs = [
       if (analysis.split.hasIntervals)
@@ -406,6 +411,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
               onEdit: _changeZones,
             ),
           if (analysis.efficiency != null) EfficiencyCard(analysis),
+          if (analysis.efficiency?.cost case final cost?)
+            HeartCostCard(cost, recording: analysis.recording),
           if (powerMetrics(analysis) case final power when power.isNotEmpty)
             MetricsCard(power),
           if (techniqueMetrics(analysis) case final technique
@@ -423,12 +430,21 @@ class _RecordingScreenState extends State<RecordingScreen> {
         (
           name: tr('Trasa', 'Route'),
           cards: [
+            if (terrain != null) TerrainCard(terrain, activity: activity),
+            if (terrain != null &&
+                activity != Activity.skiing &&
+                terrain.climbs.isNotEmpty)
+              ClimbsCard(terrain, onSelected: _reveal),
             if (analysis.recording.hasRoute)
               RouteCard(analysis, selection: _selection),
             if (analysis.elevation != null) ElevationCard(analysis),
           ],
         ),
     ];
+    // W górach najwięcej mówi teren.
+    if (activity.isLedByTerrain && terrain != null) {
+      tabs.insert(0, tabs.removeLast());
+    }
     final tab = tabs[_tab < tabs.length ? _tab : 0];
     return [
       if (tabs.length > 1) ...[

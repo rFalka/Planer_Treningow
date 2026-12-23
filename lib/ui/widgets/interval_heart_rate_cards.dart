@@ -17,7 +17,7 @@ class IntervalTable extends StatefulWidget {
     super.key,
     required this.header,
     required this.rows,
-    required this.onSelected,
+    this.onSelected,
     this.isNumberWide = false,
     this.summary,
   });
@@ -26,8 +26,9 @@ class IntervalTable extends StatefulWidget {
   final List<String> header;
   final List<List<String>> rows;
 
-  /// Dostaje numer dotkniętego wiersza, od zera.
-  final ValueChanged<int> onSelected;
+  /// Dostaje numer dotkniętego wiersza, od zera; `null`, gdy nie ma czego
+  /// zaznaczać.
+  final ValueChanged<int>? onSelected;
 
   /// Czy obok numeru jest jeszcze długość interwału.
   final bool isNumberWide;
@@ -65,14 +66,17 @@ class _IntervalTableState extends State<IntervalTable> {
         for (final (index, cells)
             in rows.take(isLong ? _firstRows : rows.length).indexed) ...[
           const Divider(indent: 0),
-          Semantics(
-            button: true,
-            child: InkWell(
-              onTap: () => widget.onSelected(index),
-              borderRadius: BorderRadius.circular(8),
-              child: _row(cells, numbers),
-            ),
-          ),
+          if (widget.onSelected case final onSelected?)
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => onSelected(index),
+                borderRadius: BorderRadius.circular(8),
+                child: _row(cells, numbers),
+              ),
+            )
+          else
+            _row(cells, numbers),
         ],
         if (widget.summary case final summary?) ...[
           const Divider(indent: 0),
@@ -99,8 +103,9 @@ class _IntervalTableState extends State<IntervalTable> {
       children: [
         for (final (index, cell) in cells.indexed)
           Expanded(
-            // Numer jest wąski, a z długością interwału dwa razy szerszy.
-            flex: index > 0 ? 4 : (widget.isNumberWide ? 6 : 2),
+            // Numer jest wąski, a nazwa albo długość interwału potrzebuje
+            // więcej miejsca niż liczby.
+            flex: index > 0 ? 4 : (widget.isNumberWide ? 7 : 2),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: index == 0

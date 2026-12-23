@@ -299,7 +299,7 @@ class _ChartLayout {
     final span = (window.to - window.from).inSeconds;
     final fitting = math.max(
       1,
-      area.width ~/ (text(positions.widest(window.to)).width + 22),
+      area.width ~/ (text(positions.widest(window)).width + 22),
     );
     final step = positions.steps.firstWhere(
       (step) => span / step <= fitting,
@@ -424,7 +424,7 @@ class _ChartPainter extends CustomPainter {
 
   void _paintTimes(Canvas canvas, Size size) {
     for (final tick in layout.ticks) {
-      final label = layout.text(layout.positions.label(tick));
+      final label = layout.text(layout.positions.label(tick, layout.window));
       final x = (layout.xOf(tick) - label.width / 2).clamp(
         0.0,
         math.max<double>(0, size.width - label.width),

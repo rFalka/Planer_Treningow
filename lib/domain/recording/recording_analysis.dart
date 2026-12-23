@@ -10,8 +10,9 @@ import 'efficiency.dart';
 import 'elevation.dart';
 import 'heart_rate_doubts.dart';
 import 'power_summary.dart';
-import 'recording.dart';
 import 'movement_technique.dart';
+import 'recording.dart';
+import 'terrain.dart';
 import 'workout_split.dart';
 
 /// Wszystko, co da się policzyć z jednego pliku przy danym podziale na
@@ -49,6 +50,7 @@ class RecordingAnalysis {
   );
 
   late final Elevation? elevation = Elevation.of(recording);
+  late final Terrain? terrain = Terrain.of(recording, elevation);
   late final PowerSummary? power = PowerSummary.of(recording);
   late final BestEfforts bestEfforts = BestEfforts(recording);
   late final MovementTechnique? technique = MovementTechnique.of(

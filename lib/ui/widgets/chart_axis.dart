@@ -5,7 +5,8 @@ import '../../domain/heart_rate_track.dart';
 import '../../domain/heart_rate_zones.dart';
 import '../../domain/recording/activity.dart';
 import '../../domain/recording/smoothing.dart';
-import '../formatting.dart' show formatClock;
+import '../../domain/time_range.dart';
+import '../formatting.dart' show formatClock, formatSigned;
 
 /// Oś pionowa wykresu: zakres, podpisy i linie siatki.
 abstract class ValueAxis {
@@ -172,6 +173,37 @@ class SpeedAxis extends ValueAxis {
   int get hashCode => unit.hashCode;
 }
 
+/// O ile procent więcej albo mniej niż na początku. Zero jest zawsze widoczne.
+class PercentAxis extends ValueAxis {
+  const PercentAxis();
+
+  @override
+  (double, double) rangeOf(List<num> visible) {
+    final low = visible.fold<num>(0, math.min);
+    final high = visible.fold<num>(8, math.max);
+    return ((low / 2).floor() * 2.0, (high / 2).ceil() * 2.0);
+  }
+
+  @override
+  List<double> ticks(double low, double high, int fitting) {
+    final step = const [2, 5, 10, 20, 50].firstWhere(
+      (step) => (high - low) / step <= math.min(5, fitting),
+      orElse: () => 100,
+    );
+    return [
+      for (var index = (low / step).ceil(); index * step <= high; index++)
+        (index * step).toDouble(),
+    ];
+  }
+
+  /// Np. „+5%”.
+  @override
+  String label(double value) => '${formatSigned(value.round())}%';
+
+  @override
+  String get widest => '+00%';
+}
+
 /// Zakres bez pojedynczych skoków, które spłaszczyłyby całą resztę, z małym
 /// zapasem u góry i u dołu.
 (double, double) _spread(List<num> visible, double least) {
@@ -209,21 +241,30 @@ List<double> _roundTicks(double low, double high, int fitting) {
 abstract class PositionAxis {
   const PositionAxis();
 
-  String label(Duration position);
+  /// Podpis na osi, która pokazuje [window].
+  String label(Duration position, TimeRange window);
 
   /// Możliwe odstępy między podpisami, od najmniejszego.
   List<int> get steps;
 
-  /// Najdłuższy podpis na osi, która kończy się w [end].
-  String widest(Duration end) => label(end);
+  /// Najdłuższy podpis na osi, która pokazuje [window].
+  String widest(TimeRange window) => label(window.to, window);
 }
 
 /// Czas od początku.
 class TimeAxis extends PositionAxis {
   const TimeAxis();
 
+  /// Na całym dniu w górach pełne minuty i sekundy zlewałyby się w jeden
+  /// napis, więc zostają same godziny.
   @override
-  String label(Duration position) => formatClock(position);
+  String label(Duration position, TimeRange window) =>
+      _isLong(window) && position.inSeconds % 3600 == 0
+      ? '${position.inHours} h'
+      : formatClock(position);
+
+  static bool _isLong(TimeRange window) =>
+      window.to >= const Duration(minutes: 100);
 
   @override
   List<int> get steps => const [
@@ -240,10 +281,15 @@ class TimeAxis extends PositionAxis {
     1800,
     3600,
     7200,
+    14400,
   ];
 
   @override
-  String widest(Duration end) => '00:00';
+  String widest(TimeRange window) => !_isLong(window)
+      ? '00:00'
+      : window.length > const Duration(hours: 4)
+      ? '00 h'
+      : '0:00:00';
 }
 
 /// Droga od początku; jedna „sekunda” to [metersPerStep] metrów.
@@ -253,7 +299,7 @@ class DistanceAxis extends PositionAxis {
   final int metersPerStep;
 
   @override
-  String label(Duration position) =>
+  String label(Duration position, TimeRange window) =>
       formatDistance(position.inSeconds * metersPerStep);
 
   @override

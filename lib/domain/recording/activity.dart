@@ -71,6 +71,17 @@ enum Activity {
   /// zawsze tę samą wysokość, a na rowerze decyduje jeszcze opór.
   bool get isPacedByCadence => this == stairs;
 
+  /// Czy o tempie i tętnie decyduje przede wszystkim teren. Sama prędkość nic
+  /// wtedy nie mówi o wydajności.
+  bool get isLedByTerrain => this == hiking || this == skiing;
+
+  /// Czy z samej prędkości widać, jak ciężko się pracuje. Na rowerze
+  /// w terenie zależy ona też od podjazdów, wiatru i świateł.
+  bool get isPacedByEffort => switch (this) {
+    hiking || skiing || cycling || other => false,
+    _ => true,
+  };
+
   /// Czy tempo, moc i kroki znaczą w obu dyscyplinach to samo, np. w biegu
   /// i na bieżni.
   bool isLike(Activity other) =>

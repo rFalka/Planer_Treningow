@@ -98,6 +98,40 @@ Recording hillyRun({int seconds = 2100, HeartRateZones? zones}) {
       ]);
 }
 
+/// Wędrówka z kolejnych odcinków: ile sekund, metrów w górę, prędkość w m/s
+/// i tętno. Odcinek bez tętna to pauza zegarka.
+Recording hikeOf(
+  List<(int seconds, double climb, double speed, double? beats)> parts, {
+  Activity activity = Activity.hiking,
+}) {
+  var height = 900.0, meters = 0.0;
+  final channels = <Channel, List<double>>{
+    for (final channel in const [
+      Channel.altitude,
+      Channel.distance,
+      Channel.speed,
+      Channel.heartRate,
+    ])
+      channel: [],
+  };
+  for (final (seconds, climb, speed, beats) in parts) {
+    for (var second = 0; second < seconds; second++) {
+      height += climb / seconds;
+      meters += speed;
+      final isPaused = beats == null;
+      channels[Channel.altitude]!.add(isPaused ? Recording.missing : height);
+      channels[Channel.distance]!.add(isPaused ? Recording.missing : meters);
+      channels[Channel.speed]!.add(isPaused ? Recording.missing : speed);
+      channels[Channel.heartRate]!.add(beats ?? Recording.missing);
+    }
+  }
+  return Recording(
+    activity: activity,
+    start: DateTime.utc(2026, 8, 15, 6),
+    channels: channels,
+  );
+}
+
 /// Tętno, które zbliża się do poziomu wysiłku: szybciej w górę niż w dół.
 List<double> _heartRateFor(List<double> loads) {
   var beats = 95.0;
