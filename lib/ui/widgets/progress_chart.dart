@@ -174,7 +174,15 @@ class _ChartLayout {
         range.high,
       ],
     ];
-    scale = _scale(values.reduce(math.min), values.reduce(math.max));
+    scale = _scale(
+      values.reduce(math.min),
+      values.reduce(math.max),
+      // Przy samych całkowitych wartościach, np. powtórzeniach, podziałka też
+      // jest całkowita.
+      steps: values.every((value) => value == value.roundToDouble())
+          ? _wholeSteps
+          : _steps,
+    );
     axisLabels = [
       for (
         var value = scale.low;
@@ -197,16 +205,18 @@ class _ChartLayout {
   late final Rect area;
 
   static const _steps = [0.5, 1.0, 2.5, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0];
+  static const _wholeSteps = [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0];
 
   /// Podziałka osi: zaokrąglone wartości, najwyżej 4 linie.
   static ({double low, double high, double step}) _scale(
     double min,
-    double max,
-  ) {
+    double max, {
+    required List<double> steps,
+  }) {
     final span = math.max(max - min, 1.0);
-    final step = _steps.firstWhere(
+    final step = steps.firstWhere(
       (step) => span / step <= 3,
-      orElse: () => _steps.last,
+      orElse: () => steps.last,
     );
     var low = (min / step).floor() * step;
     var high = (max / step).ceil() * step;
