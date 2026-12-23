@@ -240,12 +240,11 @@ class _ChannelChart extends StatelessWidget {
                       ? summary
                       : '${formatClock(moment)} · ${_valuesAt(moment)}',
                   textAlign: TextAlign.end,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style: _numbers(theme),
                 ),
               ),
+              if (moment != null && _hasBeatsElsewhere)
+                _BeatsAt(_beatsAt(moment), style: _numbers(theme)),
             ],
           ),
           TimeChart(
@@ -274,6 +273,26 @@ class _ChannelChart extends StatelessWidget {
     );
   }
 
+  static TextStyle? _numbers(ThemeData theme) =>
+      theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  /// Czy tętno jest w zapisie, ale nie na tym wykresie. Wtedy pokazuje się
+  /// obok, bo wykres tętna może być wyłączony albo poza ekranem.
+  bool get _hasBeatsElsewhere =>
+      channel != Channel.heartRate && recording.has(Channel.heartRate);
+
+  /// Tętno we wskazanej chwili, przy porównaniu z obu treningów.
+  String _beatsAt(Duration moment) => [
+    for (final recording in [?compared?.recording, recording])
+      switch (recording.valueAt(Channel.heartRate, moment)) {
+        final beats? => '${beats.round()}',
+        null => '–',
+      },
+  ].join(' → ');
+
   String _valuesAt(Duration moment) {
     double? at(List<double> values) =>
         switch (values.elementAtOrNull(moment.inSeconds)) {
@@ -292,6 +311,36 @@ class _ChannelChart extends StatelessWidget {
       null => text,
     };
   }
+}
+
+/// Serce i tętno obok wartości z innego wykresu.
+class _BeatsAt extends StatelessWidget {
+  const _BeatsAt(this.beats, {required this.style});
+
+  final String beats;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 3),
+            child: Icon(
+              Icons.favorite_rounded,
+              size: 14,
+              color: Theme.of(context).colorScheme.tertiary,
+            ),
+          ),
+        ),
+        TextSpan(text: beats),
+      ],
+    ),
+    semanticsLabel: '${tr('tętno', 'heart rate')} $beats',
+    style: style,
+  );
 }
 
 /// Z ilu sekund uśredniać punkt na wykresie, na którym widać [length].

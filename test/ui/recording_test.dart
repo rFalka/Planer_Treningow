@@ -62,6 +62,33 @@ void main() {
     expect(find.textContaining(RegExp(r'^2\d:\d\d · ')), findsNWidgets(2));
   });
 
+  testWidgets('wskazana chwila podaje tętno także przy innym kanale', (
+    tester,
+  ) async {
+    final tool = await RecordingTool.showing(tester, run);
+    // Zostaje sama kadencja, jak na zrzucie z uwagą autora.
+    await tool.tap(find.widgetWithText(FilterChip, 'Kadencja'));
+    await tool.tap(find.widgetWithText(FilterChip, 'Tętno'));
+    await tool.tap(find.widgetWithText(FilterChip, 'Tempo'));
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+
+    final chart = tester.getRect(find.byType(TimeChart).first);
+    await tester.tapAt(chart.center);
+    await tester.pumpAndSettle();
+    final header = tester
+        .widget<Text>(find.textContaining(RegExp(r'^\d+:\d\d · .*kroków')))
+        .data!;
+    final [minutes, seconds] = header.split(' · ').first.split(':');
+    final moment = int.parse(minutes) * 60 + int.parse(seconds);
+    final beats = run.valuesOf(Channel.heartRate)[moment].round();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Text && widget.semanticsLabel == 'tętno $beats',
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('tabela interwałów', () {
     testWidgets('pokazuje pracę, tętno i średnie', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
