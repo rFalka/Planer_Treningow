@@ -53,6 +53,12 @@ enum Side {
   String get accusative => _form('lewą', 'prawą');
   String get genitive => _form('lewej', 'prawej');
 
+  /// Skrót do zapisu serii, np. „P: 3, L: 2”.
+  String get letter => switch (this) {
+    Side.left => 'L',
+    Side.right => tr('P', 'R'),
+  };
+
   /// Po angielsku wszystkie formy są takie same.
   String _form(String left, String right) => switch (this) {
     Side.left => tr(left, 'left'),

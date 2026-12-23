@@ -7,6 +7,7 @@ import 'int_range.dart';
 import 'language.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
+import 'side_sets.dart';
 import 'tempo.dart';
 import 'week_change.dart';
 
@@ -28,7 +29,8 @@ String exerciseKey(String name) =>
 sealed class Exercise {
   Exercise({
     required this.name,
-    this.sets = 1,
+    int sets = 1,
+    this.sideSets,
     this.rest = Duration.zero,
     this.sideRest = Duration.zero,
     this.perSide = false,
@@ -42,7 +44,8 @@ sealed class Exercise {
     this.group,
     List<String> notes = const [],
     List<WeekChange> changes = const [],
-  }) : reserveTargets = List.unmodifiable(reserveTargets),
+  }) : sets = sideSets?.most ?? sets,
+       reserveTargets = List.unmodifiable(reserveTargets),
        amrapSets = Set.unmodifiable(amrapSets),
        notes = List.unmodifiable(notes),
        changes = List.unmodifiable(
@@ -54,11 +57,21 @@ sealed class Exercise {
         tr('Ćwiczenie musi mieć nazwę.', 'The exercise must have a name.'),
       );
     }
-    if (sets < 1) {
+    if (this.sets < 1) {
       throw ValidationException(
         tr(
           '$name: potrzebna jest co najmniej 1 seria.',
           '$name: at least 1 set is needed.',
+        ),
+      );
+    }
+    if (sideSets != null && !perSide) {
+      throw ValidationException(
+        tr(
+          '$name: różną liczbę serii na stronę podaje się tylko '
+              'w ćwiczeniach wykonywanych osobno na każdą stronę.',
+          '$name: a different number of sets per side only applies to '
+              'exercises done separately on each side.',
         ),
       );
     }
@@ -107,13 +120,13 @@ sealed class Exercise {
         ),
       );
     }
-    if (reserveTargets.length > 1 && reserveTargets.length != sets) {
+    if (reserveTargets.length > 1 && reserveTargets.length != this.sets) {
       throw ValidationException(
         tr(
           '$name: podano ${reserveTargets.length} wartości RIR/SIR '
-              'na $sets serii.',
+              'na ${this.sets} serii.',
           '$name: ${reserveTargets.length} RIR/SIR values given for '
-              '$sets sets.',
+              '${this.sets} sets.',
         ),
       );
     }
@@ -147,7 +160,40 @@ sealed class Exercise {
   }
 
   final String name;
+
+  /// Liczba serii. W ćwiczeniu jednostronnym seria to obie strony, a przy
+  /// różnej liczbie serii ([sideSets]) liczy się strona, która ma ich więcej.
   final int sets;
+
+  /// Różna liczba serii na stronę; `null`, gdy obie mają tyle samo.
+  final SideSets? sideSets;
+
+  /// Liczba serii strony [side], a bez strony całego ćwiczenia.
+  int setsOn(Side? side) => side == null ? sets : sideSets?.of(side) ?? sets;
+
+  /// Serie robione na obie strony. Dalsze robi już tylko jedna.
+  int get _sharedSets => sideSets?.shared ?? sets;
+
+  /// Strona, która serię [index] (od zera) robi sama; `null`, gdy seria jest
+  /// na obie strony albo ćwiczenie nie ma stron.
+  Side? soloSideIn(int index) => index >= _sharedSets ? sideSets?.busier : null;
+
+  /// Ile wyników ma całe ćwiczenie. W jednostronnym każda strona ma swój.
+  int get plannedResults => sideSets?.total ?? (perSide ? sets * 2 : sets);
+
+  /// Seria (od zera), do której należy wynik [index], też liczony od zera.
+  int setOfResult(int index) => !perSide
+      ? index
+      : index < 2 * _sharedSets
+      ? index ~/ 2
+      : index - _sharedSets;
+
+  /// Liczba pełnych serii po zapisaniu [results] wyników.
+  int setsAfter(int results) => setOfResult(results);
+
+  /// Czy po [results] wynikach brakuje drugiej strony tej samej serii.
+  bool isHalfDone(int results) =>
+      perSide && results.isOdd && results < 2 * _sharedSets;
 
   /// Przerwa po serii; zero oznacza brak zaplanowanej przerwy.
   final Duration rest;
@@ -251,8 +297,11 @@ sealed class Exercise {
   /// Pełny cel serii, np. „10 powt. na stronę”.
   String get target => perSide ? tr('$goal na stronę', '$goal per side') : goal;
 
-  /// Serie z celem, np. „3 × 8–10 powt.”.
-  String get prescription => '$sets × $target';
+  /// Serie z celem, np. „3 × 8–10 powt.” albo „P: 3, L: 2 × 8–10 powt.”.
+  String get prescription => switch (sideSets) {
+    final sideSets? => '$sideSets × $goal',
+    null => '$sets × $target',
+  };
 
   bool get hasRest => rest > Duration.zero;
   bool get hasSideRest => sideRest > Duration.zero;
@@ -284,14 +333,20 @@ sealed class Exercise {
 
   /// Kopia ze zmienioną liczbą serii, RIR, AMRAP, superserią albo zmianami
   /// tygodniowymi; [group] podaje się jako funkcję, bo `null` też jest
-  /// wartością.
+  /// wartością. Samo [sets] daje tyle samo serii obu stronom, a różną liczbę
+  /// zachowuje dopiero [sideSets].
   Exercise copyWith({
     int? sets,
+    SideSets? sideSets,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
     List<WeekChange>? changes,
   });
+
+  /// Różna liczba serii w kopii z [sets] i [sideSets] z [copyWith].
+  SideSets? _sidesFor(int? sets, SideSets? sideSets) =>
+      sideSets ?? (sets == null ? this.sideSets : null);
 
   /// Czy ćwiczenie może być w superserii albo bloku rozgrzewki.
   bool get canBeGrouped => true;
@@ -365,6 +420,7 @@ class StrengthExercise extends Exercise {
     this.rampUp,
     this.progression = ProgressionMode.auto,
     super.sets,
+    super.sideSets,
     super.rest,
     super.sideRest,
     super.perSide,
@@ -436,6 +492,7 @@ class StrengthExercise extends Exercise {
     if (change.duration != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
+      sideSets: change.sideSets,
       reps: change.range,
       reserveTargets: change.reserveTargets,
       amrapSets: change.reserveTargets == null ? null : change.amrapSets,
@@ -445,6 +502,7 @@ class StrengthExercise extends Exercise {
   @override
   StrengthExercise copyWith({
     int? sets,
+    SideSets? sideSets,
     IntRange? reps,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
@@ -457,6 +515,7 @@ class StrengthExercise extends Exercise {
     rampUp: rampUp,
     progression: progression,
     sets: sets ?? this.sets,
+    sideSets: _sidesFor(sets, sideSets),
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
@@ -479,6 +538,7 @@ class TimedExercise extends Exercise {
     required super.name,
     required this.duration,
     super.sets,
+    super.sideSets,
     super.rest,
     super.sideRest,
     super.perSide,
@@ -525,6 +585,7 @@ class TimedExercise extends Exercise {
     if (change.range != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
+      sideSets: change.sideSets,
       duration: change.duration,
       reserveTargets: change.reserveTargets,
       amrapSets: change.reserveTargets == null ? null : change.amrapSets,
@@ -534,6 +595,7 @@ class TimedExercise extends Exercise {
   @override
   TimedExercise copyWith({
     int? sets,
+    SideSets? sideSets,
     Duration? duration,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
@@ -543,6 +605,7 @@ class TimedExercise extends Exercise {
     name: name,
     duration: duration ?? this.duration,
     sets: sets ?? this.sets,
+    sideSets: _sidesFor(sets, sideSets),
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,
@@ -567,6 +630,7 @@ class DistanceExercise extends Exercise {
     required this.lengthMeters,
     this.movement,
     super.sets,
+    super.sideSets,
     super.rest,
     super.sideRest,
     super.perSide,
@@ -625,6 +689,7 @@ class DistanceExercise extends Exercise {
     if (change.duration != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
+      sideSets: change.sideSets,
       lengths: change.range,
       reserveTargets: change.reserveTargets,
       amrapSets: change.reserveTargets == null ? null : change.amrapSets,
@@ -634,6 +699,7 @@ class DistanceExercise extends Exercise {
   @override
   DistanceExercise copyWith({
     int? sets,
+    SideSets? sideSets,
     IntRange? lengths,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
@@ -645,6 +711,7 @@ class DistanceExercise extends Exercise {
     lengthMeters: lengthMeters,
     movement: movement,
     sets: sets ?? this.sets,
+    sideSets: _sidesFor(sets, sideSets),
     rest: rest,
     sideRest: sideRest,
     perSide: perSide,

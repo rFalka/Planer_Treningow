@@ -92,21 +92,27 @@ class _ExercisePageState extends State<ExercisePage>
   WorkoutSession get _session => widget.session;
   int get _index => widget.stepIndex;
 
-  /// Strona, której dotyczy formularz: brakująca w bieżącej serii, z planu,
-  /// wybrana albo ta sama co w poprzedniej serii.
+  /// Strona, której dotyczy formularz: brakująca w bieżącej serii, jedyna
+  /// z pozostałymi seriami, z planu, wybrana albo ta sama co w poprzedniej
+  /// serii.
   Side? get _side {
     if (!_step.exercise.perSide) return null;
     return _session.pendingSide(_index) ??
+        _soloSide ??
         _step.exercise.startSide ??
         _chosenStart ??
         _session.startSideFor(_index) ??
         Side.left;
   }
 
+  /// Strona, która bieżącą serię robi sama.
+  Side? get _soloSide => _step.exercise.soloSideIn(_session.setsDoneIn(_index));
+
   /// Czy użytkownik może wybrać, od której strony zaczyna serię.
   bool get _choosesSide =>
       _step.exercise.perSide &&
       _step.exercise.startSide == null &&
+      _soloSide == null &&
       _session.pendingSide(_index) == null;
   WorkoutStep get _step => _session.workout.steps[_index];
   List<SetResult> get _results => _session.resultsFor(_index);
@@ -235,8 +241,8 @@ class _ExercisePageState extends State<ExercisePage>
               Text(
                 [
                   tr(
-                    'Seria ${setsDone + 1} z ${exercise.sets}',
-                    'Set ${setsDone + 1} of ${exercise.sets}',
+                    'Seria ${setsDone + 1} z ${exercise.setsOn(side)}',
+                    'Set ${setsDone + 1} of ${exercise.setsOn(side)}',
                   ),
                   if (side != null && !_choosesSide)
                     tr('${side.label} strona', '${side.label} side'),
@@ -293,7 +299,7 @@ class _ExercisePageState extends State<ExercisePage>
           children: [
             for (final (index, result) in _results.indexed)
               _SavedSet(
-                number: result.side == null ? index + 1 : index ~/ 2 + 1,
+                number: exercise.setOfResult(index) + 1,
                 result: result,
                 onUndo: index == _results.length - 1 ? _undoSet : null,
               ),

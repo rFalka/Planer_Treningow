@@ -101,6 +101,7 @@ class EnduranceExercise extends Exercise {
   @override
   EnduranceExercise copyWith({
     int? sets,
+    SideSets? sideSets,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,

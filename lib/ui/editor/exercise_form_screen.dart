@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/errors.dart';
@@ -11,6 +13,7 @@ import '../../domain/plan_block.dart';
 import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
+import '../../domain/side_sets.dart';
 import '../../domain/tempo.dart';
 import '../../domain/week_change.dart';
 import '../../domain/workout.dart';
@@ -115,6 +118,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   final _name = TextEditingController();
   final _sets = TextEditingController();
+  final _leftSets = TextEditingController();
+  final _rightSets = TextEditingController();
   final _amount = TextEditingController();
   final _lengthMeters = TextEditingController(text: '10');
   final _pace = TextEditingController();
@@ -131,6 +136,10 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   _Kind _kind = _Kind.strength;
   bool _perSide = false;
+
+  /// Czy każda strona ma swoje pole z liczbą serii. Mogą być w nich też te
+  /// same liczby, gdy strony rozejdą się dopiero w późniejszym tygodniu.
+  bool _setsDiffer = false;
 
   /// Strona, od której zaczyna się każdą serię; `null`: wybiera ćwiczący.
   Side? _startSide;
@@ -149,11 +158,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   bool get _isMain => widget.phase == WorkoutPhase.main;
   bool get _isNew => widget.initial == null;
   bool get _hasRampUp => _isMain && _kind == _Kind.strength && _tracksWeight;
+  bool get _hasSideSets => _isMain && _perSide && _setsDiffer;
   String get _reserveLabel => _kind.measure.reserveLabel;
 
   List<TextEditingController> get _controllers => [
     _name,
     _sets,
+    _leftSets,
+    _rightSets,
     _amount,
     _lengthMeters,
     _pace,
@@ -220,6 +232,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     for (final controller in _controllers) controller.text,
     _kind,
     _perSide,
+    _setsDiffer,
     _startSide,
     _tracksWeight,
     _usesBodyweight,
@@ -232,6 +245,11 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _kind = _Kind.of(exercise);
     _name.text = exercise.name;
     _sets.text = '${exercise.sets}';
+    _leftSets.text = '${exercise.setsOn(Side.left)}';
+    _rightSets.text = '${exercise.setsOn(Side.right)}';
+    _setsDiffer =
+        exercise.sideSets != null ||
+        exercise.changes.any((change) => change.sideSets != null);
     _reserve.text = exercise.reserveText;
     _isIsolation = exercise.isIsolation;
     _changes = exercise.changes;
@@ -317,12 +335,42 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     });
   }
 
+  /// Włącza i wyłącza osobne pola serii. Na start obie strony mają tyle, ile
+  /// było serii, a po powrocie do jednego pola zostaje większa liczba.
+  void _setSetsDiffer(bool value) {
+    if (value) {
+      _leftSets.text = _rightSets.text = _sets.text;
+    } else {
+      if (_plannedSets case final sets?) _sets.text = '$sets';
+      _changes = [for (final change in _changes) change.withoutSides()];
+    }
+    _setsDiffer = value;
+  }
+
+  /// Liczba serii ćwiczenia z formularza; `null`, dopóki pola są puste albo
+  /// błędne.
+  int? get _plannedSets {
+    final counts = [
+      for (final field in _hasSideSets ? _sideFields : [_sets])
+        int.tryParse(field.text.trim()),
+    ];
+    return counts.contains(null) ? null : counts.nonNulls.reduce(math.max);
+  }
+
   /// Ćwiczenie z pól formularza. Zmiany tygodniowe [changes] sprawdza razem
   /// z nim, bo liczba serii decyduje o tym, ile wartości RIR jest poprawne.
   Exercise _build({List<WeekChange>? changes}) {
     changes ??= _changes;
     final name = _name.text.trim();
-    final sets = _checkSets(_sets.text);
+    final sideSets = _hasSideSets
+        ? SideSets.orNull(
+            left: _checkSideSets(_leftSets.text),
+            right: _checkSideSets(_rightSets.text),
+          )
+        : null;
+    final sets = _hasSideSets
+        ? _parseCount(_leftSets.text)
+        : _checkSets(_sets.text);
     final rest = _parseOptionalRest(_rest.text);
     final sideRest = _perSide && _isMain
         ? _parseOptionalRest(_sideRest.text)
@@ -347,6 +395,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             ? RampUp.parse(_rampUp.text, barKg: _parseBar(_bar.text))
             : null,
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
@@ -368,6 +417,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         name: name,
         duration: parseDuration(_amount.text),
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
@@ -388,6 +438,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         lengthMeters: _parseCount(_lengthMeters.text),
         movement: pace.isEmpty ? null : pace,
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: _perSide,
@@ -414,31 +465,39 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       context,
       weeks: weeks,
       fromWeek: initial?.fromWeek ?? lastWeek + 1,
-      sets: (
-        label: tr('Serie', 'Sets'),
-        hint: tr('bez zmian', 'unchanged'),
-        value: '${initial?.sets ?? ''}',
-      ),
-      amount: (
-        label: _kind.amountLabel,
-        hint: tr('bez zmian', 'unchanged'),
-        value: switch (initial) {
-          WeekChange(:final range?) => '$range',
-          WeekChange(:final duration?) => formatDuration(duration),
-          _ => '',
-        },
-      ),
-      reserve: (
-        label: _reserveLabel,
-        hint: tr('bez zmian', 'unchanged'),
-        value: switch (initial?.reserveText) {
-          null => '',
-          '' => '-',
-          final text => text,
-        },
-      ),
+      fields: [
+        for (final side in _hasSideSets ? Side.values : const [null])
+          (
+            label: _setsLabel(side),
+            hint: tr('bez zmian', 'unchanged'),
+            value: switch (side == null
+                ? initial?.sets
+                : initial?.setsOn(side)) {
+              final sets? => '$sets',
+              null => '',
+            },
+          ),
+        (
+          label: _kind.amountLabel,
+          hint: tr('bez zmian', 'unchanged'),
+          value: switch (initial) {
+            WeekChange(:final range?) => '$range',
+            WeekChange(:final duration?) => formatDuration(duration),
+            _ => '',
+          },
+        ),
+        (
+          label: _reserveLabel,
+          hint: tr('bez zmian', 'unchanged'),
+          value: switch (initial?.reserveText) {
+            null => '',
+            '' => '-',
+            final text => text,
+          },
+        ),
+      ],
       build: (fromWeek, texts) {
-        final change = _readChange(fromWeek, texts);
+        final change = _readChange(fromWeek, texts, others);
         _checkChanges([...others, change]);
         return change;
       },
@@ -451,22 +510,52 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     );
   }
 
+  /// Zmiana z pól okna: serii, powtórzeń albo czasu i RIR. Puste pole jednej
+  /// strony zostawia jej tyle serii, ile miała wcześniej według [others].
   WeekChange _readChange(
     int fromWeek,
-    ({String sets, String amount, String reserve}) texts,
+    List<String> texts,
+    List<WeekChange> others,
   ) {
     T? read<T>(String text, T Function(String text) parse) =>
         text.trim().isEmpty ? null : parse(text);
-    final reserve = read(texts.reserve, parseReservePlan);
+    final [...setTexts, amount, reserveText] = texts;
+    final sets = [for (final text in setTexts) read(text, _parseCount)];
+    final changesSets = sets.any((count) => count != null);
+    int setsOn(Side side) =>
+        sets[side.index] ?? _setsBefore(fromWeek, side, others);
+    final reserve = read(reserveText, parseReservePlan);
     return WeekChange(
       fromWeek: fromWeek,
-      sets: read(texts.sets, _parseCount),
-      range: _kind == _Kind.timed ? null : read(texts.amount, IntRange.parse),
-      duration: _kind == _Kind.timed ? read(texts.amount, parseDuration) : null,
+      sets: _hasSideSets && changesSets ? setsOn(Side.left) : sets.first,
+      sideSets: _hasSideSets && changesSets
+          ? SideSets.orNull(left: setsOn(Side.left), right: setsOn(Side.right))
+          : null,
+      range: _kind == _Kind.timed ? null : read(amount, IntRange.parse),
+      duration: _kind == _Kind.timed ? read(amount, parseDuration) : null,
       reserveTargets: reserve?.targets,
       amrapSets: reserve?.amrap ?? const {},
     );
   }
+
+  /// Serie strony [side] tuż przed tygodniem [week]: z ostatniej wcześniejszej
+  /// zmiany albo z pól formularza.
+  int _setsBefore(int week, Side side, List<WeekChange> changes) {
+    final earlier = [
+      for (final change in changes)
+        if (change.fromWeek < week) change,
+    ]..sort((a, b) => a.fromWeek.compareTo(b.fromWeek));
+    return earlier.map((change) => change.setsOn(side)).nonNulls.lastOrNull ??
+        _parseCount(_sideFields[side.index].text);
+  }
+
+  /// Pola serii w kolejności stron.
+  late final _sideFields = [_leftSets, _rightSets];
+
+  String _setsLabel(Side? side) => switch (side) {
+    final side? => tr('Serie: ${side.label}', 'Sets: ${side.label}'),
+    null => tr('Serie', 'Sets'),
+  };
 
   /// Zgłasza błąd, gdy ćwiczenie z [changes] jest niemożliwe, np. liczba
   /// wartości RIR nie pasuje do nowej liczby serii. Błędy w samym formularzu
@@ -532,22 +621,11 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   selected: _kind.index,
                   onSelected: (index) => _changeKind(_Kind.values[index]),
                 ),
-                _pair(
-                  _field(
-                    _sets,
-                    tr('Serie', 'Sets'),
-                    check: _checkSets,
-                    number: true,
-                  ),
-                  _field(
-                    _amount,
-                    _kind.amountLabel,
-                    hint: _kind.amountHint,
-                    check: _kind == _Kind.timed
-                        ? parseDuration
-                        : IntRange.parse,
-                  ),
-                ),
+                if (_hasSideSets) ...[
+                  _pair(_setsField(Side.left), _setsField(Side.right)),
+                  _amountField(),
+                ] else
+                  _pair(_setsField(null), _amountField()),
                 if (_kind == _Kind.distance)
                   _field(
                     _lengthMeters,
@@ -622,8 +700,25 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     _toggle(
                       tr('Osobno na każdą stronę', 'Each side separately'),
                       _perSide,
-                      (value) => _perSide = value,
+                      (value) {
+                        if (!value) _setSetsDiffer(false);
+                        _perSide = value;
+                      },
                     ),
+                    if (_isMain && _perSide)
+                      _toggle(
+                        tr(
+                          'Różna liczba serii na stronę',
+                          'Different number of sets per side',
+                        ),
+                        _setsDiffer,
+                        _setSetsDiffer,
+                        subtitle: tr(
+                          'Np. prawa 3 i lewa 2. Dodatkowe serie idą na '
+                              'końcu.',
+                          'E.g. right 3 and left 2. The extra sets go last.',
+                        ),
+                      ),
                   ],
                 ),
                 if (_isMain && _tracksWeight)
@@ -933,6 +1028,21 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     );
   }
 
+  /// Liczba serii ćwiczenia albo jednej strony.
+  Widget _setsField(Side? side) => _field(
+    side == null ? _sets : _sideFields[side.index],
+    _setsLabel(side),
+    check: side == null ? _checkSets : _checkSideSets,
+    number: true,
+  );
+
+  Widget _amountField() => _field(
+    _amount,
+    _kind.amountLabel,
+    hint: _kind.amountHint,
+    check: _kind == _Kind.timed ? parseDuration : IntRange.parse,
+  );
+
   Widget _pair(Widget left, Widget right) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 12,
@@ -987,21 +1097,31 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   int _checkSets(String text) {
     final sets = _parseCount(text);
-    if (_isMain) {
-      for (final partner in widget.partners) {
-        if ((sets - partner.sets).abs() > 1) {
-          throw ValidationException(
-            tr(
-              'W superserii liczba serii może się różnić najwyżej o 1, '
-                  'a „${partner.name}” ma ${partner.sets}.',
-              'In a superset the number of sets may differ by at most 1, '
-                  'and “${partner.name}” has ${partner.sets}.',
-            ),
-          );
-        }
+    if (_isMain) _checkPartners(sets);
+    return sets;
+  }
+
+  /// Serie jednej strony. Z superserią porównuje się tę, która ma ich więcej,
+  /// bo to ona decyduje o liczbie serii ćwiczenia.
+  int _checkSideSets(String text) {
+    final sets = _parseCount(text);
+    if (sets == _plannedSets) _checkPartners(sets);
+    return sets;
+  }
+
+  void _checkPartners(int sets) {
+    for (final partner in widget.partners) {
+      if ((sets - partner.sets).abs() > 1) {
+        throw ValidationException(
+          tr(
+            'W superserii liczba serii może się różnić najwyżej o 1, '
+                'a „${partner.name}” ma ${partner.sets}.',
+            'In a superset the number of sets may differ by at most 1, '
+                'and “${partner.name}” has ${partner.sets}.',
+          ),
+        );
       }
     }
-    return sets;
   }
 
   static int _parseCount(String text) {
@@ -1046,7 +1166,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       );
     }
     final count = reserve.targets.length;
-    final sets = int.tryParse(_sets.text.trim());
+    final sets = _plannedSets;
     if (count > 1 && sets != null && count != sets) {
       throw ValidationException(
         tr(

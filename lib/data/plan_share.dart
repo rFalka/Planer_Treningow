@@ -14,12 +14,13 @@ class PlanCode extends ShareCode<SharedPlan> {
   @override
   String get marker => 'PLANER';
 
-  /// Wersja 2 z aplikacji 0.3.4 dodała tygodnie i trening wytrzymałościowy.
+  /// Wersja 2 z aplikacji 0.3.4 dodała tygodnie i trening wytrzymałościowy,
+  /// a 3 z 0.3.7 techniki specjalistyczne i różną liczbę serii na stronę.
   @override
-  int get version => 2;
+  int get version => 3;
 
   @override
-  int versionFor(SharedPlan content) => needsNewerApp(content.plan) ? 2 : 1;
+  int versionFor(SharedPlan content) => codeVersionOf(content.plan);
 
   @override
   String get missingMessage => tr(

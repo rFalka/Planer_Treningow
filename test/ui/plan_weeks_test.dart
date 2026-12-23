@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/plan_block.dart';
 import 'package:planer_treningow/domain/plan_schedule.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/side_sets.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/training_week.dart';
@@ -388,6 +389,40 @@ void main() {
         await tapTooltip(tester, 'Usuń zmianę');
         await tapText(tester, 'Zapisz');
         expect((await squat()).changes, isEmpty);
+      });
+
+      onToday('mogą dołożyć serię tylko jednej stronie', (tester) async {
+        await openExercise(tester);
+        await tapText(tester, 'Osobno na każdą stronę');
+        await tapText(tester, 'Różna liczba serii na stronę');
+        await enter(tester, 'Serie: lewa', '2');
+        await enter(tester, 'Serie: prawa', '2');
+        await tapText(tester, 'Dodaj zmianę');
+        await write(tester, 'Serie: prawa', '3');
+        await saveChange(tester);
+        expect(find.text('serie P: 3, L: 2'), findsOneWidget);
+        // Kolejna zmiana lewej zostawia prawej to, co miała od tygodnia 5.
+        await tapText(tester, 'Dodaj zmianę');
+        await write(tester, 'Serie: lewa', '3');
+        await saveChange(tester);
+        expect(find.text('3 serie'), findsOneWidget);
+
+        await tapText(tester, 'Zapisz');
+        final exercise = await squat();
+        expect(exercise.sideSets, isNull);
+        expect(exercise.sets, 2);
+        expect(exercise.inWeek(2).sideSets, SideSets(left: 2, right: 3));
+        expect(exercise.inWeek(3).sideSets, isNull);
+        expect(exercise.inWeek(3).sets, 3);
+
+        // Bez podziału na strony zmiana dotyczy całego ćwiczenia.
+        await tapText(tester, 'Squat');
+        expect(_field('Serie: lewa'), findsOneWidget);
+        await tapText(tester, 'Osobno na każdą stronę');
+        await tapText(tester, 'Zapisz');
+        final both = await squat();
+        expect(both.inWeek(2).sets, 3);
+        expect(both.inWeek(2).sideSets, isNull);
       });
 
       onToday('nie pozwalają na niemożliwe serie i RIR', (tester) async {

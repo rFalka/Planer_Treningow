@@ -46,6 +46,7 @@ abstract final class Taper {
     final sets = LighterWeek.setsFor(exercise.sets);
     return exercise.copyWith(
       sets: sets,
+      sideSets: exercise.sideSets?.map(LighterWeek.setsFor),
       reserveTargets: [
         for (final target in LighterWeek.pick(exercise, sets))
           target.amrap ? amrapReserve : target.reserve,

@@ -87,6 +87,7 @@ abstract final class LighterWeek {
     }
     return exercise.copyWith(
       sets: sets,
+      sideSets: exercise.sideSets?.map(setsFor),
       reserveTargets: reserve,
       amrapSets: const {},
     );

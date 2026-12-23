@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/side_sets.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
@@ -282,6 +283,93 @@ void main() {
     await enter(tester, 'Serie', '2');
     expect(find.text(error), findsNothing);
     expect(find.textContaining('po jednej na serię'), findsNothing);
+  });
+
+  testWidgets('każda strona może mieć inną liczbę serii', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([Workout(name: 'A')]),
+      ],
+    );
+    Future<Exercise> saved() async => (await savedPlan()).workouts.single
+        .exercisesIn(WorkoutPhase.main)
+        .single;
+
+    await openWorkout(tester, 'Część główna (0)');
+    await tapTooltip(tester, 'Dodaj ćwiczenie');
+    await enter(tester, 'Nazwa ćwiczenia', 'Split Squat');
+    await enter(tester, 'Powtórzenia', '6-8');
+    expect(find.text('Różna liczba serii na stronę'), findsNothing);
+    await tapText(tester, 'Osobno na każdą stronę');
+    await tapText(tester, 'Różna liczba serii na stronę');
+    expect(_field('Serie'), findsNothing);
+    await enter(tester, 'Serie: lewa', '2');
+    await enter(tester, 'RIR', '2-1');
+    await tapText(tester, 'Zapisz');
+    // RIR podaje się na serie strony, która ma ich więcej.
+    expect(
+      find.text('Podaj 1 wartość albo 3, po jednej na serię.'),
+      findsOneWidget,
+    );
+    await enter(tester, 'RIR', '2-1-1');
+    await tapText(tester, 'Zapisz');
+    expect((await saved()).sideSets, SideSets(left: 2, right: 3));
+    expect(find.textContaining('P: 3, L: 2 × 6–8 powt.'), findsOneWidget);
+
+    // Powrót do jednego pola zostawia większą liczbę.
+    await tapText(tester, 'Split Squat');
+    expect(
+      tester.widget<TextField>(_field('Serie: lewa')).controller!.text,
+      '2',
+    );
+    await tapText(tester, 'Różna liczba serii na stronę');
+    expect(tester.widget<TextField>(_field('Serie')).controller!.text, '3');
+    await tapText(tester, 'Zapisz');
+    expect((await saved()).sideSets, isNull);
+    expect((await saved()).sets, 3);
+  });
+
+  testWidgets('w superserii liczy się strona z większą liczbą serii', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([
+          Workout(
+            name: 'A',
+            mainExercises: [
+              StrengthExercise(
+                name: 'Row',
+                reps: IntRange(8, 10),
+                sets: 4,
+                group: 'S',
+              ),
+              StrengthExercise(
+                name: 'Split Squat',
+                reps: IntRange(6, 8),
+                sets: 4,
+                perSide: true,
+                group: 'S',
+              ),
+            ],
+          ),
+        ]),
+      ],
+    );
+    await openWorkout(tester, 'Część główna (2)');
+    await tapText(tester, 'Split Squat');
+    await tapText(tester, 'Różna liczba serii na stronę');
+    await enter(tester, 'Serie: prawa', '2');
+    await tapText(tester, 'Zapisz');
+    // Lewa ma dalej 4 serie, tyle co Row.
+    expect(find.textContaining('L: 4, P: 2'), findsOneWidget);
+
+    await tapText(tester, 'Split Squat');
+    await enter(tester, 'Serie: lewa', '1');
+    await tapText(tester, 'Zapisz');
+    expect(find.textContaining('najwyżej o 1'), findsOneWidget);
   });
 
   testWidgets('opis przerw z planu rozdziela się na dwa pola', (tester) async {

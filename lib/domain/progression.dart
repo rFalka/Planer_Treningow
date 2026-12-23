@@ -216,8 +216,7 @@ class ProgressionAdvisor {
   /// i z RIR nie niższym niż w tamtym planie.
   static bool _allAtTop(ExerciseLog log, StrengthExercise exercise) {
     final planned = log.exercise ?? exercise;
-    final expected = planned.sets * (planned.perSide ? 2 : 1);
-    if (log.results.length < expected) return false;
+    if (log.results.length < planned.plannedResults) return false;
     for (final (index, result) in log.results.indexed) {
       if (result.value < exercise.reps.max) return false;
       final target = planned.reserveForSet(log.setNumber(index) - 1);

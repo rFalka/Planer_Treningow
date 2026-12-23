@@ -78,7 +78,7 @@ class SetCorrector {
     }
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
     if (body == null) return null;
-    final set = _weakestOfLastSet(today, exercise);
+    final set = _weakestOfLastSet(today, exercise, nextSetIndex);
     if (set == null) return null;
     final weight = set.weightKg;
     if (weight == null || set.value < 1) return null;
@@ -131,13 +131,17 @@ class SetCorrector {
   }
 
   /// Wynik ostatniej pełnej serii; w ćwiczeniu jednostronnym słabsza
-  /// strona.
+  /// strona, a gdy następną serię robi już tylko jedna, wynik tej strony.
   static SetResult? _weakestOfLastSet(
     List<SetResult> today,
     StrengthExercise exercise,
+    int nextSetIndex,
   ) {
     if (!exercise.perSide) return today.last;
-    if (today.length.isOdd) return null;
+    if (exercise.isHalfDone(today.length)) return null;
+    if (exercise.soloSideIn(nextSetIndex) case final side?) {
+      return today.where((result) => result.side == side).lastOrNull;
+    }
     final pair = today.sublist(today.length - 2);
     return pair.reduce(
       (a, b) =>

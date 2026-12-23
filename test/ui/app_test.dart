@@ -8,6 +8,7 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/side_sets.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
@@ -907,6 +908,54 @@ void main() {
       expect(find.text('Seria 1 · prawa strona'), findsOneWidget);
       expect(find.text('Seria 1 · lewa strona'), findsOneWidget);
       expect(session.resultsFor(0).map((result) => result.value), [14, 12]);
+    });
+
+    testWidgets('dodatkową serię robi tylko strona z większą ich liczbą', (
+      tester,
+    ) async {
+      final session = WorkoutSession(
+        startedAt: DateTime(2026),
+        workout: Workout(
+          name: 'A',
+          mainExercises: [
+            StrengthExercise(
+              name: 'Split Squat',
+              reps: IntRange.exactly(8),
+              sideSets: SideSets(left: 1, right: 2),
+              rest: const Duration(minutes: 2),
+              perSide: true,
+            ),
+          ],
+        ),
+      );
+      _useScreen(tester, _typicalPhone);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionScreen(session: session, history: history),
+        ),
+      );
+      expect(find.text('P: 2, L: 1 × 8 powt.'), findsOneWidget);
+      await tester.tap(find.text('Zapisz lewą stronę'));
+      await tester.pump();
+      expect(find.text('Seria 1 z 2 · prawa strona'), findsOneWidget);
+      await tester.tap(find.text('Zapisz prawą stronę'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.text('Seria 2 z 2 · prawa strona · 8 powt. na stronę'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Pomiń'));
+      await tester.pumpAndSettle();
+
+      // Lewa skończyła, więc nie ma czego wybierać.
+      expect(find.text('Seria 2 z 2 · prawa strona'), findsOneWidget);
+      expect(find.text('Lewa strona'), findsNothing);
+      await tester.tap(find.text('Zapisz prawą stronę'));
+      await tester.pumpAndSettle();
+      expect(session.isStepComplete(0), isTrue);
+      expect(find.text('Seria 2 · prawa strona'), findsOneWidget);
+      expect(find.text('Zapisz lewą stronę'), findsNothing);
     });
 
     testWidgets('strona z planu nie daje wyboru', (tester) async {

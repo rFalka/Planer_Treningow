@@ -15,26 +15,22 @@ typedef WeekChangeField = ({String label, String hint, String value});
 ///
 /// Numery tygodni liczą się w całym planie, jak na liście bloków. Puste pole
 /// zostawia dotychczasową wartość.
+///
+/// [build] dostaje teksty w kolejności [fields] i zgłasza błąd, gdy zmiana
+/// jest niemożliwa.
 Future<WeekChange?> showWeekChangeDialog(
   BuildContext context, {
   required BlockWeeks weeks,
   required int fromWeek,
-  required WeekChangeField sets,
-  required WeekChangeField amount,
-  required WeekChangeField reserve,
-  required WeekChange Function(
-    int fromWeek,
-    ({String sets, String amount, String reserve}) texts,
-  )
-  build,
+  required List<WeekChangeField> fields,
+  required WeekChange Function(int fromWeek, List<String> texts) build,
 }) => showDialog<WeekChange>(
   context: context,
   builder: (_) => _WeekChangeDialog(
     weeks: weeks,
     fromWeek: fromWeek,
-    fields: [sets, amount, reserve],
-    build: (week, texts) =>
-        build(week, (sets: texts[0], amount: texts[1], reserve: texts[2])),
+    fields: fields,
+    build: build,
   ),
 );
 
@@ -51,8 +47,6 @@ class _WeekChangeDialog extends StatefulWidget {
   /// Tydzień bloku, od którego zmiana ma obowiązywać na początek.
   final int fromWeek;
   final List<WeekChangeField> fields;
-
-  /// Czyta pola i zgłasza błąd, gdy zmiana jest niemożliwa.
   final WeekChange Function(int fromWeek, List<String> texts) build;
 
   @override

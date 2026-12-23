@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
@@ -6,6 +8,7 @@ import '../domain/plan_block.dart';
 import '../domain/protocol_notation.dart';
 import '../domain/ramp_up.dart';
 import '../domain/set_result.dart';
+import '../domain/side_sets.dart';
 import '../domain/tempo.dart';
 import '../domain/week_change.dart';
 import '../domain/weekday.dart';
@@ -38,14 +41,23 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   if (plan.schedule case final schedule?) 'schedule': scheduleToJson(schedule),
 };
 
-/// Czy plan ma coś, czego nie odczyta aplikacja sprzed 0.3.4: tygodnie albo
-/// trening wytrzymałościowy.
-bool needsNewerApp(TrainingPlan plan) =>
-    plan.hasWeeks ||
-    plan.workouts.any(
-      (workout) =>
-          workout.steps.any((step) => step.exercise is EnduranceExercise),
-    );
+/// Najstarsza wersja kodu, w której zmieści się [plan]. Tygodnie bloku
+/// dodała, tak jak trening wytrzymałościowy, aplikacja 0.3.4.
+int codeVersionOf(TrainingPlan plan) => [
+  if (plan.hasWeeks) 2 else 1,
+  for (final workout in plan.workouts)
+    for (final step in workout.steps) codeVersionFor(step.exercise),
+].reduce(math.max);
+
+/// Najstarsza wersja kodu z [exercise] w planie albo w wynikach. Starsza
+/// aplikacja prosi wtedy o aktualizację, zamiast po cichu coś pominąć.
+int codeVersionFor(Exercise exercise) {
+  final hasSideSets =
+      exercise.sideSets != null ||
+      exercise.changes.any((change) => change.sideSets != null);
+  if (hasSideSets) return 3;
+  return exercise is EnduranceExercise ? 2 : 1;
+}
 
 Map<String, Object?> _blockToJson(PlanBlock block) => {
   if (block.name.isNotEmpty) 'name': block.name,
@@ -104,6 +116,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
   },
   'name': exercise.name,
   'sets': exercise.sets,
+  'sideSets': ?_sideSetsToJson(exercise.sideSets),
   if (exercise.hasRest) 'restSeconds': exercise.rest.inSeconds,
   if (exercise.hasSideRest) 'sideRestSeconds': exercise.sideRest.inSeconds,
   if (exercise.perSide) 'perSide': true,
@@ -125,6 +138,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
 Map<String, Object?> _changeToJson(WeekChange change) => {
   'fromWeek': change.fromWeek,
   'sets': ?change.sets,
+  'sideSets': ?_sideSetsToJson(change.sideSets),
   if (change.range case final range?) 'range': _rangeToText(range),
   'seconds': ?change.duration?.inSeconds,
   'reserve': ?change.reserveTargets,
@@ -133,9 +147,23 @@ Map<String, Object?> _changeToJson(WeekChange change) => {
     'main': partsToText(intervals, isMain: true),
 };
 
+Map<String, int>? _sideSetsToJson(SideSets? sets) => sets == null
+    ? null
+    : {for (final side in Side.values) side.name: sets.of(side)};
+
+SideSets? _sideSetsFrom(JsonFields fields) =>
+    switch (fields.optionalObject('sideSets')) {
+      final sets? => SideSets(
+        left: sets.number(Side.left.name),
+        right: sets.number(Side.right.name),
+      ),
+      null => null,
+    };
+
 WeekChange _changeFromFields(JsonFields fields) => WeekChange(
   fromWeek: fields.number('fromWeek'),
   sets: fields.optionalNumber('sets'),
+  sideSets: _sideSetsFrom(fields),
   range: switch (fields.optionalText('range')) {
     final text? => IntRange.parse(text),
     null => null,
@@ -227,6 +255,7 @@ Workout workoutFromFields(JsonFields fields) {
 Exercise exerciseFromFields(JsonFields fields) {
   final name = fields.text('name');
   final sets = fields.optionalNumber('sets') ?? 1;
+  final sideSets = _sideSetsFrom(fields);
   final rest = Duration(seconds: fields.optionalNumber('restSeconds') ?? 0);
   final sideRest = Duration(
     seconds: fields.optionalNumber('sideRestSeconds') ?? 0,
@@ -262,6 +291,7 @@ Exercise exerciseFromFields(JsonFields fields) {
             )] ??
             ProgressionMode.auto,
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,
@@ -281,6 +311,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         name: name,
         duration: Duration(seconds: fields.number('seconds')),
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,
@@ -302,6 +333,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         lengthMeters: fields.number('lengthMeters'),
         movement: fields.optionalText('movement'),
         sets: sets,
+        sideSets: sideSets,
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,

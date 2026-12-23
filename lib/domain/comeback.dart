@@ -98,6 +98,7 @@ class Comeback {
     final targets = exercise.reserveTargets.take(sets).toList();
     return exercise.copyWith(
       sets: sets,
+      sideSets: exercise.sideSets?.map(setsFor),
       reserveTargets: targets,
       amrapSets: {
         for (final position in exercise.amrapSets)

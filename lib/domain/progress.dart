@@ -291,20 +291,26 @@ class PreviousPerformance {
 
   /// Wynik serii [setIndex] (licząc od zera) dla strony [side]; `null`,
   /// gdy poprzednio tej serii nie było. Przy tym samym celu, gdy plan ma dziś
-  /// więcej serii, dodatkowe porównuje się z ostatnią z poprzednich.
+  /// więcej serii, dodatkowe porównuje się z ostatnią z poprzednich tej samej
+  /// strony. Gdy strona nie ma własnych wyników, bo ćwiczenie było wcześniej
+  /// na obie naraz, liczą się wszystkie.
   SetResult? resultFor(int setIndex, {Side? side}) {
-    final number = isComparable
-        ? math.min(setIndex + 1, log.setCount)
-        : setIndex + 1;
-    final inSet = [
+    final sets = [
       for (final (index, result) in log.results.indexed)
-        if (log.setNumber(index) == number) result,
+        (number: log.setNumber(index), result: result),
     ];
-    if (inSet.isEmpty) return null;
-    return inSet.firstWhere(
-      (result) => result.side == side,
-      orElse: () => inSet.first,
-    );
+    final ofSide = [
+      for (final set in sets)
+        if (set.result.side == side) set,
+    ];
+    final comparedWith = ofSide.isEmpty ? sets : ofSide;
+    final number = isComparable
+        ? math.min(setIndex + 1, comparedWith.last.number)
+        : setIndex + 1;
+    return comparedWith
+        .where((set) => set.number == number)
+        .firstOrNull
+        ?.result;
   }
 
   /// Ciężar na serię [setIndex]: ciężar z szacunku 1RM albo tyle co
@@ -511,8 +517,7 @@ class TrainingHistory {
     ExerciseLog log,
   ) {
     if (!exercise.tracksWeight) return null;
-    final expected = planned.sets * (planned.perSide ? 2 : 1);
-    if (log.results.length < expected) return null;
+    if (log.results.length < planned.plannedResults) return null;
     for (final (index, result) in log.results.indexed) {
       if (result.weightKg == null || result.value < planned.goalMax) {
         return null;

@@ -161,24 +161,28 @@ class WorkoutSession {
   /// Pełne serie w kroku [stepIndex].
   int setsDoneIn(int stepIndex) {
     final results = _results[_checkedIndex(stepIndex)];
-    return workout.steps[stepIndex].exercise.perSide
-        ? results.length ~/ 2
-        : results.length;
+    return workout.steps[stepIndex].exercise.setsAfter(results.length);
   }
 
   /// Strona, której brakuje w bieżącej serii; `null`, gdy seria jest pełna
   /// albo ćwiczenie nie ma stron.
   Side? pendingSide(int stepIndex) {
     final results = _results[_checkedIndex(stepIndex)];
-    return results.length.isOdd ? results.last.side?.other : null;
+    return workout.steps[stepIndex].exercise.isHalfDone(results.length)
+        ? results.last.side?.other
+        : null;
   }
 
-  /// Strona, od której zaczyna się następna seria: z planu, a bez niego ta
-  /// sama co w poprzedniej serii; `null`, gdy wybór należy do użytkownika.
+  /// Strona, od której zaczyna się następna seria: jedyna, która ma jeszcze
+  /// serie, z planu, a bez niego ta sama co w poprzedniej serii; `null`, gdy
+  /// wybór należy do użytkownika.
   Side? startSideFor(int stepIndex) {
     final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
     if (!exercise.perSide) return null;
     final results = _results[stepIndex];
+    if (exercise.soloSideIn(setsDoneIn(stepIndex)) case final side?) {
+      return side;
+    }
     if (exercise.startSide case final side?) return side;
     if (results.isEmpty) return null;
     return results[(results.length - 1) ~/ 2 * 2].side;
@@ -257,7 +261,18 @@ class WorkoutSession {
         ),
       );
     }
-    final start = exercise.startSide;
+    final solo = exercise.soloSideIn(setsDoneIn(stepIndex));
+    if (solo != null && result.side != solo) {
+      throw SessionStateException(
+        tr(
+          '${exercise.name}: zostały serie już tylko na ${solo.accusative} '
+              'stronę.',
+          '${exercise.name}: only sets for the ${solo.accusative} side are '
+              'left.',
+        ),
+      );
+    }
+    final start = solo ?? exercise.startSide;
     if (pending == null && start != null && result.side != start) {
       throw SessionStateException(
         tr(

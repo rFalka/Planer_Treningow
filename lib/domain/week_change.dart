@@ -4,6 +4,7 @@ import 'formatting.dart';
 import 'int_range.dart';
 import 'language.dart';
 import 'set_result.dart';
+import 'side_sets.dart';
 
 /// Zmiana ćwiczenia od wybranego tygodnia bloku, np. „od tygodnia 3: 3
 /// serie”. Obowiązuje do końca bloku albo do następnej zmiany tego samego
@@ -13,13 +14,15 @@ import 'set_result.dart';
 class WeekChange {
   WeekChange({
     required this.fromWeek,
-    this.sets,
+    int? sets,
+    this.sideSets,
     this.range,
     this.duration,
     List<int>? reserveTargets,
     Set<int> amrapSets = const {},
     List<ProtocolPart>? intervals,
-  }) : reserveTargets = reserveTargets == null
+  }) : sets = sideSets?.most ?? sets,
+       reserveTargets = reserveTargets == null
            ? null
            : List.unmodifiable(reserveTargets),
        amrapSets = Set.unmodifiable(amrapSets),
@@ -46,6 +49,13 @@ class WeekChange {
   final int fromWeek;
 
   final int? sets;
+
+  /// Różna liczba serii na stronę; `null` przy podanym [sets] zrównuje
+  /// strony.
+  final SideSets? sideSets;
+
+  /// Nowa liczba serii strony [side]; `null`, gdy się nie zmienia.
+  int? setsOn(Side side) => sideSets?.of(side) ?? sets;
 
   /// Powtórzenia, a w ćwiczeniu na dystans długości toru.
   final IntRange? range;
@@ -78,7 +88,9 @@ class WeekChange {
   /// Co się zmienia, np. „3 serie, 4 powt., RIR 4-3”. [measure] mówi, czy
   /// zakres to powtórzenia, czy długości toru, i jak nazywa się zapas.
   String describe({Measure measure = Measure.reps}) => [
-    if (sets case final sets?)
+    if (sideSets case final sideSets?)
+      tr('serie $sideSets', 'sets $sideSets')
+    else if (sets case final sets?)
       countOf(
         sets,
         tr('seria', 'set'),
@@ -101,6 +113,19 @@ class WeekChange {
       : WeekChange(
           fromWeek: fromWeek,
           sets: sets,
+          sideSets: sideSets,
+          reserveTargets: reserveTargets,
+          amrapSets: amrapSets,
+        );
+
+  /// Ta sama zmiana dla ćwiczenia bez podziału na strony.
+  WeekChange withoutSides() => sideSets == null
+      ? this
+      : WeekChange(
+          fromWeek: fromWeek,
+          sets: sets,
+          range: range,
+          duration: duration,
           reserveTargets: reserveTargets,
           amrapSets: amrapSets,
         );
@@ -109,6 +134,7 @@ class WeekChange {
   WeekChange startingAt(int week) => WeekChange(
     fromWeek: week,
     sets: sets,
+    sideSets: sideSets,
     range: range,
     duration: duration,
     reserveTargets: reserveTargets,

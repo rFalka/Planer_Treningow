@@ -712,8 +712,8 @@ class _SessionScreenState extends State<SessionScreen> {
       title: exercise.name,
       subtitle: [
         tr(
-          'Seria ${set + 1} z ${exercise.sets}',
-          'Set ${set + 1} of ${exercise.sets}',
+          'Seria ${set + 1} z ${exercise.setsOn(side)}',
+          'Set ${set + 1} of ${exercise.setsOn(side)}',
         ),
         if (side != null) tr('${side.label} strona', '${side.label} side'),
         exercise.target,

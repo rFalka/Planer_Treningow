@@ -52,14 +52,15 @@ class ExerciseLog {
 
   /// Liczba serii. W ćwiczeniu jednostronnym seria to wynik obu stron,
   /// a sama pierwsza strona też liczy się jako seria.
-  int get setCount {
-    final sided = results.where((result) => result.side != null).length;
-    return results.length - sided + (sided + 1) ~/ 2;
-  }
+  int get setCount => setNumber(results.length - 1);
 
-  /// Numer serii wyniku [index], licząc od 1.
-  int setNumber(int index) =>
-      results[index].side == null ? index + 1 : index ~/ 2 + 1;
+  /// Numer serii wyniku [index], licząc od 1. Wpisy sprzed wersji 0.1.6 nie
+  /// mają rozpisu ćwiczenia, ale obie strony miały w nich zawsze tyle samo
+  /// serii.
+  int setNumber(int index) {
+    if (results[index].side == null) return index + 1;
+    return (exercise?.setOfResult(index) ?? index ~/ 2) + 1;
+  }
 }
 
 /// Sprawdza masę ciała wpisaną przez użytkownika.
