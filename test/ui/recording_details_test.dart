@@ -184,31 +184,19 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(() => currentLanguage = Language.polish);
-    final polishLetters = RegExp('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]');
-    void expectEnglish() {
-      expect(tester.takeException(), isNull);
-      final texts = [
-        for (final text in tester.widgetList<RichText>(find.byType(RichText)))
-          text.text.toPlainText(),
-        for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
-          tooltip.message ?? '',
-      ];
-      expect(texts.where(polishLetters.hasMatch), isEmpty);
-    }
-
     final tool = await RecordingTool.showing(
       tester,
       hillyRun(),
       settings: const AppSettings(language: Language.english),
     );
-    expectEnglish();
+    tool.expectEnglish();
     await tool.tapText('How we work it out');
-    expectEnglish();
+    tool.expectEnglish();
     await tool.tapText('Route');
-    expectEnglish();
+    tool.expectEnglish();
     await tool.choose(fitFileOf(intervals));
-    expectEnglish();
+    tool.expectEnglish();
     await tool.tapText('Metrics');
-    expectEnglish();
+    tool.expectEnglish();
   });
 }

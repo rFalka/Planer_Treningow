@@ -21,15 +21,24 @@ class ChannelChartsCard extends StatefulWidget {
   const ChannelChartsCard({
     super.key,
     required this.recording,
+    this.compared,
+    this.channels,
     required this.split,
     required this.window,
     required this.zones,
     required this.selection,
     required this.onSelected,
     required this.children,
+    this.legend,
   });
 
   final Recording recording;
+
+  /// Wcześniejszy trening na tej samej osi czasu; `null` bez porównania.
+  final Recording? compared;
+
+  /// Kanały do wyboru; `null` oznacza wszystkie z [recording].
+  final List<Channel>? channels;
   final WorkoutSplit split;
 
   /// Widoczna część zapisu.
@@ -37,6 +46,9 @@ class ChannelChartsCard extends StatefulWidget {
   final HeartRateZones? zones;
   final TimeRange? selection;
   final ValueChanged<TimeRange?> onSelected;
+
+  /// Co znaczą kolory linii, nad pierwszym wykresem.
+  final Widget? legend;
 
   /// Liczby i przyciski pod wykresami.
   final List<Widget> children;
@@ -52,30 +64,31 @@ class _ChannelChartsCardState extends State<ChannelChartsCard> {
 
   late Set<Channel> _shown = _firstShown;
 
-  /// Na początek dwa najważniejsze wykresy; resztę włącza się dotknięciem.
+  List<Channel> get _charted => widget.channels ?? widget.recording.charted;
+
+  /// Na początek tętno i praca; resztę włącza się dotknięciem.
   Set<Channel> get _firstShown {
-    final Recording(:activity, :charted) = widget.recording;
-    return {
-      ?charted.firstOrNull,
-      // Na rowerze i wioślarzu o wysiłku mówi moc, a nie prędkość.
-      if (activity != Activity.running && charted.contains(Channel.power))
-        Channel.power
-      else
-        ...charted.skip(1).take(1),
-    };
+    final work = widget.recording.mainWork;
+    final first = [
+      for (final channel in _charted)
+        if (channel == Channel.heartRate || channel == work) channel,
+    ];
+    return {...first.isEmpty ? _charted.take(1) : first};
   }
 
   /// Wygładzone wartości, żeby nie liczyć ich przy każdym zaznaczeniu.
-  final _smoothed = <(Channel, int), List<double>>{};
+  final _smoothed = <(Recording, Channel, int), List<double>>{};
 
   @override
   void didUpdateWidget(ChannelChartsCard old) {
     super.didUpdateWidget(old);
     if (old.window != widget.window) _pointed.value = null;
-    if (old.recording == widget.recording) return;
+    if (old.recording == widget.recording && old.compared == widget.compared) {
+      return;
+    }
     _smoothed.clear();
     _pointed.value = null;
-    if (!_shown.any(widget.recording.charted.contains)) _shown = _firstShown;
+    if (!_shown.any(_charted.contains)) _shown = _firstShown;
   }
 
   @override
@@ -90,19 +103,13 @@ class _ChannelChartsCardState extends State<ChannelChartsCard> {
         : {..._shown, channel};
   });
 
-  /// Moc i prędkość skaczą z sekundy na sekundę, więc im dłuższy fragment
-  /// widać, tym mocniej są wygładzone.
-  List<double> _valuesOf(Channel channel) {
-    final width = switch (channel) {
-      Channel.power ||
-      Channel.speed ||
-      Channel.stepLength => math.max(3, widget.window.length.inSeconds ~/ 300),
-      _ => 1,
-    };
+  List<double> _valuesOf(Channel channel, Recording recording) {
+    final width = chartSmoothing(channel, widget.window.length);
     return _smoothed.putIfAbsent((
+      recording,
       channel,
       width,
-    ), () => widget.recording.smoothedOf(channel, width));
+    ), () => recording.smoothedOf(channel, width));
   }
 
   ValueAxis _axisOf(Channel channel) =>
@@ -110,7 +117,8 @@ class _ChannelChartsCardState extends State<ChannelChartsCard> {
 
   @override
   Widget build(BuildContext context) {
-    final charted = widget.recording.charted;
+    final charted = _charted;
+    final compared = widget.compared;
     final shown = [
       for (final channel in charted)
         if (_shown.contains(channel)) channel,
@@ -139,11 +147,18 @@ class _ChannelChartsCardState extends State<ChannelChartsCard> {
                     ),
                 ],
               ),
+            ?widget.legend,
             for (final channel in shown)
               _ChannelChart(
                 channel: channel,
                 recording: widget.recording,
-                values: _valuesOf(channel),
+                values: _valuesOf(channel, widget.recording),
+                compared: compared == null
+                    ? null
+                    : (
+                        recording: compared,
+                        values: _valuesOf(channel, compared),
+                      ),
                 axis: _axisOf(channel),
                 margins: margins,
                 split: widget.split,
@@ -167,6 +182,7 @@ class _ChannelChart extends StatelessWidget {
     required this.channel,
     required this.recording,
     required this.values,
+    required this.compared,
     required this.axis,
     required this.margins,
     required this.split,
@@ -180,6 +196,7 @@ class _ChannelChart extends StatelessWidget {
   final Channel channel;
   final Recording recording;
   final List<double> values;
+  final ({Recording recording, List<double> values})? compared;
   final ValueAxis axis;
   final ChartMargins margins;
   final WorkoutSplit split;
@@ -195,7 +212,16 @@ class _ChannelChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = channel.labelIn(_activity);
-    final summary = describeRange(channel, recording, selection ?? window);
+    final range = selection ?? window;
+    final summary = switch (compared) {
+      final other? => describeChange(
+        channel,
+        other.recording,
+        recording,
+        range,
+      ),
+      null => describeRange(channel, recording, range),
+    };
     return ValueListenableBuilder(
       valueListenable: pointed,
       builder: (context, moment, _) => Column(
@@ -212,7 +238,7 @@ class _ChannelChart extends StatelessWidget {
                 child: Text(
                   moment == null
                       ? summary
-                      : '${formatClock(moment)} · ${_valueAt(moment)}',
+                      : '${formatClock(moment)} · ${_valuesAt(moment)}',
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -224,6 +250,12 @@ class _ChannelChart extends StatelessWidget {
           ),
           TimeChart(
             lines: [
+              if (compared case final other?)
+                (
+                  values: other.values,
+                  color: theme.colorScheme.outline,
+                  width: 1.8,
+                ),
               (values: values, color: theme.colorScheme.tertiary, width: 1.8),
             ],
             axis: axis,
@@ -242,12 +274,53 @@ class _ChannelChart extends StatelessWidget {
     );
   }
 
-  String _valueAt(Duration moment) {
-    final value = values.elementAtOrNull(moment.inSeconds);
-    return value == null || value.isNaN
+  String _valuesAt(Duration moment) {
+    double? at(List<double> values) =>
+        switch (values.elementAtOrNull(moment.inSeconds)) {
+          final value? when !value.isNaN => value,
+          _ => null,
+        };
+    final value = at(values);
+    final text = value == null
         ? tr('bez pomiaru', 'no reading')
         : channel.format(value, _activity);
+    return switch (compared) {
+      final other? => switch (at(other.values)) {
+        final before? => '${channel.plain(before, _activity)} → $text',
+        null => '– → $text',
+      },
+      null => text,
+    };
   }
+}
+
+/// Z ilu sekund uśredniać punkt na wykresie, na którym widać [length].
+///
+/// Moc i prędkość skaczą z sekundy na sekundę, więc im dłuższy fragment
+/// widać, tym mocniej są wygładzone.
+int chartSmoothing(Channel channel, Duration length) => switch (channel) {
+  Channel.power ||
+  Channel.speed ||
+  Channel.stepLength => math.max(3, length.inSeconds ~/ 300),
+  _ => 1,
+};
+
+/// Średnie z dwóch treningów we fragmencie, np. „śr. 174 → 171 ud./min”.
+String describeChange(
+  Channel channel,
+  Recording before,
+  Recording after,
+  TimeRange range,
+) {
+  final activity = after.activity;
+  final (from, to) = (
+    before.average(channel, range),
+    after.average(channel, range),
+  );
+  if (from == null && to == null) return tr('bez pomiaru', 'no reading');
+  final start = from == null ? '–' : channel.plain(from, activity);
+  final end = to == null ? '–' : channel.format(to, activity);
+  return tr('śr. $start → $end', 'avg $start → $end');
 }
 
 /// Kanał we fragmencie w skrócie, np. „śr. 165, maks. 178 ud./min”.

@@ -65,6 +65,15 @@ enum Activity {
   /// zawsze tę samą wysokość, a na rowerze decyduje jeszcze opór.
   bool get isPacedByCadence => this == stairs;
 
+  /// Czy tempo, moc i kroki znaczą w obu dyscyplinach to samo, np. w biegu
+  /// i na bieżni.
+  bool isLike(Activity other) =>
+      this == other ||
+      const [
+        {running, treadmill, walking},
+        {cycling, indoorCycling},
+      ].any((kinds) => kinds.contains(this) && kinds.contains(other));
+
   /// Czy wysokość z zegarka coś mówi; na bieżni to tylko wahania ciśnienia.
   bool get hasTerrain => switch (this) {
     running || walking || cycling || other => true,

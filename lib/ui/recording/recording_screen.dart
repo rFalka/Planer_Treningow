@@ -1,15 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/client_repository.dart';
-import '../../data/fit_reader.dart';
 import '../../domain/errors.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
+import '../../domain/recording/recording_comparison.dart';
 import '../../domain/recording/recording_setup.dart';
 import '../../domain/time_range.dart';
-import '../file_exchange.dart';
 import '../formatting.dart';
 import '../heart_rate_screen.dart';
 import '../settings_controller.dart';
@@ -25,10 +24,12 @@ import '../widgets/lighter_week_note.dart';
 import '../widgets/segmented_pills.dart';
 import 'best_efforts_card.dart';
 import 'channel_charts_card.dart';
+import 'comparison_screen.dart';
 import 'efficiency_card.dart';
 import 'correction_notes.dart';
 import 'interval_numbers_card.dart';
 import 'recording_explanations.dart';
+import 'recording_picker.dart';
 import 'recording_start_view.dart';
 import 'recording_summary_card.dart';
 import 'split_card.dart';
@@ -72,53 +73,36 @@ class _RecordingScreenState extends State<RecordingScreen> {
   }
 
   Future<void> _open() async {
-    final files = FilesScope.of(context);
+    final recording = await _pick();
+    if (recording != null && mounted) _show(recording);
+  }
+
+  Future<Recording?> _pick() async {
     setState(() => _error = null);
     try {
-      final bytes = await files.open(
-        title: tr('Wybierz plik .fit', 'Choose a .fit file'),
+      return await pickRecording(
+        context,
+        onReading: (isReading) {
+          if (mounted) setState(() => _isReading = isReading);
+        },
       );
-      if (bytes == null || !mounted) return;
-      // Najpierw kółko, a dopiero potem liczenie, które zajmuje całą klatkę.
-      setState(() => _isReading = true);
-      await WidgetsBinding.instance.endOfFrame;
-      final recordings = readRecordings(bytes);
-      if (!mounted) return;
-      setState(() => _isReading = false);
-      final recording = recordings.length == 1
-          ? recordings.single
-          : await _chooseRecording(recordings);
-      if (recording != null && mounted) _show(recording);
     } on AppException catch (error) {
       if (mounted) setState(() => _error = error.message);
-    } finally {
-      if (mounted) setState(() => _isReading = false);
+      return null;
     }
   }
 
-  /// Plik z kilkoma dyscyplinami, np. z triathlonu.
-  Future<Recording?> _chooseRecording(List<Recording> recordings) =>
-      showDialog<Recording>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: Text(
-            tr(
-              'W pliku jest kilka treningów',
-              'There are several workouts in the file',
-            ),
-          ),
-          children: [
-            for (final recording in recordings)
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(context).pop(recording),
-                child: Text(
-                  '${recording.activity.label} · '
-                  '${formatClock(recording.length)}',
-                ),
-              ),
-          ],
-        ),
-      );
+  /// Otwiera drugi plik obok tego, z tymi samymi strefami i podziałem.
+  Future<void> _compare() async {
+    final other = await _pick();
+    if (other == null || !mounted) return;
+    final setup = _setup!.appliedTo(other);
+    await Navigator.of(context).push(
+      ComparisonScreen.route(
+        RecordingComparison(_analysis!, _analysisOf(setup)),
+      ),
+    );
+  }
 
   void _show(Recording recording) {
     _zones = firstZones(
@@ -135,12 +119,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
     final isSame = _setup?.recording == setup.recording;
     setState(() {
       _setup = setup;
-      _analysis = RecordingAnalysis(
-        recording: setup.recording,
-        split: setup.split,
-        zones: _zones.zones,
-        machine: SettingsScope.of(context).current.stairMachine,
-      );
+      _analysis = _analysisOf(setup);
       _interval = null;
       if (!isSame) {
         _selection = null;
@@ -148,6 +127,13 @@ class _RecordingScreenState extends State<RecordingScreen> {
       }
     });
   }
+
+  RecordingAnalysis _analysisOf(RecordingSetup setup) => RecordingAnalysis(
+    recording: setup.recording,
+    split: setup.split,
+    zones: _zones.zones,
+    machine: SettingsScope.of(context).current.stairMachine,
+  );
 
   Future<void> _changeZones() async {
     final settings = SettingsScope.of(context).current;
@@ -268,6 +254,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
           text: error,
         ),
       RecordingSummaryCard(analysis.recording),
+      gap,
+      _FileActions(isReading: _isReading, onCompare: _compare),
       gap,
       ChannelChartsCard(
         recording: analysis.recording,
@@ -425,4 +413,25 @@ class _RecordingScreenState extends State<RecordingScreen> {
       ],
     ];
   }
+}
+
+/// Co jeszcze można zrobić z otwartym plikiem.
+class _FileActions extends StatelessWidget {
+  const _FileActions({required this.isReading, required this.onCompare});
+
+  /// Czy właśnie wczytuje się drugi plik.
+  final bool isReading;
+  final VoidCallback onCompare;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    onPressed: isReading ? null : onCompare,
+    icon: isReading
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          )
+        : const Icon(Icons.compare_arrows_rounded),
+    label: Text(tr('Porównaj', 'Compare')),
+  );
 }

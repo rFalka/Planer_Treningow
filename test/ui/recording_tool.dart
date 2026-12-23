@@ -30,6 +30,7 @@ class RecordingTool {
 
   final WidgetTester tester;
   final files = FakeFileExchange();
+  final sharing = FakeTextSharing();
 
   /// Otwiera aplikację i narzędzie, na ekranie tak wysokim, żeby od razu
   /// powstały wszystkie karty.
@@ -50,6 +51,7 @@ class RecordingTool {
         clients: clients ?? FakeClientRepository(),
         settings: controller,
         files: files,
+        sharing: sharing,
       ),
     );
     await tester.pumpAndSettle();
@@ -74,6 +76,26 @@ class RecordingTool {
   }
 
   Future<void> tapText(String text) => tap(find.text(text).last);
+
+  /// Sprawdza, że nic nie wyszło poza ekran i że nie ma na nim polskich
+  /// tekstów oprócz nazwy aplikacji.
+  void expectEnglish() {
+    expect(tester.takeException(), isNull);
+    final polishLetters = RegExp('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]');
+    final texts = [
+      for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+        text.text.toPlainText(),
+      for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+        tooltip.message ?? '',
+    ];
+    expect(
+      texts.where(
+        (text) =>
+            polishLetters.hasMatch(text.replaceFirst('Planer Treningów', '')),
+      ),
+      isEmpty,
+    );
+  }
 
   /// Przeciąga po pierwszym wykresie od [from] do [to] części jego szerokości.
   Future<void> dragOnChart({required double from, required double to}) async {

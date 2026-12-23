@@ -4,6 +4,7 @@ import '../../domain/endurance_progress.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
+import 'comparison_table.dart';
 import 'interval_heart_rate_cards.dart';
 import 'section_card.dart';
 
@@ -33,14 +34,14 @@ class HeartRateComparisonCard extends StatelessWidget {
       other.entry.exercise.protocol != current.entry.exercise.protocol;
 
   /// Wiersze, w których obie analizy mają wartość.
-  List<({String label, String before, String now})> get _rows {
-    final rows = <({String label, String before, String now})>[];
+  List<ComparedNumber> get _rows {
+    final rows = <ComparedNumber>[];
     void add(String label, String? Function(HeartRateAnalysis) describe) {
       if ((describe(other), describe(current)) case (
         final before?,
         final now?,
       )) {
-        rows.add((label: label, before: before, now: now));
+        rows.add((label: label, before: before, after: now, change: null));
       }
     }
 
@@ -103,12 +104,6 @@ class HeartRateComparisonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final labels = theme.textTheme.labelMedium?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    final muted = theme.textTheme.bodyLarge?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
     return SectionCard(
       title: tr('Porównanie', 'Comparison'),
       note: [
@@ -119,14 +114,7 @@ class HeartRateComparisonCard extends StatelessWidget {
             'The intervals are the same, but the recoveries, the warm-up or '
                 'the cooldown differ.',
           ),
-        tr(
-          'Tętno przy tym samym wysiłku zmienia się z dnia na dzień o około '
-              '3%, a spadek po 60 s o około 25%. Mniejsze różnice nic jeszcze '
-              'nie znaczą.',
-          'At the same effort heart rate varies by about 3% from day to day, '
-              'and the drop after 60 s by about 25%. Smaller differences do '
-              'not mean anything yet.',
-        ),
+        dayToDayNote,
       ].join(' '),
       children: [
         if (choices.length > 1)
@@ -162,57 +150,16 @@ class HeartRateComparisonCard extends StatelessWidget {
               ),
             ),
           ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _row(
-              '',
-              formatShortDate(other.entry.date),
-              formatShortDate(current.entry.date),
-              styles: (labels, labels, labels),
-            ),
-            for (final row in _rows) ...[
-              const Divider(indent: 0),
-              _row(
-                row.label,
-                row.before,
-                row.now,
-                styles: (
-                  theme.textTheme.bodyMedium,
-                  muted,
-                  theme.textTheme.bodyLarge,
-                ),
-              ),
-            ],
-          ],
+        ComparisonTable(
+          names: (
+            before: formatShortDate(other.entry.date),
+            after: formatShortDate(current.entry.date),
+          ),
+          rows: _rows,
         ),
       ],
     );
   }
-
-  static Widget _row(
-    String label,
-    String before,
-    String now, {
-    required (TextStyle?, TextStyle?, TextStyle?) styles,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      spacing: 8,
-      children: [
-        Expanded(flex: 5, child: Text(label, style: styles.$1)),
-        for (final (text, style) in [(before, styles.$2), (now, styles.$3)])
-          Expanded(
-            flex: 4,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(text, style: style),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// Np. „15 gru · 5 × 3 min”.

@@ -85,6 +85,12 @@ class Efficiency {
         : (output: output / seconds, beats: beats / seconds);
   }();
 
+  /// Średnia praca w odcinkach wysiłku, w jednostce kanału [channel].
+  double get output => _average!.output;
+
+  /// Średnie tętno w odcinkach wysiłku.
+  double get beats => _average!.beats;
+
   /// Praca na jedno uderzenie serca w odcinkach wysiłku.
   BeatOutput get perBeat => _perBeat(_average!.output, _average.beats);
 

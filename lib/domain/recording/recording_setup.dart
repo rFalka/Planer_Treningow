@@ -204,6 +204,27 @@ class RecordingSetup {
   RecordingSetup withoutInterval(int index) =>
       _customized(split.without(index));
 
+  /// Inny plik potraktowany tak samo: z tym samym sposobem podziału
+  /// i usuwaniem skoków. Protokół, który się w nim nie mieści, i odcinki
+  /// poprawione ręcznie zastępuje wykrywanie.
+  RecordingSetup appliedTo(Recording other) {
+    final next = RecordingSetup(other).withSpikes(isKept: keepsSpikes);
+    switch (method) {
+      case SplitMethod.whole:
+        return next.withoutSplit();
+      case SplitMethod.found:
+        return next.searching(by: searched);
+      case SplitMethod.custom:
+        return next;
+      case SplitMethod.protocol:
+        try {
+          return next.fittedTo(protocol!);
+        } on ValidationException {
+          return next;
+        }
+    }
+  }
+
   RecordingSetup _customized(WorkoutSplit split) =>
       _copy(method: SplitMethod.custom, custom: () => split);
 

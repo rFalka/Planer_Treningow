@@ -376,9 +376,13 @@ class BeatOutput {
   const BeatOutput.meters(this.value) : _unit = _BeatUnit.meters;
   const BeatOutput.joules(this.value) : _unit = _BeatUnit.joules;
   const BeatOutput.climb(this.value) : _unit = _BeatUnit.climb;
+  const BeatOutput._(this.value, this._unit);
 
   final double value;
   final _BeatUnit _unit;
+
+  /// Inna wartość w tej samej jednostce.
+  BeatOutput withValue(double value) => BeatOutput._(value, _unit);
 
   /// Np. „1,08 m”, „75 J” albo „10,4 cm” w górę.
   String get label => switch (_unit) {

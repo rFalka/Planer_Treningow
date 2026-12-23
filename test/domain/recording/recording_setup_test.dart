@@ -170,6 +170,49 @@ void main() {
     });
   });
 
+  group('drugi plik potraktowany tak samo', () {
+    final other = recordingOf([
+      (300, 0.5),
+      ...intervalsOf(4, 240, rest: 180),
+      (200, 0.4),
+    ]);
+
+    test('dostaje ten sam protokół', () {
+      final next = setup
+          .fittedTo(_protocol('4 × 4 min, 3 min'))
+          .appliedTo(other);
+      expect(next.method, SplitMethod.protocol);
+      expect(next.split.work.first.from.inSeconds, closeTo(300, 5));
+    });
+
+    test('gdy protokół się nie mieści, szuka interwałów', () {
+      final next = setup
+          .fittedTo(_protocol('4 × 4 min, 3 min'))
+          .appliedTo(recordingOf(const [(600, 0.5)]));
+      expect(next.method, SplitMethod.found);
+    });
+
+    test('zostaje bez podziału albo z tym samym kanałem', () {
+      expect(setup.withoutSplit().appliedTo(other).method, SplitMethod.whole);
+      expect(
+        setup.searching(by: Channel.speed).appliedTo(other).searched,
+        Channel.speed,
+      );
+      expect(
+        setup.withoutInterval(0).appliedTo(other).split.work,
+        hasLength(4),
+        reason: 'ręczne poprawki dotyczyły pierwszego pliku',
+      );
+    });
+
+    test('ma skoki tętna usunięte tak jak pierwszy', () {
+      expect(
+        setup.withSpikes(isKept: false).appliedTo(other).keepsSpikes,
+        isFalse,
+      );
+    });
+  });
+
   test('szukać można tylko w tym, co zmierzył zegarek', () {
     expect(setup.searchable, [Channel.speed, Channel.heartRate]);
     final stairs = RecordingSetup(

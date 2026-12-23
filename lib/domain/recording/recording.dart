@@ -213,6 +213,16 @@ class Recording {
         channel,
   ];
 
+  /// Kanał, który najlepiej mówi o pracy w tej dyscyplinie: na schodach
+  /// kroki, w biegu tempo, a na rowerze i wioślarzu moc. `null`, gdy zegarek
+  /// mierzył samo tętno.
+  Channel? get mainWork => [
+    if (activity.isPacedByCadence) Channel.cadence,
+    if (!activity.hasSteps) Channel.power,
+    Channel.speed,
+    Channel.power,
+  ].where(has).firstOrNull;
+
   /// Czy jest z czego narysować trasę.
   bool get hasRoute => has(Channel.latitude) && has(Channel.longitude);
 
@@ -358,6 +368,20 @@ class Recording {
       },
     );
   }
+
+  /// Ten sam zapis poprzedzony czasem bez pomiarów, żeby nałożyć go na inny.
+  Recording delayedBy(Duration delay) => delay == Duration.zero
+      ? this
+      : Recording(
+          activity: activity,
+          start: start.subtract(delay),
+          zones: zones,
+          channels: {
+            for (final MapEntry(key: channel, value: values)
+                in _channels.entries)
+              channel: [...List.filled(delay.inSeconds, missing), ...values],
+          },
+        );
 
   Recording withChannel(Channel channel, List<double> values) => Recording(
     activity: activity,
