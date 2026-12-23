@@ -136,20 +136,30 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
                   if (plan.description.isNotEmpty)
                     Text(plan.description, style: muted),
                   Text(
-                    [
-                      countOf(
-                        plan.workouts.length,
-                        tr('trening', 'workout'),
-                        tr('treningi', 'workouts'),
-                        tr('treningów', 'workouts'),
-                      ),
-                      countOf(
-                        exercises,
-                        tr('ćwiczenie', 'exercise'),
-                        tr('ćwiczenia', 'exercises'),
-                        tr('ćwiczeń', 'exercises'),
-                      ),
-                    ].join(' · '),
+                    plan.hasWeeks
+                        ? [
+                            formatWeekCount(plan.weekCount),
+                            countOf(
+                              plan.blocks.length,
+                              tr('blok', 'block'),
+                              tr('bloki', 'blocks'),
+                              tr('bloków', 'blocks'),
+                            ),
+                          ].join(' · ')
+                        : [
+                            countOf(
+                              plan.workouts.length,
+                              tr('trening', 'workout'),
+                              tr('treningi', 'workouts'),
+                              tr('treningów', 'workouts'),
+                            ),
+                            countOf(
+                              exercises,
+                              tr('ćwiczenie', 'exercise'),
+                              tr('ćwiczenia', 'exercises'),
+                              tr('ćwiczeń', 'exercises'),
+                            ),
+                          ].join(' · '),
                     style: muted,
                   ),
                 ],

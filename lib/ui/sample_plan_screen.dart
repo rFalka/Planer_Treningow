@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
@@ -38,7 +39,7 @@ class SamplePlanScreen extends StatelessWidget {
                 ),
               ),
             ),
-          WorkoutCards(plan: plan, history: history),
+          WorkoutCards(plan: plan, history: history, now: clock.now()),
         ],
       ),
       bottomNavigationBar: SafeArea(

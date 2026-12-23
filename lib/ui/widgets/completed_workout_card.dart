@@ -46,14 +46,19 @@ class CompletedWorkoutCard extends StatelessWidget {
             ),
             title: Text(workout.workoutName, style: theme.textTheme.titleLarge),
             subtitle: TileDescription(
-              tr(
-                '${formatDateTime(workout.startedAt)}\n'
-                    'Serie: ${workout.totalSets} · '
-                    'Czas: ${formatDuration(workout.duration)}',
-                '${formatDateTime(workout.startedAt)}\nSets: '
-                    '${workout.totalSets} · Time: '
-                    '${formatDuration(workout.duration)}',
-              ),
+              [
+                [
+                  formatDateTime(workout.startedAt),
+                  if (workout.origin?.week case final week?)
+                    tr('tydzień $week', 'week $week'),
+                ].join(' · '),
+                tr(
+                  'Serie: ${workout.totalSets} · '
+                      'Czas: ${formatDuration(workout.duration)}',
+                  'Sets: ${workout.totalSets} · '
+                      'Time: ${formatDuration(workout.duration)}',
+                ),
+              ].join('\n'),
             ),
             childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
             children: [

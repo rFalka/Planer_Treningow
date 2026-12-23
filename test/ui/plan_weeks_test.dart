@@ -1,17 +1,21 @@
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/plan_block.dart';
 import 'package:planer_treningow/domain/plan_schedule.dart';
+import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/week_change.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
 
@@ -73,6 +77,20 @@ TrainingPlan _plan({PlanSchedule? schedule, List<TestDay> tests = const []}) =>
       ],
     );
 
+CompletedWorkout _done(TrainingPlan plan, String name, DateTime at) =>
+    CompletedWorkout(
+      workoutName: name,
+      startedAt: at,
+      finishedAt: at.add(const Duration(hours: 1)),
+      logs: [
+        ExerciseLog(
+          exerciseName: 'Squat',
+          results: [SetResult(value: 5, measure: Measure.reps, weightKg: 100)],
+        ),
+      ],
+      origin: plan.originOf(name, now: at),
+    );
+
 Finder _field(String label) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == label,
 );
@@ -131,6 +149,12 @@ void main() {
   }
 
   Future<TrainingPlan> saved() async => (await plans.loadAll()).single;
+
+  /// Zawartość zwykłych tekstów na ekranie, od góry.
+  List<String> texts(WidgetTester tester, Pattern pattern) => [
+    for (final element in find.textContaining(pattern).evaluate())
+      (element.widget as Text).data ?? '',
+  ];
 
   group('kreator', () {
     onToday('dzieli plan na tygodnie i potrafi to cofnąć', (tester) async {
@@ -470,4 +494,164 @@ void main() {
       expect((await saved()).fixedTests, isEmpty);
     });
   });
+
+  group('lista treningów', () {
+    onToday('pyta o początek i zapamiętuje wybór', (tester) async {
+      await openApp(tester, _plan());
+      expect(find.text('Kiedy zaczynasz?'), findsOneWidget);
+      expect(find.textContaining('7 tygodni'), findsOneWidget);
+      await tapText(tester, 'Wybierz początek');
+      await tapText(tester, 'Następny poniedziałek, 28 gru');
+      expect((await saved()).schedule, PlanSchedule(start: _week(1)));
+      expect(find.text('Start 28 gru'), findsOneWidget);
+      expect(find.textContaining('za 5 dni'), findsOneWidget);
+
+      await tapTooltip(tester, 'Więcej: Mój plan');
+      await tapText(tester, 'Zmień początek planu');
+      await tapText(tester, 'Ten poniedziałek, 21 gru');
+      expect(find.text('Tydzień 1 z 7'), findsOneWidget);
+      expect(find.text('Akumulacja · 21–27 gru'), findsOneWidget);
+    });
+
+    onToday('dawniejszy początek nie pyta o minione tygodnie', (tester) async {
+      await openApp(tester, _plan());
+      await tapText(tester, 'Wybierz początek');
+      await tapText(tester, 'Inny dzień, także dawniejszy');
+      // Do wyboru są tylko poniedziałki.
+      await tapText(tester, '15');
+      await tapText(tester, '7');
+      await tapText(tester, 'OK');
+      expect(find.text('Tydzień 3 z 7'), findsOneWidget);
+      expect(find.textContaining('bez treningu'), findsNothing);
+    });
+
+    onToday('pierwszy trening sam zaczyna plan', (tester) async {
+      final plan = _plan();
+      await openApp(tester, plan);
+      await history.add(_done(plan, 'A', _today));
+      await tester.pumpAndSettle();
+      expect((await saved()).schedule, PlanSchedule(start: _week(0)));
+      expect(find.text('Tydzień 1 z 7'), findsOneWidget);
+      expect(find.text('Zrobiony 23 gru'), findsOneWidget);
+    });
+
+    onToday('dzisiejszy trening stoi na górze, zrobiony ma znacznik', (
+      tester,
+    ) async {
+      final plan = _plan(schedule: PlanSchedule(start: _week(0)));
+      history.saved.add(_done(plan, 'A', DateTime(2026, 12, 21, 18)));
+      await openApp(tester, plan);
+      expect(find.text('Dziś'), findsOneWidget);
+      expect(find.text('Zrobiony 21 gru'), findsOneWidget);
+      expect(texts(tester, RegExp(r'^[AB]$')), ['B', 'A']);
+    });
+
+    onToday('trening ma postać z bieżącego tygodnia', (tester) async {
+      final plan = _plan().startingIn(_week(-2), now: _today);
+      await openApp(tester, plan);
+      expect(find.text('Tydzień 3 z 7'), findsOneWidget);
+      await tapText(tester, 'B');
+      expect(find.text('Tydzień 3 z 7 · Akumulacja'), findsOneWidget);
+      expect(find.text('4 × 5 powt.'), findsOneWidget);
+    });
+
+    onToday('w deloadzie mówi, że trening jest celowo lżejszy', (tester) async {
+      final plan = _plan().startingIn(_week(-4), now: _today);
+      await openApp(tester, plan);
+      expect(find.text('Tydzień 5 z 7'), findsOneWidget);
+      await tapText(tester, 'A');
+      expect(find.text('Deload z planu'), findsOneWidget);
+      await tapText(tester, 'Rozpocznij trening');
+      final session = tester
+          .widget<SessionScreen>(find.byType(SessionScreen))
+          .session;
+      expect(session.workout.name, 'A · deload');
+      expect(session.variant, WorkoutVariant.deload);
+      expect(session.origin?.week, 5);
+    });
+
+    group('po opuszczonym tygodniu', () {
+      Future<void> openMissed(
+        WidgetTester tester, {
+        List<TestDay> tests = const [],
+      }) {
+        final plan = _plan(
+          schedule: PlanSchedule(start: _week(-2)),
+          tests: tests,
+        );
+        history.saved.add(_done(plan, 'A', DateTime(2026, 12, 7, 18)));
+        return openApp(tester, plan);
+      }
+
+      onToday('można go powtórzyć', (tester) async {
+        await openMissed(tester);
+        expect(find.text('Tydzień 2 bez treningu'), findsOneWidget);
+        expect(
+          find.textContaining('przesunie się wtedy o 1 tydzień'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('stałą datą'), findsNothing);
+        await tapText(tester, 'Powtórz tydzień 2');
+        expect(find.text('Tydzień 2 z 7'), findsOneWidget);
+        expect((await saved()).schedule!.repeated, {_week(-1)});
+      });
+
+      onToday('można iść dalej', (tester) async {
+        await openMissed(
+          tester,
+          tests: [
+            TestDay(
+              date: DateTime(2027, 2, 20),
+              exercises: [
+                TestedExercise(name: 'Squat', kind: TestKind.oneRepMax),
+              ],
+            ),
+          ],
+        );
+        expect(
+          find.textContaining('Testy ze stałą datą się nie przesuną.'),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Przejdź do tygodnia 3');
+        expect(find.text('Tydzień 3 z 7'), findsOneWidget);
+        expect((await saved()).schedule!.passed, {_week(-1)});
+      });
+
+      onToday('bez historii o nic nie pyta', (tester) async {
+        final plan = _plan(schedule: PlanSchedule(start: _week(-2)));
+        history = _BrokenHistory();
+        await openApp(tester, plan);
+        expect(find.text('Tydzień 3 z 7'), findsOneWidget);
+        expect(find.textContaining('bez treningu'), findsNothing);
+      });
+    });
+
+    onToday('ukończony plan można zacząć od nowa', (tester) async {
+      await openApp(tester, _plan().startingIn(_week(-7), now: _today));
+      expect(find.text('Plan ukończony'), findsOneWidget);
+      expect(find.textContaining('2 lis – 20 gru'), findsOneWidget);
+      // Zostają treningi z ostatniego tygodnia.
+      expect(find.text('Ciężko'), findsOneWidget);
+      await tapText(tester, 'Zacznij od nowa');
+      await tapText(tester, 'Ten poniedziałek, 21 gru');
+      expect(find.text('Tydzień 1 z 7'), findsOneWidget);
+    });
+
+    onToday('koniec planu z opuszczonym tygodniem też wymaga decyzji', (
+      tester,
+    ) async {
+      final plan = _plan(schedule: PlanSchedule(start: _week(-7)));
+      history.saved.add(_done(plan, 'Ciężko', DateTime(2026, 12, 11, 18)));
+      await openApp(tester, plan);
+      expect(find.text('Tydzień 7 bez treningu'), findsOneWidget);
+      await tapText(tester, 'Zakończ plan');
+      expect(find.text('Plan ukończony'), findsOneWidget);
+    });
+  });
+}
+
+/// Historia, której nie da się odczytać.
+class _BrokenHistory extends FakeHistoryRepository {
+  @override
+  Future<List<CompletedWorkout>> loadAll() => Future.error(Exception('dysk'));
 }

@@ -8,8 +8,8 @@ import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
-import '../domain/workout_variant.dart';
 import '../domain/training_plan.dart';
+import '../domain/workout_variant.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -70,11 +70,25 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
     );
     final shown = today.workout;
     return Scaffold(
-      appBar: LargeTitleBar(title: workout.name),
+      appBar: LargeTitleBar(
+        title: workout.name,
+        bottom: switch (plan.weekAt(now)) {
+          final week? => TitleCaption(
+            tr(
+              'Tydzień ${week.number} z ${plan.weekCount} · '
+                  '${plan.blockName(week.blockIndex)}',
+              'Week ${week.number} of ${plan.weekCount} · '
+                  '${plan.blockName(week.blockIndex)}',
+            ),
+          ),
+          null => null,
+        },
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 0, screenPadding, 24),
         children: [
           if (today.taperPhase case final phase?) TaperNote(phase: phase),
+          if (today.variant == WorkoutVariant.deload) const DeloadNote(),
           if (today.variant == WorkoutVariant.lighter)
             if (settings.lighterWeekUntil case final until?)
               LighterWeekNote(until: until),

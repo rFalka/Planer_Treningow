@@ -454,16 +454,28 @@ class _PlanPreview extends StatelessWidget {
             if (plan.description.isNotEmpty)
               Text(plan.description, style: muted),
             const SizedBox(height: 8),
-            for (final workout in plan.workouts)
-              Text(
-                tr(
-                  '${workout.name} · '
-                      '${countOf(workout.steps.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}',
-                  '${workout.name} · '
-                      '${countOf(workout.steps.length, 'exercise', 'exercises', 'exercises')}',
+            if (plan.hasWeeks)
+              for (final (index, block) in plan.blocks.indexed)
+                Text(
+                  tr(
+                    '${plan.weeksLabel(index)} · ${plan.blockName(index)} · '
+                        '${countOf(block.workouts.length, 'trening', 'treningi', 'treningów')}',
+                    '${plan.weeksLabel(index)} · ${plan.blockName(index)} · '
+                        '${countOf(block.workouts.length, 'workout', 'workouts', 'workouts')}',
+                  ),
+                  style: theme.textTheme.bodyLarge,
+                )
+            else
+              for (final workout in plan.workouts)
+                Text(
+                  tr(
+                    '${workout.name} · '
+                        '${countOf(workout.steps.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}',
+                    '${workout.name} · '
+                        '${countOf(workout.steps.length, 'exercise', 'exercises', 'exercises')}',
+                  ),
+                  style: theme.textTheme.bodyLarge,
                 ),
-                style: theme.textTheme.bodyLarge,
-              ),
             if (note != null) ...[
               const SizedBox(height: 8),
               Text(

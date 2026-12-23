@@ -33,6 +33,22 @@ class LighterWeekNote extends StatelessWidget {
   );
 }
 
+/// Informacja, że trwa deload rozpisany w planie.
+class DeloadNote extends StatelessWidget {
+  const DeloadNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => InfoNote(
+    icon: Icons.spa_outlined,
+    title: tr('Deload z planu', 'Planned deload'),
+    text: tr(
+      'Trening jest celowo lżejszy. Progresja czeka do następnego bloku.',
+      'This workout is lighter on purpose. Progression waits until the next '
+          'block.',
+    ),
+  );
+}
+
 /// Informacja o taperze przed testem w podglądzie treningu.
 class TaperNote extends StatelessWidget {
   const TaperNote({super.key, required this.phase});

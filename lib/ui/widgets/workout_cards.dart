@@ -1,28 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
+import '../../domain/completed_workout.dart';
 import '../../domain/language.dart';
-import '../../domain/workout.dart';
 import '../../domain/training_plan.dart';
+import '../../domain/week_agenda.dart';
+import '../../domain/workout.dart';
+import '../formatting.dart';
 import '../session_screen.dart';
 import '../theme.dart';
 import '../workout_preview_screen.dart';
 
-/// Treningi planu jako duże karty. Dotknięcie karty otwiera podgląd, a okrągły
-/// przycisk od razu zaczyna trening.
+/// Treningi planu na ten tydzień jako duże karty, dzisiejsze na górze.
+/// Dotknięcie karty otwiera podgląd, a okrągły przycisk od razu zaczyna
+/// trening.
 class WorkoutCards extends StatelessWidget {
-  const WorkoutCards({super.key, required this.plan, required this.history});
+  const WorkoutCards({
+    super.key,
+    required this.plan,
+    required this.history,
+    required this.now,
+    this.done = const [],
+  });
 
   final TrainingPlan plan;
   final HistoryRepository history;
+  final DateTime now;
+
+  /// Ukończone treningi, z których te z tego tygodnia dostają znacznik.
+  final List<CompletedWorkout> done;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 10,
     children: [
-      for (final workout in plan.workouts)
-        _WorkoutCard(plan: plan, workout: workout, history: history),
+      for (final item in weekAgenda(plan, done, now))
+        _WorkoutCard(plan: plan, item: item, history: history),
     ],
   );
 }
@@ -30,13 +44,15 @@ class WorkoutCards extends StatelessWidget {
 class _WorkoutCard extends StatelessWidget {
   const _WorkoutCard({
     required this.plan,
-    required this.workout,
+    required this.item,
     required this.history,
   });
 
   final TrainingPlan plan;
-  final Workout workout;
+  final AgendaItem item;
   final HistoryRepository history;
+
+  Workout get workout => item.workout;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +74,11 @@ class _WorkoutCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (item.isToday || item.isDone)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _Mark(item),
+                ),
               Text(workout.name, style: theme.textTheme.headlineSmall),
               if (workout.caption.isNotEmpty)
                 Padding(
@@ -129,6 +150,38 @@ class _WorkoutCard extends StatelessWidget {
             color: colors.onSurfaceVariant,
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Znacznik nad nazwą: trening na dziś albo zrobiony w tym tygodniu.
+class _Mark extends StatelessWidget {
+  const _Mark(this.item);
+
+  final AgendaItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (icon, text, color) = switch (item.doneAt) {
+      final at? => (
+        Icons.check_circle_rounded,
+        tr('Zrobiony ${formatShortDate(at)}', 'Done ${formatShortDate(at)}'),
+        theme.colorScheme.onSurfaceVariant,
+      ),
+      null => (
+        Icons.today_rounded,
+        tr('Dziś', 'Today'),
+        theme.colorScheme.tertiary,
+      ),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        Icon(icon, size: 18, color: color),
+        Text(text, style: theme.textTheme.labelLarge?.copyWith(color: color)),
       ],
     );
   }

@@ -7,6 +7,7 @@ import '../data/backup.dart';
 import '../data/client_repository.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/training_plan.dart';
@@ -33,6 +34,7 @@ import 'widgets/grouped_card.dart';
 import 'widgets/install_hint.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
+import 'widgets/plan_week_card.dart';
 import 'widgets/test_card.dart';
 import 'widgets/week_ready_card.dart';
 import 'widgets/workout_cards.dart';
@@ -68,6 +70,59 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   /// Zwiększenie numeru wczytuje własne plany od nowa.
   int _version = 0;
   bool _installHint = showsInstallHint;
+
+  /// Ukończone treningi; `null`, dopóki się nie wczytają albo gdy się nie da.
+  /// Bez nich lista działa, tylko bez znaczników i bez pytania o opuszczone
+  /// tygodnie.
+  List<CompletedWorkout>? _history;
+  late final StreamSubscription<void> _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    // Zakładka zostaje pod ekranem treningu, więc po jego zapisaniu lista
+    // musi się odświeżyć.
+    _changes = widget.history.changes.listen((_) => _loadHistory());
+    _loadHistory();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  void _loadHistory() {
+    widget.history.loadAll().then((workouts) {
+      if (!mounted) return;
+      setState(() => _history = workouts);
+      unawaited(_startPlans(workouts));
+    }, onError: (Object _) {});
+  }
+
+  /// Plan bez wybranego początku zaczyna się w tygodniu pierwszego treningu.
+  Future<void> _startPlans(List<CompletedWorkout> history) async {
+    final now = clock.now();
+    var isAnyStarted = false;
+    try {
+      for (final plan in await widget.plans.loadAll()) {
+        final started = plan.startedBy(history, now);
+        if (identical(started, plan)) continue;
+        await widget.plans.save(started);
+        isAnyStarted = true;
+      }
+    } on AppException {
+      // O błędzie odczytu mówi sama lista, a nieudany zapis powtórzy się po
+      // następnym treningu albo po ponownym otwarciu zakładki.
+    }
+    if (isAnyStarted && mounted) setState(() => _version++);
+  }
+
+  /// Zmiana początku planu z menu.
+  Future<void> _changeStart(TrainingPlan plan) async {
+    final changed = await choosePlanStart(context, plan, clock.now());
+    if (changed != null) await _change(() => widget.plans.save(changed));
+  }
 
   static String _newId() => 'plan-${clock.now().microsecondsSinceEpoch}';
 
@@ -393,6 +448,11 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                     child: Text(tr('Powiel', 'Duplicate')),
                   ),
                 ],
+                if (plan.hasWeeks)
+                  PopupMenuItem(
+                    value: () => _changeStart(plan),
+                    child: Text(tr('Zmień początek planu', 'Change the start')),
+                  ),
                 PopupMenuItem(
                   value: () => _delete(plan),
                   child: Text(tr('Usuń', 'Delete')),
@@ -401,9 +461,22 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ],
         ),
+        if (plan.hasWeeks && plan.workouts.isNotEmpty)
+          PlanWeekCard(
+            plan: plan,
+            history: _history,
+            now: now,
+            onChanged: (changed) =>
+                unawaited(_change(() => widget.plans.save(changed))),
+          ),
         if (plan.nextTestAt(now) case final test?)
           TestCard(plan: plan, test: test, history: widget.history),
-        WorkoutCards(plan: plan, history: widget.history),
+        WorkoutCards(
+          plan: plan,
+          history: widget.history,
+          now: now,
+          done: _history ?? const [],
+        ),
       ],
     ),
   );
