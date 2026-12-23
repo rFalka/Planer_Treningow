@@ -2,6 +2,7 @@ import 'assigned_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'exercise_blocks.dart';
+import 'identifier.dart';
 import 'language.dart';
 import 'strength_test.dart';
 import 'training_week.dart';
@@ -167,7 +168,7 @@ class TrainingPlan {
          <TestDay>[...tests]
            ..sort((TestDay a, TestDay b) => a.date.compareTo(b.date)),
        ) {
-    if (!_idPattern.hasMatch(id)) {
+    if (!isIdentifier(id)) {
       throw ValidationException(
         tr(
           'Nieprawidłowy identyfikator planu „$id”.',
@@ -181,9 +182,6 @@ class TrainingPlan {
       );
     }
   }
-
-  /// Identyfikator jest też nazwą pliku, stąd ograniczony zestaw znaków.
-  static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
   final String id;
   final String name;

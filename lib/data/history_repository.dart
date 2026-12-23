@@ -107,7 +107,12 @@ class StoredHistoryRepository implements HistoryRepository {
   Future<void> discardUnfinished() => _unfinished.delete(_unfinishedName);
 }
 
-Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
+/// Bez [withNotes] pomija uwagi do ćwiczeń, które w kodzie z wynikami
+/// zajęłyby najwięcej miejsca, a trener ma je w planie.
+Map<String, Object?> completedWorkoutToJson(
+  CompletedWorkout workout, {
+  bool withNotes = true,
+}) => {
   'workoutName': workout.workoutName,
   'startedAt': workout.startedAt.toUtc().toIso8601String(),
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
@@ -121,7 +126,12 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
         'exerciseName': log.exerciseName,
         'results': [for (final result in log.results) setResultToJson(result)],
         if (log.exercise case final exercise?)
-          'exercise': exerciseToJson(exercise),
+          'exercise': {
+            for (final MapEntry(:key, :value) in exerciseToJson(
+              exercise,
+            ).entries)
+              if (withNotes || key != 'notes') key: value,
+          },
         'relief': ?log.relief,
       },
   ],

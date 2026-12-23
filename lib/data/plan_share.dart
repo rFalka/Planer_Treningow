@@ -1,52 +1,74 @@
-import 'dart:convert';
-
-import 'package:archive/archive.dart';
-
-import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
 import 'plan_json.dart';
+import 'share_code.dart';
 
-/// Kod planu ma postać „PLANER1.” + plan w JSON-ie skompresowany zlibem
-/// i zapisany w base64url + „.”. Cyfra to wersja formatu, a kropka na końcu
-/// pozwala odróżnić ucięty kod od całego. Suma kontrolna zliba wykrywa
-/// zmienione znaki.
-const _marker = 'PLANER';
-const _formatVersion = 1;
-const _end = '.';
+/// Plan odczytany z kodu. Jego `id` to identyfikator planu u trenera.
+typedef SharedPlan = ({TrainingPlan plan, PlanSource source});
 
-StorageException get _incomplete => StorageException(
-  tr(
+/// Kod planu od trenera, „PLANER1.….”.
+class PlanCode extends ShareCode<SharedPlan> {
+  const PlanCode();
+
+  @override
+  String get marker => 'PLANER';
+
+  @override
+  int get version => 1;
+
+  @override
+  String get missingMessage => tr(
+    'W tym tekście nie ma kodu planu. Wklej całą wiadomość od trenera.',
+    'There is no plan code in this text. Paste the whole '
+        'message from your coach.',
+  );
+
+  @override
+  String get incompleteMessage => tr(
     'Kod jest niepełny albo uszkodzony. Skopiuj całą wiadomość od trenera '
         'jeszcze raz.',
     'The code is incomplete or damaged. Copy the whole message from your '
         'coach again.',
-  ),
-);
+  );
 
-/// Plan odczytany z kodu. Jego `id` to identyfikator planu u trenera.
-typedef SharedPlan = ({TrainingPlan plan, PlanSource source});
+  @override
+  Map<String, Object?> toJson(SharedPlan content) => {
+    // Plan od trenera udostępnia się jako jego własny, bez śladu źródła.
+    'plan': planToJson(
+      content.plan.ownCopy(id: content.plan.id, name: content.plan.name),
+    ),
+    'sharedAt': content.source.sharedAt.toUtc().toIso8601String(),
+    if (content.source.author.isNotEmpty) 'author': content.source.author,
+  };
+
+  @override
+  SharedPlan fromFields(JsonFields fields) {
+    final plan = planFromFields(fields.object('plan'));
+    return (
+      plan: plan,
+      source: PlanSource(
+        originId: plan.id,
+        sharedAt: fields.dateTime('sharedAt'),
+        author: fields.optionalText('author') ?? '',
+      ),
+    );
+  }
+}
 
 /// Kod planu do wysłania klientowi.
 String encodePlanCode(
   TrainingPlan plan, {
   required DateTime sharedAt,
   String author = '',
-}) {
-  final json = {
-    // Plan od trenera udostępnia się jako jego własny, bez śladu źródła.
-    'plan': planToJson(plan.ownCopy(id: plan.id, name: plan.name)),
-    'sharedAt': sharedAt.toUtc().toIso8601String(),
-    if (author.trim().isNotEmpty) 'author': author.trim(),
-  };
-  final compressed = const ZLibEncoder().encodeBytes(
-    utf8.encode(jsonEncode(json)),
-    level: 9,
-  );
-  final data = base64Url.encode(compressed).replaceAll('=', '');
-  return '$_marker$_formatVersion.$data$_end';
-}
+}) => const PlanCode().encode((
+  plan: plan,
+  source: PlanSource(
+    originId: plan.id,
+    sharedAt: sharedAt,
+    author: author.trim(),
+  ),
+));
 
 /// Wiadomość dla klienta: kilka słów, jak dodać plan, a na końcu kod.
 String planShareMessage(
@@ -70,60 +92,8 @@ String planShareMessage(
   encodePlanCode(plan, sharedAt: sharedAt, author: author),
 ].join('\n');
 
-/// Odczytuje plan z dowolnego tekstu z kodem, np. z całej wklejonej
-/// wiadomości. Komunikatory potrafią łamać długi kod na wiersze, więc
-/// odstępy w kodzie się pomija.
-SharedPlan decodePlanCode(String text) {
-  final match = RegExp('$_marker(\\d+)\\.').firstMatch(text);
-  if (match == null) {
-    throw StorageException(
-      tr(
-        'W tym tekście nie ma kodu planu. Wklej całą wiadomość od trenera.',
-        'There is no plan code in this text. Paste the whole '
-            'message from your coach.',
-      ),
-    );
-  }
-  // Liczba, która nie mieści się w `int`, też nie jest znaną wersją.
-  final version = int.tryParse(match.group(1)!);
-  if (version == null || version > _formatVersion) {
-    throw StorageException(
-      tr(
-        'Kod pochodzi z nowszej wersji aplikacji. Zaktualizuj Planer '
-            'Treningów i wklej go jeszcze raz.',
-        'This code comes from a newer version of the app. Update '
-            'Planer Treningów and paste it again.',
-      ),
-    );
-  }
-  final rest = text.substring(match.end).replaceAll(RegExp(r'\s'), '');
-  final end = rest.indexOf(_end);
-  if (end <= 0) throw _incomplete;
-  final data = rest.substring(0, end);
-  if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(data)) throw _incomplete;
-
-  final Object? json;
-  try {
-    final bytes = const ZLibDecoder().decodeBytes(
-      base64Url.decode(base64Url.normalize(data)),
-      verify: true,
-      throwOnError: true,
-    );
-    json = jsonDecode(utf8.decode(bytes));
-  } on Exception {
-    throw _incomplete;
-  }
-  final fields = JsonFields.of(json);
-  final plan = planFromFields(fields.object('plan'));
-  return (
-    plan: plan,
-    source: PlanSource(
-      originId: plan.id,
-      sharedAt: fields.dateTime('sharedAt'),
-      author: fields.optionalText('author') ?? '',
-    ),
-  );
-}
+/// Odczytuje plan z tekstu z kodem.
+SharedPlan decodePlanCode(String text) => const PlanCode().decode(text);
 
 /// Co stanie się po dodaniu planu z kodu.
 enum PlanImportKind {

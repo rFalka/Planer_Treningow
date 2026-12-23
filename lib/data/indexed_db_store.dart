@@ -13,14 +13,15 @@ import 'json_store.dart';
 /// Każde miejsce zapisu aplikacji (plany, historia…) jest w niej osobnym
 /// magazynem obiektów, tak jak na Androidzie osobnym katalogiem.
 class BrowserDatabase {
-  BrowserDatabase(this.name, this.storeNames);
+  BrowserDatabase(this.name, this.storeNames, {this.version = 2});
 
   final String name;
   final List<String> storeNames;
 
   /// Wersja bazy. Przeglądarka tworzy magazyny tylko przy zmianie wersji,
-  /// więc nowy magazyn w [storeNames] wymaga podniesienia tej liczby.
-  static const version = 1;
+  /// więc nowy magazyn w [storeNames] wymaga podniesienia domyślnej liczby.
+  /// Wersja 2 z aplikacji 0.3.3 dodała podopiecznych.
+  final int version;
 
   /// Ile czekać na bazę. Zwykle odpowiada w milisekundach, a po zerwaniu
   /// połączenia może nie odpowiedzieć wcale.

@@ -16,5 +16,6 @@ AppStores openAppStores() {
     history: folder(AppStores.historyName),
     unfinished: folder(AppStores.unfinishedName),
     settings: folder(AppStores.settingsName),
+    clients: folder(AppStores.clientsName),
   );
 }

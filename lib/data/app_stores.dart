@@ -14,6 +14,7 @@ class AppStores {
     required this.history,
     required this.unfinished,
     required this.settings,
+    required this.clients,
   });
 
   final JsonStore plans;
@@ -23,12 +24,22 @@ class AppStores {
   final JsonStore unfinished;
   final JsonStore settings;
 
+  /// Podopieczni trenera z wynikami.
+  final JsonStore clients;
+
   // Nazwy z pierwszej wersji na Androida. Katalogi na dysku i magazyny
   // w przeglądarce nazywają się tak samo.
   static const plansName = 'plany';
   static const historyName = 'historia';
   static const unfinishedName = 'trening-w-toku';
   static const settingsName = 'wyglad';
+  static const clientsName = 'podopieczni';
 
-  static const names = [plansName, historyName, unfinishedName, settingsName];
+  static const names = [
+    plansName,
+    historyName,
+    unfinishedName,
+    settingsName,
+    clientsName,
+  ];
 }

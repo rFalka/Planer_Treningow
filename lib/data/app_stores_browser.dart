@@ -19,5 +19,6 @@ AppStores openAppStores() {
       spare: const LocalStorageStore('planer/${AppStores.unfinishedName}'),
     ),
     settings: store(AppStores.settingsName),
+    clients: store(AppStores.clientsName),
   );
 }

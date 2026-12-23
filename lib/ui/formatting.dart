@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 
 import '../domain/language.dart';
+import '../domain/training_week.dart';
 
 /// Czas na tarczy odliczania, np. „1:05”.
 ///
@@ -25,6 +26,17 @@ String formatShortDate(DateTime date, {DateTime? today}) {
   final year = (today ?? clock.now()).year;
   final text = '${date.day} ${_months[date.month - 1]}';
   return date.year == year ? text : '$text ${date.year}';
+}
+
+/// Daty tygodnia, np. „14–20 gru” albo „28 gru – 3 sty”.
+String formatWeek(TrainingWeek week) => formatWeeks(week, week);
+
+/// Daty kilku tygodni, od poniedziałku pierwszego do niedzieli ostatniego.
+String formatWeeks(TrainingWeek first, TrainingWeek last) {
+  final (from, to) = (first.monday, last.sunday);
+  return from.month == to.month && from.year == to.year
+      ? '${from.day}–${formatShortDate(to)}'
+      : '${formatShortDate(from)} – ${formatShortDate(to)}';
 }
 
 /// Za ile dni jest test: „dziś”, „jutro” albo „za 5 dni”.
