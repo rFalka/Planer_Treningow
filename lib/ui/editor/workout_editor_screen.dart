@@ -18,6 +18,7 @@ import '../widgets/large_title_bar.dart';
 import '../widgets/segmented_pills.dart';
 import 'editable_list.dart';
 import 'editor_actions.dart';
+import 'endurance_form_screen.dart';
 import 'exercise_form_screen.dart';
 import 'exercise_list_screen.dart';
 import 'name_dialog.dart';
@@ -291,7 +292,11 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     final isMain = phase == WorkoutPhase.main;
     final endsBlock = exercises.blockAt(index).end == index + 1;
     return [
-      if (isMain && endsBlock && index + 1 < exercises.length)
+      if (isMain &&
+          endsBlock &&
+          index + 1 < exercises.length &&
+          exercises[index].canBeGrouped &&
+          exercises[index + 1].canBeGrouped)
         (
           label: tr(
             'Połącz z następnym w superserię',
@@ -310,8 +315,33 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     ];
   }
 
+  /// Dodaje trening wytrzymałościowy albo zmienia ten pod numerem [index].
+  Future<void> _editEndurance({int? index}) async {
+    const phase = WorkoutPhase.main;
+    final exercise = await EnduranceFormScreen.open(
+      context,
+      library: ExerciseLibrary(widget.knownPlans(), phase, isEndurance: true),
+      initial: switch (index) {
+        final index? => _workout.exercisesIn(phase)[index] as EnduranceExercise,
+        null => null,
+      },
+      weeks: widget.weeks,
+    );
+    if (exercise == null) return;
+    final exercises = _workout.exercisesIn(phase);
+    _setExercises(
+      phase,
+      index == null
+          ? exercises.withAdded(exercise)
+          : exercises.withReplaced(index, exercise),
+    );
+  }
+
   Future<void> _edit(WorkoutPhase phase, int index) async {
     final exercises = _workout.exercisesIn(phase);
+    if (exercises[index] is EnduranceExercise) {
+      return _editEndurance(index: index);
+    }
     final block = exercises[index].group == null
         ? (start: index, end: index + 1)
         : exercises.blockAt(index);
@@ -446,7 +476,13 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
               tr('Skopiuj z innego treningu', 'Copy from another workout'),
             ),
           )
-        : null,
+        : TextButton.icon(
+            onPressed: _editEndurance,
+            icon: const Icon(Icons.directions_run_rounded),
+            label: Text(
+              tr('Dodaj trening wytrzymałościowy', 'Add an endurance workout'),
+            ),
+          ),
   );
 
   Widget _actions(WorkoutPhase phase) {
@@ -494,12 +530,45 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     );
   }
 
-  EditableRow _describe(Exercise exercise) => (
+  EditableRow _describe(Exercise exercise) => exercise is EnduranceExercise
+      ? _describeEndurance(exercise)
+      : _describeSets(exercise);
+
+  EditableRow _describeEndurance(EnduranceExercise exercise) {
+    final changes = [
+      for (final change in exercise.changes)
+        if (change.fromWeek <= (widget.weeks?.count ?? 0)) change,
+    ].length;
+    return (
+      label: exercise.equipmentLabel,
+      title: exercise.name,
+      subtitle: [
+        exercise.goal,
+        noBreak(
+          tr(
+            'razem ${exercise.protocol.total}',
+            '${exercise.protocol.total} in total',
+          ),
+        ),
+        if (changes > 0)
+          noBreak(
+            tr(
+              '${countOf(changes, 'zmiana', 'zmiany', 'zmian')} w kolejnych '
+                  'tygodniach',
+              '${countOf(changes, 'change', 'changes', 'changes')} in later '
+                  'weeks',
+            ),
+          ),
+      ].join(' · '),
+    );
+  }
+
+  EditableRow _describeSets(Exercise exercise) => (
     // Nazwę bloku pokazuje wspólna ramka.
     label: null,
     title: exercise.name,
     subtitle: [
-      '${exercise.sets} × ${exercise.target}',
+      exercise.prescription,
       ?exercise.pace,
       if (exercise.reserveTargets.isNotEmpty)
         noBreak(

@@ -144,7 +144,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                 ],
               ),
             ),
-            Text('${exercise.sets} × ${exercise.target}', style: muted),
+            Text(exercise.prescription, style: muted),
             if (exercise.group == null)
               const SizedBox(width: 4)
             else
