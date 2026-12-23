@@ -136,6 +136,8 @@ Uint8List fitFileWith(List<Recording> recordings) {
         (7, 2),
         (4, 1),
         (2, 2),
+        (108, 2),
+        (136, 1),
         (0, 4),
         (1, 4),
       ],
@@ -178,6 +180,8 @@ Uint8List fitFileWith(List<Recording> recordings) {
           1,
         ),
         (field(Channel.altitude, (value) => (value + 500) * 5, 0xFFFF), 2),
+        (field(Channel.breathing, (value) => value * 100, 0xFFFF), 2),
+        (field(Channel.wristHeartRate, (value) => value, 0xFF), 1),
         (angle(Channel.latitude), 4),
         (angle(Channel.longitude), 4),
       ]);

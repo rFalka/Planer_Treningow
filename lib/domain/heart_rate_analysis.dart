@@ -9,6 +9,7 @@ import 'heart_rate_track.dart';
 import 'heart_rate_zones.dart';
 import 'intensity.dart';
 import 'stair_machine.dart';
+import 'time_range.dart';
 import 'trend.dart';
 
 /// Tętno w czasie jednego protokołu, rozłożone na jego odcinki.
@@ -119,10 +120,25 @@ class HeartRateAnalysis {
       recovery: isRest ? next.duration : null,
       average: _averageOf(beats),
       highest: beats.isEmpty ? null : beats.reduce(math.max),
-      drop: _isFollowedByRest(lap, next) ? _dropAfter(end, next) : null,
+      atEnd: _averageBetween((from: lap.start, to: end).ending.from, end),
+      drop: _dropAfter(dropTime, lap, next),
+      longDrop: _dropAfter(longDropTime, lap, next),
       lowestAfter: rest.isEmpty ? null : rest.reduce(math.min),
       timeNearMax: _nearMax(beats),
+      nearMaxAfter: _nearMaxAfter(lap),
     );
+  }
+
+  /// Po jakim czasie odcinka tętno doszło do 90% maksymalnego; `null` bez
+  /// stref i gdy nie doszło.
+  Duration? _nearMaxAfter(Lap lap) {
+    final zones = this.zones;
+    if (zones == null) return null;
+    final second = beatsBetween(
+      lap.start,
+      lap.start + lap.duration,
+    ).indexWhere((beats) => beats >= zones.nearMax);
+    return second < 0 ? null : Duration(seconds: second);
   }
 
   /// Czy tuż po odcinku [lap] był odpoczynek: przerwa, rozchodzenie albo
@@ -136,25 +152,34 @@ class HeartRateAnalysis {
   /// Po jakim czasie mierzy się spadek: 60 s, a gdy większość przerw jest
   /// krótsza, 30 s. `null` przy jeszcze krótszych. W jednym treningu czas
   /// jest wspólny, bo tylko wtedy da się porównać interwały.
-  late final Duration? dropTime = () {
+  late final Duration? dropTime = const [
+    Duration(minutes: 1),
+    Duration(seconds: 30),
+  ].where(_fitsInRests).firstOrNull;
+
+  /// Drugi pomiar spadku, po 2 min; `null`, gdy przerwy są krótsze. Mówi
+  /// o wydolności więcej niż spadek po minucie, a mniej zależy od tego, jak
+  /// kto kończy interwał.
+  late final Duration? longDropTime = const [Duration(minutes: 2)]
+      .where(_fitsInRests)
+      .firstOrNull;
+
+  /// Czy co najmniej połowa przerw trwa [time].
+  bool _fitsInRests(Duration time) {
     final rests = [
       for (final lap in _result.laps)
         if (_stepOf(lap)?.role == StepRole.recovery) lap.duration,
     ];
-    for (final time in const [Duration(minutes: 1), Duration(seconds: 30)]) {
-      final long = rests.where((rest) => rest >= time).length;
-      if (long * 2 >= rests.length) return time;
-    }
-    return null;
-  }();
+    return rests.where((rest) => rest >= time).length * 2 >= rests.length;
+  }
 
   static const _window = Duration(seconds: 5);
 
-  /// O ile spadło tętno po [dropTime] od końca odcinka w chwili [end]. Obie
-  /// wartości to średnie z 5 s, żeby nie decydował pojedynczy pomiar.
-  int? _dropAfter(Duration end, Lap? rest) {
-    final time = dropTime;
-    if (time == null) return null;
+  /// O ile spadło tętno po czasie [time] od końca odcinka [lap]. Obie wartości
+  /// to średnie z 5 s, żeby nie decydował pojedynczy pomiar.
+  int? _dropAfter(Duration? time, Lap lap, Lap? rest) {
+    if (time == null || !_isFollowedByRest(lap, rest)) return null;
+    final end = lap.start + lap.duration;
     if (rest != null &&
         _stepOf(rest)?.role == StepRole.recovery &&
         rest.duration < time) {
@@ -189,11 +214,22 @@ class HeartRateAnalysis {
   };
 
   /// Obciążenie TRIMP według Edwardsa: minuty w strefie razy jej numer;
-  /// `null` bez stref.
-  double? get trimp => timeInZones?.indexed.fold<double>(
-    0,
-    (sum, entry) => sum + entry.$1 * entry.$2.inSeconds / 60,
-  );
+  /// `null` bez tętna maksymalnego.
+  ///
+  /// Strefy są tu zawsze co 10% tętna maksymalnego, bo do takich pasują te
+  /// mnożniki. Zegarek ustawiony na próg mleczanowy ma inne granice i ten sam
+  /// trening dostawałby u niego o jedną piątą mniej.
+  late final double? trimp = switch (zones) {
+    final zones? => () {
+      final standard = HeartRateZones.fromMax(zones.max);
+      final sum = _measured.fold(
+        0,
+        (sum, beats) => sum + standard.zoneOf(beats),
+      );
+      return sum / 60;
+    }(),
+    null => null,
+  };
 
   /// Jaka część wysiłku zaplanowanego w strefach Z1–Z5 była poniżej, w samej
   /// strefie i powyżej, od 0 do 1; `null` bez stref i gdy plan podaje
@@ -229,49 +265,55 @@ class HeartRateAnalysis {
     intervals.map((interval) => interval.drop).nonNulls,
   );
 
+  /// Średni spadek po [longDropTime]; `null`, gdy nie ma z czego go policzyć.
+  late final double? averageLongDrop = _averageOf(
+    intervals.map((interval) => interval.longDrop).nonNulls,
+  );
+
+  /// Czas od 90% maksymalnego w samych interwałach; `null` bez stref.
+  late final Duration? workNearMax = zones == null
+      ? null
+      : intervals.fold<Duration>(
+          Duration.zero,
+          (sum, interval) => sum + (interval.timeNearMax ?? Duration.zero),
+        );
+
   /// O ile rośnie tętno przy tej samej pracy; `null`, gdy nie da się tego
   /// policzyć.
   late final HeartRateDrift? drift = _driftAcross() ?? _driftWithin();
 
-  /// Dryf między interwałami: końcówka ostatniego do końcówki drugiego.
-  /// Pierwszy zaczyna się z niższego tętna, więc zawyżałby wynik. Odcinki
-  /// muszą być takie same, a skrócone się nie liczą.
-  HeartRateDrift? _driftAcross() {
-    if (intervals.isEmpty) return null;
+  /// Interwały, które da się porównać ze sobą: takie same w planie, bez
+  /// skróconych. Puste, gdy są różne albo zostały mniej niż trzy.
+  late final List<IntervalHeartRate> comparable = () {
+    if (intervals.isEmpty) return const <IntervalHeartRate>[];
     final first = intervals.first.step;
     if (intervals.any(
       (interval) =>
           interval.step.length != first.length ||
           interval.step.intensity != first.intensity,
     )) {
-      return null;
+      return const <IntervalHeartRate>[];
     }
     final longest = _longestInterval.duration;
     final whole = [
       for (final interval in intervals)
         if (interval.duration * 4 >= longest * 3) interval,
     ];
-    if (whole.length < 3) return null;
-    final from = _steadyOf(whole[1]);
-    final to = _steadyOf(whole.last);
+    return whole.length < 3 ? const <IntervalHeartRate>[] : whole;
+  }();
+
+  /// Dryf między interwałami: końcówka ostatniego do końcówki drugiego.
+  /// Pierwszy zaczyna się z niższego tętna, więc zawyżałby wynik.
+  HeartRateDrift? _driftAcross() {
+    if (comparable.isEmpty) return null;
+    final (from, to) = (comparable[1].atEnd, comparable.last.atEnd);
     return from == null || to == null
         ? null
-        : HeartRateDrift(from: from, to: to, intervals: whole.length);
+        : HeartRateDrift(from: from, to: to, intervals: comparable.length);
   }
 
   IntervalHeartRate get _longestInterval =>
       intervals.reduce((a, b) => b.duration > a.duration ? b : a);
-
-  /// Tętno pod koniec odcinka: ostatnie 30 s, a w krótszych niż minuta druga
-  /// połowa.
-  double? _steadyOf(IntervalHeartRate interval) {
-    const usual = Duration(seconds: 30);
-    final half = interval.duration ~/ 2;
-    return _averageBetween(
-      interval.end - (half < usual ? half : usual),
-      interval.end,
-    );
-  }
 
   /// Dryf w ciągłym wysiłku: druga połowa do pierwszej, licząc od 10. minuty,
   /// bo wcześniej tętno dopiero dochodzi do poziomu wysiłku.
@@ -338,9 +380,12 @@ class IntervalHeartRate {
     this.recovery,
     this.average,
     this.highest,
+    this.atEnd,
     this.drop,
+    this.longDrop,
     this.lowestAfter,
     this.timeNearMax,
+    this.nearMaxAfter,
   });
 
   /// Numer interwału w protokole, od 1.
@@ -357,9 +402,15 @@ class IntervalHeartRate {
   final double? average;
   final int? highest;
 
+  /// Średnia z ostatnich 30 s, gdy serce już dogoniło wysiłek.
+  final double? atEnd;
+
   /// O ile uderzeń spadło tętno po [HeartRateAnalysis.dropTime]. Ujemne
   /// znaczy, że jeszcze rosło.
   final int? drop;
+
+  /// To samo po [HeartRateAnalysis.longDropTime].
+  final int? longDrop;
 
   /// Najniższe tętno w przerwie po odcinku.
   final int? lowestAfter;
@@ -367,7 +418,13 @@ class IntervalHeartRate {
   /// Czas z tętnem od 90% maksymalnego; `null` bez stref.
   final Duration? timeNearMax;
 
+  /// Po jakim czasie odcinka tętno pierwszy raz doszło do 90% maksymalnego;
+  /// `null`, gdy nie doszło.
+  final Duration? nearMaxAfter;
+
   Duration get end => start + duration;
+
+  TimeRange get range => (from: start, to: end);
 }
 
 /// Dryf tętna: o ile rośnie przy tej samej pracy.

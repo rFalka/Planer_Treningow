@@ -21,6 +21,7 @@ import '../widgets/heart_rate_metrics.dart';
 import '../widgets/heart_rate_range_stats.dart';
 import '../widgets/heart_rate_zones_card.dart';
 import '../widgets/interval_heart_rate_cards.dart';
+import '../widgets/interval_response_card.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/lighter_week_note.dart';
 import '../widgets/segmented_pills.dart';
@@ -300,7 +301,12 @@ class _RecordingScreenState extends State<RecordingScreen> {
         ],
       ),
       gap,
-      ...correctionNotes(_setup!, onChanged: _apply),
+      ...correctionNotes(
+        _setup!,
+        doubts: analysis.doubts,
+        onChanged: _apply,
+        onZones: _changeZones,
+      ),
       SplitCard(setup: _setup!, plans: widget.plans, onChanged: _apply),
       gap,
       ..._tabs(analysis, heart, gap),
@@ -383,6 +389,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
           cards: [
             IntervalNumbersCard(analysis, onSelected: _selectInterval),
             if (parts.isUseful) parts,
+            if (heart != null && IntervalResponseCard.fits(heart))
+              IntervalResponseCard(heart, others: responseNumbers(analysis)),
             if (heart != null) IntervalOverlayCard(heart),
           ],
         ),

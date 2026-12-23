@@ -133,7 +133,63 @@ void main() {
     });
   });
 
+  group('droga tętna w interwale', () {
+    test('koniec to ostatnie 30 s, a w krótkim druga połowa', () {
+      final long = _analyze('2 × 2 min, 1 min', [
+        (90, 150), (30, 170), (60, 120), //
+        (60, 150), (60, 180),
+      ]);
+      expect([for (final one in long.intervals) one.atEnd], [170, 180]);
+      final short = _analyze('1 × 40 s', [(20, 100), (20, 140)]);
+      expect(short.intervals.single.atEnd, 140);
+    });
+
+    test('czas do 90% maksymalnego liczy się od początku interwału', () {
+      // 90% z 200 to 180.
+      final analysis = _analyze('3 × 2 min, 1 min', zones: _zones, [
+        (75, 150), (45, 180), (60, 130), //
+        (120, 179), (60, 190),
+        (120, 185),
+      ]);
+      expect(
+        [for (final one in analysis.intervals) one.nearMaxAfter],
+        [_s(75), null, Duration.zero],
+      );
+      expect(analysis.workNearMax, _s(45 + 120));
+      expect(analysis.timeNearMax, _s(45 + 60 + 120));
+    });
+
+    test('bez stref nie wiadomo, gdzie jest 90%', () {
+      final analysis = _analyze('3 × 2 min, 1 min', [(480, 180)]);
+      expect(analysis.intervals.first.nearMaxAfter, isNull);
+      expect(analysis.workNearMax, isNull);
+    });
+
+    test('do porównania są tylko takie same i nieskrócone', () {
+      final equal = _analyze('4 × 2 min, 1 min', [(660, 150)]);
+      expect(equal.comparable, hasLength(4));
+      expect(_analyze('4-6-4 min, 1 min', [(960, 150)]).comparable, isEmpty);
+      expect(_analyze('2 × 4 min, 3 min', [(660, 150)]).comparable, isEmpty);
+    });
+  });
+
   group('spadek', () {
+    test('po 2 min mierzy się tylko przy długich przerwach', () {
+      final long = _analyze('2 × 3 min, 3 min', [
+        (180, 180), (60, 160), (60, 140), (60, 130), //
+        (180, 184), (60, 170), (60, 150), (60, 140),
+      ]);
+      expect((long.dropTime, long.longDropTime), (_s(60), _s(120)));
+      // Okna 5 s wypadają na przełomie minut: 3 s z wyższego tętna, 2 z niższego.
+      expect(long.intervals.first.drop, greaterThan(15));
+      expect(long.intervals.first.longDrop, greaterThan(40));
+      expect(long.averageLongDrop, greaterThan(long.averageDrop!));
+
+      final short = _analyze('3 × 2 min, 90 s', [(540, 160)]);
+      expect(short.longDropTime, isNull);
+      expect(short.averageLongDrop, isNull);
+    });
+
     test('przy krótkich przerwach mierzy się po 30 s', () {
       final analysis = _analyze('3 × 1 min, 45 s', [
         (60, 160),
@@ -325,6 +381,17 @@ void main() {
         [Duration.zero, _s(300)],
       );
       expect(analysis.trimp, 1 * 1 + 6 * 2 + 1 * 3 + 1 * 4 + 5 * 5);
+    });
+
+    test('TRIMP nie zależy od tego, jak zegarek dzieli strefy', () {
+      final beats = [(600, 170)];
+      // Granice od progu mleczanowego: 170 to w nich dopiero Z2.
+      final threshold = HeartRateZones(200, const [120, 165, 175, 185, 195]);
+      final usual = _analyze('10 min', beats, zones: _zones);
+      final shifted = _analyze('10 min', beats, zones: threshold);
+      expect(usual.trimp, 40);
+      expect(shifted.trimp, usual.trimp);
+      expect(shifted.timeInZones![2], _s(600));
     });
 
     test('bez tętna maksymalnego nie ma ich wcale', () {

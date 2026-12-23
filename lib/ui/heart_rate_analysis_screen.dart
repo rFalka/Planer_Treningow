@@ -15,6 +15,7 @@ import 'widgets/heart_rate_range_stats.dart';
 import 'widgets/heart_rate_summary.dart';
 import 'widgets/heart_rate_zones_card.dart';
 import 'widgets/interval_heart_rate_cards.dart';
+import 'widgets/interval_response_card.dart';
 import 'widgets/large_title_bar.dart';
 
 /// Czyje strefy tętna służą do analizy: jak je odczytać i gdzie zmienić.
@@ -185,6 +186,10 @@ class _HeartRateAnalysisScreenState extends State<HeartRateAnalysisScreen> {
             gap,
             IntervalTableCard(_analysis, onSelected: _selectInterval),
             gap,
+            if (IntervalResponseCard.fits(_analysis)) ...[
+              IntervalResponseCard(_analysis),
+              gap,
+            ],
             IntervalOverlayCard(_analysis),
           ],
           gap,

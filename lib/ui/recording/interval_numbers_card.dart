@@ -5,9 +5,11 @@ import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/activity.dart';
 import '../../domain/recording/channel.dart';
+import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/time_range.dart';
 import '../formatting.dart';
+import '../widgets/heart_rate_columns.dart';
 import '../widgets/interval_heart_rate_cards.dart';
 import '../widgets/section_card.dart';
 import '../widgets/segmented_pills.dart';
@@ -38,7 +40,13 @@ class _IntervalNumbersCardState extends State<IntervalNumbersCard> {
     final analysis = widget.analysis;
     final views = [
       _WorkView(analysis),
-      if (analysis.heartRate case final heart?) _HeartRateView(heart),
+      if (analysis.heartRate case final heart?)
+        for (final columns in [
+          HeartRateColumns.effort(heart),
+          HeartRateColumns.recovery(heart),
+        ])
+          if (!columns.isEmpty) _HeartRateView(heart, columns),
+      if (analysis.recording.has(Channel.breathing)) _BreathingView(analysis),
       if (analysis.technique != null) _TechniqueView(analysis),
     ];
     final view = views[_view < views.length ? _view : 0];
@@ -184,6 +192,47 @@ class _WorkView extends _ColumnsView {
   ];
 }
 
+/// Oddechy na minutę z pasa na klatce.
+class _BreathingView extends _ColumnsView {
+  _BreathingView(super.analysis);
+
+  @override
+  String get name => tr('Oddech', 'Breathing');
+
+  Recording get _recording => analysis.recording;
+
+  @override
+  List<_Column> get columns => [
+    (
+      title: tr('Śr.', 'Avg'),
+      value: (range) => _recording.average(Channel.breathing, range),
+      format: _whole,
+    ),
+    (
+      title: tr('Koniec', 'End'),
+      value: (range) => _recording.average(Channel.breathing, range.ending),
+      format: _whole,
+    ),
+    (
+      title: tr('Maks.', 'Max'),
+      value: (range) => _recording.rangeOf(Channel.breathing, range)?.highest,
+      format: _whole,
+    ),
+  ];
+
+  static String _whole(double value) => '${value.round()}';
+
+  @override
+  List<String> get notes => [
+    tr(
+      'Oddechy na minutę, koniec to ostatnie 30 s. Zmieniają się szybciej niż '
+          'tętno i bliżej idą za tym, jak ciężko się czujesz.',
+      'Breaths per minute, the end is the last 30 s. They change faster than '
+          'the heart rate and follow closer how hard it feels.',
+    ),
+  ];
+}
+
 class _TechniqueView extends _ColumnsView {
   _TechniqueView(super.analysis);
 
@@ -218,15 +267,13 @@ class _TechniqueView extends _ColumnsView {
 
 /// Te same kolumny z tętnem co w analizie treningu z aplikacji.
 class _HeartRateView extends _View {
-  _HeartRateView(HeartRateAnalysis analysis)
-    : _analysis = analysis,
-      _columns = HeartRateColumns(analysis);
+  _HeartRateView(this._analysis, this._columns);
 
   final HeartRateAnalysis _analysis;
   final HeartRateColumns _columns;
 
   @override
-  String get name => tr('Tętno', 'Heart rate');
+  String get name => _columns.name;
 
   @override
   List<String> get header => _columns.header;

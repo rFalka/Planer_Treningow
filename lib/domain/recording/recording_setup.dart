@@ -31,13 +31,20 @@ enum SplitMethod {
 /// poprawkę da się cofnąć.
 class RecordingSetup {
   RecordingSetup(Recording source)
-    : this._(source, kept: null, keepsSpikes: true, keepsDoubledSteps: false);
+    : this._(
+        source,
+        kept: null,
+        keepsSpikes: true,
+        keepsDoubledSteps: false,
+        usesWrist: false,
+      );
 
   RecordingSetup._(
     this._source, {
     required this._kept,
     required this.keepsSpikes,
     required this.keepsDoubledSteps,
+    required this.usesWrist,
     this.method = SplitMethod.found,
     this.searched,
     this.protocol,
@@ -58,6 +65,9 @@ class RecordingSetup {
   /// Czy zostawić kroki, które zegarek policzył podwójnie.
   final bool keepsDoubledSteps;
 
+  /// Czy zamiast tętna z pasa wziąć to z nadgarstka.
+  final bool usesWrist;
+
   final SplitMethod method;
 
   /// Kanał, w którym szuka się interwałów; `null`, gdy we wszystkich naraz.
@@ -76,13 +86,19 @@ class RecordingSetup {
   /// Odcinki poprawione ręcznie.
   final WorkoutSplit? _custom;
 
-  /// Zapis po przycięciu i wyborze wersji kroków, jeszcze ze skokami.
+  /// Zapis po przycięciu i wyborze czujników, jeszcze ze skokami.
   late final Recording _cut = () {
     final whole = keepsDoubledSteps ? _source.uncorrected ?? _source : _source;
-    return switch (_kept) {
+    final cut = switch (_kept) {
       final kept? => whole.cut(kept),
       null => whole,
     };
+    return usesWrist && cut.has(Channel.wristHeartRate)
+        ? cut.withChannel(
+            Channel.heartRate,
+            cut.valuesOf(Channel.wristHeartRate),
+          )
+        : cut;
   }();
 
   /// Skoki tętna w zapisie; `null`, gdy ich nie ma.
@@ -173,6 +189,8 @@ class RecordingSetup {
   RecordingSetup withDoubledSteps({required bool isKept}) =>
       _copy(keepsDoubledSteps: isKept);
 
+  RecordingSetup withWrist({required bool isUsed}) => _copy(usesWrist: isUsed);
+
   /// Szuka interwałów od nowa, w kanale [by] albo we wszystkich naraz.
   RecordingSetup searching({Channel? by}) =>
       _copy(method: SplitMethod.found, searched: () => by, custom: () => null);
@@ -232,6 +250,7 @@ class RecordingSetup {
     TimeRange? Function()? kept,
     bool? keepsSpikes,
     bool? keepsDoubledSteps,
+    bool? usesWrist,
     SplitMethod? method,
     Channel? Function()? searched,
     EnduranceProtocol? protocol,
@@ -243,6 +262,7 @@ class RecordingSetup {
     kept: kept == null ? _kept : kept(),
     keepsSpikes: keepsSpikes ?? this.keepsSpikes,
     keepsDoubledSteps: keepsDoubledSteps ?? this.keepsDoubledSteps,
+    usesWrist: usesWrist ?? this.usesWrist,
     method: method ?? this.method,
     searched: searched == null ? this.searched : searched(),
     protocol: protocol ?? this.protocol,

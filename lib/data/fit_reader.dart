@@ -647,6 +647,11 @@ abstract final class _RecordField {
   static const _breathing = 99;
   static const _fineBreathing = 108;
 
+  /// Tętno z nadgarstka, gdy zwykłe pole ma je z pasa. Garmin tego pola nie
+  /// opisuje; w 17 sprawdzonych plikach różniło się od zwykłego średnio
+  /// o 2 uderzenia, a w jednym, z uszkodzonym pasem, o 22.
+  static const _wristHeartRate = 136;
+
   /// Kąt w pliku jest liczbą, w której 2³¹ to 180 stopni.
   static const _degrees = 180 / 0x80000000;
 
@@ -677,6 +682,8 @@ abstract final class _RecordField {
     // Zero zapisują zegarki, które nie czują pulsu.
     if (values[_heartRate] case final value? when value > 0)
       Channel.heartRate: value,
+    if (values[_wristHeartRate] case final value? when value > 0)
+      Channel.wristHeartRate: value,
     if (values[_fineCadence] case final value?)
       Channel.cadence: value / 256
     else if (values[_cadence] case final value?)

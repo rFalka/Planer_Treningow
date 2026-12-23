@@ -4,8 +4,11 @@ import 'activity.dart';
 
 /// Co zegarek zapisuje w kolejnych sekundach.
 enum Channel {
-  /// Uderzenia na minutę.
+  /// Uderzenia na minutę, z pasa albo z nadgarstka.
   heartRate(25, 250),
+
+  /// Uderzenia na minutę z samego nadgarstka, gdy obok działał pas.
+  wristHeartRate(25, 250),
 
   /// Metry na sekundę.
   speed(0, 45),
@@ -79,6 +82,7 @@ enum Channel {
 
   String labelIn(Activity activity) => switch (this) {
     heartRate => tr('Tętno', 'Heart rate'),
+    wristHeartRate => tr('Tętno z nadgarstka', 'Wrist heart rate'),
     speed => activity.speedUnit.label,
     power => tr('Moc', 'Power'),
     cadence => tr('Kadencja', 'Cadence'),
@@ -93,7 +97,7 @@ enum Channel {
   };
 
   String unitIn(Activity activity) => switch (this) {
-    heartRate => tr('ud./min', 'bpm'),
+    heartRate || wristHeartRate => tr('ud./min', 'bpm'),
     speed => activity.speedUnit.suffix,
     power => 'W',
     cadence when activity.hasSteps => tr('kroków/min', 'spm'),

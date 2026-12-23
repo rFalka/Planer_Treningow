@@ -54,6 +54,13 @@ List<String> get _months => tr(
   'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
 ).split(' ');
 
+/// Różnica ze znakiem, np. „+14” albo „−3”.
+String formatSigned(int change) => change > 0
+    ? '+$change'
+    : change < 0
+    ? '−${-change}'
+    : '0';
+
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
 String noBreak(String text) => text.replaceAll(' ', '\u00A0');
 

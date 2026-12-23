@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/endurance_equipment.dart';
 import '../../domain/formatting.dart';
 import '../../domain/heart_rate_analysis.dart';
+import '../../domain/heart_rate_zones.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
 import 'grouped_card.dart';
 import 'heart_rate_comparison_card.dart';
-import 'interval_heart_rate_cards.dart';
+import 'heart_rate_columns.dart';
+import 'interval_response_card.dart';
 
 /// Wskaźnik z krótkim objaśnieniem, co znaczy.
 typedef Metric = ({String label, String value, String detail});
@@ -64,31 +66,39 @@ List<Metric> heartRateMetrics(HeartRateAnalysis analysis) {
             ? tr('Średnio w interwałach', 'Average in the intervals')
             : tr('Średnio w wysiłku', 'Average in the work'),
         value: '${average.round()}',
-        detail: tr(
-          'bez rozgrzewki, przerw i rozchodzenia',
-          'without the warm-up, recoveries and cooldown',
-        ),
+        detail: [
+          if (analysis.zones case final zones?)
+            tr(
+              '${_percent(average / zones.max)} maksymalnego;',
+              '${_percent(average / zones.max)} of the maximum;',
+            ),
+          tr(
+            'bez rozgrzewki, przerw i rozchodzenia',
+            'without the warm-up, recoveries and cooldown',
+          ),
+        ].join(' '),
       ),
     if ((analysis.timeNearMax, analysis.zones) case (final time?, final zones?))
       (
         label: tr('Powyżej 90% maksymalnego', 'Above 90% of the maximum'),
         value: formatClock(time),
-        detail: tr(
-          'czyli od ${zones.nearMax} ud./min, w całym treningu',
-          'that is from ${zones.nearMax} bpm, whole workout',
-        ),
+        detail: _describeNearMax(analysis, zones, isIntervals: isIntervals),
       ),
-    if (analysis.averageDrop case final drop?)
-      (
-        label: tr(
-          'Spadek po ${analysis.dropTime!.inSeconds} s',
-          'Drop after ${analysis.dropTime!.inSeconds} s',
+    for (final (time, drop) in [
+      (analysis.dropTime, analysis.averageDrop),
+      (analysis.longDropTime, analysis.averageLongDrop),
+    ])
+      if (time != null && drop != null)
+        (
+          label: tr(
+            'Spadek po ${formatDropTime(time)}',
+            'Drop after ${formatDropTime(time)}',
+          ),
+          value: formatDrop(drop),
+          detail: isIntervals
+              ? tr('średnio po interwale', 'average after an interval')
+              : tr('po zakończeniu wysiłku', 'after the work ends'),
         ),
-        value: formatDrop(drop),
-        detail: isIntervals
-            ? tr('średnio po interwale', 'average after an interval')
-            : tr('po zakończeniu wysiłku', 'after the work ends'),
-      ),
     if (analysis.drift case final drift?)
       (
         label: tr('Dryf tętna', 'Cardiac drift'),
@@ -116,8 +126,8 @@ List<Metric> heartRateMetrics(HeartRateAnalysis analysis) {
         label: 'TRIMP',
         value: '${load.round()}',
         detail: tr(
-          'minuty w strefach razy numer strefy',
-          'minutes in the zones times the zone number',
+          'minuty w strefach co 10% maksymalnego razy numer strefy',
+          'minutes in zones of 10% of the maximum times the zone number',
         ),
       ),
     if (analysis.entry.effortLoad case final load?)
@@ -130,6 +140,32 @@ List<Metric> heartRateMetrics(HeartRateAnalysis analysis) {
 }
 
 String _percent(double share) => '${(share * 100).round()}%';
+
+/// Od jakiego tętna i ile z tego w samych interwałach.
+String _describeNearMax(
+  HeartRateAnalysis analysis,
+  HeartRateZones zones, {
+  required bool isIntervals,
+}) {
+  final work = analysis.intervals.fold(
+    Duration.zero,
+    (sum, interval) => sum + interval.duration,
+  );
+  final near = analysis.workNearMax;
+  return isIntervals && near != null && work > Duration.zero
+      ? tr(
+          'czyli od ${zones.nearMax} ud./min; w interwałach '
+              '${formatClock(near)}, to '
+              '${_percent(near.inSeconds / work.inSeconds)} ich czasu',
+          'that is from ${zones.nearMax} bpm; ${formatClock(near)} in the '
+              'intervals, ${_percent(near.inSeconds / work.inSeconds)} of '
+              'their time',
+        )
+      : tr(
+          'czyli od ${zones.nearMax} ud./min, w całym treningu',
+          'that is from ${zones.nearMax} bpm, whole workout',
+        );
+}
 
 String _describeDrift(HeartRateDrift drift) {
   final from = drift.from.round();

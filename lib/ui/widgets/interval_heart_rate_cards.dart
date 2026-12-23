@@ -7,7 +7,9 @@ import '../../domain/heart_rate_track.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
 import 'heart_rate_chart.dart';
+import 'heart_rate_columns.dart';
 import 'section_card.dart';
+import 'segmented_pills.dart';
 
 /// Tabela z interwałami: numer i kilka liczb w każdym wierszu.
 class IntervalTable extends StatefulWidget {
@@ -112,8 +114,9 @@ class _IntervalTableState extends State<IntervalTable> {
   );
 }
 
-/// Tętno w kolejnych interwałach, wiersz po wierszu.
-class IntervalTableCard extends StatelessWidget {
+/// Tętno w kolejnych interwałach, wiersz po wierszu: w samym wysiłku albo
+/// w przerwie po nim.
+class IntervalTableCard extends StatefulWidget {
   const IntervalTableCard(this.analysis, {super.key, required this.onSelected});
 
   final HeartRateAnalysis analysis;
@@ -122,29 +125,46 @@ class IntervalTableCard extends StatelessWidget {
   final ValueChanged<IntervalHeartRate> onSelected;
 
   @override
+  State<IntervalTableCard> createState() => _IntervalTableCardState();
+}
+
+class _IntervalTableCardState extends State<IntervalTableCard> {
+  int _view = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final table = HeartRateColumns(analysis);
-    final intervals = analysis.intervals;
+    final views = [
+      HeartRateColumns.effort(widget.analysis),
+      HeartRateColumns.recovery(widget.analysis),
+    ].where((view) => !view.isEmpty).toList();
+    final view = views[_view < views.length ? _view : 0];
+    final intervals = widget.analysis.intervals;
     final isPyramid = intervals.any(
       (interval) => interval.step.length != intervals.first.step.length,
     );
     return SectionCard(
       title: tr('Interwały', 'Intervals'),
-      note: [...table.notes, tapToSelect].join(' '),
+      note: [...view.notes, tapToSelect].join(' '),
       children: [
+        if (views.length > 1)
+          SegmentedPills(
+            labels: [for (final view in views) view.name],
+            selected: views.indexOf(view),
+            onSelected: (index) => setState(() => _view = index),
+          ),
         IntervalTable(
-          header: ['', ...table.header],
+          header: ['', ...view.header],
           rows: [
             for (final interval in intervals)
               [
                 isPyramid
                     ? '${interval.number} · ${interval.step.length}'
                     : '${interval.number}',
-                ...table.cellsOf(interval),
+                ...view.cellsOf(interval),
               ],
           ],
           isNumberWide: isPyramid,
-          onSelected: (index) => onSelected(intervals[index]),
+          onSelected: (index) => widget.onSelected(intervals[index]),
         ),
       ],
     );
@@ -156,92 +176,6 @@ String get tapToSelect => tr(
   'Dotknij wiersza, żeby zaznaczyć interwał na wykresie.',
   'Tap a row to select the interval on the chart.',
 );
-
-/// Kolumny tabeli z tętnem w interwałach. Są tylko te, dla których są dane.
-class HeartRateColumns {
-  HeartRateColumns(this._analysis);
-
-  final HeartRateAnalysis _analysis;
-
-  late final bool _hasDrop = _analysis.intervals.any(
-    (interval) => interval.drop != null,
-  );
-  late final bool _hasRest = _analysis.intervals.any(
-    (interval) => interval.lowestAfter != null,
-  );
-  late final bool _hasZones = _analysis.zones != null;
-
-  List<String> get header => [
-    tr('Śr.', 'Avg'),
-    tr('Maks.', 'Max'),
-    if (_hasDrop) tr('Spadek', 'Drop'),
-    if (_hasRest) tr('Min.', 'Min'),
-    if (_hasZones) '≥90%',
-  ];
-
-  List<String> cellsOf(IntervalHeartRate interval) => _cells(
-    average: interval.average,
-    highest: interval.highest,
-    drop: interval.drop,
-    lowest: interval.lowestAfter,
-    nearMax: interval.timeNearMax,
-  );
-
-  /// Średnie z wszystkich interwałów.
-  List<String> get averages {
-    double? mean(num? Function(IntervalHeartRate interval) value) {
-      final known = _analysis.intervals.map(value).nonNulls;
-      return known.isEmpty
-          ? null
-          : known.fold(0.0, (sum, value) => sum + value) / known.length;
-    }
-
-    return _cells(
-      average: mean((interval) => interval.average),
-      highest: mean((interval) => interval.highest),
-      drop: mean((interval) => interval.drop),
-      lowest: mean((interval) => interval.lowestAfter),
-      nearMax: switch (mean((interval) => interval.timeNearMax?.inSeconds)) {
-        final seconds? => Duration(seconds: seconds.round()),
-        null => null,
-      },
-    );
-  }
-
-  List<String> _cells({
-    required num? average,
-    required num? highest,
-    required num? drop,
-    required num? lowest,
-    required Duration? nearMax,
-  }) => [
-    average?.round().toString() ?? '–',
-    highest?.round().toString() ?? '–',
-    if (_hasDrop) formatDrop(drop),
-    if (_hasRest) lowest?.round().toString() ?? '–',
-    if (_hasZones) nearMax == null ? '–' : formatClock(nearMax),
-  ];
-
-  /// Co znaczą kolumny.
-  List<String> get notes => [
-    if (_hasDrop)
-      tr(
-        'Spadek: o ile uderzeń niższe tętno '
-            '${_analysis.dropTime!.inSeconds} s po końcu interwału.',
-        'Drop: how many beats lower the heart rate is '
-            '${_analysis.dropTime!.inSeconds} s after the interval ends.',
-      ),
-    if (_hasRest)
-      tr('Min.: najniższe w przerwie.', 'Min: the lowest in the recovery.'),
-  ];
-}
-
-/// Spadek ze znakiem, np. „−34”, a „+3”, gdy tętno jeszcze rosło.
-String formatDrop(num? drop) => switch (drop?.round()) {
-  null => '–',
-  0 => '0',
-  final beats => beats > 0 ? '−$beats' : '+${-beats}',
-};
 
 /// Interwały nałożone na siebie od wspólnego początku: widać, jak zmienia się
 /// narastanie tętna i spadek w przerwie.

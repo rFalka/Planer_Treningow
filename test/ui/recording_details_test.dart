@@ -167,6 +167,41 @@ void main() {
       expect(find.text('230'), findsNWidgets(2));
     });
 
+    testWidgets('przy złym pasie można wziąć tętno z nadgarstka', (
+      tester,
+    ) async {
+      final wrist = intervals.valuesOf(Channel.heartRate);
+      final tool = await RecordingTool.showing(
+        tester,
+        intervals.withChannel(Channel.wristHeartRate, wrist).withChannel(
+          Channel.heartRate,
+          [for (final beats in wrist) beats - 25],
+        ),
+      );
+      expect(find.text('Pas i nadgarstek się nie zgadzają'), findsOneWidget);
+      expect(find.textContaining('średnio o 25'), findsOneWidget);
+      await tool.tapText('Weź z nadgarstka');
+      expect(find.text('Tętno z nadgarstka'), findsOneWidget);
+      expect(find.text('Pas i nadgarstek się nie zgadzają'), findsNothing);
+      await tool.tapText('Cofnij');
+      expect(find.text('Pas i nadgarstek się nie zgadzają'), findsOneWidget);
+    });
+
+    testWidgets('za niskie tętno maksymalne da się od razu zmienić', (
+      tester,
+    ) async {
+      final tool = await RecordingTool.showing(
+        tester,
+        recordingOf([
+          (600, 0.5),
+          ...intervalsOf(3, 180, rest: 180),
+        ], zones: HeartRateZones.fromMax(170)),
+      );
+      expect(find.text('Tętno ponad maksymalne'), findsOneWidget);
+      await tool.tapText('Zmień strefy');
+      expect(find.text('Których stref użyć?'), findsOneWidget);
+    });
+
     testWidgets('podwójne kroki na schodach wracają na życzenie', (
       tester,
     ) async {

@@ -8,7 +8,7 @@ import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/recording_comparison.dart';
 import '../formatting.dart';
 import '../widgets/comparison_table.dart';
-import '../widgets/interval_heart_rate_cards.dart';
+import '../widgets/heart_rate_columns.dart';
 import 'efficiency_card.dart';
 import 'parts_card.dart';
 
@@ -292,18 +292,26 @@ _Quantity _work(
           : '${channel.labelIn(activity)} (${channel.unitIn(activity)})'),
   value: value,
   format: (value) => channel.plain(value, activity),
-  change: (before, after) {
-    final unit = activity.speedUnit;
-    // Tempo to czas na kilometr, więc różnica też jest w sekundach.
-    return channel == Channel.speed && unit.isPace
-        ? _signed(
-            (unit.meters / after).roundToDouble() -
-                (unit.meters / before).roundToDouble(),
-            formatSplit,
-          )
-        : _signed(after - before, (value) => channel.plain(value, activity));
-  },
+  change: (before, after) => formatWorkChange(channel, activity, before, after),
 );
+
+/// Różnica tempa, mocy albo kroków ze znakiem.
+String formatWorkChange(
+  Channel channel,
+  Activity activity,
+  double before,
+  double after,
+) {
+  final unit = activity.speedUnit;
+  // Tempo to czas na kilometr, więc różnica też jest w sekundach.
+  return channel == Channel.speed && unit.isPace
+      ? _signed(
+          (unit.meters / after).roundToDouble() -
+              (unit.meters / before).roundToDouble(),
+          formatSplit,
+        )
+      : _signed(after - before, (value) => channel.plain(value, activity));
+}
 
 String _formatSeconds(double seconds) =>
     formatClock(Duration(seconds: seconds.round()));

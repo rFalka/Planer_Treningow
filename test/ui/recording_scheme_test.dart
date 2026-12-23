@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/workout_scheme.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/ui/recording/parts_card.dart';
 
 import '../endurance.dart';
 import '../recordings.dart';
@@ -31,8 +32,10 @@ void main() {
       .controller!
       .text;
 
-  Finder rowOf(String name) =>
-      find.ancestor(of: find.text(name), matching: find.byType(InkWell));
+  Finder rowOf(String name) => find.ancestor(
+    of: find.descendant(of: find.byType(PartsCard), matching: find.text(name)),
+    matching: find.byType(InkWell),
+  );
 
   /// Teksty z wiersza tabeli, od lewej.
   List<String> cellsOf(WidgetTester tester, String name) => [

@@ -99,8 +99,38 @@ void main() {
       expect(find.text('Śr.'), findsNWidgets(2));
       expect(find.text('3:00'), findsWidgets);
       await tool.tapText('Tętno');
-      expect(find.text('Spadek'), findsOneWidget);
+      expect(find.text('Do 90%'), findsOneWidget);
       expect(find.text('≥90%'), findsOneWidget);
+      await tool.tap(find.text('Przerwy').first);
+      for (final title in ['Po 60 s', 'Po 2 min']) {
+        expect(find.text(title), findsOneWidget);
+      }
+      expect(find.text('Oddech'), findsNothing, reason: 'bez pasa');
+    });
+
+    testWidgets('z pasem na klatce ma też oddechy', (tester) async {
+      final tool = await RecordingTool.showing(
+        tester,
+        run.withChannel(Channel.breathing, [
+          for (var second = 0; second < run.seconds; second++)
+            20 + second / 200,
+        ]),
+      );
+      await tool.tapText('Oddech');
+      expect(find.textContaining('Oddechy na minutę'), findsOneWidget);
+      expect(find.text('Oddechy pod koniec'), findsOneWidget);
+    });
+
+    testWidgets('pierwszy i ostatni interwał są obok siebie', (tester) async {
+      await RecordingTool.showing(tester, run);
+      expect(find.text('Od pierwszego do ostatniego'), findsOneWidget);
+      for (final label in [
+        'Tempo (/km)',
+        'Tętno pod koniec',
+        'Czas do 90% maks.',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
     });
 
     testWidgets('dotknięty wiersz zaznacza interwał na wykresie', (

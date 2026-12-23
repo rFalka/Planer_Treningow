@@ -1,8 +1,12 @@
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
-import '../../domain/recording/recording_analysis.dart';
+import '../../domain/recording/channel.dart';
 import '../../domain/recording/movement_technique.dart';
+import '../../domain/recording/recording_analysis.dart';
+import '../../domain/time_range.dart';
+import '../widgets/comparison_table.dart';
 import '../widgets/heart_rate_metrics.dart';
+import 'comparison_numbers.dart';
 
 // Wskaźniki pracy z pliku zegarka: technika biegu i moc. Są tylko te, które
 // zegarek mierzył.
@@ -72,4 +76,46 @@ List<Metric> powerMetrics(RecordingAnalysis analysis) {
         ),
       ),
   ];
+}
+
+/// Praca i oddechy w pierwszym i ostatnim z takich samych interwałów, obok
+/// ich tętna.
+List<ComparedNumber> responseNumbers(RecordingAnalysis analysis) {
+  final comparable = analysis.heartRate?.comparable ?? const [];
+  if (comparable.isEmpty) return const [];
+  final recording = analysis.recording;
+  final activity = recording.activity;
+  final (first, last) = (comparable.first.range, comparable.last.range);
+  ComparedNumber? row(
+    String label,
+    Channel channel,
+    TimeRange before,
+    TimeRange after,
+  ) => switch ((
+    recording.average(channel, before),
+    recording.average(channel, after),
+  )) {
+    (final from?, final to?) => (
+      label: label,
+      before: channel.plain(from, activity),
+      after: channel.plain(to, activity),
+      change: formatWorkChange(channel, activity, from, to),
+    ),
+    _ => null,
+  };
+  return [
+    if (recording.mainWork case final work?)
+      row(
+        '${work.labelIn(activity)} (${work.unitIn(activity)})',
+        work,
+        first,
+        last,
+      ),
+    row(
+      tr('Oddechy pod koniec', 'Breaths at the end'),
+      Channel.breathing,
+      first.ending,
+      last.ending,
+    ),
+  ].nonNulls.toList();
 }

@@ -104,9 +104,7 @@ class HeartRateRangeStats extends StatelessWidget {
               if (range != null)
                 StatTile(
                   label: tr('Zmiana', 'Change'),
-                  value: numbers.change > 0
-                      ? '+${numbers.change}'
-                      : '${numbers.change}'.replaceFirst('-', '−'),
+                  value: formatSigned(numbers.change),
                 ),
             ],
           ),

@@ -5,7 +5,7 @@ import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
 import 'comparison_table.dart';
-import 'interval_heart_rate_cards.dart';
+import 'heart_rate_columns.dart';
 import 'section_card.dart';
 
 /// Dwa treningi tego samego protokołu, liczba przy liczbie.

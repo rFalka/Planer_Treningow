@@ -422,7 +422,7 @@ void main() {
       expect(metric(tester, 'Średnio w interwałach'), '158');
       expect(metric(tester, 'Powyżej 90% maksymalnego'), '2:00');
       // Po pierwszym 40, po drugim 52.
-      expect(metric(tester, 'Spadek po 60 s'), '−46');
+      expect(metric(tester, 'Spadek po ${noBreak('60 s')}'), '−46');
       // 200 m na minutę przy średnio 158 uderzeniach.
       expect(metric(tester, 'Na jedno uderzenie serca'), '1,27 m');
       // Z2 przez 3 min, Z3 przez 4, Z4 i Z5 po 2.
@@ -431,7 +431,9 @@ void main() {
       expect(find.text('Dryf tętna'), findsNothing);
 
       expect(find.text('Interwały'), findsOneWidget);
-      for (final cell in ['−40', '−52', '182']) {
+      expect(find.text('182'), findsWidgets);
+      await press(tester, 'Przerwy');
+      for (final cell in ['−40', '−52']) {
         expect(find.text(cell), findsWidgets);
       }
       expect(find.text('Tętno maksymalne: 200'), findsOneWidget);
@@ -609,9 +611,10 @@ void main() {
         ]),
       );
       await press(tester, 'Pełna analiza');
-      expect(find.text('20'), findsOneWidget);
-      await press(tester, 'Pokaż wszystkie (20)');
+      // Pod nałożonymi liniami i w porównaniu pierwszego z ostatnim.
       expect(find.text('20'), findsNWidgets(2));
+      await press(tester, 'Pokaż wszystkie (20)');
+      expect(find.text('20'), findsNWidgets(3));
       // Na wykresie jest kilka linii, zawsze z pierwszą i ostatnią.
       final overlay = tester
           .widgetList<HeartRateChart>(find.byType(HeartRateChart))

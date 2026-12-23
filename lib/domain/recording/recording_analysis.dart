@@ -8,6 +8,7 @@ import 'best_efforts.dart';
 import 'channel.dart';
 import 'efficiency.dart';
 import 'elevation.dart';
+import 'heart_rate_doubts.dart';
 import 'power_summary.dart';
 import 'recording.dart';
 import 'movement_technique.dart';
@@ -38,6 +39,12 @@ class RecordingAnalysis {
   /// pomiaru.
   late final HeartRateAnalysis? heartRate = HeartRateAnalysis.of(
     split.entryFrom(recording),
+    zones: zones,
+  );
+
+  /// Dlaczego tętno z tego pliku trzeba czytać ostrożnie.
+  late final List<HeartRateDoubt> doubts = HeartRateDoubt.of(
+    recording,
     zones: zones,
   );
 
