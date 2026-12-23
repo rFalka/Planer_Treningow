@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/app_settings.dart';
 import '../domain/errors.dart';
 import '../domain/heart_rate_zones.dart';
 import '../domain/language.dart';
@@ -11,15 +10,41 @@ import 'widgets/large_title_bar.dart';
 import 'widgets/number_field.dart';
 import 'widgets/tile_description.dart';
 
-/// Tętno maksymalne i granice stref, policzone albo przepisane z zegarka.
-///
-/// Otwiera się z ustawień i z treningu wytrzymałościowego, więc zapisuje sam
-/// w ustawieniach.
+/// Tętno maksymalne i granice stref, policzone albo przepisane z zegarka:
+/// własne z ustawień albo podopiecznego u trenera.
 class HeartRateScreen extends StatefulWidget {
-  const HeartRateScreen({super.key});
+  const HeartRateScreen({
+    super.key,
+    required this.zones,
+    required this.onSave,
+    this.owner,
+  });
 
-  static Route<void> route() =>
-      MaterialPageRoute(builder: (_) => const HeartRateScreen());
+  final HeartRateZones? zones;
+
+  /// Zapisuje strefy; `null` je usuwa.
+  final Future<void> Function(HeartRateZones? zones) onSave;
+
+  /// Czyje to strefy; `null`, gdy własne.
+  final String? owner;
+
+  static Route<void> route({
+    required HeartRateZones? zones,
+    required Future<void> Function(HeartRateZones? zones) onSave,
+    String? owner,
+  }) => MaterialPageRoute(
+    builder: (_) => HeartRateScreen(zones: zones, onSave: onSave, owner: owner),
+  );
+
+  /// Własne strefy z ustawień.
+  static Route<void> own(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    return route(
+      zones: settings.current.heartRateZones,
+      onSave: (zones) =>
+          settings.change(settings.current.withHeartRateZones(zones)),
+    );
+  }
 
   @override
   State<HeartRateScreen> createState() => _HeartRateScreenState();
@@ -32,16 +57,12 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
       TextEditingController(),
   ];
   bool _isCustom = false;
-  bool _isLoaded = false;
   String? _error;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_isLoaded) return;
-    _isLoaded = true;
-    if (SettingsScope.maybeOf(context)?.current.heartRateZones
-        case final zones?) {
+  void initState() {
+    super.initState();
+    if (widget.zones case final zones?) {
       _max.text = '${zones.max}';
       _isCustom = zones.isCustom;
       _show(zones.starts);
@@ -85,9 +106,8 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
   }
 
   Future<void> _save(HeartRateZones? Function() zones) async {
-    final settings = SettingsScope.of(context);
     try {
-      await settings.change(settings.current.withHeartRateZones(zones()));
+      await widget.onSave(zones());
     } on AppException catch (error) {
       if (mounted) setState(() => _error = error.message);
       return;
@@ -107,11 +127,15 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final settings =
-        SettingsScope.maybeOf(context)?.current ?? const AppSettings();
     final zones = _preview;
     return Scaffold(
-      appBar: LargeTitleBar(title: tr('Strefy tętna', 'Heart rate zones')),
+      appBar: LargeTitleBar(
+        title: tr('Strefy tętna', 'Heart rate zones'),
+        bottom: switch (widget.owner) {
+          final owner? => TitleCaption(owner),
+          null => null,
+        },
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
@@ -168,17 +192,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
                 _isCustom ? _zoneField(zone) : _zoneRow(theme, zone, zones),
             ],
           ),
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                error,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          if (settings.heartRateZones != null)
+          if (widget.zones != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: TextButton(
@@ -190,10 +204,25 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(screenPadding),
-        child: FilledButton(
-          onPressed: () => _save(_build),
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
-          child: Text(tr('Zapisz', 'Save')),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            // Nad przyciskiem, bo pod listą nie byłoby go widać.
+            if (_error case final error?)
+              Text(
+                error,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            FilledButton(
+              onPressed: () => _save(_build),
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
+              child: Text(tr('Zapisz', 'Save')),
+            ),
+          ],
         ),
       ),
     );

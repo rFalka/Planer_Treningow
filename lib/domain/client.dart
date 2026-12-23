@@ -104,7 +104,9 @@ class Client {
     required Iterable<CompletedWorkout> workouts,
     Iterable<SkippedWorkout> skipped = const [],
     this.heartRateZones,
-  }) : senderIds = Set.unmodifiable(senderIds),
+    HeartRateZones? sentZones,
+  }) : sentZones = sentZones ?? heartRateZones,
+       senderIds = Set.unmodifiable(senderIds),
        workouts = List.unmodifiable(
          workouts.toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
        ),
@@ -153,9 +155,13 @@ class Client {
   final List<CompletedWorkout> workouts;
   final List<SkippedWorkout> skipped;
 
-  /// Strefy tętna z ostatniej wiadomości, która je miała, albo podane przez
-  /// trenera.
+  /// Strefy tętna, z których liczy się analiza: przysłane przez
+  /// podopiecznego albo poprawione przez trenera.
   final HeartRateZones? heartRateZones;
+
+  /// Strefy z ostatniej wiadomości, która je miała. Dopóki podopieczny ich nie
+  /// zmieni, obowiązuje poprawka trenera.
+  final HeartRateZones? sentZones;
 
   /// Tygodnie, od najnowszego.
   List<WeekResults> get weeks => WeekResults.split(workouts, skipped);
@@ -167,6 +173,8 @@ class Client {
   /// wiadomość: podopieczny mógł dopisać komentarz albo nadrobić trening.
   Client receive(ClientReport report) {
     final isNewer = !report.sentAt.isBefore(lastReportAt);
+    final zones = report.heartRateZones;
+    final hasNewZones = isNewer && zones != null && zones != sentZones;
     return Client(
       id: id,
       name: name,
@@ -184,9 +192,8 @@ class Client {
               (done: report.workouts, skipped: report.skipped),
               (done: workouts, skipped: skipped),
             ),
-      heartRateZones: isNewer
-          ? report.heartRateZones ?? heartRateZones
-          : heartRateZones ?? report.heartRateZones,
+      heartRateZones: hasNewZones ? zones : heartRateZones ?? zones,
+      sentZones: hasNewZones ? zones : sentZones ?? zones,
     );
   }
 
@@ -205,6 +212,7 @@ class Client {
       (done: workouts, skipped: skipped),
     ),
     heartRateZones: heartRateZones ?? other.heartRateZones,
+    sentZones: sentZones ?? other.sentZones,
   );
 
   Client renamed(String name) => _copy(name: name.trim());
@@ -223,6 +231,7 @@ class Client {
         heartRateZones: heartRateZones == null
             ? this.heartRateZones
             : heartRateZones(),
+        sentZones: sentZones,
       );
 
   /// Czy oba mają te same wyniki; nazwa i data wysłania się nie liczą.

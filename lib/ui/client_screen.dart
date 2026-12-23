@@ -21,6 +21,7 @@ import '../domain/training_plan.dart';
 import 'editor/name_dialog.dart';
 import 'endurance_progress_screen.dart';
 import 'exercise_progress_screen.dart';
+import 'heart_rate_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/completed_workout_card.dart';
@@ -72,6 +73,11 @@ class _ClientScreenState extends State<ClientScreen> {
   void _show(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
+  Future<void> _save(Client client) async {
+    await widget.clients.save(client);
+    if (mounted) setState(() => _client = client);
+  }
+
   Future<void> _rename() async {
     final result = await showNameDialog(
       context,
@@ -80,15 +86,19 @@ class _ClientScreenState extends State<ClientScreen> {
       name: _client.name,
     );
     if (result == null) return;
-    final renamed = _client.renamed(result.name);
     try {
-      await widget.clients.save(renamed);
+      await _save(_client.renamed(result.name));
     } on AppException catch (error) {
       if (mounted) _show(error.message);
-      return;
     }
-    if (mounted) setState(() => _client = renamed);
   }
+
+  /// Strefy podopiecznego: z jego wiadomości albo wpisane przez trenera.
+  Route<void> _zonesRoute() => HeartRateScreen.route(
+    zones: _client.heartRateZones,
+    owner: _client.name,
+    onSave: (zones) => _save(_client.withHeartRateZones(zones)),
+  );
 
   Future<void> _delete() async {
     final confirmed = await confirm(
@@ -194,6 +204,10 @@ class _ClientScreenState extends State<ClientScreen> {
               PopupMenuItem(
                 value: _rename,
                 child: Text(tr('Zmień nazwę', 'Rename')),
+              ),
+              PopupMenuItem(
+                value: () => Navigator.of(context).push(_zonesRoute()),
+                child: Text(tr('Strefy tętna', 'Heart rate zones')),
               ),
               PopupMenuItem(value: _delete, child: Text(tr('Usuń', 'Delete'))),
             ],

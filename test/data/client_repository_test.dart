@@ -64,6 +64,14 @@ void main() {
     expect(anna.heartRateZones, HeartRateZones.fromMax(190));
   });
 
+  test('pamięta strefy podopiecznego obok poprawki trenera', () async {
+    final corrected = HeartRateZones.fromMax(200);
+    await repository.save(_client('1', 'Anna').withHeartRateZones(corrected));
+    final anna = (await repository.loadAll()).single;
+    expect(anna.heartRateZones, corrected);
+    expect(anna.sentZones, HeartRateZones.fromMax(190));
+  });
+
   test('zmiana zastępuje wpis i daje znać ekranom', () async {
     final changes = <void>[];
     final subscription = repository.changes.listen(changes.add);

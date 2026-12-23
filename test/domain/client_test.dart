@@ -232,7 +232,11 @@ void main() {
 
     test('dołączone później tętno dochodzi do znanego treningu', () {
       final next = first.receive(
-        _report([_measured('A', 14, 150), _done('B', 16)], sentOn: 21),
+        _report(
+          [_measured('A', 14, 150), _done('B', 16)],
+          skipped: [_skipped('C', 14)],
+          sentOn: 21,
+        ),
       );
       expect(next.workouts.last.heartRate!.beats.first, 150);
       expect(next.hasSameResultsAs(first), isFalse);
@@ -278,6 +282,13 @@ void main() {
         client.receive(report(21, newer)).hasSameResultsAs(client),
         isFalse,
       );
+      expect(
+        first
+            .receive(report(21, newer))
+            .receive(report(22, null))
+            .heartRateZones,
+        newer,
+      );
       // Trener może je poprawić, a zmiana nazwy ich nie rusza.
       final corrected = client.withHeartRateZones(newer).renamed('Ania');
       expect(corrected.heartRateZones, newer);
@@ -286,6 +297,32 @@ void main() {
       // Kopia zapasowa tylko uzupełnia.
       expect(corrected.completedWith(client).heartRateZones, newer);
       expect(first.completedWith(client).heartRateZones, zones);
+    });
+
+    test('poprawka stref od trenera zostaje, dopóki podopieczny ich nie '
+        'zmieni', () {
+      final wrong = HeartRateZones.fromMax(180);
+      final corrected = HeartRateZones.fromMax(195);
+      final changed = HeartRateZones.fromMax(192);
+      ClientReport report(int sentOn, HeartRateZones zones) =>
+          _report([_done('A', 14)], sentOn: sentOn, zones: zones);
+
+      final client = Client.from(
+        report(20, wrong),
+        id: 'anna',
+      ).withHeartRateZones(corrected);
+      final next = client.receive(report(27, wrong));
+      expect(next.heartRateZones, corrected);
+      expect(next.hasSameResultsAs(client), isTrue);
+      expect(next.receive(report(28, changed)).heartRateZones, changed);
+      // Usunięte przez trenera wracają z następną wiadomością.
+      expect(
+        client
+            .withHeartRateZones(null)
+            .receive(report(27, wrong))
+            .heartRateZones,
+        wrong,
+      );
     });
 
     test('kopia zapasowa tylko uzupełnia', () {

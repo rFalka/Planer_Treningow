@@ -290,7 +290,8 @@ class _EndurancePageState extends State<EndurancePage>
               ),
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(HeartRateScreen.route()),
+            onTap: () =>
+                Navigator.of(context).push(HeartRateScreen.own(context)),
           ),
         ),
     ];

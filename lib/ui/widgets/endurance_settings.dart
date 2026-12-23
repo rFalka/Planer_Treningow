@@ -79,7 +79,7 @@ class EnduranceSettings extends StatelessWidget {
         title: Text(tr('Strefy tętna', 'Heart rate zones')),
         subtitle: TileDescription(_describe(current.heartRateZones)),
         trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => Navigator.of(context).push(HeartRateScreen.route()),
+        onTap: () => Navigator.of(context).push(HeartRateScreen.own(context)),
       ),
       ListTile(
         title: Text(tr('Schody na siłowni', 'Stair climber at your gym')),

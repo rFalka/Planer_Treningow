@@ -70,6 +70,8 @@ Map<String, Object?> clientToJson(Client client) => {
   if (client.skipped.isNotEmpty)
     'skipped': [for (final workout in client.skipped) skippedToJson(workout)],
   if (client.heartRateZones case final zones?) 'zones': zonesToJson(zones),
+  if (client.sentZones case final zones? when zones != client.heartRateZones)
+    'sentZones': zonesToJson(zones),
 };
 
 Client clientFromJson(Object? json) {
@@ -85,5 +87,6 @@ Client clientFromJson(Object? json) {
     ],
     skipped: fields.objects('skipped').map(skippedFromFields),
     heartRateZones: zonesFrom(fields.optionalObject('zones')),
+    sentZones: zonesFrom(fields.optionalObject('sentZones')),
   );
 }
