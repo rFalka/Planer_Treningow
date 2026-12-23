@@ -106,10 +106,18 @@ enum Channel {
     latitude || longitude => '°',
   };
 
+  /// Jednostka jako nagłówek kolumny z samymi liczbami, np. „min/km”.
+  String headerIn(Activity activity) => switch (this) {
+    speed when activity.speedUnit.isPace => 'min${activity.speedUnit.suffix}',
+    cadence when activity.hasSteps => tr('kroki/min', 'steps/min'),
+    cadence when activity == Activity.rowing => tr('poc./min', 'spm'),
+    _ => unitIn(activity),
+  };
+
   /// Sama liczba z taką dokładnością, jaka ma sens dla tego kanału.
   String plain(double value, Activity activity) => switch (this) {
     speed => activity.speedUnit.plain(value),
-    oscillation => formatNumber((value * 10).round() / 10),
+    oscillation => formatDecimals(value, 1),
     stepLength => formatDecimals(value, 2),
     _ => '${value.round()}',
   };

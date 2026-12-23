@@ -34,15 +34,17 @@ List<double> smoothed(List<double> values, int width) {
 }
 
 /// Środkowa z [width] wartości wokół każdej; pojedynczych skoków nie widać.
+///
+/// Przy brzegach zapisu bierze tyle samo wartości, tylko więcej z jednej
+/// strony, bo zegarek myli się najczęściej właśnie na początku.
 List<double> medians(List<double> values, int width) {
-  final reach = width ~/ 2;
+  final last = math.max(0, values.length - width);
   return [
     for (var index = 0; index < values.length; index++)
       () {
-        final near = values.sublist(
-          math.max(0, index - reach),
-          math.min(values.length, index + reach + 1),
-        )..sort();
+        final from = (index - width ~/ 2).clamp(0, last);
+        final near = values.sublist(from, math.min(values.length, from + width))
+          ..sort();
         return near[near.length ~/ 2];
       }(),
   ];

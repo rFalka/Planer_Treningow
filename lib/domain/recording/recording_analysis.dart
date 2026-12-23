@@ -3,13 +3,19 @@ import '../heart_rate_zones.dart';
 import '../stair_machine.dart';
 import '../time_range.dart';
 import 'activity.dart';
+import 'best_efforts.dart';
 import 'channel.dart';
+import 'efficiency.dart';
+import 'elevation.dart';
+import 'power_summary.dart';
 import 'recording.dart';
 import 'technique.dart';
 import 'workout_split.dart';
 
 /// Wszystko, co da się policzyć z jednego pliku przy danym podziale na
 /// odcinki. Każda część liczy się dopiero wtedy, gdy jest potrzebna.
+///
+/// Skąd wzięły się wzory, opisuje `docs/analiza-fit.md`.
 class RecordingAnalysis {
   RecordingAnalysis({
     required this.recording,
@@ -34,7 +40,16 @@ class RecordingAnalysis {
     zones: zones,
   );
 
+  late final Elevation? elevation = Elevation.of(recording);
+  late final PowerSummary? power = PowerSummary.of(recording);
+  late final BestEfforts bestEfforts = BestEfforts(recording);
   late final Technique? technique = Technique.of(recording, split);
+  late final Efficiency? efficiency = Efficiency.of(
+    recording,
+    split,
+    stepMeters: _stepMeters,
+    elevation: elevation,
+  );
 
   double? techniqueIn(Channel channel, TimeRange range) =>
       Technique.valueIn(recording, channel, range);

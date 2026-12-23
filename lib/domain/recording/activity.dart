@@ -92,7 +92,7 @@ enum SpeedUnit {
   /// Sama liczba, np. „5:12” albo „32,4”. Bez ruchu nie ma tempa.
   String plain(double metersPerSecond) {
     if (!isPace) {
-      return formatNumber((metersPerSecond * 36).round() / 10);
+      return formatDecimals(metersPerSecond * 3.6, 1);
     }
     if (metersPerSecond < 0.3) return '–';
     return formatSplit((meters / metersPerSecond).roundToDouble());

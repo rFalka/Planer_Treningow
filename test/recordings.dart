@@ -66,6 +66,38 @@ Recording recordingOf(
   );
 }
 
+/// Bieg po dwóch kilometrowych okrążeniach z jednym pagórkiem na każdym,
+/// z trasą, wysokością i kadencją, która pod koniec spada.
+Recording hillyRun({int seconds = 2100, HeartRateZones? zones}) {
+  final run = recordingOf(
+    [(seconds, 0.7)],
+    channels: const {Channel.heartRate, Channel.speed},
+    zones: zones,
+  );
+  // Koło o obwodzie 2 km pod Krakowem.
+  const radius = 2000 / (2 * math.pi) / 111320;
+  double angleAt(double meters) => meters / 2000 * 2 * math.pi;
+  final meters = run.valuesOf(Channel.distance);
+  return run
+      .withChannel(Channel.altitude, [
+        for (final value in meters) 220 - 15 * math.cos(angleAt(value)),
+      ])
+      .withChannel(Channel.latitude, [
+        for (final value in meters) 50.05 + radius * math.sin(angleAt(value)),
+      ])
+      .withChannel(Channel.longitude, [
+        for (final value in meters)
+          19.9 +
+              radius *
+                  math.cos(angleAt(value)) /
+                  math.cos(50.05 * math.pi / 180),
+      ])
+      .withChannel(Channel.cadence, [
+        for (var second = 0; second < seconds; second++)
+          second * 4 < seconds * 3 ? 176 : 168,
+      ]);
+}
+
 /// Tętno, które zbliża się do poziomu wysiłku: szybciej w górę niż w dół.
 List<double> _heartRateFor(List<double> loads) {
   var beats = 95.0;

@@ -24,6 +24,7 @@ void main() {
     expect(setup.method, SplitMethod.found);
     expect(setup.split.work, hasLength(4));
     expect(setup.recording, recording);
+    expect(setup.isTrimmed, isFalse);
   });
 
   test('bez interwałów bierze najmocniejszy ciągły wysiłek', () {
@@ -33,6 +34,51 @@ void main() {
     expect(steady.split.hasIntervals, isFalse);
     expect(steady.split.work.single.length.inMinutes, closeTo(20, 1));
     expect(steady.withoutSplit().split.work, isEmpty);
+  });
+
+  group('przycięcie', () {
+    test('zostawia fragment i szuka w nim od nowa', () {
+      final trimmed = setup.trimmedTo(rangeOf(400, 1600));
+      expect(trimmed.recording.seconds, 1200);
+      expect(trimmed.isTrimmed, isTrue);
+      expect(trimmed.split.work, hasLength(3));
+    });
+
+    test('kolejne liczy się od tego, co zostało', () {
+      final twice = setup
+          .trimmedTo(rangeOf(400, 1400))
+          .trimmedTo(rangeOf(100, 500));
+      expect(twice.recording.seconds, 400);
+      expect(
+        twice.recording.start,
+        recording.start.add(const Duration(seconds: 500)),
+      );
+    });
+
+    test('da się cofnąć, razem z ręcznie poprawionymi interwałami', () {
+      final custom = setup
+          .trimmedTo(rangeOf(400, 1400))
+          .withInterval(rangeOf(700, 760));
+      final before = secondsOf(custom.split.work);
+      final whole = custom.untrimmed();
+      expect(whole.recording, recording);
+      expect(secondsOf(whole.split.work), [
+        for (final (from, to) in before) (from + 400, to + 400),
+      ]);
+    });
+
+    test('do kilku sekund to pomyłka', () {
+      expect(
+        () => setup.trimmedTo(rangeOf(400, 410)),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('gdy protokół przestaje się mieścić, wraca wykrywanie', () {
+      final fitted = setup.fittedTo(_protocol('4 × 4 min, 3 min'));
+      final trimmed = fitted.trimmedTo(rangeOf(400, 1000));
+      expect(trimmed.method, SplitMethod.found);
+    });
   });
 
   group('protokół', () {
@@ -83,6 +129,44 @@ void main() {
 
     test('znikają po wykryciu od nowa', () {
       expect(setup.withoutInterval(0).searching().split.work, setup.split.work);
+    });
+  });
+
+  group('poprawki pomiarów', () {
+    test('skoki tętna zostają, dopóki nikt ich nie usunie', () {
+      final beats = [...recording.valuesOf(Channel.heartRate)];
+      for (var second = 1000; second < 1005; second++) {
+        beats[second] = 230;
+      }
+      final spiky = RecordingSetup(
+        recording.withChannel(Channel.heartRate, beats),
+      );
+      double highest(RecordingSetup setup) => setup.recording
+          .rangeOf(Channel.heartRate, setup.recording.whole)!
+          .highest;
+      expect(spiky.spikes!.count, 1);
+      expect(highest(spiky), 230);
+      final cleaned = spiky.withSpikes(isKept: false);
+      expect(highest(cleaned), lessThan(195));
+      expect(cleaned.spikes!.count, 1, reason: 'żeby dało się cofnąć');
+      expect(highest(cleaned.withSpikes(isKept: true)), 230);
+    });
+
+    test('podwójne kroki są poprawione, a oryginał da się przywrócić', () {
+      List<double> steps(double count) => List.filled(recording.seconds, count);
+      final watch = recording.withChannel(Channel.cadence, steps(180));
+      final setup = RecordingSetup(
+        watch.withCorrected(Channel.cadence, steps(90)),
+      );
+      double cadence(RecordingSetup setup) =>
+          setup.recording.average(Channel.cadence)!;
+      expect(setup.hasDoubledSteps, isTrue);
+      expect(cadence(setup), 90);
+      final original = setup.withDoubledSteps(isKept: true);
+      expect(cadence(original), 180);
+      expect(original.hasDoubledSteps, isTrue);
+      expect(cadence(original.withDoubledSteps(isKept: false)), 90);
+      expect(RecordingSetup(recording).hasDoubledSteps, isFalse);
     });
   });
 

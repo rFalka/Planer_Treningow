@@ -1,6 +1,9 @@
 import '../endurance_protocol.dart';
+import '../errors.dart';
+import '../language.dart';
 import '../time_range.dart';
 import 'channel.dart';
+import 'heart_rate_spikes.dart';
 import 'interval_finder.dart';
 import 'protocol_fitting.dart';
 import 'recording.dart';
@@ -21,12 +24,20 @@ enum SplitMethod {
   custom,
 }
 
-/// Wczytany plik razem z podziałem na odcinki. Zmiana daje nowy obiekt.
+/// Wczytany plik razem z tym, co z nim zrobiono: poprawkami zapisu
+/// i podziałem na odcinki.
+///
+/// Zmiana daje nowy obiekt, a sam plik zostaje taki, jaki był, więc każdą
+/// poprawkę da się cofnąć.
 class RecordingSetup {
-  RecordingSetup(Recording recording) : this._(recording);
+  RecordingSetup(Recording source)
+    : this._(source, kept: null, keepsSpikes: true, keepsDoubledSteps: false);
 
   RecordingSetup._(
-    this.recording, {
+    this._source, {
+    required this._kept,
+    required this.keepsSpikes,
+    required this.keepsDoubledSteps,
     this.method = SplitMethod.found,
     this.searched,
     this.protocol,
@@ -34,7 +45,17 @@ class RecordingSetup {
     this._custom,
   });
 
-  final Recording recording;
+  /// Zapis dokładnie taki, jak w pliku.
+  final Recording _source;
+
+  /// Część, która została po przycięciu; `null`, gdy cały zapis.
+  final TimeRange? _kept;
+
+  /// Czy zostawić nagłe skoki tętna.
+  final bool keepsSpikes;
+
+  /// Czy zostawić kroki, które zegarek policzył podwójnie.
+  final bool keepsDoubledSteps;
 
   final SplitMethod method;
 
@@ -49,6 +70,29 @@ class RecordingSetup {
 
   /// Odcinki poprawione ręcznie.
   final WorkoutSplit? _custom;
+
+  /// Zapis po przycięciu i wyborze wersji kroków, jeszcze ze skokami.
+  late final Recording _cut = () {
+    final whole = keepsDoubledSteps ? _source.uncorrected ?? _source : _source;
+    return switch (_kept) {
+      final kept? => whole.cut(kept),
+      null => whole,
+    };
+  }();
+
+  /// Skoki tętna w zapisie; `null`, gdy ich nie ma.
+  late final HeartRateSpikes? spikes = HeartRateSpikes.of(_cut);
+
+  /// Zapis po wszystkich poprawkach; to jego dotyczą liczby i wykresy.
+  late final Recording recording = switch (spikes) {
+    final spikes? when !keepsSpikes => spikes.removed,
+    _ => _cut,
+  };
+
+  bool get isTrimmed => _kept != null;
+
+  /// Czy zegarek policzył gdzieś kroki podwójnie.
+  bool get hasDoubledSteps => _source.uncorrected != null;
 
   /// Dopasowany protokół; `null` przy innym podziale.
   late final FittedProtocol? fitted = switch (protocol) {
@@ -93,6 +137,43 @@ class RecordingSetup {
       if (recording.has(channel)) channel,
   ];
 
+  /// Zostawia tylko [range], licząc od początku tego, co jest teraz.
+  RecordingSetup trimmedTo(TimeRange range) {
+    if (range.length < const Duration(seconds: 30)) {
+      throw ValidationException(
+        tr(
+          'Zostaw co najmniej 30 s zapisu.',
+          'Keep at least 30 s of the recording.',
+        ),
+      );
+    }
+    final start = _kept?.from ?? Duration.zero;
+    final next = _copy(
+      kept: () => (from: start + range.from, to: start + range.to),
+      custom: () => _custom?.cut(range),
+    );
+    try {
+      next.fitted;
+      return next;
+    } on ValidationException {
+      // Protokół nie mieści się w tym, co zostało.
+      return next.searching();
+    }
+  }
+
+  /// Cały zapis z pliku.
+  RecordingSetup untrimmed() => _copy(
+    kept: () => null,
+    custom: () =>
+        _custom?.shifted(_kept?.from ?? Duration.zero, length: _source.length),
+  );
+
+  RecordingSetup withSpikes({required bool isKept}) =>
+      _copy(keepsSpikes: isKept);
+
+  RecordingSetup withDoubledSteps({required bool isKept}) =>
+      _copy(keepsDoubledSteps: isKept);
+
   /// Szuka interwałów od nowa, w kanale [by] albo we wszystkich naraz.
   RecordingSetup searching({Channel? by}) =>
       _copy(method: SplitMethod.found, searched: () => by, custom: () => null);
@@ -100,8 +181,8 @@ class RecordingSetup {
   RecordingSetup withoutSplit() =>
       _copy(method: SplitMethod.whole, custom: () => null);
 
-  /// Dopasowuje [protocol] do zapisu. Rzuca wyjątek, gdy nie da się go
-  /// zmieścić.
+  /// Dopasowuje [protocol] do zapisu. Rzuca [ValidationException], gdy nie
+  /// da się go zmieścić.
   RecordingSetup fittedTo(EnduranceProtocol protocol) {
     final next = _copy(
       method: SplitMethod.protocol,
@@ -127,13 +208,19 @@ class RecordingSetup {
       _copy(method: SplitMethod.custom, custom: () => split);
 
   RecordingSetup _copy({
+    TimeRange? Function()? kept,
+    bool? keepsSpikes,
+    bool? keepsDoubledSteps,
     SplitMethod? method,
     Channel? Function()? searched,
     EnduranceProtocol? protocol,
     Duration? shift,
     WorkoutSplit? Function()? custom,
   }) => RecordingSetup._(
-    recording,
+    _source,
+    kept: kept == null ? _kept : kept(),
+    keepsSpikes: keepsSpikes ?? this.keepsSpikes,
+    keepsDoubledSteps: keepsDoubledSteps ?? this.keepsDoubledSteps,
     method: method ?? this.method,
     searched: searched == null ? this.searched : searched(),
     protocol: protocol ?? this.protocol,

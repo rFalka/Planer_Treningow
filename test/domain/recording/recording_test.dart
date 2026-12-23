@@ -176,7 +176,7 @@ void main() {
 
     test('postój nie ma tempa', () {
       expect(SpeedUnit.perKilometer.format(0.1), '–');
-      expect(SpeedUnit.kilometersPerHour.format(0), '0 km/h');
+      expect(SpeedUnit.kilometersPerHour.format(0), '0,0 km/h');
     });
 
     test('po angielsku', () {
