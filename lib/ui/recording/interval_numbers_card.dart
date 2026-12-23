@@ -1,0 +1,242 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/formatting.dart';
+import '../../domain/heart_rate_analysis.dart';
+import '../../domain/language.dart';
+import '../../domain/recording/activity.dart';
+import '../../domain/recording/channel.dart';
+import '../../domain/recording/recording_analysis.dart';
+import '../../domain/time_range.dart';
+import '../formatting.dart';
+import '../widgets/interval_heart_rate_cards.dart';
+import '../widgets/section_card.dart';
+import '../widgets/segmented_pills.dart';
+
+/// Interwały w liczbach: wykonana praca, tętno i technika, każde w osobnym
+/// widoku, żeby tabela mieściła się na telefonie.
+class IntervalNumbersCard extends StatefulWidget {
+  const IntervalNumbersCard(
+    this.analysis, {
+    super.key,
+    required this.onSelected,
+  });
+
+  final RecordingAnalysis analysis;
+
+  /// Dostaje numer dotkniętego interwału, od zera.
+  final ValueChanged<int> onSelected;
+
+  @override
+  State<IntervalNumbersCard> createState() => _IntervalNumbersCardState();
+}
+
+class _IntervalNumbersCardState extends State<IntervalNumbersCard> {
+  int _view = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final analysis = widget.analysis;
+    final views = [
+      _WorkView(analysis),
+      if (analysis.heartRate case final heart?) _HeartRateView(heart),
+      if (analysis.technique != null) _TechniqueView(analysis),
+    ];
+    final view = views[_view < views.length ? _view : 0];
+    final work = analysis.split.work;
+    return SectionCard(
+      title: tr('Interwały', 'Intervals'),
+      note: [...view.notes, tapToSelect].join(' '),
+      children: [
+        if (views.length > 1)
+          SegmentedPills(
+            labels: [for (final view in views) view.name],
+            selected: views.indexOf(view),
+            onSelected: (index) => setState(() => _view = index),
+          ),
+        IntervalTable(
+          header: ['', ...view.header],
+          rows: [
+            for (var index = 0; index < work.length; index++)
+              ['${index + 1}', ...view.cellsOf(index)],
+          ],
+          summary: ['⌀', ...view.averages],
+          onSelected: widget.onSelected,
+        ),
+      ],
+    );
+  }
+}
+
+/// Kolumny jednego widoku tabeli.
+abstract class _View {
+  String get name;
+  List<String> get header;
+  List<String> cellsOf(int index);
+
+  /// Średnie z wszystkich interwałów.
+  List<String> get averages;
+  List<String> get notes => const [];
+}
+
+/// Kolumna z liczbą dla każdego odcinka.
+typedef _Column = ({
+  String title,
+  double? Function(TimeRange range) value,
+  String Function(double value) format,
+});
+
+/// Widok, w którym każda kolumna liczy się z samego zapisu.
+abstract class _ColumnsView extends _View {
+  _ColumnsView(this.analysis);
+
+  final RecordingAnalysis analysis;
+
+  List<_Column> get columns;
+
+  late final List<_Column> _shown = columns;
+
+  @override
+  List<String> get header => [for (final column in _shown) column.title];
+
+  @override
+  List<String> cellsOf(int index) => [
+    for (final column in _shown)
+      _cell(column, column.value(analysis.split.work[index])),
+  ];
+
+  /// Średnie ważone czasem, bo dłuższy interwał waży więcej.
+  @override
+  List<String> get averages => [
+    for (final column in _shown)
+      () {
+        var sum = 0.0;
+        var time = 0;
+        for (final range in analysis.split.work) {
+          final value = column.value(range);
+          if (value == null) continue;
+          sum += value * range.length.inSeconds;
+          time += range.length.inSeconds;
+        }
+        return _cell(column, time == 0 ? null : sum / time);
+      }(),
+  ];
+
+  static String _cell(_Column column, double? value) =>
+      value == null ? '–' : column.format(value);
+
+  _Column _channel(Channel channel, {String? title}) {
+    final activity = analysis.recording.activity;
+    return (
+      title: title ?? channel.labelIn(activity),
+      value: (range) => analysis.recording.average(channel, range),
+      format: (value) => channel.plain(value, activity),
+    );
+  }
+}
+
+class _WorkView extends _ColumnsView {
+  _WorkView(super.analysis);
+
+  bool get _isOnStairs => analysis.recording.activity == Activity.stairs;
+
+  @override
+  String get name => tr('Praca', 'Work');
+
+  @override
+  List<_Column> get columns {
+    final recording = analysis.recording;
+    return [
+      (
+        title: tr('Czas', 'Time'),
+        value: (range) => range.length.inSeconds.toDouble(),
+        format: (value) => formatClock(Duration(seconds: value.round())),
+      ),
+      if (recording.has(Channel.distance))
+        (
+          title: tr('Droga', 'Distance'),
+          value: recording.metersIn,
+          format: formatDistance,
+        ),
+      if (recording.has(Channel.speed)) _channel(Channel.speed),
+      if (recording.has(Channel.power)) _channel(Channel.power, title: 'W'),
+      if (recording.has(Channel.cadence))
+        _channel(
+          Channel.cadence,
+          title: _isOnStairs ? tr('Kroki/min', 'Steps/min') : null,
+        ),
+      if (_isOnStairs)
+        (
+          title: tr('W górę', 'Climb'),
+          value: analysis.climbedIn,
+          format: (value) => '${value.round()} m',
+        ),
+    ];
+  }
+
+  @override
+  List<String> get notes => [
+    if (_isOnStairs)
+      tr(
+        'W górę: kroki razy wysokość stopnia.',
+        'Climb: steps times the step height.',
+      ),
+  ];
+}
+
+class _TechniqueView extends _ColumnsView {
+  _TechniqueView(super.analysis);
+
+  @override
+  String get name => tr('Technika', 'Technique');
+
+  @override
+  List<_Column> get columns => [
+    for (final trait in analysis.technique!.traits)
+      (
+        title: switch (trait.channel) {
+          Channel.contactTime => tr('Kontakt', 'Contact'),
+          Channel.oscillation => tr('Oscylacja', 'Oscillation'),
+          Channel.stepLength => tr('Krok', 'Step'),
+          _ => trait.channel.labelIn(analysis.recording.activity),
+        },
+        value: (range) => analysis.techniqueIn(trait.channel, range),
+        format: (value) =>
+            trait.channel.plain(value, analysis.recording.activity),
+      ),
+  ];
+
+  @override
+  List<String> get notes => [
+    [
+      for (final trait in analysis.technique!.traits)
+        '${trait.channel.labelIn(analysis.recording.activity)}: '
+            '${trait.channel.unitIn(analysis.recording.activity)}',
+    ].join(', '),
+  ].map((text) => '$text.').toList();
+}
+
+/// Te same kolumny z tętnem co w analizie treningu z aplikacji.
+class _HeartRateView extends _View {
+  _HeartRateView(HeartRateAnalysis analysis)
+    : _analysis = analysis,
+      _columns = HeartRateColumns(analysis);
+
+  final HeartRateAnalysis _analysis;
+  final HeartRateColumns _columns;
+
+  @override
+  String get name => tr('Tętno', 'Heart rate');
+
+  @override
+  List<String> get header => _columns.header;
+
+  @override
+  List<String> get notes => _columns.notes;
+
+  @override
+  List<String> cellsOf(int index) =>
+      _columns.cellsOf(_analysis.intervals[index]);
+
+  @override
+  List<String> get averages => _columns.averages;
+}
