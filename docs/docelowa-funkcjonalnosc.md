@@ -55,15 +55,27 @@ przepisania wymagałby serwera, który przechowuje plany.
 
 ### Panel trenerski
 
-Trener ma widzieć postępy każdego podopiecznego, któremu udostępnił plan, tak
-jak widzi własne. Propozycja z 22 grudnia 2026, czeka na decyzję autora:
+Trener widzi postępy każdego podopiecznego, któremu udostępnił plan, tak jak
+widzi własne. Wersja 0.3.3 robi to bez serwera: podopieczny wysyła wyniki
+wiadomością z kodem, tak jak trener wysyła plan, a zakładka „Podopieczni”
+pokazuje jego tygodnie i ćwiczenia. Ustalenia z 23 grudnia 2026:
 
-1. najpierw bez serwera: podopieczny wysyła wyniki wiadomością z kodem, tak
-   jak trener wysyła plan, a zakładka „Podopieczni” pokazuje jego Postępy,
-2. później serwer i automatyczna synchronizacja; ekrany zostają, zmienia się
-   tylko sposób dostarczenia danych.
+- wysyłka raz w tygodniu: po ostatnim treningu przewidzianym w tygodniu,
+  a gdy podopieczny go nie zrobi, po dniu, na który był przewidziany;
+  niewysłane wyniki czekają w zakładce Treningi,
+- trener dostaje tylko treningi z planów, które sam wysłał,
+- przed wysłaniem jest podsumowanie tygodnia: komentarz do każdego treningu
+  (można go wpisać już po treningu) i powód opuszczonego treningu: choroba,
+  brak czasu, zmęczenie albo własny; jedno i drugie jest opcjonalne,
+- zakładkę „Podopieczni” włącza się w ustawieniach, a po pierwszych
+  wklejonych wynikach włącza się sama,
+- żeby aplikacja znała ostatni trening tygodnia, trening w kreatorze ma
+  opcjonalny dzień tygodnia.
 
 Wysyłka wyników jest zawsze decyzją podopiecznego, a masa ciała osobną zgodą.
+
+Później możliwy jest serwer i automatyczna synchronizacja; ekrany zostają,
+zmienia się tylko sposób dostarczenia danych.
 
 ## 5. Historia i postępy
 
@@ -179,6 +191,10 @@ wymienia rejestr LLM w README) i zmienia powrót po przerwie:
 Wersja 0.3.2 dodaje angielską wersję aplikacji, odliczanie na wejście
 w pozycję przed ćwiczeniem na czas (domyślnie 10 s) i kalkulator talerzy.
 
+Wersja 0.3.3 dodaje wyniki dla trenera (punkt 4). W zakładce „Podopieczni”
+trener widzi też sygnały asystenta (zastój, spadek), liczone z wyników
+podopiecznego.
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -202,6 +218,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.1.0** | model ćwiczeń, gotowe przykładowe treningi, przebieg treningu z odliczaniem i zapisem wyników, lista ukończonych treningów, pipeline'y |
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
 | **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
-| **v0.3.3** | panel trenerski (propozycja, zakres do decyzji autora) |
-| **v1.0.0** | interwały, wersja w przeglądarce na iPhone'a sprawdzona na telefonie (pierwsza wersja w 0.3.0) |
-| później | krótki kod do przepisania (serwer), kolejne narzędzia, asystent progresji, różna liczba serii na stronę, bloki i tygodnie, publikacja w sklepach |
+| **v0.3.3** | wyniki dla trenera wiadomością z kodem raz w tygodniu, komentarze i powody opuszczonych treningów, dzień tygodnia w planie, zakładka Podopieczni |
+| **v0.3.4** | plan podzielony na tygodnie i bloki, trening wytrzymałościowy i interwałowy (szczegóły ustala autor w ankiecie) |
+| **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
+| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |
