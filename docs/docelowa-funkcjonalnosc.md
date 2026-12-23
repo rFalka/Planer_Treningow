@@ -37,10 +37,59 @@ Część ćwiczeń ma serie wstępne podane jako procent ciężaru docelowego, n
 - Protokół może się zmieniać z tygodnia na tydzień, np. 6 × 120 s w tygodniu 1
   i 4 × 240 s w tygodniu 8.
 
+Ustalenia z 23 grudnia 2026:
+
+- rodzaje: równe interwały, ciągły wysiłek, piramida, serie interwałów
+  z dłuższą przerwą i odcinki na dystans; przed każdym można zaprogramować
+  rozgrzewkę, a po nim rozchodzenie,
+- odcinki zmieniają się same z dźwiękami, można je wstrzymać i pominąć;
+  telefon jest na widoku, więc ekran nie gaśnie,
+- sprzęt: bieżnia (prędkość i nachylenie), schody (poziom), AirBike i rower
+  (moc), wioślarz i SkiErg (czas na 500 m), a inny z nazwą wpisaną ręcznie,
+- intensywność: strefa, „tempo docelowe”, % tętna maksymalnego, stałe
+  nachylenie, dokładna prędkość, moc albo tempo; strefy liczą się od tętna
+  maksymalnego albo z granic przepisanych z zegarka,
+- po treningu jeden wpis dla całego protokołu i RPE 1–10, wszystko
+  opcjonalne,
+- lżejszy tydzień i taper: mniej więcej połowa interwałów albo czasu przy tej
+  samej intensywności,
+- Postępy: prędkość albo moc na tym samym sprzęcie z zapisem protokołu,
+  minuty w tygodniu (intensywne i Z1–Z2), dystans i przewyższenie, także na
+  schodach; poziom na metry przelicza się według maszyny
+  ([schody-przewyzszenie.md](schody-przewyzszenie.md)).
+
+### Analiza tętna (pomysł na następną wersję)
+
+- Podopieczny dołącza do treningu wytrzymałościowego plik `.fit` z zegarka
+  (np. pobrany z Garmin Connect), od razu po treningu albo później
+  w Postępach.
+- Trener widzi wykres tętna z odcinkami protokołu, a dla każdego interwału
+  średnie i najwyższe tętno, tempo spadku i najniższe tętno w przerwie; dla
+  całego treningu średnie tętno i dryf tętna (cardiac drift).
+- Aplikacja już teraz zapisuje godzinę startu i czas każdego odcinka, więc
+  plik z zegarka da się dopasować także do treningów zrobionych wcześniej.
+
 ## 3. Kreator treningów
 
 Użytkownik przepisuje do aplikacji plan przygotowany w PDF: nazwę ćwiczenia,
 serie, powtórzenia lub czas, tempo, RIR/SIR, przerwy i uwagi.
+
+### Tygodnie i bloki
+
+Ustalenia z 23 grudnia 2026:
+
+- plan dzieli się na bloki z nazwą, liczbą tygodni i własnymi treningami;
+  nowy blok zaczyna się jako kopia poprzedniego, a przycisk „Deload”
+  dokłada lżejszy tydzień,
+- co tydzień mogą się zmieniać: liczba serii, powtórzenia i RIR, czas serii
+  i protokół interwałów,
+- podopieczny wybiera poniedziałek na początek; po tygodniu bez treningu
+  aplikacja pyta, czy go powtórzyć, czy iść dalej, a reszta planu przesuwa
+  się razem z testem, chyba że test ma stałą datę,
+- na liście treningów na górze są dzisiejsze, ale każdy można zrobić
+  dowolnego dnia,
+- „Poprzednio” porównuje serie o tym samym zakresie powtórzeń, także przy
+  innej liczbie serii.
 
 ## 4. Udostępnianie kodem
 
@@ -106,8 +155,8 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 
 Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
 żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM, a wersja 0.3.2
-dodaje kalkulator talerzy. Kolejne są do omówienia, np. tabela % 1RM,
-przelicznik RIR ↔ RPE i minutnik interwałów poza treningiem.
+dodaje kalkulator talerzy, a 0.3.4 minutnik interwałów poza treningiem.
+Kolejne są do omówienia, np. tabela % 1RM i przelicznik RIR ↔ RPE.
 
 ## 7. Asystent progresji
 
@@ -195,6 +244,9 @@ Wersja 0.3.3 dodaje wyniki dla trenera (punkt 4). W zakładce „Podopieczni”
 trener widzi też sygnały asystenta (zastój, spadek), liczone z wyników
 podopiecznego.
 
+Wersja 0.3.4 dodaje tygodnie i bloki planu (punkt 3), trening
+wytrzymałościowy (punkt 2) i minutnik interwałów (punkt 6).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -219,6 +271,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.2.0** | serie rozgrzewkowe z wyliczaniem ciężaru, kreator treningów, prowadzenie superserii, przerwa między stronami, wybór wyglądu, trening odporny na zamknięcie aplikacji, kopia zapasowa, stały podpis Androida, osobny zapis stron |
 | **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
 | **v0.3.3** | wyniki dla trenera wiadomością z kodem raz w tygodniu, komentarze i powody opuszczonych treningów, dzień tygodnia w planie, zakładka Podopieczni |
-| **v0.3.4** | plan podzielony na tygodnie i bloki, trening wytrzymałościowy i interwałowy (szczegóły ustala autor w ankiecie) |
+| **v0.3.4** | plan podzielony na tygodnie i bloki, deload, trening wytrzymałościowy i interwałowy ze strefami tętna, postępy wytrzymałości, minutnik interwałów, sześć nowych kolorów |
+| v0.3.5 (pomysł) | plik `.fit` z zegarka przy treningu wytrzymałościowym i analiza tętna dla trenera |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |
