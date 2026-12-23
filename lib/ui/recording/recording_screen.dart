@@ -12,6 +12,7 @@ import '../../domain/time_range.dart';
 import '../formatting.dart';
 import '../heart_rate_screen.dart';
 import '../settings_controller.dart';
+import '../text_sharing.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';
 import '../widgets/explanations_card.dart';
@@ -32,6 +33,7 @@ import 'recording_explanations.dart';
 import 'recording_picker.dart';
 import 'recording_start_view.dart';
 import 'recording_summary_card.dart';
+import 'report_screen.dart';
 import 'split_card.dart';
 import 'terrain_cards.dart';
 import 'work_metrics.dart';
@@ -40,10 +42,17 @@ import 'zone_choice.dart';
 /// Analiza dowolnego pliku .fit, bez planu i bez zapisywania czegokolwiek:
 /// po wyjściu z ekranu wszystko znika.
 class RecordingScreen extends StatefulWidget {
-  const RecordingScreen({super.key, required this.clients});
+  const RecordingScreen({
+    super.key,
+    required this.clients,
+    required this.sharing,
+  });
 
   /// Podopieczni, których strefy można wybrać.
   final ClientRepository clients;
+
+  /// Do wysyłania raportu.
+  final TextSharing sharing;
 
   @override
   State<RecordingScreen> createState() => _RecordingScreenState();
@@ -255,7 +264,13 @@ class _RecordingScreenState extends State<RecordingScreen> {
         ),
       RecordingSummaryCard(analysis.recording),
       gap,
-      _FileActions(isReading: _isReading, onCompare: _compare),
+      _FileActions(
+        isReading: _isReading,
+        onCompare: _compare,
+        onReport: () => Navigator.of(
+          context,
+        ).push(ReportScreen.route(analysis: analysis, sharing: widget.sharing)),
+      ),
       gap,
       ChannelChartsCard(
         recording: analysis.recording,
@@ -417,21 +432,48 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
 /// Co jeszcze można zrobić z otwartym plikiem.
 class _FileActions extends StatelessWidget {
-  const _FileActions({required this.isReading, required this.onCompare});
+  const _FileActions({
+    required this.isReading,
+    required this.onCompare,
+    required this.onReport,
+  });
 
   /// Czy właśnie wczytuje się drugi plik.
   final bool isReading;
   final VoidCallback onCompare;
+  final VoidCallback onReport;
 
   @override
-  Widget build(BuildContext context) => FilledButton.tonalIcon(
-    onPressed: isReading ? null : onCompare,
-    icon: isReading
-        ? const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          )
-        : const Icon(Icons.compare_arrows_rounded),
-    label: Text(tr('Porównaj', 'Compare')),
+  Widget build(BuildContext context) => Row(
+    spacing: 12,
+    children: [
+      _button(
+        label: tr('Porównaj', 'Compare'),
+        icon: isReading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : const Icon(Icons.compare_arrows_rounded),
+        onPressed: isReading ? null : onCompare,
+      ),
+      _button(
+        label: tr('Raport', 'Report'),
+        icon: const Icon(Icons.ios_share_rounded),
+        onPressed: onReport,
+      ),
+    ],
+  );
+
+  static Widget _button({
+    required String label,
+    required Widget icon,
+    required VoidCallback? onPressed,
+  }) => Expanded(
+    child: FilledButton.tonalIcon(
+      onPressed: onPressed,
+      icon: icon,
+      label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+    ),
   );
 }

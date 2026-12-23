@@ -3,15 +3,24 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import 'browser.dart';
+import 'text_sharing.dart' show isPhone;
 
 /// Zapis i odczyt plików wskazanych przez użytkownika w oknie systemu.
 abstract interface class FileExchange {
   /// Zapisuje plik; `false`, gdy użytkownik zrezygnował.
   Future<bool> save(String fileName, Uint8List bytes);
+
+  /// Czy [sendImage] otwiera okno „Udostępnij”, np. z WhatsAppem. Na
+  /// komputerze zostaje zapis na dysku.
+  bool get canSend;
+
+  /// Wysyła albo zapisuje obraz PNG; `false`, gdy użytkownik zrezygnował.
+  Future<bool> sendImage(String fileName, Uint8List png);
 
   /// Zawartość pliku wybranego w oknie z tytułem [title]; `null`, gdy
   /// użytkownik zrezygnował.
@@ -43,17 +52,52 @@ class PickerFileExchange implements FileExchange {
   static const _maxBytes = 50 * 1024 * 1024;
 
   @override
-  Future<bool> save(String fileName, Uint8List bytes) => guardFileDialog(
+  Future<bool> save(String fileName, Uint8List bytes) => _save(
+    fileName,
+    bytes,
+    mimeType: 'application/json',
+    title: tr('Zapisz kopię', 'Save backup'),
+  );
+
+  Future<bool> _save(
+    String fileName,
+    Uint8List bytes, {
+    required String mimeType,
+    required String title,
+  }) => guardFileDialog(
     () async => kIsWeb
-        ? await saveBrowserFile(fileName, bytes, mimeType: 'application/json')
+        ? await saveBrowserFile(fileName, bytes, mimeType: mimeType)
         : await FilePicker.saveFile(
                 fileName: fileName,
                 bytes: bytes,
-                mimeType: 'application/json',
-                dialogTitle: tr('Zapisz kopię', 'Save backup'),
+                mimeType: mimeType,
+                dialogTitle: title,
               ) !=
               null,
   );
+
+  @override
+  bool get canSend => kIsWeb ? browserSharesFiles : isPhone;
+
+  @override
+  Future<bool> sendImage(String fileName, Uint8List png) async {
+    const mimeType = 'image/png';
+    if (kIsWeb || !isPhone) {
+      return _save(
+        fileName,
+        png,
+        mimeType: mimeType,
+        title: tr('Zapisz obraz', 'Save image'),
+      );
+    }
+    final result = await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(png, mimeType: mimeType)],
+        fileNameOverrides: [fileName],
+      ),
+    );
+    return result.status != ShareResultStatus.dismissed;
+  }
 
   @override
   Future<Uint8List?> open({required String title}) => guardFileDialog(() async {

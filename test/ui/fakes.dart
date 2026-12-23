@@ -180,6 +180,20 @@ class FakeFileExchange implements FileExchange {
   }
 
   @override
+  bool canSend = true;
+
+  /// Ostatnio wysłany obraz.
+  Uint8List? sentImage;
+  String? sentName;
+
+  @override
+  Future<bool> sendImage(String fileName, Uint8List png) async {
+    sentName = fileName;
+    sentImage = png;
+    return true;
+  }
+
+  @override
   Future<Uint8List?> open({required String title}) async => toOpen;
 }
 

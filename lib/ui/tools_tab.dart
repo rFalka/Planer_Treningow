@@ -8,6 +8,7 @@ import 'interval_timer_screen.dart';
 import 'one_rep_max_screen.dart';
 import 'plate_calculator_screen.dart';
 import 'recording/recording_screen.dart';
+import 'text_sharing.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/tile_description.dart';
@@ -15,13 +16,21 @@ import 'widgets/tile_description.dart';
 /// Narzędzia poza treningiem. Celowo nie prowadzi do nich ekran treningu,
 /// żeby go nie zaśmiecać.
 class ToolsTab extends StatelessWidget {
-  const ToolsTab({super.key, required this.history, required this.clients});
+  const ToolsTab({
+    super.key,
+    required this.history,
+    required this.clients,
+    required this.sharing,
+  });
 
   /// Źródło ostatnio wpisanej masy ciała.
   final HistoryRepository history;
 
   /// Źródło stref tętna podopiecznych do analizy pliku z zegarka.
   final ClientRepository clients;
+
+  /// Do wysyłania raportu z pliku z zegarka.
+  final TextSharing sharing;
 
   Future<double?> _latestBodyWeight() async =>
       TrainingHistory(await history.loadAll()).latestBodyWeightKg;
@@ -74,7 +83,7 @@ class ToolsTab extends StatelessWidget {
               'Heart rate, pace, power and intervals from a watch file, '
                   'without saving it',
             ),
-            open: (_) => RecordingScreen(clients: clients),
+            open: (_) => RecordingScreen(clients: clients, sharing: sharing),
           ),
         ],
       ),

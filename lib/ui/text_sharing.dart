@@ -21,14 +21,16 @@ abstract interface class TextSharing {
   Future<bool> send(String text, {required String subject});
 }
 
+/// Czy to system telefonu, z własnym oknem „Udostępnij”.
+bool get isPhone =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+
 class SystemTextSharing implements TextSharing {
   const SystemTextSharing();
 
   @override
-  bool get canSend => kIsWeb
-      ? browserCanShareText
-      : defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS;
+  bool get canSend => kIsWeb ? browserCanShareText : isPhone;
 
   @override
   Future<void> copy(String text) =>

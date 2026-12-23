@@ -225,7 +225,10 @@ bool get browserCanShareText {
   return _navigator.canShare(web.ShareData(text: 'Planer'));
 }
 
-/// Zapisuje plik z kopią zapasową. `false`, gdy użytkownik zrezygnował.
+/// Czy [saveBrowserFile] otworzy okno „Udostępnij”, a nie pobierze plik.
+bool get browserSharesFiles => _isTouchDevice && _has(_navigator, 'canShare');
+
+/// Zapisuje plik, np. kopię zapasową. `false`, gdy użytkownik zrezygnował.
 ///
 /// Na telefonie otwiera okno „Udostępnij”, z którego na iPhonie wybiera się
 /// „Zachowaj w Plikach”, AirDrop albo komunikator. Na komputerze, i gdy
@@ -235,7 +238,7 @@ Future<bool> saveBrowserFile(
   Uint8List bytes, {
   required String mimeType,
 }) async {
-  if (_isTouchDevice && _has(_navigator, 'canShare')) {
+  if (browserSharesFiles) {
     final file = web.File(
       [bytes.toJS].toJS,
       fileName,

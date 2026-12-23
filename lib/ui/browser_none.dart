@@ -22,6 +22,8 @@ Future<void> playBrowserSignal(Signal signal) async {}
 
 bool get browserCanShareText => false;
 
+bool get browserSharesFiles => false;
+
 Future<bool> saveBrowserFile(
   String fileName,
   Uint8List bytes, {
