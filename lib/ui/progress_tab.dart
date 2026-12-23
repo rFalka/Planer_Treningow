@@ -10,6 +10,7 @@ import '../domain/completed_workout.dart';
 import '../domain/endurance_progress.dart';
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
+import '../domain/heart_rate_zones.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/stair_machine.dart';
@@ -18,6 +19,8 @@ import '../domain/training_plan.dart';
 import 'endurance_progress_screen.dart';
 import 'exercise_progress_screen.dart';
 import 'formatting.dart';
+import 'heart_rate_analysis_screen.dart';
+import 'heart_rate_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/async_content.dart';
@@ -106,21 +109,48 @@ class _ProgressTabState extends State<ProgressTab> {
   /// Protokół wytrzymałościowy ma własny ekran z innym wykresem.
   void _openLog(ExerciseLog log, TrainingHistory past, EnduranceHistory runs) {
     if (log.exercise case final EnduranceExercise exercise) {
-      return _openSeries(runs.seriesOf(exercise));
+      return _openSeries(runs.seriesOf(exercise), runs);
     }
     unawaited(_open(past.exerciseNamed(log.exerciseName), past));
   }
 
-  void _openSeries(EnduranceSeries? series) {
+  void _openSeries(EnduranceSeries? series, EnduranceHistory history) {
     if (series == null) return;
     unawaited(
-      Navigator.of(context)
-          .push(EnduranceProgressScreen.route(series, machine: _machine)),
+      Navigator.of(context).push(
+        EnduranceProgressScreen.route(
+          series,
+          machine: _machine,
+          onHeartRate: _heartRateIn(history),
+        ),
+      ),
     );
   }
 
   StairMachine? get _machine =>
       SettingsScope.maybeOf(context)?.current.stairMachine;
+
+  HeartRateZones? get _zones =>
+      SettingsScope.maybeOf(context)?.current.heartRateZones;
+
+  /// Pełna analiza jest dla trenera, a zwykły ćwiczący ma skrót.
+  bool get _showsAnalysis =>
+      SettingsScope.maybeOf(context)?.current.showsClients ?? false;
+
+  ValueChanged<EnduranceEntry>? _heartRateIn(EnduranceHistory history) =>
+      _showsAnalysis
+      ? (entry) => Navigator.of(context).push(
+          HeartRateAnalysisScreen.route(
+            entry,
+            history: history,
+            machine: _machine,
+            zones: (
+              read: () => _zones,
+              edit: () => HeartRateScreen.own(context),
+            ),
+          ),
+        )
+      : null;
 
   @override
   Widget build(BuildContext context) => AsyncContent<List<CompletedWorkout>>(
@@ -161,6 +191,7 @@ class _ProgressTabState extends State<ProgressTab> {
                         onDelete: _delete,
                         onAttach: _attach,
                         onExercise: (log) => _openLog(log, past, endurance),
+                        onHeartRate: _heartRateIn(endurance),
                       ),
                       _View.exercises => ExerciseSummaryList(
                         exercises: past.exercises,
@@ -168,7 +199,7 @@ class _ProgressTabState extends State<ProgressTab> {
                       ),
                       _View.endurance => EnduranceView(
                         history: endurance,
-                        onOpen: _openSeries,
+                        onOpen: (series) => _openSeries(series, endurance),
                         machine: _machine,
                       ),
                       _View.bodyWeight => BodyWeightView(past.bodyWeights),
@@ -272,12 +303,14 @@ class _WorkoutList extends StatelessWidget {
     required this.onDelete,
     required this.onAttach,
     required this.onExercise,
+    required this.onHeartRate,
   });
 
   final List<CompletedWorkout> workouts;
   final ValueChanged<CompletedWorkout> onDelete;
   final ValueChanged<CompletedWorkout> onAttach;
   final ValueChanged<ExerciseLog> onExercise;
+  final ValueChanged<EnduranceEntry>? onHeartRate;
 
   @override
   Widget build(BuildContext context) => ListView.separated(
@@ -292,6 +325,7 @@ class _WorkoutList extends StatelessWidget {
       onDelete: () => onDelete(workouts[index]),
       onAttach: () => onAttach(workouts[index]),
       onExercise: onExercise,
+      onHeartRate: onHeartRate,
     ),
   );
 }

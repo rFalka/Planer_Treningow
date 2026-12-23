@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/endurance_equipment.dart';
 import '../domain/endurance_progress.dart';
 import '../domain/formatting.dart';
+import '../domain/heart_rate_analysis.dart';
 import '../domain/language.dart';
 import '../domain/stair_machine.dart';
 import 'formatting.dart';
 import 'theme.dart';
 import 'widgets/endurance_view.dart';
+import 'widgets/heart_rate_summary.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/progress_chart.dart';
 import 'widgets/stat_tile.dart';
@@ -19,6 +21,7 @@ class EnduranceProgressScreen extends StatelessWidget {
     super.key,
     required this.series,
     this.machine,
+    this.onHeartRate,
   });
 
   final EnduranceSeries series;
@@ -26,11 +29,20 @@ class EnduranceProgressScreen extends StatelessWidget {
   /// Schody z ustawień, dla własnych wyników bez zapisanej maszyny.
   final StairMachine? machine;
 
-  static Route<void> route(EnduranceSeries series, {StairMachine? machine}) =>
-      MaterialPageRoute(
-        builder: (_) =>
-            EnduranceProgressScreen(series: series, machine: machine),
-      );
+  /// Otwiera pełną analizę tętna; bez niej widać samo średnie i maksymalne.
+  final ValueChanged<EnduranceEntry>? onHeartRate;
+
+  static Route<void> route(
+    EnduranceSeries series, {
+    StairMachine? machine,
+    ValueChanged<EnduranceEntry>? onHeartRate,
+  }) => MaterialPageRoute(
+    builder: (_) => EnduranceProgressScreen(
+      series: series,
+      machine: machine,
+      onHeartRate: onHeartRate,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +62,11 @@ class EnduranceProgressScreen extends StatelessWidget {
           for (final entry in series.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _EntryCard(entry, machine: machine),
+              child: _EntryCard(
+                entry,
+                machine: machine,
+                onHeartRate: onHeartRate,
+              ),
             ),
         ],
       ),
@@ -138,10 +154,11 @@ class _OutputCard extends StatelessWidget {
 }
 
 class _EntryCard extends StatelessWidget {
-  const _EntryCard(this.entry, {this.machine});
+  const _EntryCard(this.entry, {this.machine, this.onHeartRate});
 
   final EnduranceEntry entry;
   final StairMachine? machine;
+  final ValueChanged<EnduranceEntry>? onHeartRate;
 
   @override
   Widget build(BuildContext context) {
@@ -149,44 +166,63 @@ class _EntryCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final analysis = HeartRateAnalysis.of(entry);
+    final open = analysis == null ? null : onHeartRate;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(
-              formatDateTime(entry.date),
-              style: theme.textTheme.titleMedium,
-            ),
-            Text(
-              tr(
-                'Plan: ${entry.exercise.goal}',
-                'Plan: ${entry.exercise.goal}',
+      child: InkWell(
+        onTap: open == null ? null : () => open(entry),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                formatDateTime(entry.date),
+                style: theme.textTheme.titleMedium,
               ),
-              style: muted,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              keepItems(entry.result.summary),
-              style: theme.textTheme.bodyLarge,
-            ),
-            Text(
-              [
+              Text(
                 tr(
-                  'intensywnie ${formatMinutes(entry.hardTime)}, '
-                      'lekko ${formatMinutes(entry.easyTime)}',
-                  'hard ${formatMinutes(entry.hardTime)}, '
-                      'easy ${formatMinutes(entry.easyTime)}',
+                  'Plan: ${entry.exercise.goal}',
+                  'Plan: ${entry.exercise.goal}',
                 ),
-                if (entry.meters case final meters?) formatDistance(meters),
-                if (entry.climb(fallback: machine) case final climb?)
-                  formatClimb(climb),
-              ].join(' · '),
-              style: muted,
-            ),
-          ],
+                style: muted,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                keepItems(entry.result.summary),
+                style: theme.textTheme.bodyLarge,
+              ),
+              Text(
+                [
+                  tr(
+                    'intensywnie ${formatMinutes(entry.hardTime)}, '
+                        'lekko ${formatMinutes(entry.easyTime)}',
+                    'hard ${formatMinutes(entry.hardTime)}, '
+                        'easy ${formatMinutes(entry.easyTime)}',
+                  ),
+                  if (entry.meters case final meters?) formatDistance(meters),
+                  if (entry.climb(fallback: machine) case final climb?)
+                    formatClimb(climb),
+                ].join(' · '),
+                style: muted,
+              ),
+              if (analysis != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(describeHeartRate(analysis), style: muted),
+                    ),
+                    if (open != null)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

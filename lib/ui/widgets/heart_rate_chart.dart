@@ -47,8 +47,8 @@ class HeartRateChart extends StatefulWidget {
   final String semanticsLabel;
   final List<ChartBand> bands;
 
-  /// Strefy, których granice są liniami siatki; bez nich siatka ma okrągłe
-  /// liczby.
+  /// Strefy, których granice są liniami siatki. Bez nich i na mocno
+  /// przybliżonym wykresie siatka ma okrągłe liczby.
   final HeartRateZones? zones;
   final double height;
   final TimeRange? selection;
@@ -64,8 +64,10 @@ class _HeartRateChartState extends State<HeartRateChart> {
   /// Chwila z podpowiedzią; `null`, gdy żadnej nie wskazano.
   Duration? _cursor;
 
-  /// Początek zaznaczania.
+  /// Początek zaznaczania i to, co do tej pory zaznaczono. [HeartRateChart]
+  /// dostaje zaznaczenie dopiero w następnej klatce.
   Duration? _dragFrom;
+  TimeRange? _dragged;
 
   /// Krótsze zaznaczenie to przypadkowe drgnięcie palca.
   static const _shortest = Duration(seconds: 5);
@@ -88,19 +90,19 @@ class _HeartRateChartState extends State<HeartRateChart> {
   void _dragTo(Duration moment) {
     final from = _dragFrom;
     if (from == null) return _point(moment);
-    widget.onSelected!(
-      moment < from ? (from: moment, to: from) : (from: from, to: moment),
-    );
+    final range = moment < from
+        ? (from: moment, to: from)
+        : (from: from, to: moment);
+    _dragged = range;
+    widget.onSelected!(range);
   }
 
   void _endDrag() {
-    final selection = widget.selection;
-    if (_dragFrom != null &&
-        selection != null &&
-        selection.to - selection.from < _shortest) {
+    if (_dragged case final range? when range.to - range.from < _shortest) {
       widget.onSelected!(null);
     }
     _dragFrom = null;
+    _dragged = null;
   }
 
   @override
@@ -246,13 +248,14 @@ class _ChartLayout {
 
   /// Wartości z linią siatki: granice stref albo okrągłe liczby.
   List<int> get gridValues {
-    if (zones case final zones?) {
-      return [
+    final limits = [
+      if (zones case final zones?)
         for (final limit in [...zones.starts, zones.max])
           if (limit > low && limit < high) limit,
-      ];
-    }
+    ];
+    if (limits.length > 1) return limits;
     final step = const [
+      5,
       10,
       20,
       25,

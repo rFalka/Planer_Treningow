@@ -320,7 +320,7 @@ void main() {
       expect(analysis.timeInZones, isNull);
       expect(analysis.timeNearMax, isNull);
       expect(analysis.trimp, isNull);
-      expect(analysis.shareInTarget, isNull);
+      expect(analysis.targetShares, isNull);
       expect(analysis.intervals.single.timeNearMax, isNull);
     });
 
@@ -332,9 +332,13 @@ void main() {
         (150, 165),
         (150, 185),
       ]);
-      expect(analysis.shareInTarget, closeTo(375 / 600, 0.001));
+      expect(analysis.targetShares, (
+        below: 75 / 600,
+        inside: 375 / 600,
+        above: 150 / 600,
+      ));
       expect(
-        _analyze('10 min 85%', [(600, 170)], zones: _zones).shareInTarget,
+        _analyze('10 min 85%', [(600, 170)], zones: _zones).targetShares,
         isNull,
       );
     });
@@ -381,7 +385,7 @@ void main() {
         climb.value,
         closeTo(machine.climb(stepsPerMinute: 60, minutes: 1) / 150, 1e-9),
       );
-      expect(climb.label, endsWith(' cm w górę'));
+      expect(climb.label, endsWith(' cm'));
       expect(perBeat(EnduranceEquipment.stairs, output: 8), isNull);
     });
   });

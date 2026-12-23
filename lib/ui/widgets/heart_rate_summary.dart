@@ -38,7 +38,6 @@ class HeartRateSummary extends StatelessWidget {
         Wrap(
           spacing: 28,
           runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.end,
           children: [
             StatTile(
               label: tr('Średnie tętno', 'Average heart rate'),
@@ -48,12 +47,6 @@ class HeartRateSummary extends StatelessWidget {
               label: tr('Maksymalne', 'Maximum'),
               value: '${analysis.highest}',
             ),
-            if (onOpen case final open?)
-              TextButton.icon(
-                onPressed: open,
-                icon: const Icon(Icons.insights_rounded),
-                label: Text(tr('Pełna analiza', 'Full analysis')),
-              ),
           ],
         ),
         if (analysis.missingShare >= 0.1)
@@ -62,6 +55,12 @@ class HeartRateSummary extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
+          ),
+        if (onOpen case final open?)
+          FilledButton.tonalIcon(
+            onPressed: open,
+            icon: const Icon(Icons.insights_rounded),
+            label: Text(tr('Pełna analiza', 'Full analysis')),
           ),
       ],
     );

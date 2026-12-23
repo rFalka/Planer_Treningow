@@ -9,6 +9,7 @@ import '../../domain/heart_rate_track.dart';
 import '../../domain/language.dart';
 import '../file_exchange.dart';
 import '../formatting.dart';
+import '../settings_controller.dart';
 import '../theme.dart';
 
 /// Pyta o plik .fit z zegarka i dołącza z niego tętno do treningu albo je
@@ -83,8 +84,27 @@ class _HeartRateSheetState extends State<_HeartRateSheet> {
   }
 
   Future<void> _save(HeartRateTrack? track) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final wasSent =
+        SettingsScope.read(context)?.resultSharing.wasSent(widget.workout) ??
+        false;
     final changed = widget.workout.withHeartRate(track);
     await widget.history.add(changed);
+    if (track != null && wasSent) {
+      // Bez tego przypomnienie o wysłanym już tygodniu byłoby niezrozumiałe.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Trener ma już ten tydzień. Wyślij go jeszcze raz, żeby zobaczył '
+                  'tętno.',
+              'Your coach already has this week. Send it again so that they '
+                  'can see the heart rate.',
+            ),
+          ),
+        ),
+      );
+    }
     if (mounted) Navigator.of(context).pop(changed);
   }
 

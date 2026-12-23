@@ -105,13 +105,16 @@ class EnduranceEntry {
     _ => null,
   };
 
+  /// Nachylenie bieżni w procentach: wpisane po treningu albo z planu.
+  double? get incline => result.incline ?? exercise.incline;
+
   /// Przewyższenie odcinków wysiłku: z nachylenia bieżni albo ze schodów
   /// zapisanych z wynikiem, a bez nich z [fallback]; `null`, gdy nie da się
   /// go policzyć.
   Climb? climb({StairMachine? fallback}) {
     if (exercise.equipment != EnduranceEquipment.stairs) {
       final meters = this.meters;
-      final incline = result.incline ?? exercise.incline ?? 0;
+      final incline = this.incline ?? 0;
       if (meters == null || incline == 0) return null;
       // Bieżnia mierzy drogę wzdłuż pasa, a nie w poziomie.
       return (
@@ -260,18 +263,33 @@ class EnduranceHistory {
         same.firstOrNull;
   }
 
-  /// Poprzedni trening tego samego protokołu co [entry], do którego też
-  /// dołączono tętno. Lżejszy tydzień liczy się tylko, gdy nie ma innego.
-  EnduranceEntry? previousMeasured(EnduranceEntry entry) {
+  /// Treningi, z którymi da się porównać tętno z [entry]: to samo ćwiczenie
+  /// na tym samym sprzęcie, też z dołączonym plikiem. Od najnowszego.
+  List<EnduranceEntry> comparableTo(EnduranceEntry entry) {
     final key = _keyOf(entry.exercise);
-    final same = entries.where(
-      (other) =>
-          other.heartRate != null &&
-          other.date.isBefore(entry.date) &&
-          _keyOf(other.exercise) == key,
-    );
-    return same.where((other) => !other.isReduced).firstOrNull ??
-        same.firstOrNull;
+    return [
+      for (final other in entries)
+        if (!identical(other.result, entry.result) &&
+            _keyOf(other.exercise) == key &&
+            HeartRateAnalysis.of(other) != null)
+          other,
+    ];
+  }
+
+  /// Trening, z którym najlepiej porównać [entry]: ostatni wcześniejszy
+  /// z takimi samymi odcinkami, bo tylko wtedy różnice mówią o formie. Potem
+  /// ostatni zwykły, a na końcu ostatni z lżejszego tygodnia.
+  EnduranceEntry? bestComparisonFor(EnduranceEntry entry) {
+    final earlier = comparableTo(entry)
+        .where((other) => other.date.isBefore(entry.date))
+        .toList();
+    return earlier
+            .where(
+              (other) => other.exercise.protocol == entry.exercise.protocol,
+            )
+            .firstOrNull ??
+        earlier.where((other) => !other.isReduced).firstOrNull ??
+        earlier.firstOrNull;
   }
 
   /// Protokoły pogrupowane po nazwie i sprzęcie, od ostatnio robionych.

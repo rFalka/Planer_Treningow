@@ -167,7 +167,7 @@ class HeartRateAnalysis {
 
   Duration? _nearMax(Iterable<int> beats) => switch (zones) {
     final zones? => Duration(
-      seconds: beats.where((value) => value >= zones.max * 0.9).length,
+      seconds: beats.where((value) => value >= zones.nearMax).length,
     ),
     null => null,
   };
@@ -194,20 +194,27 @@ class HeartRateAnalysis {
     (sum, entry) => sum + entry.$1 * entry.$2.inSeconds / 60,
   );
 
-  /// Jaka część wysiłku zaplanowanego w strefach Z1–Z5 naprawdę w nich była,
-  /// od 0 do 1; `null` bez stref i gdy plan podaje intensywność inaczej.
-  late final double? shareInTarget = () {
+  /// Jaka część wysiłku zaplanowanego w strefach Z1–Z5 była poniżej, w samej
+  /// strefie i powyżej, od 0 do 1; `null` bez stref i gdy plan podaje
+  /// intensywność inaczej.
+  late final ({double below, double inside, double above})? targetShares = () {
     final zones = this.zones;
     if (zones == null) return null;
-    var inside = 0, all = 0;
+    var below = 0, inside = 0, above = 0;
     for (final interval in intervals) {
       if (interval.step.intensity case ZoneIntensity(:final zone)) {
-        final beats = _between(interval.start, interval.end);
-        all += beats.length;
-        inside += beats.where((value) => zones.zoneOf(value) == zone).length;
+        for (final beats in _between(interval.start, interval.end)) {
+          final actual = zones.zoneOf(beats);
+          if (actual < zone) below++;
+          if (actual == zone) inside++;
+          if (actual > zone) above++;
+        }
       }
     }
-    return all == 0 ? null : inside / all;
+    final all = below + inside + above;
+    return all == 0
+        ? null
+        : (below: below / all, inside: inside / all, above: above / all);
   }();
 
   /// Średnie tętno w samych odcinkach wysiłku; `null`, gdy zegarek nic w nich
@@ -373,14 +380,11 @@ class BeatOutput {
   final double value;
   final _BeatUnit _unit;
 
-  /// Np. „1,08 m”, „75 J” albo „10,4 cm w górę”.
+  /// Np. „1,08 m”, „75 J” albo „10,4 cm” w górę.
   String get label => switch (_unit) {
     _BeatUnit.meters => '${_decimals(value, 2)} m',
     _BeatUnit.joules => '${value.round()} J',
-    _BeatUnit.climb => tr(
-      '${_decimals(value * 100, 1)} cm w górę',
-      '${_decimals(value * 100, 1)} cm up',
-    ),
+    _BeatUnit.climb => '${_decimals(value * 100, 1)} cm',
   };
 
   static String _decimals(double value, int digits) =>

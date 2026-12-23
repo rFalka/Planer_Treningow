@@ -94,6 +94,26 @@ void main() {
     );
   });
 
+  test('definicje obowiązują tylko w swojej części pliku', () {
+    final second = fitFrom(_start, [150, 151]);
+    // Nagłówek ma 14 bajtów, a definicja 12; bez niej nie wiadomo, co jest
+    // w wiadomościach.
+    final body = second.sublist(26, second.length - 2);
+    final broken = [...second.take(4), body.length, 0, 0, 0];
+    expect(
+      _read(
+        Uint8List.fromList([
+          ...fitFrom(_start, [120]),
+          ...broken,
+          ...second.sublist(8, 14),
+          ...body,
+          ...[0, 0],
+        ]),
+      ),
+      [(0, 120)],
+    );
+  });
+
   test('urwany plik daje to, co przed uszkodzeniem', () {
     final bytes = fitFrom(_start, [120, 121, 122]);
     // Bez sumy kontrolnej i kawałka ostatniego pomiaru.

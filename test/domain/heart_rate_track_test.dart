@@ -89,6 +89,22 @@ void main() {
     expect(track.secondsBetween(_at(24), _at(27)), [140, 0, 0]);
   });
 
+  test('każda sekunda jest jedna, także gdy zegary się mijają', () {
+    // Aplikacja mierzy z dokładnością do milisekund, a zegarek do sekund.
+    final track = trackOf(_start, [(10, 100)]);
+    for (final shift in [0, 1, 499, 500, 501, 999]) {
+      final from = _start.add(Duration(milliseconds: shift));
+      for (var second = -3; second < 12; second++) {
+        final moment = from.add(Duration(seconds: second));
+        expect(
+          track.secondsBetween(moment, moment.add(const Duration(seconds: 1))),
+          hasLength(1),
+          reason: '$shift ms, sekunda $second',
+        );
+      }
+    }
+  });
+
   test('wycięty fragment zna swój początek i chwilę dołączenia', () {
     final track = trackOf(_start, [(10, 100), (20, 0), (10, 140)]);
     final part = track.cut(_at(5), _at(35))!;

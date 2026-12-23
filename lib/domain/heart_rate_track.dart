@@ -136,7 +136,7 @@ class HeartRateTrack {
   }
 
   int _indexOf(DateTime time) =>
-      (time.difference(start).inMilliseconds / 1000).round();
+      (time.difference(start).inMilliseconds / 1000).floor();
 
   @override
   bool operator ==(Object other) =>

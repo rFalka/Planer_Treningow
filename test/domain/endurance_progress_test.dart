@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/endurance_equipment.dart';
 import 'package:planer_treningow/domain/endurance_progress.dart';
+import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/stair_machine.dart';
 import 'package:planer_treningow/domain/training_week.dart';
@@ -205,35 +206,52 @@ void main() {
       expect(earlier.previousFor(endurance('5 min', name: 'MLSS')), isNull);
     });
 
-    test('do porównania tętna bierze ostatni taki trening z tętnem', () {
-      final track = trackOf(_monday, [(60, 150)]);
+    test('do porównania tętna bierze ostatni taki sam protokół', () {
+      final shorter = endurance('4 × 2 min, 2 min');
+      CompletedWorkout measured(
+        EnduranceExercise exercise,
+        int day, {
+        WorkoutVariant? variant,
+        Duration late = Duration.zero,
+      }) => enduranceWorkout(
+        exercise,
+        _day(day),
+        variant: variant,
+      ).withHeartRate(trackOf(_day(day).add(late), [(60, 150)]));
       final workouts = [
-        enduranceWorkout(vo2max, _day(-21)).withHeartRate(track),
-        enduranceWorkout(vo2max, _day(-14)).withHeartRate(track),
-        enduranceWorkout(
-          vo2max,
-          _day(-7),
-          variant: WorkoutVariant.deload,
-        ).withHeartRate(track),
+        measured(vo2max, -21),
+        measured(shorter, -14),
+        measured(shorter, -7, variant: WorkoutVariant.deload),
         enduranceWorkout(vo2max, _day(-3)),
-        enduranceWorkout(
-          endurance('5 min', name: 'MLSS'),
-          _day(-2),
-        ).withHeartRate(track),
-        enduranceWorkout(vo2max, _day(0)).withHeartRate(track),
-        enduranceWorkout(vo2max, _day(1)).withHeartRate(track),
+        // Zegarek włączony dopiero po protokole.
+        measured(vo2max, -2, late: const Duration(hours: 3)),
+        measured(endurance('5 min', name: 'MLSS'), -1),
+        measured(vo2max, 0),
+        measured(vo2max, 1),
       ];
-      EnduranceEntry? previousIn(List<CompletedWorkout> workouts) {
+      EnduranceEntry todayIn(EnduranceHistory history) =>
+          history.entries.firstWhere((entry) => entry.date == _day(0));
+      DateTime? bestIn(List<CompletedWorkout> workouts) {
         final history = EnduranceHistory(workouts);
-        return history.previousMeasured(
-          history.entries.firstWhere((entry) => entry.date == _day(0)),
-        );
+        return history.bestComparisonFor(todayIn(history))?.date;
       }
 
-      expect(previousIn(workouts)!.date, _day(-14));
+      // Te same odcinki trzy tygodnie temu mówią więcej niż inne tydzień temu.
+      expect(bestIn(workouts), _day(-21));
+      expect(bestIn(workouts.sublist(1)), _day(-14));
       // Bez zwykłego tygodnia lepszy deload niż nic.
-      expect(previousIn(workouts.sublist(2))!.date, _day(-7));
-      expect(previousIn(workouts.sublist(3)), isNull);
+      expect(bestIn(workouts.sublist(2)), _day(-7));
+      expect(bestIn(workouts.sublist(3)), isNull);
+
+      // Do wyboru są też późniejsze, ale nie ten sam i nie bez tętna.
+      final history = EnduranceHistory(workouts);
+      expect(
+        [
+          for (final entry in history.comparableTo(todayIn(history)))
+            entry.date,
+        ],
+        [_day(1), _day(-7), _day(-14), _day(-21)],
+      );
     });
 
     test('obciążenie tygodnia sumuje RPE × minuty i TRIMP', () {

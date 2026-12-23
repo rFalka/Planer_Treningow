@@ -67,6 +67,9 @@ class HeartRateZones {
     return false;
   }
 
+  /// Najniższe tętno, które jest już co najmniej 90% maksymalnego.
+  int get nearMax => (max * 9 / 10).ceil();
+
   /// Strefa, w której jest tętno [beats]; 0 poniżej Z1.
   int zoneOf(int beats) => starts.where((start) => beats >= start).length;
 

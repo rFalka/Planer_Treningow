@@ -21,6 +21,7 @@ import '../domain/training_plan.dart';
 import 'editor/name_dialog.dart';
 import 'endurance_progress_screen.dart';
 import 'exercise_progress_screen.dart';
+import 'heart_rate_analysis_screen.dart';
 import 'heart_rate_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -100,6 +101,16 @@ class _ClientScreenState extends State<ClientScreen> {
     onSave: (zones) => _save(_client.withHeartRateZones(zones)),
   );
 
+  void _openHeartRate(EnduranceEntry entry) => unawaited(
+    Navigator.of(context).push(
+      HeartRateAnalysisScreen.route(
+        entry,
+        history: _endurance,
+        zones: (read: () => _client.heartRateZones, edit: _zonesRoute),
+      ),
+    ),
+  );
+
   Future<void> _delete() async {
     final confirmed = await confirm(
       context,
@@ -133,7 +144,9 @@ class _ClientScreenState extends State<ClientScreen> {
   void _openSeries(EnduranceSeries? series) {
     if (series == null) return;
     unawaited(
-      Navigator.of(context).push(EnduranceProgressScreen.route(series)),
+      Navigator.of(context).push(
+        EnduranceProgressScreen.route(series, onHeartRate: _openHeartRate),
+      ),
     );
   }
 
@@ -174,6 +187,7 @@ class _ClientScreenState extends State<ClientScreen> {
           weeks: _client.weeks,
           history: _history,
           onExercise: _openLog,
+          onHeartRate: _openHeartRate,
         ),
       ),
       (
@@ -241,11 +255,13 @@ class _WeekList extends StatefulWidget {
     required this.weeks,
     required this.history,
     required this.onExercise,
+    required this.onHeartRate,
   });
 
   final List<WeekResults> weeks;
   final TrainingHistory history;
   final ValueChanged<ExerciseLog> onExercise;
+  final ValueChanged<EnduranceEntry> onHeartRate;
 
   @override
   State<_WeekList> createState() => _WeekListState();
@@ -300,7 +316,11 @@ class _WeekListState extends State<_WeekList> {
       for (final workout in week.done)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: CompletedWorkoutCard(workout, onExercise: widget.onExercise),
+          child: CompletedWorkoutCard(
+            workout,
+            onExercise: widget.onExercise,
+            onHeartRate: widget.onHeartRate,
+          ),
         ),
       if (week.skipped.isNotEmpty)
         Padding(
