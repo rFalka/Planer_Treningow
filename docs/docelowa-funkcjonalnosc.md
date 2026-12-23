@@ -58,16 +58,28 @@ Ustalenia z 23 grudnia 2026:
   schodach; poziom na metry przelicza się według maszyny
   ([schody-przewyzszenie.md](schody-przewyzszenie.md)).
 
-### Analiza tętna (pomysł na następną wersję)
+### Analiza tętna
 
-- Podopieczny dołącza do treningu wytrzymałościowego plik `.fit` z zegarka
+Ustalenia z 23 grudnia 2026:
+
+- podopieczny dołącza do treningu wytrzymałościowego plik `.fit` z zegarka
   (np. pobrany z Garmin Connect), od razu po treningu albo później
-  w Postępach.
-- Trener widzi wykres tętna z odcinkami protokołu, a dla każdego interwału
-  średnie i najwyższe tętno, tempo spadku i najniższe tętno w przerwie; dla
-  całego treningu średnie tętno i dryf tętna (cardiac drift).
-- Aplikacja już teraz zapisuje godzinę startu i czas każdego odcinka, więc
-  plik z zegarka da się dopasować także do treningów zrobionych wcześniej.
+  w Postępach; aplikacja zapisuje godziny odcinków od wersji 0.3.4, więc
+  plik pasuje też do wcześniejszych treningów,
+- tętno idzie do trenera w cotygodniowym kodzie; jego długość nie jest
+  problemem,
+- podopieczny widzi skrót: wykres, średnie i maksymalne tętno; pełna analiza
+  jest u trenera,
+- trener widzi dla każdego interwału średnie i maksymalne tętno, spadek
+  w przerwie i najniższe tętno w przerwie, a dla całego treningu średnie
+  tętno i dryf (cardiac drift); może też zaznaczyć fragment wykresu,
+- z proponowanych dodatków wybrane wszystkie cztery: czas powyżej 90% tętna
+  maksymalnego, interwały nałożone na siebie, porównanie z poprzednim razem
+  i obciążenie treningu (TRIMP oraz RPE × minuty, z sumą tygodnia),
+- protokół zrobiony samym zegarkiem, bez aplikacji, na razie nie ma jak
+  trafić do historii.
+
+Wzory i ich pewność: [analiza-tetna.md](analiza-tetna.md).
 
 ## 3. Kreator treningów
 
@@ -247,6 +259,8 @@ podopiecznego.
 Wersja 0.3.4 dodaje tygodnie i bloki planu (punkt 3), trening
 wytrzymałościowy (punkt 2) i minutnik interwałów (punkt 6).
 
+Wersja 0.3.5 dodaje tętno z zegarka i jego analizę (punkt 2).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -272,6 +286,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.0** | „Poprzednio” przy seriach, podpowiedź ciężaru ze skokiem, historia i wykresy ćwiczeń, masa ciała w ćwiczeniach z masą ciała, usuwanie treningów z historii, zakładka Narzędzia z kalkulatorem 1RM, udostępnianie planu wiadomością z kodem |
 | **v0.3.3** | wyniki dla trenera wiadomością z kodem raz w tygodniu, komentarze i powody opuszczonych treningów, dzień tygodnia w planie, zakładka Podopieczni |
 | **v0.3.4** | plan podzielony na tygodnie i bloki, deload, trening wytrzymałościowy i interwałowy ze strefami tętna, postępy wytrzymałości, minutnik interwałów, sześć nowych kolorów |
-| v0.3.5 (pomysł) | plik `.fit` z zegarka przy treningu wytrzymałościowym i analiza tętna dla trenera |
+| **v0.3.5** | tętno z pliku `.fit` przy treningu wytrzymałościowym, skrót dla podopiecznego i pełna analiza dla trenera, obciążenie tygodni |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |

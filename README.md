@@ -76,6 +76,35 @@ Wersja końcowa jest opisana w
 - protokół biegnie dalej po zamknięciu aplikacji, a przerwany zapisuje się
   ze zrobionymi odcinkami.
 
+**Tętno z zegarka**
+
+- do treningu z protokołem można dołączyć oryginalny plik `.fit`, np.
+  z Garmin Connect, także w archiwum ZIP: na podsumowaniu treningu, później
+  w Postępach albo na podsumowaniu tygodnia,
+- aplikacja zna godziny odcinków, więc sama dzieli zapis na interwały
+  i przerwy; plik z innej pory albo bez tętna dostaje komunikat, co jest nie
+  tak,
+- podopieczny widzi wykres z zaznaczonymi interwałami oraz średnie
+  i maksymalne tętno, a tętno idzie do trenera w cotygodniowym kodzie razem
+  ze strefami; można to wyłączyć,
+- plik dołączony po wysłaniu tygodnia znowu daje ten tydzień do wysłania,
+- obie strony potrzebują do tego wersji 0.3.5; starsza u trenera pokaże wyniki
+  bez tętna,
+- trener ma pełną analizę (przy wynikach podopiecznego i własnych):
+  - duży wykres ze strefami, na którym przeciągnięcie zaznacza fragment
+    i podaje jego średnią, skrajne wartości i tempo zmiany; fragment można
+    przybliżyć,
+  - tabela interwałów: średnie, maksymalne, spadek po 60 s, najniższe
+    w przerwie i czas powyżej 90% tętna maksymalnego, a pod nią interwały
+    nałożone na siebie od wspólnego początku,
+  - dryf tętna, czas w strefach i w strefie z planu, praca na jedno
+    uderzenie serca, TRIMP i RPE razy minuty,
+  - porównanie z innym treningiem tego samego protokołu, liczba przy liczbie
+    i z nałożonym wykresem,
+  - obciążenie kolejnych tygodni w widoku wytrzymałości,
+- wzory, źródła i to, na ile można im wierzyć, opisuje
+  [docs/analiza-tetna.md](docs/analiza-tetna.md).
+
 **Postępy**
 
 - przy każdej serii wynik tej samej serii z ostatniego treningu z tym samym
@@ -207,9 +236,9 @@ Wersja końcowa jest opisana w
   zapomniany tydzień nie przepada; „Wyślij wyniki trenerowi” w menu planu
   działa też przed końcem tygodnia i pozwala wysłać starsze tygodnie jeszcze
   raz,
-- masa ciała idzie dopiero po włączeniu osobnego przełącznika,
-  a przypomnienie co tydzień można wyłączyć; po 4 tygodniach bez treningu
-  aplikacja przestaje pytać sama,
+- masa ciała idzie dopiero po włączeniu osobnego przełącznika, dołączone
+  tętno do jego wyłączenia, a przypomnienie co tydzień można wyłączyć; po
+  4 tygodniach bez treningu aplikacja przestaje pytać sama,
 - trener wkleja wiadomość w „Wklej kod” (rozpoznaje plan i wyniki) i ma
   zakładkę Podopieczni: tygodnie z obecnością, komentarzami i powodami,
   ćwiczenia z tymi samymi wykresami i szacunkiem 1RM co własne Postępy,
@@ -305,8 +334,7 @@ W przeglądarce (wersja na iPhone'a):
 - kod planu i kod wyników przez okno „Udostępnij” albo schowek,
 - wskazówka w Safari, jak dodać Planer do ekranu początkowego.
 
-Jeszcze nie ma: analizy tętna z pliku `.fit` z zegarka i krótkiego kodu do
-przepisania (wymagałby serwera).
+Jeszcze nie ma krótkiego kodu do przepisania, bo wymagałby serwera.
 
 ## Uruchomienie gotowej paczki
 
@@ -444,7 +472,7 @@ zainstalować po odinstalowaniu starej.
 | Katalog | Zawartość |
 |---|---|
 | `lib/domain/` | zasady treningu w czystym Darcie, bez zależności od Fluttera |
-| `lib/data/` | odczyt i zapis planów, historii, podopiecznych, ustawień i kopii zapasowej w JSON oraz kody do wysyłania: w plikach na Androidzie i Windows, w bazie IndexedDB w przeglądarce |
+| `lib/data/` | odczyt i zapis planów, historii, podopiecznych, ustawień i kopii zapasowej w JSON oraz kody do wysyłania: w plikach na Androidzie i Windows, w bazie IndexedDB w przeglądarce; odczyt tętna z plików `.fit` |
 | `lib/ui/` | ekrany i widżety |
 | `lib/ui/editor/` | kreator planów |
 | `web/` | strona wersji w przeglądarce: `index.html`, manifest, ikony |
@@ -791,20 +819,63 @@ classDiagram
         +List~EnduranceEntry~ entries
         +List~EnduranceSeries~ series
         +previousFor(exercise) EnduranceEntry
+        +comparableTo(entry) List~EnduranceEntry~
+        +bestComparisonFor(entry) EnduranceEntry
         +weeksUntil(now, count) List~EnduranceWeek~
     }
     class EnduranceEntry {
         +DateTime date
+        +HeartRateTrack heartRate
         +Duration hardTime
         +Duration easyTime
         +double meters
+        +double effortLoad
         +climb(fallback) Climb
     }
     class HeartRateZones {
         +int max
         +List~int~ starts
+        +int nearMax
+        +zoneOf(beats) int
         +rangeOf(zone) String
         +describe(intensity) String
+    }
+    class HeartRateTrack {
+        +DateTime start
+        +List~int~ beats
+        +DateTime addedAt
+        +fromSamples(samples, addedAt)$ HeartRateTrack
+        +between(from, to) Iterable~int~
+        +cut(from, to) HeartRateTrack
+    }
+    class HeartRateAnalysis {
+        +double average
+        +int highest
+        +List~IntervalHeartRate~ intervals
+        +HeartRateDrift drift
+        +List~Duration~ timeInZones
+        +double trimp
+        +BeatOutput perBeat
+        +of(entry, zones, machine)$ HeartRateAnalysis
+        +rangeBetween(from, to) HeartRateRange
+    }
+    class IntervalHeartRate {
+        +int number
+        +double average
+        +int highest
+        +int drop
+        +int lowestAfter
+        +Duration timeNearMax
+    }
+    class HeartRateDrift {
+        +double from
+        +double to
+        +double beats
+        +double percent
+    }
+    class BeatOutput {
+        +double value
+        +String label
     }
     class StairMachine {
         <<enumeration>>
@@ -865,8 +936,11 @@ classDiagram
         +double bodyWeightKg
         +WorkoutOrigin origin
         +String comment
+        +HeartRateTrack heartRate
         +Duration duration
         +withComment(comment) CompletedWorkout
+        +withHeartRate(track) CompletedWorkout
+        +heartRateFrom(track) HeartRateTrack
         +withoutBodyWeight() CompletedWorkout
     }
     class WorkoutOrigin {
@@ -932,6 +1006,7 @@ classDiagram
     class ResultSharing {
         +String senderId
         +bool includesBodyWeight
+        +bool includesHeartRate
         +bool reminds
         +Map~String, SentMark~ sent
         +List~SkippedWorkout~ reasons
@@ -943,8 +1018,10 @@ classDiagram
         +TrainingWeek week
         +DateTime at
         +bool isWhole
+        +DateTime heartRatesAt
         +closes(week) bool
         +includes(workout) bool
+        +includesHeartRateOf(workout) bool
     }
     class ClientReport {
         +String senderId
@@ -952,13 +1029,15 @@ classDiagram
         +DateTime sentAt
         +List~CompletedWorkout~ workouts
         +List~SkippedWorkout~ skipped
-        +of(weeks, sharing, name, sentAt)$ ClientReport
+        +HeartRateZones heartRateZones
+        +of(weeks, sharing, name, sentAt, zones)$ ClientReport
     }
     class Client {
         +String id
         +String name
         +Set~String~ senderIds
         +DateTime lastReportAt
+        +HeartRateZones heartRateZones
         +List~WeekResults~ weeks
         +from(report, id)$ Client
         +receive(report) Client
@@ -1381,6 +1460,15 @@ classDiagram
     EnduranceEntry --> EnduranceResult
     HeartRateZones ..> Intensity : opisuje
     AppSettings --> "0..1" HeartRateZones
+    CompletedWorkout --> "0..1" HeartRateTrack
+    EnduranceEntry --> "0..1" HeartRateTrack
+    HeartRateAnalysis --> EnduranceEntry
+    HeartRateAnalysis --> HeartRateTrack
+    HeartRateAnalysis --> "0..1" HeartRateZones
+    HeartRateAnalysis *-- "0..*" IntervalHeartRate
+    HeartRateAnalysis *-- "0..1" HeartRateDrift
+    HeartRateAnalysis *-- "0..1" BeatOutput
+    Client --> "0..1" HeartRateZones
     AppSettings --> "0..1" StairMachine
     StrengthExercise *-- IntRange
     StrengthExercise *-- Tempo
@@ -1527,7 +1615,7 @@ classDiagram
 
 | Koncepcja | Klasy i pliki | Uzasadnienie |
 |---|---|---|
-| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)), `TestDay` ([strength_test.dart](lib/domain/strength_test.dart)), `TrainerResults` ([trainer_results.dart](lib/domain/trainer_results.dart)), `ProtocolRun` ([protocol_run.dart](lib/domain/protocol_run.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Dzień testu sam wie, w jakiej fazie taperu jest dany dzień (`phaseAt`), więc ekrany nie liczą dni do testu na własną rękę. Tak samo `TrainerResults` ukrywa zasady tygodnia: ekrany pytają tylko, co jest gotowe do wysłania (`readyAt`) i czego trener nie dostał (`unsentAt`). `ProtocolRun` trzyma numer odcinka, pauzy i listę zrobionych odcinków, a z zewnątrz można tylko podać mu godzinę albo nacisnąć „pauza” i „dalej”, więc ekran nie może zgubić ani powtórzyć odcinka. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
+| **Hermetyzacja** | `WorkoutSession` ([workout_session.dart](lib/domain/workout_session.dart)), `Countdown` ([countdown.dart](lib/domain/countdown.dart)), `TestDay` ([strength_test.dart](lib/domain/strength_test.dart)), `TrainerResults` ([trainer_results.dart](lib/domain/trainer_results.dart)), `ProtocolRun` ([protocol_run.dart](lib/domain/protocol_run.dart)), `HeartRateAnalysis` ([heart_rate_analysis.dart](lib/domain/heart_rate_analysis.dart)) | Wyniki treningu są prywatne i zmieniają się tylko przez `logSet` i `undoLastSet`. Te metody nie dopuszczą serii ponad plan, wyniku w rozgrzewce ani zmiany po zakończeniu. Sesja sama wie, dokąd prowadzi superseria (`nextStepAfter`, `stepAfterSet`), więc ekran tylko pyta o następny krok. Na zewnątrz wychodzą listy tylko do odczytu. Dzień testu sam wie, w jakiej fazie taperu jest dany dzień (`phaseAt`), więc ekrany nie liczą dni do testu na własną rękę. Tak samo `TrainerResults` ukrywa zasady tygodnia: ekrany pytają tylko, co jest gotowe do wysłania (`readyAt`) i czego trener nie dostał (`unsentAt`). `ProtocolRun` trzyma numer odcinka, pauzy i listę zrobionych odcinków, a z zewnątrz można tylko podać mu godzinę albo nacisnąć „pauza” i „dalej”, więc ekran nie może zgubić ani powtórzyć odcinka. `HeartRateAnalysis` powstaje tylko przez `of`, które zwraca `null`, gdy zegarek nic w tym protokole nie zmierzył, więc każda gotowa analiza ma z czego podać średnią. Plany są niezmienne: kreator tworzy nowy plan po każdej zmianie, więc cofnięcie to powrót do poprzedniego. |
 | **Abstrakcja** | `PlanRepository`, `EditablePlanRepository` ([plan_repository.dart](lib/data/plan_repository.dart)), `HistoryRepository` ([history_repository.dart](lib/data/history_repository.dart)), `ClientRepository` ([client_repository.dart](lib/data/client_repository.dart)), `SettingsRepository` ([settings_repository.dart](lib/data/settings_repository.dart)), `JsonStore` ([json_store.dart](lib/data/json_store.dart)), `FileExchange` ([file_exchange.dart](lib/ui/file_exchange.dart)) | Ekrany nie wiedzą, skąd są dane ani jak system pokazuje okno wyboru pliku. Przykładowe plany są tylko do odczytu, a własne można też zapisywać, więc kompilator nie pozwoli zmienić przykładowych. Repozytoria nie wiedzą, czy zapisują do plików, czy do bazy przeglądarki: znają tylko `JsonStore`. Testy podstawiają dane w pamięci. |
 | **Dziedziczenie** | `Exercise` → `StrengthExercise`, `TimedExercise`, `DistanceExercise` ([exercise.dart](lib/domain/exercise.dart)), `EnduranceExercise` ([endurance_exercise.dart](lib/domain/endurance_exercise.dart)); `SetResult` → `EnduranceResult` ([endurance_result.dart](lib/domain/endurance_result.dart)); `Intensity` → `ZoneIntensity`, `TargetIntensity`, `HeartRateIntensity`, `ExactIntensity` ([intensity.dart](lib/domain/intensity.dart)); `RampLoad` → `BarLoad`, `BodyweightLoad`, `PercentLoad` ([ramp_up.dart](lib/domain/ramp_up.dart)); `ShareCode<T>` → `PlanCode`, `ResultsCode` ([share_code.dart](lib/data/share_code.dart)) | Serie, przerwa, RIR i ich walidacja są wspólne. Klasy pochodne dodają tylko to, co je różni: powtórzenia i tempo, czas, długości toru albo cały protokół. Dzięki temu trening wytrzymałościowy korzysta z tego samego planu, historii i kodów co siłowy. Intensywność odcinka ma cztery rodzaje, a każdy sam wie, czy jest lekki (`isEasy`) i jak się go zapisuje (`notation`). Obciążenie serii rozgrzewkowej ma trzy rodzaje, bo tak zapisują je plany. Kod do wysyłania to metoda szablonowa: klasa bazowa zna kompresję, sumę kontrolną i wszystkie błędy wklejania, a pochodne mówią tylko, co kod zawiera (typ `T`) i jak nazwać błąd. Dzięki temu wyniki korzystają z formatu sprawdzonego na planach. |
 | **Polimorfizm** | `OneRepMaxModel` → `ClassicModel`, `ExperimentalModel` ([strength_model.dart](lib/domain/strength_model.dart)), używane w `ModelComparison` i w [exercise_progress_screen.dart](lib/ui/exercise_progress_screen.dart); `RampLoad.weightFor` wywoływane w `RampUp.weightsFor` ([ramp_up.dart](lib/domain/ramp_up.dart)); `Exercise.goal`, `measure`, `countdown`, `pace` używane w [exercise_page.dart](lib/ui/widgets/exercise_page.dart) i [set_form.dart](lib/ui/widgets/set_form.dart); `Exercise.goalMax` w `TrainingHistory` ([progress.dart](lib/domain/progress.dart)); `Exercise.copyWith` w `LighterWeek.lighten` ([lighter_week.dart](lib/domain/lighter_week.dart)); `Exercise.changedBy` w `Exercise.inWeek` ([exercise.dart](lib/domain/exercise.dart)) | Porównanie trafności pyta oba modele o stan siły (`stateAt`) przez wspólny interfejs, a ustawienia zwracają wybrany model (`AppSettings.oneRepMaxModel`), więc trzeci model wystarczy dopisać jako kolejną klasę. Każdy rodzaj obciążenia sam wylicza swój ciężar. Strona ćwiczenia działa na typie `Exercise` i dobiera pola formularza oraz tarczę odliczania bez sprawdzania klasy. Podpowiedź skoku ciężaru pyta ćwiczenie o górną granicę celu, nie wiedząc, czy to powtórzenia, sekundy czy długości toru. Lżejszy tydzień zmienia liczbę serii i RIR przez `copyWith`, a każda klasa pochodna sama tworzy swoją kopię z powtórzeniami, czasem albo długościami toru. Tak samo ćwiczenie w kolejnym tygodniu bloku: plan pyta o postać na dany tydzień (`inWeek`), a klasa wie, czy zmiana dotyczy powtórzeń, czasu czy interwałów (`changedBy`). Klasa jest `sealed`, więc o nowym rodzaju kompilator przypomni tam, gdzie trzeba go obsłużyć: w zapisie do pliku i w kreatorze. `JsonStore` ma osobną klasę na każde miejsce zapisu, np. `JsonFileStore` na Androidzie i Windows oraz `IndexedDbStore` w przeglądarce ([indexed_db_store.dart](lib/data/indexed_db_store.dart)); `SpareStore` ([spare_store.dart](lib/data/spare_store.dart)) też jest miejscem zapisu, ale owija dwa inne i przy błędzie pierwszego używa drugiego, więc repozytorium historii nie wie o zapasie. Wszystkie przechodzą te same testy ([json_store_contract.dart](test/data/json_store_contract.dart)), a właściwą wybiera import warunkowy w [app_stores.dart](lib/data/app_stores.dart), bez sprawdzania platformy w kodzie. |
@@ -1560,6 +1648,7 @@ autor dopisuje na bieżąco.
 | wyniki dla trenera 0.3.3: `lib/domain/trainer_results.dart`, `lib/domain/training_week.dart`, `lib/domain/week_results.dart`, `lib/domain/result_sharing.dart`, `lib/domain/skipped_workout.dart`, `lib/domain/client.dart`, `lib/data/share_code.dart`, `lib/data/results_share.dart`, `lib/data/client_repository.dart`, `lib/ui/send_results_screen.dart`, `lib/ui/clients_tab.dart`, `lib/ui/client_screen.dart`, `lib/ui/paste_code_screen.dart`, `lib/ui/widgets/week_ready_card.dart` | Claude | Wariant bez serwera zaproponował Claude w analizie panelu trenerskiego, a autor go wybrał i ustalił zasady: wysyłka raz w tygodniu, po ostatnim przewidzianym treningu albo po jego dniu, i przycisk, który czeka w zakładce Treningi; tylko treningi z planów od trenera; podsumowanie tygodnia z komentarzami i powodem opuszczonego treningu (choroba, brak czasu, zmęczenie, własny); komentarz także od razu po treningu; zakładka Podopieczni włączana w ustawieniach. Claude dodał do tego dzień tygodnia w kreatorze (bez niego aplikacja nie zna ostatniego dnia), osobną zgodę na masę ciała, rozpoznawanie osoby po losowym identyfikatorze, zasady przy zmianie planu, teście i przerwie dłuższej niż 4 tygodnie oraz łączenie wyników wysłanych dwa razy. Sprawdzone testami z `test/domain/trainer_results_test.dart`, `client_test.dart`, `result_sharing_test.dart`, `training_week_test.dart`, `test/data/results_share_test.dart`, `client_repository_test.dart`, `test/ui/results_test.dart` i `clients_test.dart`, 19 celowo wprowadzonymi błędami (testy wykryły każdy), aktualizacją bazy w Chrome z wersji 0.3.2 oraz przejściem od wysłania do wklejenia w dwóch uruchomionych aplikacjach. Okno „Udostępnij” sprawdzone w Chrome z atrapą, na prawdziwym iPhonie jeszcze nie. |
 | tygodnie planu 0.3.4: `lib/domain/plan_block.dart`, `lib/domain/plan_schedule.dart`, `lib/domain/idle_weeks.dart`, `lib/domain/week_agenda.dart`, `lib/domain/week_change.dart`, `lib/domain/workout_origin.dart`, `lib/data/week_json.dart`, `lib/ui/editor/block_editor_screen.dart`, `lib/ui/editor/week_change_dialog.dart`, `lib/ui/widgets/plan_week_card.dart`, `lib/ui/widgets/workout_cards.dart` | Claude | Zasady ustalił autor w ankiecie z 23 grudnia: bloki z nazwą, liczbą tygodni i własnymi treningami, nowy blok jako kopia poprzedniego, deload jednym przyciskiem, co może się zmieniać co tydzień, początek w poniedziałek wybrany przez podopiecznego, pytanie po tygodniu bez treningu (powtórzyć czy iść dalej) z przesunięciem testu, dzisiejsze treningi na górze i „Poprzednio” przy tym samym zakresie powtórzeń. Claude dodał do tego test przypięty do tygodnia planu albo do stałej daty, początek ustawiany pierwszym treningiem, gdy nikt go nie wybierze, i to, że nowy blok po deloadzie kopiuje ostatni zwykły blok. Sprawdzone testami z `test/domain/plan_schedule_test.dart`, `training_plan_test.dart`, `test/data/plan_share_test.dart` i `test/ui/plan_weeks_test.dart` oraz w uruchomionej aplikacji na czterech przygotowanych planach (przed startem, w trakcie, z opuszczonym tygodniem i po końcu). |
 | trening wytrzymałościowy 0.3.4: `lib/domain/endurance_*.dart`, `lib/domain/intensity.dart`, `lib/domain/protocol_*.dart`, `lib/domain/weekly_intervals.dart`, `lib/domain/heart_rate_zones.dart`, `lib/domain/stair_machine.dart`, `lib/data/endurance_json.dart`, `lib/ui/editor/endurance_form_screen.dart`, `lib/ui/protocol_controller.dart`, `lib/ui/heart_rate_screen.dart`, `lib/ui/interval_timer_screen.dart`, `lib/ui/endurance_progress_screen.dart`, `lib/ui/widgets/endurance_*.dart`, `lib/ui/widgets/protocol_*.dart` | Claude | Autor wybrał w tej samej ankiecie rodzaje protokołów (każdy z rozgrzewką i rozchodzeniem), sprzęt, sposoby podania intensywności, strefy tętna, zapis jednej prędkości i RPE na cały protokół, lżejszy tydzień z połową pracy, wykresy, minutnik w Narzędziach oraz dwa kolory (#C4A484, #7B8108); poprosił też o przewyższenie na schodach, w tym na Technogym Excite Climb 1000. Claude dobrał zapis protokołu czytany w obu językach, wklejanie całego wiersza z PDF, różne dźwięki wysiłku i przerwy, doganianie czasu po zamknięciu aplikacji i cztery pozostałe kolory. Tempo i wysokość stopni schodów pochodzą ze stron producentów i sklepów; [docs/schody-przewyzszenie.md](docs/schody-przewyzszenie.md) mówi, co jest potwierdzone, a co przyjęte. Sprawdzone testami z `test/domain/protocol_notation_test.dart`, `weekly_intervals_test.dart`, `protocol_run_test.dart`, `endurance_exercise_test.dart`, `endurance_progress_test.dart`, `test/data/endurance_json_test.dart` i `test/ui/endurance_test.dart`, na protokole przepisanym z planu autora, w uruchomionej aplikacji i w Chrome (plan z kodu, protokół z dźwiękami, powrót po odświeżeniu strony, praca bez internetu). Z 34 błędów wprowadzonych celowo w kodzie 0.3.4 testy wykryły 25; dla siedmiu Claude dopisał testy, a przy dwóch usunął zbędny kod. |
+| tętno 0.3.5: `lib/data/fit_reader.dart`, `lib/data/heart_rate_json.dart`, `lib/domain/heart_rate_track.dart`, `lib/domain/heart_rate_analysis.dart`, `lib/ui/heart_rate_analysis_screen.dart`, `lib/ui/widgets/heart_rate_*.dart`, `lib/ui/widgets/interval_heart_rate_cards.dart` | Claude | Autor opisał funkcję: plik `.fit` z Garmin Connect dołączany po treningu i w Postępach, a u trenera średnie, maksymalne i najniższe tętno interwału, tempo spadku w przerwie, dryf i analiza wykresu. W ankiecie z 23 grudnia wybrał tętno w cotygodniowym kodzie, skrót dla podopiecznego i cztery dodatki: czas powyżej 90% tętna maksymalnego, interwały nałożone na siebie, porównanie z poprzednim razem i obciążenie treningu. Claude dobrał definicje wskaźników z literatury ([docs/analiza-tetna.md](docs/analiza-tetna.md) mówi, co jest z badań, co z praktyki trenerskiej, a co przyjęte) i dodał czas w zaplanowanej strefie, pracę na jedno uderzenie serca, wybór treningu do porównania, ponowne wysłanie tygodnia po dołączeniu pliku oraz to, że poprawka stref od trenera zostaje, dopóki podopieczny ich nie zmieni. Odczyt plików porównany z biblioteką python-fitparse na 41 prawdziwych plikach z zegarków i liczników: 35 zgodnych sekunda po sekundzie, pozostałych sześciu biblioteka nie czyta. Sprawdzone testami z `test/data/fit_reader_test.dart`, `heart_rate_json_test.dart`, `test/domain/heart_rate_track_test.dart`, `heart_rate_analysis_test.dart`, `completed_workout_test.dart`, `test/ui/heart_rate_test.dart` i `heart_rate_chart_test.dart`, w uruchomionej aplikacji na symulowanym tętnie i w Chrome (zły plik, plik z innego dnia, ZIP, odświeżenie strony). Z 48 błędów wprowadzonych celowo testy wykryły 43, a dla pozostałych pięciu Claude dopisał testy. |
 | `assets/plans/*.json` | Claude | Przepisanie treningów z PDF-ów autora. Serie, powtórzenia, tempo, RIR i przerwy porównane z oryginałem. |
 | `test/` | Claude | Testy wygenerowane w całości. |
 | `.github/workflows/`, `android/app/build.gradle.kts` | Claude | Konfiguracja wygenerowana w całości. Składnia sprawdzona programem actionlint; zadania `web` i `pages` z wersji 0.3.0 parserem YAML i przy wydaniu 0.3.0 na GitHubie. Ponowne uruchomienie publikacji (podmiana plików w istniejącym wydaniu) sprawdzone z atrapą polecenia `gh`. Podpis Androida sprawdzony próbnym kluczem utworzonym tymi samymi poleceniami co w README (`apksigner verify`); prawdziwy klucz utworzył autor u siebie. |
