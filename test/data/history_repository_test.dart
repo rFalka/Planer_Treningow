@@ -13,6 +13,8 @@ import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 
+import '../client_results.dart';
+
 CompletedWorkout _workout(String name, DateTime startedAt) => CompletedWorkout(
   workoutName: name,
   startedAt: startedAt,
@@ -282,6 +284,30 @@ void main() {
     await repository.add(_workout('A', DateTime(2026, 12, 1)));
     File('${directory.path}/trening-1.json.tmp').writeAsStringSync('{"wor');
     expect(await repository.loadAll(), hasLength(1));
+  });
+
+  test('komentarz zastępuje wpis zamiast dodawać drugi', () async {
+    final workout = _workout('A', DateTime(2026, 12, 14, 18));
+    await repository.add(workout);
+    await repository.add(workout.withComment('  Bark bolał \n'));
+    final saved = await repository.loadAll();
+    expect(saved.single.comment, 'Bark bolał');
+    await repository.add(saved.single.withComment(''));
+    expect((await repository.loadAll()).single.comment, isEmpty);
+  });
+
+  test('pamięta, który trening z planu trenera to był', () async {
+    final workout = workoutFrom(
+      receivedPlan(),
+      'B',
+      DateTime(2026, 12, 16, 18),
+    );
+    await repository.add(workout);
+    final assigned = (await repository.loadAll()).single.assigned!;
+    expect(assigned.planId, 'plan-trenera');
+    expect(assigned.planName, 'Siła');
+    expect(assigned.workoutName, 'B');
+    expect(assigned.trainer, 'Jan Kubasiak');
   });
 
   group('uszkodzony plik', () {

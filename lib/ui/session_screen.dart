@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/app_settings.dart';
+import '../domain/assigned_workout.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
@@ -118,7 +119,7 @@ class SessionScreen extends StatefulWidget {
       workout: today.workout,
       startedAt: now,
       assistantEnabled: plan.assistantEnabled,
-      fromTrainer: plan.isFromTrainer,
+      assigned: plan.assign(workout.name),
       variant: today.variant,
     );
     return MaterialPageRoute(
@@ -164,7 +165,7 @@ class SessionScreen extends StatefulWidget {
     final session = WorkoutSession(
       workout: workout,
       startedAt: clock.now(),
-      fromTrainer: plan.isFromTrainer,
+      assigned: plan.assign(AssignedWorkout.testName),
       assistantEnabled: plan.assistantEnabled,
       variant: WorkoutVariant.test,
       attemptTargets: targets,
@@ -596,7 +597,6 @@ class _SessionScreenState extends State<SessionScreen> {
           workout: completed,
           history: widget.history,
           assistantEnabled: _session.assistantEnabled,
-          fromTrainer: _session.fromTrainer,
         ),
       ),
     );

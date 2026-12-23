@@ -1,3 +1,4 @@
+import 'assigned_workout.dart';
 import 'comeback.dart';
 import 'completed_workout.dart';
 import 'errors.dart';
@@ -18,7 +19,7 @@ class WorkoutSession {
     required this.workout,
     required this.startedAt,
     this.assistantEnabled = true,
-    this.fromTrainer = false,
+    this.assigned,
     this.variant,
     Map<int, double> attemptTargets = const {},
   }) : attemptTargets = Map.unmodifiable(attemptTargets),
@@ -40,9 +41,10 @@ class WorkoutSession {
   /// zmiany ([TrainingPlan.assistantEnabled]).
   final bool assistantEnabled;
 
-  /// Czy plan pochodzi od trenera. Wtedy sygnały po treningu są do
-  /// omówienia z trenerem, a aplikacja sama nie zmienia planu.
-  final bool fromTrainer;
+  /// Trening z planu trenera, który to jest; `null` dla własnego planu.
+  /// Przechodzi do historii, żeby było wiadomo, które wyniki wysłać
+  /// trenerowi.
+  final AssignedWorkout? assigned;
 
   /// Odmiana treningu, np. lżejszy tydzień, taper albo test; [workout] jest
   /// już zmieniony. `null` dla zwykłego treningu.
@@ -289,6 +291,7 @@ class WorkoutSession {
       finishedAt: finishedAt.isBefore(startedAt) ? startedAt : finishedAt,
       bodyWeightKg: _bodyWeightKg,
       variant: variant,
+      assigned: assigned,
       logs: [
         for (final (index, results) in _results.indexed)
           if (results.isNotEmpty)

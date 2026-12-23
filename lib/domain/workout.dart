@@ -1,3 +1,4 @@
+import 'assigned_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'exercise_blocks.dart';
@@ -203,6 +204,18 @@ class TrainingPlan {
 
   /// Faza przygotowania do najbliższego testu w dniu [now].
   TaperPhase? taperPhaseAt(DateTime now) => nextTestAt(now)?.phaseAt(now);
+
+  /// Oznaczenie treningu [workoutName] do wyników dla trenera; `null` dla
+  /// własnego planu.
+  AssignedWorkout? assign(String workoutName) => switch (source) {
+    final source? => AssignedWorkout(
+      planId: source.originId,
+      planName: name,
+      workoutName: workoutName,
+      trainer: source.author,
+    ),
+    null => null,
+  };
 
   /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
   /// ma.

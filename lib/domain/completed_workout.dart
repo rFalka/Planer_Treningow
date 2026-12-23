@@ -1,3 +1,4 @@
+import 'assigned_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'language.dart';
@@ -84,6 +85,8 @@ class CompletedWorkout {
     required List<ExerciseLog> logs,
     this.bodyWeightKg,
     this.variant,
+    this.assigned,
+    this.comment = '',
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
@@ -122,6 +125,17 @@ class CompletedWorkout {
   /// zwykłego treningu.
   final WorkoutVariant? variant;
 
+  /// Trening z planu trenera, który to był; `null` dla własnych planów.
+  /// Tylko treningi od trenera można mu wysłać.
+  final AssignedWorkout? assigned;
+
+  /// Komentarz ćwiczącego, np. „Bark bolał w ostatniej serii”; pusty, gdy go
+  /// nie ma. Trener widzi go w podsumowaniu tygodnia.
+  final String comment;
+
+  /// Dłuższy komentarz niepotrzebnie wydłużałby kod z wynikami.
+  static const maxCommentLength = 500;
+
   /// Czy trening miał celowo mniej pracy niż w planie. Sygnały zastoju
   /// i spadku go pomijają.
   bool get isReduced => variant?.isReduced ?? false;
@@ -129,4 +143,22 @@ class CompletedWorkout {
   Duration get duration => finishedAt.difference(startedAt);
 
   int get totalSets => logs.fold(0, (sum, log) => sum + log.setCount);
+
+  CompletedWorkout withComment(String comment) =>
+      _copy(comment: comment.trim());
+
+  /// Ten sam trening bez masy ciała, gdy podopieczny jej nie wysyła.
+  CompletedWorkout withoutBodyWeight() => _copy(keepsBodyWeight: false);
+
+  CompletedWorkout _copy({String? comment, bool keepsBodyWeight = true}) =>
+      CompletedWorkout(
+        workoutName: workoutName,
+        startedAt: startedAt,
+        finishedAt: finishedAt,
+        logs: logs,
+        bodyWeightKg: keepsBodyWeight ? bodyWeightKg : null,
+        variant: variant,
+        assigned: assigned,
+        comment: comment ?? this.comment,
+      );
 }

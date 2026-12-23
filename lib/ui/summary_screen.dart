@@ -11,18 +11,21 @@ import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
+import 'widgets/note_dialog.dart';
 import 'widgets/signal_card.dart';
+import 'widgets/workout_comment.dart';
 
 /// Podsumowanie po treningu. Zapisuje go do historii i pozwala ponowić zapis,
-/// gdy się nie powiedzie, żeby wyniki nie przepadły. Pod wynikami są sygnały
-/// asystenta, jeśli plan i ustawienia na nie pozwalają.
-class SummaryScreen extends StatelessWidget {
+/// gdy się nie powiedzie, żeby wyniki nie przepadły.
+///
+/// Od razu można dopisać komentarz. Niżej są sygnały asystenta, jeśli plan
+/// i ustawienia na nie pozwalają.
+class SummaryScreen extends StatefulWidget {
   const SummaryScreen({
     super.key,
     required this.workout,
     required this.history,
     this.assistantEnabled = true,
-    this.fromTrainer = false,
   });
 
   final CompletedWorkout workout;
@@ -32,36 +35,39 @@ class SummaryScreen extends StatelessWidget {
   /// sygnałów.
   final bool assistantEnabled;
 
-  /// Plan od trenera: sygnały są do omówienia z trenerem.
-  final bool fromTrainer;
+  @override
+  State<SummaryScreen> createState() => _SummaryScreenState();
+}
+
+class _SummaryScreenState extends State<SummaryScreen> {
+  /// Zapisany trening, także z dopisanym komentarzem.
+  late CompletedWorkout _workout = widget.workout;
+
+  Future<void> _comment() async {
+    final changed = await editWorkoutComment(context, _workout, widget.history);
+    if (changed != null && mounted) setState(() => _workout = changed);
+  }
 
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.maybeOf(context)?.current;
-    return Scaffold(
-      body: SafeArea(
-        child: AsyncContent<List<AssistantSignal>>(
-          // Trening w toku znika dopiero po udanym zapisie do historii.
-          load: () async {
-            await history.add(workout);
-            await history.discardUnfinished();
-            return _signals(settings);
-          },
-          builder: (context, signals) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _results(context, signals)),
-              Padding(
-                padding: const EdgeInsets.all(screenPadding),
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 58),
-                  ),
-                  child: Text(tr('Wróć do treningów', 'Back to workouts')),
-                ),
-              ),
-            ],
+    return AsyncContent<List<AssistantSignal>>(
+      // Trening w toku znika dopiero po udanym zapisie do historii.
+      load: () async {
+        await widget.history.add(widget.workout);
+        await widget.history.discardUnfinished();
+        return _signals(settings);
+      },
+      frame: (status) => Scaffold(body: SafeArea(child: status)),
+      builder: (context, signals) => Scaffold(
+        body: SafeArea(bottom: false, child: _results(context, signals)),
+        // Na pasku, a nie w treści, żeby komunikaty nie zasłaniały przycisku.
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.all(screenPadding),
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
+            child: Text(tr('Wróć do treningów', 'Back to workouts')),
           ),
         ),
       ),
@@ -71,15 +77,17 @@ class SummaryScreen extends StatelessWidget {
   /// Sygnały po zapisie. Trening jest już w historii, więc błąd odczytu
   /// tylko je ukrywa.
   Future<List<AssistantSignal>> _signals(AppSettings? settings) async {
-    if (settings == null || !settings.showsSignals || !assistantEnabled) {
+    if (settings == null ||
+        !settings.showsSignals ||
+        !widget.assistantEnabled) {
       return const [];
     }
     try {
-      final all = TrainingHistory(await history.loadAll());
+      final all = TrainingHistory(await widget.history.loadAll());
       return SignalFinder(
         reserveCorrection: settings.reserveCorrection,
-        fromTrainer: fromTrainer,
-      ).after(workout, all);
+        fromTrainer: widget.workout.assigned != null,
+      ).after(widget.workout, all);
     } on Exception {
       return const [];
     }
@@ -101,8 +109,8 @@ class SummaryScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           tr(
-            '${workout.workoutName} · zapisano w historii',
-            '${workout.workoutName} · saved in history',
+            '${_workout.workoutName} · zapisano w historii',
+            '${_workout.workoutName} · saved in history',
           ),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge?.copyWith(
@@ -114,16 +122,18 @@ class SummaryScreen extends StatelessWidget {
           spacing: 10,
           children: [
             Expanded(
-              child: _Figure('${workout.totalSets}', tr('Serie', 'Sets')),
+              child: _Figure('${_workout.totalSets}', tr('Serie', 'Sets')),
             ),
             Expanded(
               child: _Figure(
-                formatDuration(workout.duration),
+                formatDuration(_workout.duration),
                 tr('Czas', 'Time'),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        Card(child: WorkoutComment(_workout.comment, onEdit: _comment)),
         for (final kind in SignalKind.values)
           if ([
                 for (final signal in signals)
@@ -141,7 +151,7 @@ class SummaryScreen extends StatelessWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: CompletedWorkoutDetails(workout),
+            child: CompletedWorkoutDetails(_workout),
           ),
         ),
       ],

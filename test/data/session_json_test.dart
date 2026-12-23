@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/session_json.dart';
+import 'package:planer_treningow/domain/assigned_workout.dart';
 import 'package:planer_treningow/domain/comeback.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
@@ -70,7 +71,12 @@ void main() {
       session: WorkoutSession(
         workout: _workout,
         startedAt: start,
-        fromTrainer: true,
+        assigned: const AssignedWorkout(
+          planId: 'plan-trenera',
+          planName: 'OHP',
+          workoutName: 'Poniedziałek',
+          trainer: 'Jan',
+        ),
         variant: WorkoutVariant.lighter,
         attemptTargets: const {1: 120},
       ),
@@ -83,10 +89,13 @@ void main() {
       savedAt: start,
     )).session;
 
-    expect(restored.fromTrainer, isTrue);
+    expect(restored.assigned?.planId, 'plan-trenera');
+    expect(restored.assigned?.planName, 'OHP');
+    expect(restored.assigned?.workoutName, 'Poniedziałek');
+    expect(restored.assigned?.trainer, 'Jan');
     expect(restored.variant, WorkoutVariant.lighter);
     expect(restored.attemptTargets, {1: 120});
-    expect(plain.fromTrainer, isFalse);
+    expect(plain.assigned, isNull);
     expect(plain.variant, isNull);
     expect(plain.attemptTargets, isEmpty);
   });

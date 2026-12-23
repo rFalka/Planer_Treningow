@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../domain/assigned_workout.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
@@ -21,6 +22,8 @@ abstract interface class HistoryRepository implements DamageReport {
   /// Wszystkie treningi, od najnowszego.
   Future<List<CompletedWorkout>> loadAll();
 
+  /// Dodaje trening albo zastępuje wpis o tej samej godzinie rozpoczęcia,
+  /// np. po dopisaniu komentarza.
   Future<void> add(CompletedWorkout workout);
 
   /// Usuwa trening z historii, np. zapisany przez pomyłkę.
@@ -110,6 +113,8 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
   'bodyWeightKg': ?workout.bodyWeightKg,
   'variant': ?workout.variant?.name,
+  'assigned': ?assignedToJson(workout.assigned),
+  if (workout.comment.isNotEmpty) 'comment': workout.comment,
   'logs': [
     for (final log in workout.logs)
       {
@@ -120,6 +125,27 @@ Map<String, Object?> completedWorkoutToJson(CompletedWorkout workout) => {
         'relief': ?log.relief,
       },
   ],
+};
+
+Map<String, Object?>? assignedToJson(AssignedWorkout? assigned) =>
+    switch (assigned) {
+      final assigned? => {
+        'planId': assigned.planId,
+        'planName': assigned.planName,
+        'workout': assigned.workoutName,
+        if (assigned.trainer.isNotEmpty) 'trainer': assigned.trainer,
+      },
+      null => null,
+    };
+
+AssignedWorkout? assignedFromFields(JsonFields? fields) => switch (fields) {
+  final fields? => AssignedWorkout(
+    planId: fields.text('planId'),
+    planName: fields.text('planName'),
+    workoutName: fields.text('workout'),
+    trainer: fields.optionalText('trainer') ?? '',
+  ),
+  null => null,
 };
 
 Map<String, Object?> setResultToJson(SetResult result) => {
@@ -139,6 +165,8 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     finishedAt: fields.dateTime('finishedAt'),
     bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
     variant: variantFromJson(fields),
+    assigned: assignedFromFields(fields.optionalObject('assigned')),
+    comment: fields.optionalText('comment') ?? '',
     logs: [
       for (final log in fields.objects('logs'))
         ExerciseLog(

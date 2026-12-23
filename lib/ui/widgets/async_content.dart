@@ -11,6 +11,7 @@ class AsyncContent<T extends Object> extends StatefulWidget {
     required this.load,
     required this.builder,
     this.version = 0,
+    this.frame,
   });
 
   final Future<T> Function() load;
@@ -19,6 +20,10 @@ class AsyncContent<T extends Object> extends StatefulWidget {
   /// treść: kółko w jej miejscu skróciłoby listę i przewinęło ją na górę.
   final int version;
   final Widget Function(BuildContext context, T data) builder;
+
+  /// Otacza kółko i komunikat o błędzie, gdy [builder] buduje cały ekran
+  /// z własnym paskiem.
+  final Widget Function(Widget status)? frame;
 
   @override
   State<AsyncContent<T>> createState() => _AsyncContentState<T>();
@@ -46,13 +51,13 @@ class _AsyncContentState<T extends Object> extends State<AsyncContent<T>> {
         if (snapshot.data case final data?) {
           return widget.builder(context, data);
         }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return ErrorMessage(
-          error: snapshot.error ?? tr('brak danych', 'no data'),
-          onRetry: _retry,
-        );
+        final status = snapshot.connectionState != ConnectionState.done
+            ? const Center(child: CircularProgressIndicator())
+            : ErrorMessage(
+                error: snapshot.error ?? tr('brak danych', 'no data'),
+                onRetry: _retry,
+              );
+        return widget.frame?.call(status) ?? status;
       },
     );
   }

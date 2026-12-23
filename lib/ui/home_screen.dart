@@ -95,7 +95,6 @@ class _HomeScreenState extends State<HomeScreen> {
               workout: completed,
               history: history,
               assistantEnabled: session.assistantEnabled,
-              fromTrainer: session.fromTrainer,
             ),
           ),
         );

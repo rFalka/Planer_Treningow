@@ -71,6 +71,8 @@ class FakeHistoryRepository with FakeDamage implements HistoryRepository {
       failuresLeft--;
       throw const StorageException('Brak miejsca na dysku.');
     }
+    // Jak na dysku: wpis o tej samej godzinie się zastępuje.
+    saved.removeWhere((entry) => entry.startedAt == workout.startedAt);
     saved.add(workout);
     _changes.add(null);
   }

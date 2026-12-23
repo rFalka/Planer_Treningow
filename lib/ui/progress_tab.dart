@@ -17,7 +17,7 @@ import 'formatting.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/async_content.dart';
-import 'widgets/completed_workout_details.dart';
+import 'widgets/completed_workout_card.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/damage_notice.dart';
 import 'widgets/grouped_card.dart';
@@ -224,7 +224,7 @@ class _WorkoutList extends StatelessWidget {
     padding: _listPadding,
     itemCount: workouts.length,
     separatorBuilder: (_, _) => const SizedBox(height: 10),
-    itemBuilder: (_, index) => _WorkoutCard(
+    itemBuilder: (_, index) => CompletedWorkoutCard(
       // Po usunięciu treningu rozwinięty zostaje ten sam, a nie ten, który
       // wskoczył na jego miejsce.
       key: ValueKey(workouts[index].startedAt),
@@ -233,58 +233,6 @@ class _WorkoutList extends StatelessWidget {
       onExercise: onExercise,
     ),
   );
-}
-
-/// Ukończony trening; dotknięcie rozwija wyniki.
-class _WorkoutCard extends StatelessWidget {
-  const _WorkoutCard(
-    this.workout, {
-    super.key,
-    required this.onDelete,
-    required this.onExercise,
-  });
-
-  final CompletedWorkout workout;
-  final VoidCallback onDelete;
-  final ValueChanged<ExerciseLog> onExercise;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      child: ExpansionTile(
-        shape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-        title: Text(
-          workout.workoutName,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        subtitle: TileDescription(
-          tr(
-            '${formatDateTime(workout.startedAt)}\n'
-                'Serie: ${workout.totalSets} · '
-                'Czas: ${formatDuration(workout.duration)}',
-            '${formatDateTime(workout.startedAt)}\nSets: '
-                '${workout.totalSets} · Time: '
-                '${formatDuration(workout.duration)}',
-          ),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
-        children: [
-          CompletedWorkoutDetails(workout, onExercise: onExercise),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onDelete,
-              style: TextButton.styleFrom(foregroundColor: colors.error),
-              icon: const Icon(Icons.delete_outline_rounded),
-              label: Text(tr('Usuń trening', 'Delete workout')),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ExerciseList extends StatelessWidget {
