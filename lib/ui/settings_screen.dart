@@ -729,7 +729,7 @@ class _StyleTile extends StatelessWidget {
   );
 }
 
-/// Paleta kolorów w dwóch rzędach.
+/// Paleta kolorów, po sześć w rzędzie.
 class _Palette extends StatelessWidget {
   const _Palette({
     required this.group,

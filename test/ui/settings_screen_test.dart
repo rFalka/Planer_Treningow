@@ -58,6 +58,8 @@ void main() {
       finder,
       80,
       scrollable: find.byType(Scrollable).first,
+      // Wygląd jest na końcu, a na małym ekranie lista jest długa.
+      maxScrolls: 100,
     );
     await tester.pumpAndSettle();
     await tester.tap(finder);

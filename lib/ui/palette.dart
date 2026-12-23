@@ -72,6 +72,13 @@ Color accentShade(AccentColor color, {required bool isDark}) {
     AccentColor.pink => (0xFFCC2A7B, 0xFFFF8AC4),
     AccentColor.red => (0xFFCB2F27, 0xFFFF7A70),
     AccentColor.mono => (0xFF1C1C1E, 0xFFF2F2F7),
+    // Beżowy i oliwkowy mają dokładnie te odcienie, które podał autor.
+    AccentColor.beige => (0xFFC4A484, 0xFFC4A484),
+    AccentColor.olive => (0xFF7B8108, 0xFF7B8108),
+    AccentColor.sage => (0xFF5F9476, 0xFF93C7A6),
+    AccentColor.steel => (0xFF4F7698, 0xFF92B7D8),
+    AccentColor.plum => (0xFF8A3B6E, 0xFFDB97C3),
+    AccentColor.terracotta => (0xFFBF5B33, 0xFFEB916B),
   };
   return Color(isDark ? onDark : onLight);
 }

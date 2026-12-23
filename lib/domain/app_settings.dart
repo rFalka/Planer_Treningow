@@ -32,7 +32,13 @@ enum AccentColor {
   violet('Fioletowy', 'Violet'),
   pink('Różowy', 'Pink'),
   red('Czerwony', 'Red'),
-  mono('Czarno-biały', 'Black and white');
+  mono('Czarno-biały', 'Black and white'),
+  beige('Beżowy', 'Beige'),
+  olive('Oliwkowy', 'Olive'),
+  sage('Szałwiowy', 'Sage'),
+  steel('Stalowy', 'Steel blue'),
+  plum('Śliwkowy', 'Plum'),
+  terracotta('Ceglasty', 'Terracotta');
 
   const AccentColor(this._polish, this._english);
 
