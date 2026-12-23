@@ -123,15 +123,6 @@ abstract class _ColumnsView extends _View {
 
   static String _cell(_Column column, double? value) =>
       value == null ? '–' : column.format(value);
-
-  _Column _channel(Channel channel, {String? title}) {
-    final activity = analysis.recording.activity;
-    return (
-      title: title ?? channel.labelIn(activity),
-      value: (range) => analysis.recording.average(channel, range),
-      format: (value) => channel.plain(value, activity),
-    );
-  }
 }
 
 class _WorkView extends _ColumnsView {
@@ -145,6 +136,11 @@ class _WorkView extends _ColumnsView {
   @override
   List<_Column> get columns {
     final recording = analysis.recording;
+    final activity = recording.activity;
+    // Jednostka stoi w nagłówku, więc musi być jedna dla całej kolumny.
+    final isLong = analysis.split.work.any(
+      (range) => (recording.metersIn(range) ?? 0) >= 1000,
+    );
     return [
       (
         title: tr('Czas', 'Time'),
@@ -153,20 +149,25 @@ class _WorkView extends _ColumnsView {
       ),
       if (recording.has(Channel.distance))
         (
-          title: tr('Droga', 'Distance'),
+          title: isLong ? 'km' : 'm',
           value: recording.metersIn,
-          format: formatDistance,
+          format: (value) =>
+              isLong ? formatDecimals(value / 1000, 2) : '${value.round()}',
         ),
-      if (recording.has(Channel.speed)) _channel(Channel.speed),
-      if (recording.has(Channel.power)) _channel(Channel.power, title: 'W'),
-      if (recording.has(Channel.cadence))
-        _channel(
-          Channel.cadence,
-          title: _isOnStairs ? tr('Kroki/min', 'Steps/min') : null,
-        ),
+      for (final channel in const [
+        Channel.speed,
+        Channel.power,
+        Channel.cadence,
+      ])
+        if (recording.has(channel))
+          (
+            title: channel.headerIn(activity),
+            value: (range) => recording.average(channel, range),
+            format: (value) => channel.plain(value, activity),
+          ),
       if (_isOnStairs)
         (
-          title: tr('W górę', 'Climb'),
+          title: tr('w górę', 'climb'),
           value: analysis.climbedIn,
           format: (value) => '${value.round()} m',
         ),

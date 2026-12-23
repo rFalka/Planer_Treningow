@@ -53,7 +53,17 @@ class _ChannelChartsCardState extends State<ChannelChartsCard> {
   late Set<Channel> _shown = _firstShown;
 
   /// Na początek dwa najważniejsze wykresy; resztę włącza się dotknięciem.
-  Set<Channel> get _firstShown => widget.recording.charted.take(2).toSet();
+  Set<Channel> get _firstShown {
+    final Recording(:activity, :charted) = widget.recording;
+    return {
+      ?charted.firstOrNull,
+      // Na rowerze i wioślarzu o wysiłku mówi moc, a nie prędkość.
+      if (activity != Activity.running && charted.contains(Channel.power))
+        Channel.power
+      else
+        ...charted.skip(1).take(1),
+    };
+  }
 
   /// Wygładzone wartości, żeby nie liczyć ich przy każdym zaznaczeniu.
   final _smoothed = <(Channel, int), List<double>>{};

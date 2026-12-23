@@ -1,0 +1,214 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
+import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/recording/activity.dart';
+import 'package:planer_treningow/domain/recording/channel.dart';
+import 'package:planer_treningow/domain/time_range.dart';
+import 'package:planer_treningow/ui/recording/effort_scatter.dart';
+import 'package:planer_treningow/ui/recording/terrain_cards.dart';
+import 'package:planer_treningow/ui/widgets/time_chart.dart';
+
+import '../recordings.dart';
+import 'recording_tool.dart';
+
+void main() {
+  final intervals = recordingOf([
+    (600, 0.5),
+    ...intervalsOf(6, 180, rest: 180),
+    (420, 0.4),
+  ], zones: HeartRateZones.fromMax(195));
+
+  group('wskaźniki pracy', () {
+    testWidgets('w interwałach porównują drugi z ostatnim', (tester) async {
+      final tool = await RecordingTool.showing(tester, intervals);
+      await tool.tapText('Wskaźniki');
+      expect(find.text('Tętno względem tempa'), findsOneWidget);
+      expect(find.text('Zmiana od 2. interwału'), findsOneWidget);
+      // Tempo było stałe, więc punkty leżałyby jeden na drugim.
+      expect(find.byType(EffortScatter), findsNothing);
+    });
+
+    testWidgets('w ciągłym biegu porównują połowy i pokazują technikę', (
+      tester,
+    ) async {
+      final tool = await RecordingTool.showing(tester, hillyRun());
+      await tool.tapText('Wskaźniki');
+      expect(find.text('Zmiana w 2. połowie'), findsOneWidget);
+      expect(find.byType(EffortScatter), findsOneWidget);
+      expect(find.text('Kadencja (kroków/min)'), findsOneWidget);
+      expect(find.text('Długość kroku (m)'), findsOneWidget);
+      expect(
+        find.text('w pierwszej ćwiartce 176, w ostatniej 168'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('z mocy jest moc znormalizowana i praca', (tester) async {
+      final tool = await RecordingTool.showing(
+        tester,
+        recordingOf(
+          const [(1200, 0.6), (600, 0.9), (600, 0.4)],
+          activity: Activity.cycling,
+          channels: const {Channel.heartRate, Channel.power},
+        ),
+      );
+      expect(find.text('Tętno względem mocy'), findsOneWidget);
+      expect(find.text('Średnia moc'), findsOneWidget);
+      expect(find.text('Moc znormalizowana'), findsOneWidget);
+      await tool.tapText('Jak to liczymy');
+      expect(find.textContaining('Sposób Coggana'), findsOneWidget);
+      expect(find.textContaining('Minettiego'), findsNothing);
+      expect(find.textContaining('Zegarek liczy kroki'), findsNothing);
+    });
+  });
+
+  testWidgets('dotknięty najlepszy wynik zaznacza swój fragment', (
+    tester,
+  ) async {
+    final tool = await RecordingTool.showing(tester, intervals);
+    await tool.tapText('Wskaźniki');
+    expect(find.text('Najlepsze odcinki'), findsOneWidget);
+    final row = find.ancestor(
+      of: find.text('1 min'),
+      matching: find.byType(Row),
+    );
+    await tool.tap(
+      find.descendant(of: row.first, matching: find.byType(InkWell)).first,
+    );
+    final selection = tester
+        .widget<TimeChart>(find.byType(TimeChart).first)
+        .selection!;
+    expect(selection.length, const Duration(minutes: 1));
+    expect(find.textContaining('Zaznaczenie · '), findsOneWidget);
+  });
+
+  group('trasa', () {
+    testWidgets('ma kształt, przewyższenie i tempo po płaskim', (tester) async {
+      final tool = await RecordingTool.showing(tester, hillyRun());
+      await tool.tapText('Trasa');
+      expect(find.byType(RouteCard), findsOneWidget);
+      expect(find.text('W górę'), findsOneWidget);
+      // Trzy pełne okrążenia i kawałek, po 30 m w górę na każdym.
+      expect(find.textContaining(RegExp(r'^9\d m$')), findsWidgets);
+      expect(find.text('Tempo po płaskim'), findsOneWidget);
+      for (final name in ['Tętno', 'Wysokość']) {
+        await tool.tap(
+          find.descendant(
+            of: find.byType(RouteCard),
+            matching: find.text(name),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('na maszynie nie ma takiej zakładki', (tester) async {
+      await RecordingTool.showing(tester, intervals);
+      expect(find.text('Trasa'), findsNothing);
+    });
+  });
+
+  group('korekta zapisu', () {
+    testWidgets('przycięcie zostawia zaznaczenie i daje się cofnąć', (
+      tester,
+    ) async {
+      final tool = await RecordingTool.showing(tester, intervals);
+      await tool.dragOnChart(from: 0.3, to: 0.8);
+      await tool.tapText('Przytnij do zaznaczenia');
+      expect(find.text('Zapis jest przycięty'), findsOneWidget);
+      expect(find.textContaining('· 50:00'), findsNothing);
+      await tool.tapText('Cofnij');
+      expect(find.text('Zapis jest przycięty'), findsNothing);
+      expect(find.textContaining('· 50:00'), findsOneWidget);
+    });
+
+    testWidgets('do kilku sekund daje komunikat', (tester) async {
+      final tool = await RecordingTool.showing(tester, intervals);
+      for (var zoom = 0; zoom < 3; zoom++) {
+        await tool.dragOnChart(from: 0.5, to: 0.8);
+        await tool.tapText('Przybliż');
+      }
+      await tool.dragOnChart(from: 0.5, to: 0.6);
+      await tool.tapText('Przytnij do zaznaczenia');
+      expect(find.text('Zostaw co najmniej 30 s zapisu.'), findsOneWidget);
+      expect(find.text('Zapis jest przycięty'), findsNothing);
+    });
+
+    testWidgets('skoki tętna usuwa się i przywraca', (tester) async {
+      final beats = [...intervals.valuesOf(Channel.heartRate)];
+      for (var second = 1000; second < 1006; second++) {
+        beats[second] = 230;
+      }
+      final tool = await RecordingTool.showing(
+        tester,
+        intervals.withChannel(Channel.heartRate, beats),
+      );
+      expect(find.text('Nagłe skoki tętna'), findsOneWidget);
+      expect(find.textContaining('1 skok, razem 6 s'), findsOneWidget);
+      expect(find.text('230'), findsOneWidget, reason: 'maksymalne');
+      await tool.tapText('Usuń');
+      expect(find.text('Skoki tętna usunięte'), findsOneWidget);
+      expect(find.text('230'), findsNothing);
+      await tool.tapText('Cofnij');
+      expect(find.text('230'), findsOneWidget);
+    });
+
+    testWidgets('podwójne kroki na schodach wracają na życzenie', (
+      tester,
+    ) async {
+      final stairs = recordingOf(
+        [(300, 0.5), ...intervalsOf(4, 240, rest: 180)],
+        activity: Activity.stairs,
+        channels: const {Channel.heartRate},
+      );
+      final tool = await RecordingTool.showing(
+        tester,
+        stairs.withChannel(Channel.cadence, [
+          for (var second = 0; second < stairs.seconds; second++)
+            second ~/ 7 % 3 == 0 ? 180 : 90,
+        ]),
+      );
+      expect(find.text('Kroki poprawione'), findsOneWidget);
+      await tool.tapText('Cofnij');
+      expect(find.text('Kroki jak w pliku'), findsOneWidget);
+      await tool.tapText('Popraw');
+      expect(find.text('Kroki poprawione'), findsOneWidget);
+    });
+  });
+
+  testWidgets('po angielsku i dużą czcionką wszystko się mieści', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(() => currentLanguage = Language.polish);
+    final polishLetters = RegExp('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]');
+    void expectEnglish() {
+      expect(tester.takeException(), isNull);
+      final texts = [
+        for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+          text.text.toPlainText(),
+        for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+          tooltip.message ?? '',
+      ];
+      expect(texts.where(polishLetters.hasMatch), isEmpty);
+    }
+
+    final tool = await RecordingTool.showing(
+      tester,
+      hillyRun(),
+      settings: const AppSettings(language: Language.english),
+    );
+    expectEnglish();
+    await tool.tapText('How we work it out');
+    expectEnglish();
+    await tool.tapText('Route');
+    expectEnglish();
+    await tool.choose(fitFileOf(intervals));
+    expectEnglish();
+    await tool.tapText('Metrics');
+    expectEnglish();
+  });
+}

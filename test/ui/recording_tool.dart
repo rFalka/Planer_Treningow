@@ -1,0 +1,87 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/recording/recording.dart';
+import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/settings_controller.dart';
+import 'package:planer_treningow/ui/widgets/time_chart.dart';
+
+import '../recordings.dart';
+import 'fakes.dart';
+
+/// Obsługa narzędzia do analizy plików .fit w testach ekranu.
+class RecordingTool {
+  RecordingTool(this.tester);
+
+  /// Narzędzie z już wczytanym plikiem z [recording].
+  static Future<RecordingTool> showing(
+    WidgetTester tester,
+    Recording recording, {
+    AppSettings settings = const AppSettings(),
+  }) async {
+    final tool = RecordingTool(tester);
+    await tool.open(settings: settings);
+    await tool.choose(fitFileOf(recording));
+    return tool;
+  }
+
+  final WidgetTester tester;
+  final files = FakeFileExchange();
+
+  /// Otwiera aplikację i narzędzie, na ekranie tak wysokim, żeby od razu
+  /// powstały wszystkie karty.
+  Future<void> open({
+    AppSettings settings = const AppSettings(),
+    FakeClientRepository? clients,
+  }) async {
+    tester.view.physicalSize = const Size(412, 9000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = SettingsController(FakeSettingsRepository());
+    await controller.change(settings);
+    await tester.pumpWidget(
+      PlannerApp(
+        plans: FakePlanRepository(),
+        samples: FakePlanRepository([shortPlan]),
+        history: FakeHistoryRepository(),
+        clients: clients ?? FakeClientRepository(),
+        settings: controller,
+        files: files,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapText(tr('Narzędzia', 'Tools'));
+    await tapText(tr('Analiza pliku .fit', '.fit file analysis'));
+  }
+
+  /// Wybiera pierwszy plik albo inny w miejsce otwartego.
+  Future<void> choose(Uint8List? file) async {
+    files.toOpen = file;
+    final first = find.text(tr('Wybierz plik .fit', 'Choose a .fit file'));
+    await tap(
+      first.evaluate().isEmpty
+          ? find.byTooltip(tr('Wybierz inny plik', 'Choose another file'))
+          : first,
+    );
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(String text) => tap(find.text(text).last);
+
+  /// Przeciąga po pierwszym wykresie od [from] do [to] części jego szerokości.
+  Future<void> dragOnChart({required double from, required double to}) async {
+    final chart = tester.getRect(find.byType(TimeChart).first);
+    await tester.dragFrom(
+      Offset(chart.left + chart.width * from, chart.center.dy),
+      Offset(chart.width * (to - from), 0),
+    );
+    await tester.pumpAndSettle();
+  }
+}

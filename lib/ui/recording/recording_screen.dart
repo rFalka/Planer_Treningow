@@ -3,10 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/client_repository.dart';
 import '../../data/fit_reader.dart';
 import '../../domain/errors.dart';
-import '../../domain/formatting.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
-import '../../domain/recording/channel.dart';
 import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/recording_setup.dart';
@@ -25,10 +23,17 @@ import '../widgets/interval_heart_rate_cards.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/lighter_week_note.dart';
 import '../widgets/segmented_pills.dart';
-import '../widgets/stat_tile.dart';
+import 'best_efforts_card.dart';
 import 'channel_charts_card.dart';
+import 'efficiency_card.dart';
+import 'correction_notes.dart';
 import 'interval_numbers_card.dart';
+import 'recording_explanations.dart';
+import 'recording_start_view.dart';
+import 'recording_summary_card.dart';
 import 'split_card.dart';
+import 'terrain_cards.dart';
+import 'work_metrics.dart';
 import 'zone_choice.dart';
 
 /// Analiza dowolnego pliku .fit, bez planu i bez zapisywania czegokolwiek:
@@ -185,15 +190,20 @@ class _RecordingScreenState extends State<RecordingScreen> {
     _interval = interval;
   });
 
-  /// Zaznacza interwał razem z przerwą po nim i wraca na górę, do wykresów.
+  /// Zaznacza interwał razem z przerwą po nim.
   void _selectInterval(int index) {
     final split = _analysis!.split;
     final range = split.work[index];
-    _window = null;
-    _select((
+    _reveal((
       from: range.from,
       to: split.restAfter(index)?.to ?? range.to,
     ), interval: index);
+  }
+
+  /// Zaznacza fragment na całym wykresie i wraca do niego, na górę.
+  void _reveal(TimeRange range, {int? interval}) {
+    _window = null;
+    _select(range, interval: interval);
     _scroll.animateTo(
       0,
       duration: const Duration(milliseconds: 300),
@@ -229,7 +239,11 @@ class _RecordingScreenState extends State<RecordingScreen> {
               ),
       ),
       body: analysis == null
-          ? _StartView(isReading: _isReading, error: _error, onOpen: _open)
+          ? RecordingStartView(
+              isReading: _isReading,
+              error: _error,
+              onOpen: _open,
+            )
           : ListView(
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(
@@ -253,7 +267,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
           title: tr('Nie udało się otworzyć pliku', 'Could not open the file'),
           text: error,
         ),
-      _Summary(analysis),
+      RecordingSummaryCard(analysis.recording),
       gap,
       ChannelChartsCard(
         recording: analysis.recording,
@@ -277,10 +291,20 @@ class _RecordingScreenState extends State<RecordingScreen> {
         ],
       ),
       gap,
+      ...correctionNotes(_setup!, onChanged: _apply),
       SplitCard(setup: _setup!, onChanged: _apply),
       gap,
       ..._tabs(analysis, heart, gap),
     ];
+  }
+
+  void _trim(TimeRange range) {
+    try {
+      _apply(_setup!.trimmedTo(range));
+    } on AppException catch (error) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   Widget _chartActions(RecordingAnalysis analysis) {
@@ -327,6 +351,12 @@ class _RecordingScreenState extends State<RecordingScreen> {
             icon: const Icon(Icons.delete_outline_rounded),
             label: Text(tr('Usuń interwał', 'Remove interval')),
           ),
+        if (selection != null)
+          TextButton.icon(
+            onPressed: () => _trim(selection),
+            icon: const Icon(Icons.content_cut_rounded),
+            label: Text(tr('Przytnij do zaznaczenia', 'Crop to selection')),
+          ),
       ],
     );
   }
@@ -348,17 +378,36 @@ class _RecordingScreenState extends State<RecordingScreen> {
       (
         name: tr('Wskaźniki', 'Metrics'),
         cards: [
-          if (heart != null) ...[
-            MetricsCard(heartRateMetrics(heart)),
+          if (heart != null) MetricsCard(heartRateMetrics(heart)),
+          if (heart != null)
             HeartRateZonesCard(
               heart,
               source: _zones.source,
               onEdit: _changeZones,
             ),
-            ExplanationsCard(heartRateExplanations),
-          ],
+          if (analysis.efficiency != null) EfficiencyCard(analysis),
+          if (powerMetrics(analysis) case final power when power.isNotEmpty)
+            MetricsCard(power),
+          if (techniqueMetrics(analysis) case final technique
+              when technique.isNotEmpty)
+            MetricsCard(technique),
+          if (BestEffortsCard.fits(analysis))
+            BestEffortsCard(analysis, onSelected: _reveal),
+          ExplanationsCard([
+            if (heart != null) ...heartRateExplanations,
+            ...recordingExplanations(analysis),
+          ]),
         ],
       ),
+      if (analysis.elevation != null || analysis.recording.hasRoute)
+        (
+          name: tr('Trasa', 'Route'),
+          cards: [
+            if (analysis.recording.hasRoute)
+              RouteCard(analysis, selection: _selection),
+            if (analysis.elevation != null) ElevationCard(analysis),
+          ],
+        ),
     ];
     final tab = tabs[_tab < tabs.length ? _tab : 0];
     return [
@@ -375,134 +424,5 @@ class _RecordingScreenState extends State<RecordingScreen> {
         card,
       ],
     ];
-  }
-}
-
-/// Zanim ktoś wybierze plik: co to jest i co się z plikiem stanie.
-class _StartView extends StatelessWidget {
-  const _StartView({
-    required this.isReading,
-    required this.error,
-    required this.onOpen,
-  });
-
-  final bool isReading;
-  final String? error;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: [
-                Text(
-                  tr(
-                    'Wybierz plik z zegarka, a zobaczysz tętno, tempo, moc '
-                        'i kadencję na wspólnym wykresie oraz interwały '
-                        'policzone jeden po drugim.',
-                    'Choose a file from a watch to see the heart rate, pace, '
-                        'power and cadence on one time axis, and the intervals '
-                        'worked out one by one.',
-                  ),
-                  style: theme.textTheme.bodyLarge,
-                ),
-                Text(
-                  tr(
-                    'Plik zostaje na tym urządzeniu i nigdzie się nie zapisuje. '
-                        'Po zamknięciu narzędzia analiza znika.\n\n'
-                        'Z Garmin Connect na komputerze: otwórz trening, '
-                        'a potem „Eksportuj oryginał”. Może zostać w archiwum '
-                        'ZIP.',
-                    'The file stays on this device and is not saved anywhere. '
-                        'The analysis disappears when you close the tool.\n\n'
-                        'From Garmin Connect on a computer: open the workout, '
-                        'then “Export Original”. It can stay in the ZIP '
-                        'archive.',
-                  ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (error case final error?)
-                  Text(
-                    error,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                if (isReading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(8),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else
-                  FilledButton.icon(
-                    onPressed: onOpen,
-                    icon: const Icon(Icons.folder_open_rounded),
-                    label: Text(tr('Wybierz plik .fit', 'Choose a .fit file')),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Najważniejsze liczby z całego zapisu.
-class _Summary extends StatelessWidget {
-  const _Summary(this.analysis);
-
-  final RecordingAnalysis analysis;
-
-  @override
-  Widget build(BuildContext context) {
-    final recording = analysis.recording;
-    final activity = recording.activity;
-    final pauses = recording.pausesIn();
-    final meters = recording.metersIn();
-    String? average(Channel channel) => switch (recording.average(channel)) {
-      final value? => channel.format(value, activity),
-      null => null,
-    };
-    final tiles = [
-      (tr('Czas', 'Time'), formatClock(recording.length)),
-      if (pauses >= const Duration(seconds: 30))
-        (tr('W tym pauzy', 'Of which paused'), formatClock(pauses)),
-      if (meters != null && meters > 0)
-        (tr('Dystans', 'Distance'), formatDistance(meters)),
-      for (final channel in const [
-        Channel.speed,
-        Channel.power,
-        Channel.heartRate,
-        Channel.cadence,
-      ])
-        if (average(channel) case final value?)
-          (channel.labelIn(activity), value),
-    ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Wrap(
-          spacing: 26,
-          runSpacing: 12,
-          children: [
-            for (final (label, value) in tiles)
-              StatTile(label: label, value: value),
-          ],
-        ),
-      ),
-    );
   }
 }
