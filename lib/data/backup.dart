@@ -1,32 +1,54 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../domain/client.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
+import '../domain/result_sharing.dart';
 import '../domain/workout.dart';
+import 'client_repository.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
 import 'plan_json.dart';
 import 'plan_repository.dart';
+import 'results_json.dart';
 
-/// Kopia zapasowa: własne plany i cała historia w jednym pliku.
+/// Kopia zapasowa: własne plany, cała historia i podopieczni w jednym pliku.
 class Backup {
   Backup({
     required List<TrainingPlan> plans,
     required List<CompletedWorkout> history,
+    List<Client> clients = const [],
+    this.sharing = const ResultSharing.none(),
   }) : plans = List.unmodifiable(plans),
-       history = List.unmodifiable(history);
+       history = List.unmodifiable(history),
+       clients = List.unmodifiable(clients);
 
   final List<TrainingPlan> plans;
   final List<CompletedWorkout> history;
+  final List<Client> clients;
+
+  /// Wysyłanie wyników trenerowi. Dzięki niemu na nowym telefonie trener
+  /// rozpoznaje tę samą osobę, a wysłane tygodnie nie czekają znowu.
+  final ResultSharing sharing;
 }
 
 /// To, czego brakuje w aplikacji, a jest w kopii.
+///
+/// [clients] to nowe osoby i te, którym kopia dokłada wyniki. [sharing] jest
+/// `null`, gdy aplikacja ma już własne.
 typedef BackupAdditions = ({
   List<TrainingPlan> plans,
   List<CompletedWorkout> history,
+  List<Client> clients,
+  ResultSharing? sharing,
 });
+
+extension BackupAdditionsInfo on BackupAdditions {
+  bool get isEmpty =>
+      plans.isEmpty && history.isEmpty && clients.isEmpty && sharing == null;
+}
 
 /// Znak rozpoznawczy pliku, żeby nie wczytać przypadkowego JSON-a.
 const _format = 'planer-treningow-kopia';
@@ -45,6 +67,12 @@ Uint8List encodeBackup(Backup backup, {required DateTime createdAt}) =>
         'history': [
           for (final workout in backup.history) completedWorkoutToJson(workout),
         ],
+        if (backup.clients.isNotEmpty)
+          'clients': [
+            for (final client in backup.clients) clientToJson(client),
+          ],
+        if (backup.sharing != const ResultSharing.none())
+          'resultSharing': resultSharingToJson(backup.sharing),
       }),
     );
 
@@ -78,6 +106,14 @@ Backup decodeBackup(Uint8List bytes) {
       for (final workout in fields.list<Object>('history'))
         completedWorkoutFromJson(workout),
     ],
+    clients: [
+      for (final client in fields.list<Object>('clients'))
+        clientFromJson(client),
+    ],
+    sharing: switch (fields.optionalObject('resultSharing')) {
+      final saved? => resultSharingFromFields(saved),
+      null => const ResultSharing.none(),
+    },
   );
 }
 
@@ -91,29 +127,44 @@ String get _notBackup => tr(
 /// Wczytanie tylko dodaje: niczego w aplikacji nie zmienia ani nie usuwa,
 /// więc pomyłkowe wczytanie starej kopii nie cofnie nowszych zmian.
 class BackupService {
-  const BackupService({required this._plans, required this._history});
+  const BackupService({
+    required this._plans,
+    required this._history,
+    required this._clients,
+  });
 
   final EditablePlanRepository _plans;
   final HistoryRepository _history;
+  final ClientRepository _clients;
 
-  Future<Backup> create() async =>
-      Backup(plans: await _plans.loadAll(), history: await _history.loadAll());
+  /// Kopia wszystkiego; [sharing] jest w ustawieniach, więc podaje je ekran.
+  Future<Backup> create({
+    ResultSharing sharing = const ResultSharing.none(),
+  }) async => Backup(
+    plans: await _plans.loadAll(),
+    history: await _history.loadAll(),
+    clients: await _clients.loadAll(),
+    sharing: sharing,
+  );
 
   /// Liczba uszkodzonych wpisów, których nie da się dodać do kopii.
   Future<int> countDamaged() async =>
       (await _plans.loadDamaged()).length +
-      (await _history.loadDamaged()).length;
+      (await _history.loadDamaged()).length +
+      (await _clients.loadDamaged()).length;
 
-  /// Plany i treningi z kopii, których jeszcze nie ma.
+  /// Plany, treningi i podopieczni z kopii, których jeszcze nie ma.
   ///
   /// Plan, który już jest, ale zmieniony, zostaje własną kopią z dopiskiem
   /// w nazwie, żeby obie wersje zostały. Ten sam plan poznaje się po
   /// identyfikatorze, a plan od trenera także po identyfikatorze u trenera.
-  /// Trening rozpoznaje się po godzinie rozpoczęcia. Ponowne wczytanie tej
-  /// samej kopii nic już nie dodaje.
+  /// Trening rozpoznaje się po godzinie rozpoczęcia, a podopiecznego po
+  /// aplikacji, z której wysyła wyniki. Ponowne wczytanie tej samej kopii nic
+  /// już nie dodaje. [sharing] to obecne ustawienia wysyłania wyników.
   Future<BackupAdditions> additionsFrom(
     Backup backup, {
     required String Function(int index) newId,
+    ResultSharing sharing = const ResultSharing.none(),
   }) async {
     final own = await _plans.loadAll();
     final byId = {for (final plan in own) plan.id: plan};
@@ -152,7 +203,28 @@ class BackupService {
           if (!started.contains(workout.startedAt.millisecondsSinceEpoch))
             workout,
       ],
+      clients: _missingClients(backup.clients, await _clients.loadAll()),
+      sharing: sharing.senderId == null && backup.sharing.senderId != null
+          ? backup.sharing
+          : null,
     );
+  }
+
+  static List<Client> _missingClients(List<Client> saved, List<Client> own) {
+    Client? additionFor(Client client) {
+      final existing = own
+          .where(
+            (other) =>
+                other.id == client.id ||
+                other.senderIds.any(client.senderIds.contains),
+          )
+          .firstOrNull;
+      if (existing == null) return client;
+      final completed = existing.completedWith(client);
+      return completed.hasSameResultsAs(existing) ? null : completed;
+    }
+
+    return [for (final client in saved) ?additionFor(client)];
   }
 
   Future<void> add(BackupAdditions additions) async {
@@ -161,6 +233,9 @@ class BackupService {
     }
     for (final workout in additions.history) {
       await _history.add(workout);
+    }
+    for (final client in additions.clients) {
+      await _clients.save(client);
     }
   }
 }

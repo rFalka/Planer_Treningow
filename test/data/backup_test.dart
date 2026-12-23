@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/backup.dart';
 import 'package:planer_treningow/data/json_store.dart';
+import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
+import '../client_results.dart';
 import '../ui/fakes.dart';
 
 CompletedWorkout _done(int day) => CompletedWorkout(
@@ -24,6 +28,27 @@ CompletedWorkout _done(int day) => CompletedWorkout(
 
 String _id(int index) => 'nowy-$index';
 
+Client _client({String id = 'anna', List<int> days = const [14]}) => Client(
+  id: id,
+  name: 'Anna',
+  senderIds: const {'telefon-anny'},
+  lastReportAt: DateTime(2026, 12, 20),
+  workouts: [
+    for (final day in days)
+      workoutFrom(receivedPlan(), 'A', DateTime(2026, 12, day, 18)),
+  ],
+);
+
+final _sharing = ResultSharing(
+  senderId: 'moj-telefon',
+  sent: {
+    'plan-trenera': SentMark(
+      week: TrainingWeek.of(DateTime(2026, 12, 14)),
+      at: DateTime(2026, 12, 18, 20),
+    ),
+  },
+);
+
 void main() {
   final created = DateTime(2026, 12, 19, 18);
 
@@ -33,6 +58,21 @@ void main() {
     expect(read.plans.single.name, 'Plan testowy');
     expect(read.plans.single.workouts.single.steps, hasLength(3));
     expect(read.history.single.logs.single.results.single.weightKg, 100);
+    expect(read.clients, isEmpty);
+    expect(read.sharing, const ResultSharing.none());
+  });
+
+  test('podopieczni i wysyłanie wyników są w kopii', () {
+    final copy = Backup(
+      plans: [],
+      history: [],
+      clients: [_client()],
+      sharing: _sharing,
+    );
+    final read = decodeBackup(encodeBackup(copy, createdAt: created));
+    expect(read.clients.single.name, 'Anna');
+    expect(read.clients.single.workouts.single.assigned?.workoutName, 'A');
+    expect(read.sharing, _sharing);
   });
 
   test('cudzy albo nowszy plik daje zrozumiały komunikat', () {
@@ -77,12 +117,14 @@ void main() {
   group('wczytanie', () {
     late FakePlanRepository plans;
     late FakeHistoryRepository history;
+    late FakeClientRepository clients;
     late BackupService service;
 
     setUp(() {
       plans = FakePlanRepository([shortPlan]);
       history = FakeHistoryRepository()..saved.add(_done(1));
-      service = BackupService(plans: plans, history: history);
+      clients = FakeClientRepository();
+      service = BackupService(plans: plans, history: history, clients: clients);
     });
 
     test('dodaje tylko to, czego brakuje', () async {
@@ -174,8 +216,48 @@ void main() {
     test('kopia zrobiona przed chwilą nic nie dodaje', () async {
       final copy = await service.create();
       final additions = await service.additionsFrom(copy, newId: _id);
-      expect(additions.plans, isEmpty);
-      expect(additions.history, isEmpty);
+      expect(additions.isEmpty, isTrue);
+    });
+
+    group('podopieczni', () {
+      Future<BackupAdditions> additionsFrom(
+        List<Client> saved, {
+        ResultSharing own = const ResultSharing.none(),
+      }) => service.additionsFrom(
+        Backup(plans: [], history: [], clients: saved, sharing: _sharing),
+        newId: _id,
+        sharing: own,
+      );
+
+      test('nowa osoba i brakujące treningi się dodają', () async {
+        await clients.save(_client(days: [14]));
+        final additions = await additionsFrom([
+          // Ta sama osoba na innym telefonie trenera miała inny identyfikator.
+          _client(id: 'inny-numer', days: [7, 14]),
+        ]);
+        await service.add(additions);
+        final saved = (await clients.loadAll()).single;
+        expect(saved.id, 'anna');
+        expect(saved.workouts, hasLength(2));
+        expect((await additionsFrom([_client()])).clients, isEmpty);
+
+        await clients.delete(saved);
+        await service.add(await additionsFrom([_client()]));
+        expect(await clients.loadAll(), hasLength(1));
+      });
+
+      test('wysyłanie wyników przechodzi tylko na nowy telefon', () async {
+        expect((await additionsFrom([])).sharing, _sharing);
+        final own = const ResultSharing.none().withSenderId('juz-wysylam');
+        expect((await additionsFrom([], own: own)).sharing, isNull);
+      });
+
+      test('uszkodzony podopieczny jest policzony', () async {
+        clients.damaged.add(
+          const DamagedEntry('zly', StorageException('Plik jest uszkodzony.')),
+        );
+        expect(await service.countDamaged(), 1);
+      });
     });
   });
 }

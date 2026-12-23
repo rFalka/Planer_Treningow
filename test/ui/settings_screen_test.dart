@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/data/backup.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/palette.dart';
 
+import '../client_results.dart';
 import 'fakes.dart';
 
 void main() {
@@ -218,6 +221,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Plan testowy'), findsWidgets);
       expect(find.byTooltip('Edytuj: Plan testowy'), findsOneWidget);
+    });
+
+    testWidgets('przenosi podopiecznych trenera i włącza zakładkę', (
+      tester,
+    ) async {
+      clients = FakeClientRepository([
+        Client(
+          id: 'anna',
+          name: 'Anna',
+          senderIds: const {'telefon-anny'},
+          lastReportAt: DateTime(2026, 12, 20),
+          workouts: [
+            workoutFrom(receivedPlan(), 'A', DateTime(2026, 12, 14, 18)),
+          ],
+        ),
+      ]);
+      saved.value = AppSettings(
+        showsClients: true,
+        resultSharing: const ResultSharing.none().withSenderId('moj-telefon'),
+      );
+      await open(tester);
+      await tap(tester, find.text('Zapisz kopię'));
+      expect(find.textContaining('podopieczni: 1.'), findsOneWidget);
+
+      final copy = files.saved;
+      clients = FakeClientRepository();
+      saved = FakeSettingsRepository();
+      files = FakeFileExchange()..toOpen = copy;
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await tap(tester, find.text('Wczytaj kopię'));
+      expect(
+        find.textContaining('Podopieczni z nowymi wynikami: 1'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Wczytaj'));
+      await tester.pumpAndSettle();
+      expect((await clients.loadAll()).single.name, 'Anna');
+      expect(saved.value.showsClients, isTrue);
+      expect(saved.value.resultSharing.senderId, 'moj-telefon');
     });
 
     testWidgets('ta sama kopia drugi raz nic nie dodaje', (tester) async {

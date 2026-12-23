@@ -194,7 +194,11 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
-          backup: BackupService(plans: widget.plans, history: widget.history),
+          backup: BackupService(
+            plans: widget.plans,
+            history: widget.history,
+            clients: widget.clients,
+          ),
           files: widget.files,
         ),
       ),

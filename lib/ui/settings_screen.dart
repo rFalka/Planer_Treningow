@@ -33,7 +33,9 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final now = clock.now();
-      final copy = await backup.create();
+      final copy = await backup.create(
+        sharing: SettingsScope.of(context).current.resultSharing,
+      );
       final date = now.toIso8601String().substring(0, 10);
       final saved = await files.save(
         'planer-kopia-$date.json',
@@ -45,11 +47,13 @@ class SettingsScreen extends StatelessWidget {
         messenger,
         tr(
           'Zapisano kopię. Plany: ${copy.plans.length}, '
-              'treningi w historii: ${copy.history.length}.'
+              'treningi w historii: ${copy.history.length}'
+              '${copy.clients.isEmpty ? '' : ', podopieczni: ${copy.clients.length}'}.'
               '${damaged == 0 ? '' : ' Pominięte uszkodzone wpisy: $damaged.'}',
           'Backup saved. Plans: ${copy.plans.length}, workouts in '
-              'history: '
-              '${copy.history.length}.${damaged == 0 ? '' : ' Damaged entries skipped: $damaged.'}',
+              'history: ${copy.history.length}'
+              '${copy.clients.isEmpty ? '' : ', clients: ${copy.clients.length}'}.'
+              '${damaged == 0 ? '' : ' Damaged entries skipped: $damaged.'}',
         ),
       );
     } on AppException catch (error) {
@@ -59,6 +63,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _loadBackup(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    final settings = SettingsScope.of(context);
     try {
       final bytes = await files.open();
       if (bytes == null) return;
@@ -66,8 +71,9 @@ class SettingsScreen extends StatelessWidget {
       final additions = await backup.additionsFrom(
         decodeBackup(bytes),
         newId: (index) => 'plan-$stamp-$index',
+        sharing: settings.current.resultSharing,
       );
-      if (additions.plans.isEmpty && additions.history.isEmpty) {
+      if (additions.isEmpty) {
         return _show(
           messenger,
           tr(
@@ -82,17 +88,27 @@ class SettingsScreen extends StatelessWidget {
         title: tr('Wczytać kopię?', 'Load the backup?'),
         message: tr(
           'Nowe plany: ${additions.plans.length}\n'
-              'Nowe treningi w historii: ${additions.history.length}\n\n'
-              'To, co już jest w aplikacji, się nie zmieni.',
-          'New plans: ${additions.plans.length}\nNew workouts in '
-              'history: ${additions.history.length}\n\nWhat is already '
-              'in the app will not change.',
+              'Nowe treningi w historii: ${additions.history.length}\n'
+              '${additions.clients.isEmpty ? '' : 'Podopieczni z nowymi wynikami: ${additions.clients.length}\n'}'
+              '\nTo, co już jest w aplikacji, się nie zmieni.',
+          'New plans: ${additions.plans.length}\n'
+              'New workouts in history: ${additions.history.length}\n'
+              '${additions.clients.isEmpty ? '' : 'Clients with new results: ${additions.clients.length}\n'}'
+              '\nWhat is already in the app will not change.',
         ),
         action: tr('Wczytaj', 'Load'),
         cancel: tr('Anuluj', 'Cancel'),
       );
       if (!confirmed) return;
       await backup.add(additions);
+      var changed = settings.current;
+      if (additions.sharing case final sharing?) {
+        changed = changed.withResultSharing(sharing);
+      }
+      if (additions.clients.isNotEmpty) {
+        changed = changed.withShowsClients(true);
+      }
+      await settings.change(changed);
       _show(messenger, tr('Wczytano kopię.', 'Backup loaded.'));
     } on AppException catch (error) {
       _show(messenger, error.message);
@@ -238,8 +254,12 @@ class SettingsScreen extends StatelessWidget {
                   title: Text(tr('Zapisz kopię', 'Save backup')),
                   subtitle: TileDescription(
                     tr(
-                      'Plany i historia w jednym pliku',
-                      'Plans and history in one file',
+                      current.showsClients
+                          ? 'Plany, historia i podopieczni w jednym pliku'
+                          : 'Plany i historia w jednym pliku',
+                      current.showsClients
+                          ? 'Plans, history and clients in one file'
+                          : 'Plans and history in one file',
                     ),
                   ),
                   onTap: () => _saveBackup(context),
