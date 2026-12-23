@@ -25,13 +25,13 @@ import 'widgets/value_stepper.dart';
 
 /// Ustawienia aplikacji. Każda zmiana działa od razu.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.backup, required this.files});
+  const SettingsScreen({super.key, required this.backup});
 
   final BackupService backup;
-  final FileExchange files;
 
   Future<void> _saveBackup(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    final files = FilesScope.of(context);
     try {
       final now = clock.now();
       final copy = await backup.create(
@@ -66,7 +66,8 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final settings = SettingsScope.of(context);
     try {
-      final bytes = await files.open();
+      final bytes = await FilesScope.of(context)
+          .open(title: tr('Wczytaj kopię', 'Load backup'));
       if (bytes == null) return;
       final stamp = clock.now().microsecondsSinceEpoch;
       final additions = await backup.additionsFrom(

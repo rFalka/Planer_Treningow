@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/completed_workout.dart';
+import '../../domain/endurance_progress.dart';
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
@@ -18,6 +19,8 @@ class CompletedWorkoutCard extends StatelessWidget {
     this.onExercise,
     this.onDelete,
     this.onComment,
+    this.onAttach,
+    this.onHeartRate,
   });
 
   final CompletedWorkout workout;
@@ -31,9 +34,17 @@ class CompletedWorkoutCard extends StatelessWidget {
   /// Otwiera edycję komentarza; bez niej komentarz jest tylko do czytania.
   final VoidCallback? onComment;
 
+  /// Dołącza albo zmienia tętno z zegarka. Przycisk jest tylko przy treningu
+  /// z protokołem, bo z niego pochodzą godziny interwałów.
+  final VoidCallback? onAttach;
+
+  /// Otwiera pełną analizę tętna; bez niej jest sam skrót.
+  final ValueChanged<EnduranceEntry>? onHeartRate;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hasHeartRate = workout.heartRate != null;
     return Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,12 +73,30 @@ class CompletedWorkoutCard extends StatelessWidget {
                     'Czas: ${formatDuration(workout.duration)}',
                     'Time: ${formatDuration(workout.duration)}',
                   ),
+                  if (hasHeartRate) tr('z tętnem', 'with heart rate'),
                 ].join(' · '),
               ].join('\n'),
             ),
             childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
             children: [
-              CompletedWorkoutDetails(workout, onExercise: onExercise),
+              CompletedWorkoutDetails(
+                workout,
+                onExercise: onExercise,
+                onHeartRate: onHeartRate,
+              ),
+              if (onAttach case final attach? when workout.endurance.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: attach,
+                    icon: const Icon(Icons.monitor_heart_outlined),
+                    label: Text(
+                      hasHeartRate
+                          ? tr('Zmień tętno', 'Change the heart rate')
+                          : tr('Dołącz tętno z zegarka', 'Attach heart rate'),
+                    ),
+                  ),
+                ),
               if (onDelete case final delete?)
                 Align(
                   alignment: Alignment.centerRight,

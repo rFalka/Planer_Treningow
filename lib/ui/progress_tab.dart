@@ -25,6 +25,7 @@ import 'widgets/completed_workout_card.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/damage_notice.dart';
 import 'widgets/endurance_view.dart';
+import 'widgets/heart_rate_sheet.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/progress_views.dart';
 import 'widgets/segmented_pills.dart';
@@ -74,6 +75,15 @@ class _ProgressTabState extends State<ProgressTab> {
       return;
     }
     if (mounted) setState(() => _version++);
+  }
+
+  Future<void> _attach(CompletedWorkout workout) async {
+    final changed = await editWorkoutHeartRate(
+      context,
+      workout,
+      widget.history,
+    );
+    if (changed != null && mounted) setState(() => _version++);
   }
 
   Future<void> _open(ExerciseSummary? summary, TrainingHistory past) async {
@@ -149,6 +159,7 @@ class _ProgressTabState extends State<ProgressTab> {
                       _View.workouts => _WorkoutList(
                         workouts: workouts,
                         onDelete: _delete,
+                        onAttach: _attach,
                         onExercise: (log) => _openLog(log, past, endurance),
                       ),
                       _View.exercises => ExerciseSummaryList(
@@ -259,11 +270,13 @@ class _WorkoutList extends StatelessWidget {
   const _WorkoutList({
     required this.workouts,
     required this.onDelete,
+    required this.onAttach,
     required this.onExercise,
   });
 
   final List<CompletedWorkout> workouts;
   final ValueChanged<CompletedWorkout> onDelete;
+  final ValueChanged<CompletedWorkout> onAttach;
   final ValueChanged<ExerciseLog> onExercise;
 
   @override
@@ -277,6 +290,7 @@ class _WorkoutList extends StatelessWidget {
       key: ValueKey(workouts[index].startedAt),
       workouts[index],
       onDelete: () => onDelete(workouts[index]),
+      onAttach: () => onAttach(workouts[index]),
       onExercise: onExercise,
     ),
   );

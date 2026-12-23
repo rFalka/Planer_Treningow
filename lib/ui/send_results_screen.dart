@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/history_repository.dart';
 import '../data/results_share.dart';
 import '../domain/app_settings.dart';
 import '../domain/client.dart';
@@ -23,6 +24,7 @@ import 'widgets/async_content.dart';
 import 'widgets/author_dialog.dart';
 import 'widgets/completed_workout_card.dart';
 import 'widgets/grouped_card.dart';
+import 'widgets/heart_rate_sheet.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
 import 'widgets/note_dialog.dart';
@@ -110,12 +112,16 @@ class _SendResultsScreenState extends State<SendResultsScreen> {
         (current) => current.withResultSharing(change(current.resultSharing)),
       );
 
-  Future<void> _comment(CompletedWorkout workout) async {
-    final changed = await editWorkoutComment(
-      context,
-      workout,
-      widget.outbox.history,
-    );
+  Future<void> _edit(
+    CompletedWorkout workout,
+    Future<CompletedWorkout?> Function(
+      BuildContext context,
+      CompletedWorkout workout,
+      HistoryRepository history,
+    )
+    change,
+  ) async {
+    final changed = await change(context, workout, widget.outbox.history);
     if (changed != null && mounted) setState(() => _version++);
   }
 
@@ -164,15 +170,20 @@ class _SendResultsScreenState extends State<SendResultsScreen> {
           sharing: settings.resultSharing,
           name: settings.authorName,
           sentAt: _openedAt,
+          zones: settings.heartRateZones,
         ),
         describeWeeks: formatWeeks,
       );
 
+  /// Tętno mogło zostać dołączone już na tym ekranie, więc jest w wiadomości,
+  /// choć ma późniejszą godzinę niż wyniki.
   Future<void> _markSent(TrainerResults results, List<WeekResults> weeks) =>
       _changeSharing(
         (sharing) => sharing.withSent(
           results.planIds,
-          results.markOf(weeks.last.week, at: _openedAt),
+          results
+              .markOf(weeks.last.week, at: _openedAt)
+              .withHeartRatesAt(clock.now()),
         ),
       );
 
@@ -379,7 +390,8 @@ class _SendResultsScreenState extends State<SendResultsScreen> {
         child: CompletedWorkoutCard(
           key: ValueKey(workout.startedAt),
           workout,
-          onComment: () => _comment(workout),
+          onComment: () => _edit(workout, editWorkoutComment),
+          onAttach: () => _edit(workout, editWorkoutHeartRate),
         ),
       ),
     if (week.isIdle)
@@ -402,9 +414,11 @@ class _SendResultsScreenState extends State<SendResultsScreen> {
 
   Widget _options(AppSettings settings, List<WeekResults> weeks) {
     final sharing = settings.resultSharing;
-    final hasBodyWeight = weeks.any(
-      (week) => week.done.any((workout) => workout.bodyWeightKg != null),
+    final workouts = weeks.expand((week) => week.done);
+    final hasBodyWeight = workouts.any(
+      (workout) => workout.bodyWeightKg != null,
     );
+    final hasHeartRate = workouts.any((workout) => workout.heartRate != null);
     return GroupedCard(
       children: [
         ListTile(
@@ -435,6 +449,30 @@ class _SendResultsScreenState extends State<SendResultsScreen> {
             value: sharing.includesBodyWeight,
             onChanged: (value) =>
                 _changeSharing((sharing) => sharing.withBodyWeight(value)),
+          ),
+        if (hasHeartRate)
+          SwitchListTile(
+            contentPadding: const EdgeInsets.only(left: 18, right: 12),
+            title: Text(tr('Wyślij też tętno', 'Also send heart rate')),
+            subtitle: TileDescription(
+              settings.heartRateZones == null
+                  ? tr(
+                      'Trener zobaczy wykres i analizę interwałów. Podaj '
+                          'w ustawieniach tętno maksymalne, to zobaczy też '
+                          'strefy.',
+                      'Your coach will see the chart and the interval '
+                          'analysis. Enter your maximum heart rate in the '
+                          'settings and they will see the zones too.',
+                    )
+                  : tr(
+                      'Trener zobaczy wykres, strefy i analizę interwałów.',
+                      'Your coach will see the chart, the zones and the '
+                          'interval analysis.',
+                    ),
+            ),
+            value: sharing.includesHeartRate,
+            onChanged: (value) =>
+                _changeSharing((sharing) => sharing.withHeartRate(value)),
           ),
         SwitchListTile(
           contentPadding: const EdgeInsets.only(left: 18, right: 12),

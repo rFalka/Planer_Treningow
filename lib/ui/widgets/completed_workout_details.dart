@@ -1,19 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/completed_workout.dart';
+import '../../domain/endurance_progress.dart';
 import '../../domain/endurance_result.dart';
+import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
+import 'heart_rate_summary.dart';
 
-/// Wyniki ukończonego treningu, ćwiczenie po ćwiczeniu.
+/// Wyniki ukończonego treningu, ćwiczenie po ćwiczeniu, a pod protokołem
+/// tętno, jeśli dołączono plik z zegarka.
 class CompletedWorkoutDetails extends StatelessWidget {
-  const CompletedWorkoutDetails(this.workout, {super.key, this.onExercise});
+  const CompletedWorkoutDetails(
+    this.workout, {
+    super.key,
+    this.onExercise,
+    this.onHeartRate,
+  });
 
   final CompletedWorkout workout;
 
   /// Wywoływane po dotknięciu nazwy ćwiczenia, np. żeby otworzyć jego
   /// historię; `null`, gdy nazwy nie da się dotknąć.
   final ValueChanged<ExerciseLog>? onExercise;
+
+  /// Otwiera pełną analizę tętna; `null`, gdy wystarcza skrót.
+  final ValueChanged<EnduranceEntry>? onHeartRate;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +65,18 @@ class CompletedWorkoutDetails extends StatelessWidget {
                 ),
               },
               ExerciseLogLines(log),
+              for (final entry in EnduranceEntry.from(workout, log))
+                if (HeartRateAnalysis.of(entry) case final analysis?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: HeartRateSummary(
+                      analysis,
+                      onOpen: switch (onHeartRate) {
+                        final open? => () => open(entry),
+                        null => null,
+                      },
+                    ),
+                  ),
             ],
           ),
       ],

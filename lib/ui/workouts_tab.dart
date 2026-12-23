@@ -15,7 +15,6 @@ import 'browser.dart';
 import 'settings_controller.dart';
 import 'settings_screen.dart';
 import 'editor/name_dialog.dart';
-import 'file_exchange.dart';
 import 'formatting.dart';
 import 'paste_code_screen.dart';
 import 'results_outbox.dart';
@@ -51,7 +50,6 @@ class WorkoutsTab extends StatefulWidget {
     required this.samples,
     required this.history,
     required this.clients,
-    required this.files,
     required this.sharing,
   });
 
@@ -59,7 +57,6 @@ class WorkoutsTab extends StatefulWidget {
   final PlanRepository samples;
   final HistoryRepository history;
   final ClientRepository clients;
-  final FileExchange files;
   final TextSharing sharing;
 
   @override
@@ -254,7 +251,6 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             history: widget.history,
             clients: widget.clients,
           ),
-          files: widget.files,
         ),
       ),
     );

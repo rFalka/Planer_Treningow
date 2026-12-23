@@ -106,14 +106,16 @@ class _PlannerAppState extends State<PlannerApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       builder: (_, child) => SettingsScope(
         controller: widget.settings,
-        child: OutboxScope(outbox: _outbox, child: child!),
+        child: OutboxScope(
+          outbox: _outbox,
+          child: FilesScope(files: widget.files, child: child!),
+        ),
       ),
       home: HomeScreen(
         plans: widget.plans,
         samples: widget.samples,
         history: widget.history,
         clients: widget.clients,
-        files: widget.files,
         sharing: widget.sharing,
       ),
     ),

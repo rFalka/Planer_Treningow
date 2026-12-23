@@ -180,7 +180,7 @@ class FakeFileExchange implements FileExchange {
   }
 
   @override
-  Future<Uint8List?> open() async => toOpen;
+  Future<Uint8List?> open({required String title}) async => toOpen;
 }
 
 /// Krótki trening: 1 ćwiczenie rozgrzewki na czas i 2 ćwiczenia główne.

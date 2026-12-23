@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../domain/errors.dart';
 import '../domain/language.dart';
@@ -12,8 +13,23 @@ abstract interface class FileExchange {
   /// Zapisuje plik; `false`, gdy użytkownik zrezygnował.
   Future<bool> save(String fileName, Uint8List bytes);
 
-  /// Zawartość wybranego pliku; `null`, gdy użytkownik zrezygnował.
-  Future<Uint8List?> open();
+  /// Zawartość pliku wybranego w oknie z tytułem [title]; `null`, gdy
+  /// użytkownik zrezygnował.
+  Future<Uint8List?> open({required String title});
+}
+
+/// Udostępnia [FileExchange] wszystkim ekranom, także podsumowaniu po
+/// treningu, bez przekazywania go przez ekran treningu.
+class FilesScope extends InheritedWidget {
+  const FilesScope({super.key, required this.files, required super.child});
+
+  final FileExchange files;
+
+  static FileExchange of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FilesScope>()!.files;
+
+  @override
+  bool updateShouldNotify(FilesScope old) => files != old.files;
 }
 
 /// Okna systemowe: na Androidzie wybór miejsca, np. Pobrane albo Dysk Google,
@@ -21,6 +37,10 @@ abstract interface class FileExchange {
 /// to okno „Udostępnij” na telefonie albo pobranie pliku na komputerze.
 class PickerFileExchange implements FileExchange {
   const PickerFileExchange();
+
+  /// Kopie i pliki z zegarka są dużo mniejsze. Większy plik, np. film wybrany
+  /// przez pomyłkę, mógłby zająć całą pamięć telefonu.
+  static const _maxBytes = 50 * 1024 * 1024;
 
   @override
   Future<bool> save(String fileName, Uint8List bytes) => guardFileDialog(
@@ -36,11 +56,15 @@ class PickerFileExchange implements FileExchange {
   );
 
   @override
-  Future<Uint8List?> open() => guardFileDialog(() async {
-    final file = await FilePicker.pickFile(
-      dialogTitle: tr('Wczytaj kopię', 'Load backup'),
-    );
-    return file?.xFile.readAsBytes();
+  Future<Uint8List?> open({required String title}) => guardFileDialog(() async {
+    final file = await FilePicker.pickFile(dialogTitle: title);
+    if (file == null) return null;
+    if ((await file.length() ?? 0) > _maxBytes) {
+      throw StorageException(
+        tr('Ten plik jest za duży.', 'This file is too large.'),
+      );
+    }
+    return file.readAsBytes();
   });
 }
 
@@ -49,6 +73,8 @@ class PickerFileExchange implements FileExchange {
 Future<T> guardFileDialog<T>(Future<T> Function() action) async {
   try {
     return await action();
+  } on AppException {
+    rethrow;
   } on FileSystemException catch (error) {
     throw StorageException(
       tr('Nie udało się odczytać pliku.', 'Could not read the file.'),

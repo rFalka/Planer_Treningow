@@ -7,7 +7,6 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import 'clients_tab.dart';
-import 'file_exchange.dart';
 import 'text_sharing.dart';
 import 'formatting.dart';
 import 'progress_tab.dart';
@@ -31,7 +30,6 @@ class HomeScreen extends StatefulWidget {
     required this.samples,
     required this.history,
     required this.clients,
-    required this.files,
     required this.sharing,
   });
 
@@ -39,7 +37,6 @@ class HomeScreen extends StatefulWidget {
   final PlanRepository samples;
   final HistoryRepository history;
   final ClientRepository clients;
-  final FileExchange files;
   final TextSharing sharing;
 
   @override
@@ -144,7 +141,6 @@ class _HomeScreenState extends State<HomeScreen> {
           samples: widget.samples,
           history: widget.history,
           clients: widget.clients,
-          files: widget.files,
           sharing: widget.sharing,
         ),
         _HomeTab.progress => ProgressTab(
