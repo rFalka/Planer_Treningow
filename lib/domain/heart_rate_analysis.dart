@@ -4,10 +4,10 @@ import 'endurance_equipment.dart';
 import 'endurance_progress.dart';
 import 'endurance_protocol.dart';
 import 'endurance_result.dart';
+import 'formatting.dart';
 import 'heart_rate_track.dart';
 import 'heart_rate_zones.dart';
 import 'intensity.dart';
-import 'language.dart';
 import 'stair_machine.dart';
 
 /// Tętno w czasie jednego protokołu, rozłożone na jego odcinki.
@@ -382,13 +382,10 @@ class BeatOutput {
 
   /// Np. „1,08 m”, „75 J” albo „10,4 cm” w górę.
   String get label => switch (_unit) {
-    _BeatUnit.meters => '${_decimals(value, 2)} m',
+    _BeatUnit.meters => '${formatDecimals(value, 2)} m',
     _BeatUnit.joules => '${value.round()} J',
-    _BeatUnit.climb => '${_decimals(value * 100, 1)} cm',
+    _BeatUnit.climb => '${formatDecimals(value * 100, 1)} cm',
   };
-
-  static String _decimals(double value, int digits) =>
-      value.toStringAsFixed(digits).replaceFirst('.', tr(',', '.'));
 }
 
 enum _BeatUnit { meters, joules, climb }

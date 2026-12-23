@@ -5,19 +5,32 @@ import 'package:archive/archive.dart';
 
 import '../domain/errors.dart';
 import '../domain/heart_rate_track.dart';
+import '../domain/heart_rate_zones.dart';
 import '../domain/language.dart';
+import '../domain/recording/activity.dart';
+import '../domain/recording/channel.dart';
+import '../domain/recording/doubled_steps.dart';
+import '../domain/recording/recording.dart';
 
-/// Tętno z pliku .fit, który zapisują zegarki Garmin i wiele innych.
-///
-/// Plik to nagłówek i ciąg wiadomości. Wiadomość z definicją mówi, z jakich
-/// pól składają się następne wiadomości tego samego typu, więc nieznane pola
-/// da się pominąć bez znajomości całego formatu. Aplikacja potrzebuje tylko
-/// czasu i tętna z wiadomości „record”.
-///
-/// Garmin Connect daje oryginalny plik w archiwum ZIP, dlatego czyta się też
-/// takie.
+// Pliki .fit zapisują zegarki Garmin i wiele innych urządzeń.
+//
+// Plik to nagłówek i ciąg wiadomości. Wiadomość z definicją mówi, z jakich
+// pól składają się następne wiadomości tego samego typu, więc nieznane pola
+// da się pominąć bez znajomości całego formatu. Aplikacja potrzebuje pomiarów
+// z wiadomości „record” i rodzaju treningu.
+//
+// Garmin Connect daje oryginalny plik w archiwum ZIP, dlatego czyta się też
+// takie.
+
+/// Samo tętno, do dołączenia do treningu z aplikacji.
 List<HeartRateSample> readHeartRate(Uint8List bytes) {
-  final samples = _FitReader(_unpacked(bytes)).read();
+  final samples = [
+    for (final sample in _read(bytes).samples)
+      // Bez daty nie da się dopasować tętna do treningu.
+      if (Recording.isDate(sample.time))
+        if (sample.values[Channel.heartRate] case final beats?)
+          (time: sample.time, beats: beats.round()),
+  ];
   if (samples.isEmpty) {
     throw ValidationException(
       tr(
@@ -28,6 +41,89 @@ List<HeartRateSample> readHeartRate(Uint8List bytes) {
   }
   return samples;
 }
+
+/// Treningi z pliku, ze wszystkim, co zmierzył zegarek. Zwykle jest jeden,
+/// a kilka, gdy zegarek zapisał razem np. pływanie, rower i bieg.
+List<Recording> readRecordings(Uint8List bytes) {
+  final (:samples, :sessions, :zones) = _read(bytes);
+  final parts = [
+    for (final session in sessions)
+      if ([
+            for (final sample in samples)
+              if (!sample.time.isBefore(session.start) &&
+                  sample.time.isBefore(session.end))
+                sample,
+          ]
+          case final own when own.length > 1)
+        (samples: own, activity: session.activity),
+  ];
+  // Plik urwany w połowie nie ma podsumowania, a jeden trening to wszystkie
+  // pomiary, także te sprzed startu stopera.
+  if (parts.length < 2) {
+    return [
+      _recordingFrom(
+        samples,
+        sessions.firstOrNull?.activity ?? Activity.other,
+        zones,
+      ),
+    ];
+  }
+  return [
+    for (final part in parts)
+      _recordingFrom(part.samples, part.activity, zones),
+  ];
+}
+
+/// Zegarek liczy kroki jednej nogi, a w aplikacji są kroki obu.
+Recording _recordingFrom(
+  List<RecordSample> samples,
+  Activity activity,
+  HeartRateZones? zones,
+) {
+  final counted = [
+    for (final (:time, :values) in samples)
+      (
+        time: time,
+        values: {
+          ...values,
+          if (activity.hasSteps)
+            if (values[Channel.cadence] case final steps?)
+              Channel.cadence: steps * 2,
+        },
+      ),
+  ];
+  final recording = Recording.fromSamples(
+    counted,
+    activity: activity,
+    zones: zones,
+  );
+  return activity == Activity.stairs
+      ? _withCorrectedSteps(recording, counted)
+      : recording;
+}
+
+Recording _withCorrectedSteps(Recording recording, List<RecordSample> samples) {
+  final corrected = withoutDoubledSteps(samples);
+  return withoutDoubledEasySteps(
+    corrected == null
+        ? recording
+        : recording.withCorrected(
+            Channel.cadence,
+            Recording.fromSamples(corrected).valuesOf(Channel.cadence),
+          ),
+  );
+}
+
+/// Podsumowanie jednej dyscypliny z pliku.
+typedef _Session = ({DateTime start, DateTime end, Activity activity});
+
+typedef _Content = ({
+  List<RecordSample> samples,
+  List<_Session> sessions,
+  HeartRateZones? zones,
+});
+
+_Content _read(Uint8List bytes) => _FitReader(_unpacked(bytes)).read();
 
 /// Pierwszy plik .fit z archiwum, a plik bez archiwum bez zmian.
 Uint8List _unpacked(Uint8List bytes) {
@@ -52,8 +148,74 @@ String get _notFit => tr(
       'watch, it can be in a ZIP archive.',
 );
 
-/// Pole w definicji wiadomości.
-typedef _Field = ({int number, int size});
+/// Numery wiadomości, z których korzysta aplikacja.
+abstract final class _Message {
+  static const session = 18;
+  static const record = 20;
+  static const fieldDescription = 206;
+
+  /// Czas w strefach, a przy nim ich granice.
+  static const timeInZone = 216;
+}
+
+/// Jak zapisana jest liczba w polu.
+enum _Type {
+  uint8(size: 1, invalid: 0xFF),
+  int8(size: 1, invalid: 0x7F),
+  uint16(size: 2, invalid: 0xFFFF),
+  int16(size: 2, invalid: 0x7FFF),
+  uint32(size: 4, invalid: 0xFFFFFFFF),
+  int32(size: 4, invalid: 0x7FFFFFFF),
+  float32(size: 4, invalid: null),
+  float64(size: 8, invalid: null),
+  text(size: 1, invalid: null),
+  unknown(size: 1, invalid: null);
+
+  const _Type({required this.size, required this.invalid});
+
+  /// Typ z pięciu ostatnich bitów numeru w definicji pola.
+  factory _Type.of(int number) => switch (number & 0x1F) {
+    0 || 2 || 10 || 13 => uint8,
+    1 => int8,
+    3 => int16,
+    4 || 11 => uint16,
+    5 => int32,
+    6 || 12 => uint32,
+    7 => text,
+    8 => float32,
+    9 => float64,
+    // Liczb 64-bitowych nie ma w polach, z których korzysta aplikacja.
+    _ => unknown,
+  };
+
+  final int size;
+
+  /// Wartość, która w tym formacie znaczy „brak pomiaru”.
+  final int? invalid;
+
+  /// Pierwsza liczba z pola; `null`, gdy jej nie ma.
+  double? read(ByteData data, int offset, int fieldSize, Endian endian) {
+    if (fieldSize < size) return null;
+    final value = switch (this) {
+      uint8 => data.getUint8(offset),
+      int8 => data.getInt8(offset),
+      uint16 => data.getUint16(offset, endian),
+      int16 => data.getInt16(offset, endian),
+      uint32 => data.getUint32(offset, endian),
+      int32 => data.getInt32(offset, endian),
+      float32 => data.getFloat32(offset, endian),
+      float64 => data.getFloat64(offset, endian),
+      text || unknown => null,
+    };
+    return value == null || value == invalid || !value.isFinite
+        ? null
+        : value.toDouble();
+  }
+}
+
+/// Pole w definicji wiadomości. [developer] to numer aplikacji na zegarek,
+/// która je dodała; `null` w zwykłych polach.
+typedef _Field = ({int number, int size, _Type type, int? developer});
 
 /// Układ wiadomości jednego typu.
 class _Definition {
@@ -61,57 +223,88 @@ class _Definition {
     required this.message,
     required this.endian,
     required this.fields,
-    required this.extraSize,
   });
 
   final int message;
   final Endian endian;
   final List<_Field> fields;
 
-  /// Rozmiar pól dodanych przez twórców aplikacji na zegarek.
-  final int extraSize;
+  late final int size = fields.fold(0, (sum, field) => sum + field.size);
 }
+
+/// Pole dodane przez aplikację na zegarek: jak je czytać i czym jest.
+typedef _ExtraField = ({_Type type, Channel channel, double scale});
 
 class _FitReader {
   _FitReader(this._bytes) : _data = ByteData.sublistView(_bytes);
 
   final Uint8List _bytes;
   final ByteData _data;
-  final _samples = <HeartRateSample>[];
+  final _samples = <RecordSample>[];
+  final _sessions = <_Session>[];
+  HeartRateZones? _zones;
 
   /// Definicje według numeru, którego używają następne wiadomości.
   final _definitions = <int, _Definition>{};
+  final _extraFields = <(int developer, int number), _ExtraField>{};
 
   /// Ostatni pełny czas, do którego odnoszą się skrócone znaczniki.
   int _time = 0;
 
-  static const _recordMessage = 20;
+  /// Droga zapisana w skrócie: suma i ostatni stan licznika.
+  double _shortMeters = 0;
+  int? _shortCounter;
+
   static const _timestampField = 253;
-  static const _heartRateField = 3;
+  static const _transition = 3;
+  static const _zoneLimitsField = 6;
+  static const _maxBeatsField = 11;
 
   /// Zero czasu w plikach .fit.
   static final _epoch = DateTime.utc(1989, 12, 31);
+  static const _noTime = 0xFFFFFFFF;
 
-  /// Mniejsze liczby to czas od włączenia zegarka, a nie data.
-  static const _earliestDate = 0x10000000;
-  static const _noDate = 0xFFFFFFFF;
+  static DateTime? _timeFrom(num? seconds) =>
+      seconds == null || seconds == 0 || seconds == _noTime
+      ? null
+      : _epoch.add(Duration(milliseconds: (seconds * 1000).round()));
 
   /// Czyta pomiary ze wszystkich części pliku. Plik urwany w połowie daje to,
   /// co jest przed miejscem uszkodzenia.
-  List<HeartRateSample> read() {
+  _Content read() {
     var offset = 0;
     if (!_startsPart(offset)) throw ValidationException(_notFit);
     while (_startsPart(offset)) {
       final header = _bytes[offset];
       final size = _data.getUint32(offset + 4, Endian.little);
       _definitions.clear();
+      _extraFields.clear();
       _time = 0;
+      _shortMeters = 0;
+      _shortCounter = null;
       final end = offset + header + size;
       _readMessages(offset + header, end < _bytes.length ? end : _bytes.length);
       // Po danych są dwa bajty sumy kontrolnej, a potem czasem kolejna część.
       offset = end + 2;
     }
-    return _samples;
+    return (
+      samples: _withoutStrays(_samples),
+      sessions: _sessions,
+      zones: _zones,
+    );
+  }
+
+  /// Bez pomiarów odległych o ponad dobę od reszty. Ostatnia wiadomość przed
+  /// uszkodzonym miejscem potrafi mieć przypadkową datę.
+  static List<RecordSample> _withoutStrays(List<RecordSample> samples) {
+    if (samples.isEmpty) return samples;
+    final times = [for (final sample in samples) sample.time]..sort();
+    final middle = times[times.length ~/ 2];
+    return [
+      for (final sample in samples)
+        if (sample.time.difference(middle).abs() < const Duration(days: 1))
+          sample,
+    ];
   }
 
   /// Czy od [offset] zaczyna się nagłówek z podpisem „.FIT”.
@@ -137,15 +330,10 @@ class _FitReader {
       }
       final definition =
           _definitions[isShort ? (header >> 5) & 0x03 : header & 0x0F];
-      if (definition == null) return;
-      final size = definition.fields.fold(
-        definition.extraSize,
-        (sum, field) => sum + field.size,
-      );
-      if (offset + size > end) return;
+      if (definition == null || offset + definition.size > end) return;
       if (isShort) _advanceTime(header & 0x1F);
       _readData(offset, definition);
-      offset += size;
+      offset += definition.size;
     }
   }
 
@@ -160,16 +348,27 @@ class _FitReader {
     if (at + count * 3 > end) return null;
     final fields = <_Field>[
       for (var index = 0; index < count; index++)
-        (number: _bytes[at + index * 3], size: _bytes[at + index * 3 + 1]),
+        (
+          number: _bytes[at + index * 3],
+          size: _bytes[at + index * 3 + 1],
+          type: _Type.of(_bytes[at + index * 3 + 2]),
+          developer: null,
+        ),
     ];
     at += count * 3;
-    var extraSize = 0;
     if (header & 0x20 != 0) {
       if (at >= end) return null;
       final extra = _bytes[at++];
       if (at + extra * 3 > end) return null;
       for (var index = 0; index < extra; index++) {
-        extraSize += _bytes[at + index * 3 + 1];
+        final number = _bytes[at + index * 3];
+        final developer = _bytes[at + index * 3 + 2];
+        fields.add((
+          number: number,
+          size: _bytes[at + index * 3 + 1],
+          type: _extraFields[(developer, number)]?.type ?? _Type.unknown,
+          developer: developer,
+        ));
       }
       at += extra * 3;
     }
@@ -177,7 +376,6 @@ class _FitReader {
       message: message,
       endian: endian,
       fields: fields,
-      extraSize: extraSize,
     );
     return at;
   }
@@ -190,22 +388,221 @@ class _FitReader {
   }
 
   void _readData(int start, _Definition definition) {
+    final isNeeded = const {
+      _Message.session,
+      _Message.record,
+      _Message.timeInZone,
+      _Message.fieldDescription,
+    }.contains(definition.message);
+    final values = <int, double>{};
+    final extra = <Channel, double>{};
+    var short = <Channel, double>{};
+    var limits = <int>[];
+    var name = '';
+    var units = '';
     var offset = start;
-    int? beats;
     for (final field in definition.fields) {
-      if (field.number == _timestampField && field.size == 4) {
+      if (field.developer case final developer?) {
+        final description = _extraFields[(developer, field.number)];
+        final value = field.type.read(
+          _data,
+          offset,
+          field.size,
+          definition.endian,
+        );
+        if (description != null && value != null) {
+          extra[description.channel] = value * description.scale;
+        }
+      } else if (field.number == _timestampField && field.size == 4) {
         _time = _data.getUint32(offset, definition.endian);
-      } else if (definition.message == _recordMessage &&
-          field.number == _heartRateField &&
-          field.size == 1) {
-        beats = _bytes[offset];
+      } else if (isNeeded) {
+        if (field.type == _Type.text) {
+          final text = _textAt(offset, field.size);
+          if (field.number == 3) name = text;
+          if (field.number == 8) units = text;
+        } else if (field.number == _RecordField.short &&
+            definition.message == _Message.record &&
+            field.size == 3) {
+          short = _readShort(offset);
+        } else if (field.number == _zoneLimitsField &&
+            definition.message == _Message.timeInZone) {
+          limits = _bytes.sublist(offset, offset + field.size);
+        } else {
+          final value = field.type.read(
+            _data,
+            offset,
+            field.size,
+            definition.endian,
+          );
+          if (value != null) values[field.number] = value;
+        }
       }
       offset += field.size;
     }
-    // 255 to w tym formacie „brak pomiaru”, a zero zapisują zegarki, które
-    // nie czują pulsu.
-    if (beats == null || beats == 0xFF || beats == 0) return;
-    if (_time < _earliestDate || _time == _noDate) return;
-    _samples.add((time: _epoch.add(Duration(seconds: _time)), beats: beats));
+    switch (definition.message) {
+      case _Message.record:
+        _addSample({...short, ..._RecordField.channelsFrom(values), ...extra});
+      case _Message.session:
+        _addSession(values);
+      case _Message.timeInZone:
+        _zones ??= _zonesFrom(limits, max: values[_maxBeatsField]?.round());
+      case _Message.fieldDescription:
+        _describeField(values, name: name, units: units);
+    }
   }
+
+  String _textAt(int offset, int size) => utf8
+      .decode(_bytes.sublist(offset, offset + size), allowMalformed: true)
+      .split('\u0000')
+      .first;
+
+  void _addSample(Map<Channel, double> values) {
+    final time = _timeFrom(_time);
+    if (time == null || values.isEmpty) return;
+    _samples.add((time: time, values: values));
+  }
+
+  void _addSession(Map<int, double> values) {
+    final end = _timeFrom(_time);
+    final start = _timeFrom(values[2]);
+    // Strefa zmian w triathlonie to nie trening.
+    if (start == null || end == null || values[5] == _transition) return;
+    final seconds = (values[7] ?? 0) / 1000;
+    final stop = start.add(Duration(seconds: seconds.ceil()));
+    _sessions.add((
+      start: start,
+      end: seconds > 0 ? stop : end,
+      activity: Activity.fromCodes(values[5]?.round(), values[6]?.round()),
+    ));
+  }
+
+  /// Strefy z górnych granic zapisanych w zegarku, od tej poniżej Z1. `null`,
+  /// gdy zegarek ma inny układ stref niż aplikacja.
+  static HeartRateZones? _zonesFrom(List<int> limits, {required int? max}) {
+    const count = HeartRateZones.count;
+    if (limits.length <= count || limits.take(count + 1).contains(0xFF)) {
+      return null;
+    }
+    try {
+      return HeartRateZones(max ?? limits[count], limits.sublist(0, count));
+    } on ValidationException {
+      return null;
+    }
+  }
+
+  /// Prędkość i droga upakowane w trzech bajtach. Droga to licznik, który
+  /// przekręca się co 256 m.
+  Map<Channel, double> _readShort(int offset) {
+    final (first, second, third) = (
+      _bytes[offset],
+      _bytes[offset + 1],
+      _bytes[offset + 2],
+    );
+    if (first == 0xFF && second == 0xFF && third == 0xFF) return {};
+    final speed = first | (second & 0x0F) << 8;
+    final counter = second >> 4 | third << 4;
+    _shortMeters += ((counter - (_shortCounter ?? counter)) & 0xFFF) / 16;
+    _shortCounter = counter;
+    return {Channel.speed: speed / 100, Channel.distance: _shortMeters};
+  }
+
+  /// Opis pola dodanego przez aplikację na zegarek, np. moc z czujnika Stryd
+  /// albo tempo z wioślarza. Pole mówi samo, którą zwykłą wartość zastępuje,
+  /// a gdy nie mówi, zostaje nazwa.
+  void _describeField(
+    Map<int, double> values, {
+    required String name,
+    required String units,
+  }) {
+    final developer = values[0]?.round();
+    final number = values[1]?.round();
+    final type = values[2]?.round();
+    if (developer == null || number == null || type == null) return;
+    final replaced = values[14]?.round() == _Message.record
+        ? _RecordField.channelOf(values[15]?.round())
+        : null;
+    final isPower =
+        name.trim().toLowerCase() == 'power' &&
+        units.trim().toLowerCase().startsWith('w');
+    final channel = replaced ?? (isPower ? Channel.power : null);
+    if (channel == null) return;
+    _extraFields[(developer, number)] = (
+      type: _Type.of(type),
+      channel: channel,
+      scale: 1 / (values[6] ?? 1),
+    );
+  }
+}
+
+/// Pola wiadomości „record” i ich przeliczniki.
+abstract final class _RecordField {
+  static const _latitude = 0;
+  static const _longitude = 1;
+  static const _altitude = 2;
+  static const _heartRate = 3;
+  static const _cadence = 4;
+  static const _distance = 5;
+  static const _speed = 6;
+  static const _power = 7;
+
+  /// Prędkość i droga w trzech bajtach.
+  static const short = 8;
+  static const _oscillation = 39;
+  static const _contactTime = 41;
+  static const _fineCadence = 52;
+  static const _cadencePart = 53;
+  static const _fineSpeed = 73;
+  static const _fineAltitude = 78;
+  static const _stepLength = 85;
+  static const _breathing = 99;
+  static const _fineBreathing = 108;
+
+  /// Kąt w pliku jest liczbą, w której 2³¹ to 180 stopni.
+  static const _degrees = 180 / 0x80000000;
+
+  static Channel? channelOf(int? field) => switch (field) {
+    _latitude => Channel.latitude,
+    _longitude => Channel.longitude,
+    _altitude || _fineAltitude => Channel.altitude,
+    _heartRate => Channel.heartRate,
+    _cadence => Channel.cadence,
+    _distance => Channel.distance,
+    _speed || _fineSpeed => Channel.speed,
+    _power => Channel.power,
+    _oscillation => Channel.oscillation,
+    _contactTime => Channel.contactTime,
+    _stepLength => Channel.stepLength,
+    _breathing => Channel.breathing,
+    _ => null,
+  };
+
+  /// Zwykłe pola przeliczone na jednostki kanałów. Dokładniejsze pola
+  /// zastępują zwykłe, bo zegarki zapisują oba.
+  static Map<Channel, double> channelsFrom(Map<int, double> values) => {
+    if (values[_latitude] case final value?) Channel.latitude: value * _degrees,
+    if (values[_longitude] case final value?)
+      Channel.longitude: value * _degrees,
+    if (values[_fineAltitude] ?? values[_altitude] case final value?)
+      Channel.altitude: value / 5 - 500,
+    // Zero zapisują zegarki, które nie czują pulsu.
+    if (values[_heartRate] case final value? when value > 0)
+      Channel.heartRate: value,
+    if (values[_fineCadence] case final value?)
+      Channel.cadence: value / 256
+    else if (values[_cadence] case final value?)
+      Channel.cadence: value + (values[_cadencePart] ?? 0) / 128,
+    if (values[_distance] case final value?) Channel.distance: value / 100,
+    if (values[_fineSpeed] ?? values[_speed] case final value?)
+      Channel.speed: value / 1000,
+    Channel.power: ?values[_power],
+    if (values[_oscillation] case final value?)
+      Channel.oscillation: value / 100,
+    if (values[_contactTime] case final value?) Channel.contactTime: value / 10,
+    if (values[_stepLength] case final value?)
+      Channel.stepLength: value / 10000,
+    if (values[_fineBreathing] case final value?)
+      Channel.breathing: value / 100
+    else
+      Channel.breathing: ?values[_breathing],
+  };
 }

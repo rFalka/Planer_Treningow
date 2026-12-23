@@ -38,6 +38,10 @@ String formatNumber(double value) {
   return text.replaceFirst('.', decimalSeparator);
 }
 
+/// Liczba z dokładnie [digits] miejscami po przecinku, np. „1,30”.
+String formatDecimals(double value, int digits) =>
+    value.toStringAsFixed(digits).replaceFirst('.', decimalSeparator);
+
 /// Dystans, np. „800 m”, „5 km” albo „4,85 km”.
 String formatDistance(num meters) {
   final rounded = meters.round();

@@ -26,14 +26,21 @@ class FitFile {
 
   static const recordMessage = 20;
 
-  /// Pola: numer i liczba bajtów. [extra] to rozmiary pól dodanych przez
-  /// aplikację na zegarku.
+  /// Typy z formatu .fit, których używają testy.
+  static const signed32 = 0x85;
+  static const text = 0x07;
+  static const float32 = 0x88;
+  static const _unsigned = {1: 0x02, 2: 0x84, 4: 0x86};
+
+  /// Pola: numer i liczba bajtów. Typ to zwykła liczba bez znaku, chyba że
+  /// [types] podaje inny. [extra] to pola dodane przez aplikację na zegarku.
   void define(
     int local, {
     int message = recordMessage,
     Endian endian = Endian.little,
     List<(int number, int size)> fields = const [(253, 4), (3, 1)],
-    List<int> extra = const [],
+    Map<int, int> types = const {},
+    List<(int number, int size)> extra = const [],
   }) {
     _definitions[local] = endian;
     _body
@@ -43,12 +50,12 @@ class FitFile {
       ..add(_number(message, 2, endian))
       ..addByte(fields.length);
     for (final (number, size) in fields) {
-      _body.add([number, size, 0]);
+      _body.add([number, size, types[number] ?? _unsigned[size] ?? 0x0D]);
     }
     if (extra.isEmpty) return;
     _body.addByte(extra.length);
-    for (final size in extra) {
-      _body.add([0, size, 0]);
+    for (final (number, size) in extra) {
+      _body.add([number, size, 0]);
     }
   }
 
@@ -57,6 +64,11 @@ class FitFile {
     _body.addByte(local);
     _addValues(local, values);
   }
+
+  /// Wiadomość z gotowymi bajtami, np. z napisem.
+  void addBytes(int local, List<int> bytes) => _body
+    ..addByte(local)
+    ..add(bytes);
 
   /// Wiadomość ze skróconym czasem: pięć ostatnich bitów [offset].
   void addShort(int local, int offset, List<(int value, int size)> values) {

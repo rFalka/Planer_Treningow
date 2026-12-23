@@ -1,0 +1,184 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
+import 'package:planer_treningow/domain/recording/activity.dart';
+import 'package:planer_treningow/domain/recording/channel.dart';
+import 'package:planer_treningow/domain/recording/recording.dart';
+import 'package:planer_treningow/domain/time_range.dart';
+
+import 'heart_rate.dart';
+
+// Treningi do testów analizy plików z zegarka.
+
+/// Odcinek treningu: ile sekund i jak ciężko, od 0 do 1.
+typedef Effort = (int seconds, double load);
+
+/// Równe interwały z przerwami, bez przerwy po ostatnim.
+List<Effort> intervalsOf(
+  int count,
+  int seconds, {
+  required int rest,
+  double load = 0.95,
+  double easy = 0.35,
+}) => [
+  for (var index = 0; index < count; index++) ...[
+    if (index > 0) (rest, easy),
+    (seconds, load),
+  ],
+];
+
+/// Trening złożony z [efforts]: prędkość, moc i kadencja idą za wysiłkiem od
+/// razu, z drobnymi wahaniami, a tętno dogania go jak u człowieka.
+Recording recordingOf(
+  List<Effort> efforts, {
+  Activity activity = Activity.running,
+  Set<Channel> channels = const {Channel.heartRate, Channel.speed},
+  DateTime? start,
+  HeartRateZones? zones,
+}) {
+  final random = math.Random(7);
+  final loads = [
+    for (final (seconds, load) in efforts)
+      for (var second = 0; second < seconds; second++) load,
+  ];
+  List<double> noisy(double top, double noise) => [
+    for (final load in loads)
+      math.max(0, load * top + (random.nextDouble() - 0.5) * noise),
+  ];
+  final speed = noisy(4.5, 0.4);
+  var meters = 0.0;
+  return Recording(
+    activity: activity,
+    start: start ?? DateTime.utc(2026, 12, 21, 17),
+    zones: zones,
+    channels: {
+      if (channels.contains(Channel.heartRate))
+        Channel.heartRate: _heartRateFor(loads),
+      if (channels.contains(Channel.speed)) ...{
+        Channel.speed: speed,
+        Channel.distance: [for (final value in speed) meters += value],
+      },
+      if (channels.contains(Channel.power)) Channel.power: noisy(300, 80),
+      if (channels.contains(Channel.cadence))
+        Channel.cadence: noisy(activity.hasSteps ? 180 : 95, 4),
+    },
+  );
+}
+
+/// Tętno, które zbliża się do poziomu wysiłku: szybciej w górę niż w dół.
+List<double> _heartRateFor(List<double> loads) {
+  var beats = 95.0;
+  return [
+    for (final load in loads)
+      () {
+        final goal = 95 + 95 * load;
+        beats += (goal - beats) / (goal > beats ? 45 : 60);
+        return beats.roundToDouble();
+      }(),
+  ];
+}
+
+/// Fragment od [from] do [to] sekundy.
+TimeRange rangeOf(int from, int to) =>
+    (from: Duration(seconds: from), to: Duration(seconds: to));
+
+/// Odcinki jako pary sekund, żeby czytelnie porównać je z planem.
+List<(int, int)> secondsOf(Iterable<TimeRange> ranges) => [
+  for (final (:from, :to) in ranges) (from.inSeconds, to.inSeconds),
+];
+
+/// Zapisuje [recording] jako plik .fit, tak jak zrobiłby to zegarek.
+Uint8List fitFileOf(Recording recording) => fitFileWith([recording]);
+
+/// Plik z kilkoma treningami, jeden po drugim.
+Uint8List fitFileWith(List<Recording> recordings) {
+  final file = FitFile()
+    ..define(
+      0,
+      fields: const [
+        (253, 4),
+        (3, 1),
+        (6, 2),
+        (5, 4),
+        (7, 2),
+        (4, 1),
+        (2, 2),
+        (0, 4),
+        (1, 4),
+      ],
+      types: const {0: FitFile.signed32, 1: FitFile.signed32},
+    )
+    ..define(
+      1,
+      message: 18,
+      fields: const [(253, 4), (2, 4), (7, 4), (5, 1), (6, 1)],
+    )
+    ..define(
+      2,
+      message: 216,
+      fields: const [(253, 4), (6, 6), (11, 1)],
+      types: const {6: 0x02},
+    );
+  for (final recording in recordings) {
+    final start = FitFile.secondsOf(recording.start);
+    for (var second = 0; second < recording.seconds; second++) {
+      int field(Channel channel, num Function(double value) scaled, int none) {
+        final value = recording.valueAt(channel, Duration(seconds: second));
+        return value == null ? none : scaled(value).round();
+      }
+
+      int angle(Channel channel) =>
+          field(channel, (value) => value / 180 * 0x80000000, 0x7FFFFFFF);
+
+      file.add(0, [
+        (start + second, 4),
+        (field(Channel.heartRate, (value) => value, 0xFF), 1),
+        (field(Channel.speed, (value) => value * 1000, 0xFFFF), 2),
+        (field(Channel.distance, (value) => value * 100, 0xFFFFFFFF), 4),
+        (field(Channel.power, (value) => value, 0xFFFF), 2),
+        (
+          field(
+            Channel.cadence,
+            (value) => recording.activity.hasSteps ? value / 2 : value,
+            0xFF,
+          ),
+          1,
+        ),
+        (field(Channel.altitude, (value) => (value + 500) * 5, 0xFFFF), 2),
+        (angle(Channel.latitude), 4),
+        (angle(Channel.longitude), 4),
+      ]);
+    }
+    final (sport, subSport) = switch (recording.activity) {
+      Activity.running => (1, 0),
+      Activity.treadmill => (1, 1),
+      Activity.cycling => (2, 0),
+      Activity.swimming => (5, 0),
+      Activity.rowing => (4, 14),
+      Activity.stairs => (4, 16),
+      Activity.walking => (11, 0),
+      _ => (0, 0),
+    };
+    file.add(1, [
+      (start + recording.seconds, 4),
+      (start, 4),
+      (recording.seconds * 1000, 4),
+      (sport, 1),
+      (subSport, 1),
+    ]);
+    if (recording.zones case final zones?) {
+      file.addBytes(2, [
+        ..._bytesOf(start, 4),
+        ...zones.starts,
+        zones.max,
+        zones.max,
+      ]);
+    }
+  }
+  return file.build();
+}
+
+List<int> _bytesOf(int value, int size) => [
+  for (var index = 0; index < size; index++) (value >> 8 * index) & 0xFF,
+];

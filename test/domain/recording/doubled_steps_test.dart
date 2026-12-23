@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
+import 'package:planer_treningow/domain/recording/activity.dart';
+import 'package:planer_treningow/domain/recording/channel.dart';
+import 'package:planer_treningow/domain/recording/doubled_steps.dart';
+import 'package:planer_treningow/domain/recording/recording.dart';
+
+final _start = DateTime.utc(2026, 12, 21, 17);
+
+List<RecordSample> _samples(double Function(int second) steps) => [
+  for (var second = 0; second < 300; second++)
+    (
+      time: _start.add(Duration(seconds: second)),
+      values: {Channel.cadence: steps(second)},
+    ),
+];
+
+/// Schody: kolejne fragmenty jako sekundy, kroki na minutę i tętno.
+Recording _stairs(
+  List<(int seconds, double steps, double beats)> parts, {
+  HeartRateZones? zones,
+}) => Recording(
+  activity: Activity.stairs,
+  start: _start,
+  zones: zones,
+  channels: {
+    Channel.cadence: [
+      for (final (seconds, steps, _) in parts)
+        for (var second = 0; second < seconds; second++) steps,
+    ],
+    Channel.heartRate: [
+      for (final (seconds, _, beats) in parts)
+        for (var second = 0; second < seconds; second++) beats,
+    ],
+  },
+);
+
+double _stepsAt(Recording recording, int second) =>
+    recording.valueAt(Channel.cadence, Duration(seconds: second))!;
+
+void main() {
+  group('odczyty przeskakujące między tempem i dwa razy szybszym', () {
+    test('biorą się z tego niższego', () {
+      final corrected = withoutDoubledSteps(
+        _samples((second) => second ~/ 7 % 3 == 0 ? 160 : 80),
+      )!;
+      expect(
+        {for (final sample in corrected) sample.values[Channel.cadence]},
+        {80.0},
+      );
+    });
+
+    test('równe tempo zostaje', () {
+      expect(withoutDoubledSteps(_samples((_) => 160)), isNull);
+    });
+
+    test('szybszy interwał po wolnym odcinku zostaje', () {
+      // Zmiana tempa z 55 na 110 to nie zdwojenie, jeśli trwa.
+      expect(
+        withoutDoubledSteps(_samples((second) => second < 150 ? 55 : 110))
+            ?.last
+            .values[Channel.cadence],
+        anyOf(isNull, 110),
+      );
+    });
+  });
+
+  group('kroki zdwojone w całym lekkim treningu', () {
+    final zones = HeartRateZones.fromMax(200);
+
+    test('zdradza niskie tętno', () {
+      final recording = withoutDoubledEasySteps(
+        _stairs(const [(1800, 108, 135)], zones: zones),
+      );
+      expect(recording.average(Channel.cadence), 54);
+      expect(recording.uncorrected!.average(Channel.cadence), 108);
+    });
+
+    test('przy wysokim tętnie to naprawdę szybkie schody', () {
+      final hard = _stairs(const [(1800, 108, 182)], zones: zones);
+      expect(withoutDoubledEasySteps(hard), same(hard));
+    });
+
+    test('wolnych schodów to nie dotyczy', () {
+      final slow = _stairs(const [(1800, 55, 120)], zones: zones);
+      expect(withoutDoubledEasySteps(slow), same(slow));
+    });
+  });
+
+  test('w rozgrzewce kroki dzielą się na pół, a w interwałach nie', () {
+    final recording = withoutDoubledEasySteps(
+      _stairs(const [
+        (360, 110, 140),
+        (240, 104, 192),
+        (180, 0, 150),
+        (240, 104, 196),
+      ], zones: HeartRateZones.fromMax(210)),
+    );
+    expect(_stepsAt(recording, 200), 55);
+    expect(_stepsAt(recording, 500), 104);
+    expect(_stepsAt(recording, 900), 104);
+  });
+
+  test('bez tętna maksymalnego decyduje najcięższy odcinek', () {
+    final recording = withoutDoubledEasySteps(
+      _stairs(const [(360, 110, 140), (240, 104, 192)]),
+    );
+    expect(_stepsAt(recording, 200), 55);
+    expect(_stepsAt(recording, 500), 104);
+  });
+
+  test('bez tętna nic się nie zmienia', () {
+    final recording = Recording(
+      activity: Activity.stairs,
+      start: _start,
+      channels: {Channel.cadence: List.filled(600, 110)},
+    );
+    expect(withoutDoubledEasySteps(recording), same(recording));
+  });
+}

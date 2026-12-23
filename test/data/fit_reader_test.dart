@@ -66,7 +66,7 @@ void main() {
 
   test('pomija pola dodane przez aplikacje na zegarku', () {
     final file = FitFile()
-      ..define(0, extra: const [2, 4])
+      ..define(0, extra: const [(0, 2), (1, 4)])
       ..add(0, [(_at(0), 4), (120, 1), (7, 2), (8, 4)])
       ..add(0, [(_at(1), 4), (121, 1), (7, 2), (8, 4)]);
     expect(_read(file.build()), [(0, 120), (1, 121)]);
