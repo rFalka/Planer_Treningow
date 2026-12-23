@@ -307,5 +307,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.4** | plan podzielony na tygodnie i bloki, deload, trening wytrzymałościowy i interwałowy ze strefami tętna, postępy wytrzymałości, minutnik interwałów, sześć nowych kolorów |
 | **v0.3.5** | tętno z pliku `.fit` przy treningu wytrzymałościowym, skrót dla podopiecznego i pełna analiza dla trenera, obciążenie tygodni |
 | **v0.3.6** | samodzielna analiza plików `.fit`: szukanie interwałów, tętno względem pracy, najlepsze odcinki, technika, trasa, korekta zapisu, porównanie dwóch plików i raport do wysłania |
+| do poprawienia | kroki na minutę na poziomach Technogym Climb 1000, gdy autor odczyta je z maszyny ([schody-przewyzszenie.md](schody-przewyzszenie.md)) |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |
