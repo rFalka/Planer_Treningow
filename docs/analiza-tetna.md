@@ -2,13 +2,21 @@
 
 Podopieczny dołącza do treningu wytrzymałościowego oryginalny plik `.fit`
 z zegarka. Aplikacja zna godziny każdego odcinka protokołu, więc sama dzieli
-zapis na interwały i przerwy. Dlatego plik można dołączyć tylko do protokołu
-przeprowadzonego w aplikacji, a nie samym zegarkiem.
+zapis na interwały i przerwy.
+
+Gdy trening zrobiono samym zegarkiem, godzin odcinków nie ma. Wtedy plan
+szuka swojego miejsca na wykresie: tam, gdzie praca najbardziej różni się od
+przerw. Zegarek mógł ruszyć w trakcie rozgrzewki albo stanąć przed
+rozchodzeniem, więc plan może wystawać poza zapis z obu stron, a urwany
+odcinek liczy się tyle, ile trwał. Miejsce można poprawić ręcznie. Skrajny
+lekki odcinek zostaje tak długi jak w planie, bo na wykresie nie widać, gdzie
+się zaczął.
 
 ## Co aplikacja bierze z pliku
 
 - Tylko czas i tętno. Położenie, prędkość i resztę pomija i nigdzie nie
-  zapisuje.
+  zapisuje. Przy treningu zrobionym samym zegarkiem prędkość, moc i kroki
+  pomagają znaleźć miejsce planu na wykresie, ale też się nie zapisują.
 - Z całego zapisu zostaje czas protokołu, minuta przed nim i do 3 minut po
   nim.
 - Jedna wartość na sekundę. Przerwy między pomiarami do 15 s wypełnia prosta,

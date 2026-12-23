@@ -43,7 +43,9 @@ najmocniejszego ciągłego wysiłku od 8 minut.
 
 **Wpisany protokół** przesuwa się po zapisie do miejsca, w którym praca
 najbardziej różni się od przerw, a potem jego granice dociągają się do
-wykresu. Gdy różnica jest mała, ekran ostrzega, że protokół słabo pasuje.
+wykresu. Skrajne lekkie odcinki, zwykle rozgrzewka i rozchodzenie, zostają tak
+długie jak w protokole, bo na wykresie nie widać, gdzie się zaczęły. Gdy
+różnica jest mała, ekran ostrzega, że protokół słabo pasuje.
 
 ## Wskaźniki
 

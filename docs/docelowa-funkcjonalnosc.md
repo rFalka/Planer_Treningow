@@ -76,8 +76,9 @@ Ustalenia z 23 grudnia 2026:
 - z proponowanych dodatków wybrane wszystkie cztery: czas powyżej 90% tętna
   maksymalnego, interwały nałożone na siebie, porównanie z poprzednim razem
   i obciążenie treningu (TRIMP oraz RPE × minuty, z sumą tygodnia),
-- protokół zrobiony samym zegarkiem, bez aplikacji, na razie nie ma jak
-  trafić do historii.
+- protokół zrobiony samym zegarkiem też trafia do historii (wersja 0.3.7):
+  z podglądu treningu wczytuje się plik, a plan sam znajduje swoje miejsce
+  na wykresie; wynik ma taką samą postać jak po treningu z aplikacją.
 
 Wzory i ich pewność: [analiza-tetna.md](analiza-tetna.md).
 
@@ -102,6 +103,29 @@ Ustalenia z 23 grudnia 2026:
   dowolnego dnia,
 - „Poprzednio” porównuje serie o tym samym zakresie powtórzeń, także przy
   innej liczbie serii.
+
+### Techniki specjalistyczne
+
+Ustalenia z 23 grudnia 2026 (wersja 0.3.7):
+
+- w kreatorze są obok siebie „Superseria” i „Specjalistyczne”, a pod nimi po
+  prawej „Ćwiczenie”; „Specjalistyczne” otwiera menu niszowych technik,
+- klaster to jedna seria z kilku mini-serii (np. 2 + 30 s + 2 + 30 s + 2),
+  a po niej długa przerwa; wynik zapisuje się raz, po całym klastrze,
+- AMRAP na czas: najpierw przygotowanie jak w statyce, potem jak najwięcej
+  powtórzeń w podanym czasie, a na koniec powtórzenia i ewentualnie ciężar,
+- do tego powtórzenia na czas w jednej serii (izometria, ekscentryka), drop
+  set, rest-pause / myo-reps, top set z back-offem i EMOM,
+- strony ćwiczenia jednostronnego mogą mieć różną liczbę serii.
+
+Zasady liczenia i badania opisuje
+[techniki-specjalistyczne.md](techniki-specjalistyczne.md).
+
+Pomysły na kolejne techniki:
+
+- **piramida**: rozgrzewka do top setu, a potem back-off sety, w jednym
+  zapisie i na jednym ekranie,
+- suma powtórzeń: zadana liczba powtórzeń (np. 30) w dowolnej liczbie serii.
 
 ## 4. Udostępnianie kodem
 
@@ -280,6 +304,10 @@ Wersja 0.3.5 dodaje tętno z zegarka i jego analizę (punkt 2).
 
 Wersja 0.3.6 dodaje analizę dowolnego pliku `.fit` (punkt 6).
 
+Wersja 0.3.7 dodaje techniki specjalistyczne, różną liczbę serii na stronę
+(punkt 3) i wpisywanie do historii treningu zrobionego samym zegarkiem
+(punkt 2).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -307,6 +335,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.4** | plan podzielony na tygodnie i bloki, deload, trening wytrzymałościowy i interwałowy ze strefami tętna, postępy wytrzymałości, minutnik interwałów, sześć nowych kolorów |
 | **v0.3.5** | tętno z pliku `.fit` przy treningu wytrzymałościowym, skrót dla podopiecznego i pełna analiza dla trenera, obciążenie tygodni |
 | **v0.3.6** | samodzielna analiza plików `.fit`: szukanie interwałów, tętno względem pracy, najlepsze odcinki, technika, trasa, korekta zapisu, porównanie dwóch plików i raport do wysłania |
+| **v0.3.7** | menu „Specjalistyczne”: klaster, top set z back-offem, rest-pause / myo-reps, drop set, powtórzenia na czas, AMRAP na czas i EMOM; różna liczba serii na stronę; trening zrobiony samym zegarkiem w historii |
 | do poprawienia | kroki na minutę na poziomach Technogym Climb 1000, gdy autor odczyta je z maszyny ([schody-przewyzszenie.md](schody-przewyzszenie.md)) |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
-| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |
+| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, piramida (rozgrzewka do top setu, potem back-off sety) i inne techniki, publikacja w sklepach |
