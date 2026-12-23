@@ -156,6 +156,31 @@ void main() {
   });
 
   group('treningi bez interwałów', () {
+    test('dwie długie połowy z odpoczynkiem', () {
+      final recording = recordingOf(const [
+        (300, 0.4),
+        (2700, 0.8),
+        (600, 0.2),
+        (2700, 0.8),
+      ]);
+      expect(findIntervals(recording), isEmpty);
+    });
+
+    test('dwa mocne odcinki różnej długości', () {
+      final recording = recordingOf(const [(420, 0.9), (390, 0.6), (240, 0.9)]);
+      expect(findIntervals(recording), isEmpty);
+    });
+
+    test('niepewny wynik z samego tempa albo samego tętna', () {
+      final recording = recordingOf(const [
+        (330, 0.9),
+        (240, 0.7),
+        (120, 0.8),
+        (390, 0.8),
+      ]);
+      expect(findIntervals(recording), isEmpty);
+    });
+
     test('równy bieg', () {
       final recording = recordingOf(const [(300, 0.5), (3000, 0.62)]);
       expect(findIntervals(recording), isEmpty);

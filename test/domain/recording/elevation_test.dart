@@ -73,15 +73,21 @@ void main() {
     expect(Elevation.of(flat)!.total, (up: 0.0, down: 0.0));
   });
 
-  test('zły pierwszy odczyt nie robi z płaskiego zbocza', () {
+  test('zły pierwszy albo ostatni odczyt nie robi z płaskiego zbocza', () {
     // Tak zapisał początek jeden z prawdziwych zegarków: 87 m za wysoko.
-    final wrong = _with(
-      _terrain(const [(1200, 0, 3)]),
-      (second, value) => second >= 1 && second <= 4 ? value + 87 : value,
-    );
-    final elevation = Elevation.of(wrong)!;
-    expect(elevation.total, (up: 0.0, down: 0.0));
-    expect(elevation.steepestDown, closeTo(0, 0.001));
+    for (final wrongFrom in [1, 1196]) {
+      final elevation = Elevation.of(
+        _with(
+          _terrain(const [(1200, 0, 3)]),
+          (second, value) => second >= wrongFrom && second < wrongFrom + 4
+              ? value + 87
+              : value,
+        ),
+      )!;
+      expect(elevation.total, (up: 0.0, down: 0.0));
+      expect(elevation.steepestUp, closeTo(0, 0.001));
+      expect(elevation.steepestDown, closeTo(0, 0.001));
+    }
   });
 
   test('wysokość zmieniona na postoju i w pauzie nie jest podejściem', () {

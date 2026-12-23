@@ -68,6 +68,8 @@ void main() {
     );
     await tool.tapText('Wiadomość');
     expect(find.byType(ReportCard), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Wykres'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Strefy'), findsOneWidget);
     await tool.tapText('Kopiuj wiadomość');
     expect(tool.sharing.clipboard, contains('\n\nDobra robota!\n\n'));
     expect(tool.sharing.clipboard, contains('Interwały (4)'));

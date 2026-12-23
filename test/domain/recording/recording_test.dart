@@ -47,6 +47,23 @@ void main() {
       ]);
     });
 
+    test('z dwóch pomiarów w jednej sekundzie zostaje pierwszy', () {
+      final start = DateTime.utc(2026, 12, 21, 17);
+      final recording = Recording.fromSamples([
+        for (final (milliseconds, beats) in [
+          (0, 120.0),
+          (1000, 130.0),
+          (1600, 170.0),
+          (2000, 140.0),
+        ])
+          (
+            time: start.add(Duration(milliseconds: milliseconds)),
+            values: {Channel.heartRate: beats},
+          ),
+      ]);
+      expect(recording.valuesOf(Channel.heartRate), [120, 130, 140]);
+    });
+
     test('pomyłki czujnika są pomijane', () {
       final beats = _from({0: 120, 1: 255, 2: 122}).valuesOf(Channel.heartRate);
       expect(beats, [120, 121, 122]);

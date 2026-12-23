@@ -92,13 +92,15 @@ void main() {
       _stairs(const [
         (360, 110, 140),
         (240, 104, 192),
-        (180, 0, 150),
+        (400, 0, 150),
         (240, 104, 196),
       ], zones: HeartRateZones.fromMax(210)),
     );
     expect(_stepsAt(recording, 200), 55);
     expect(_stepsAt(recording, 500), 104);
-    expect(_stepsAt(recording, 900), 104);
+    // Koniec interwału bywa zaliczony do przerwy, w której tętno spada.
+    expect(_stepsAt(recording, 597), 104);
+    expect(_stepsAt(recording, 1100), 104);
   });
 
   test('bez tętna maksymalnego decyduje najcięższy odcinek', () {
@@ -107,6 +109,11 @@ void main() {
     );
     expect(_stepsAt(recording, 200), 55);
     expect(_stepsAt(recording, 500), 104);
+  });
+
+  test('wolniejsze kroki przy niższym tętnie są prawdziwe', () {
+    final stairs = _stairs(const [(360, 88, 140), (240, 120, 192)]);
+    expect(withoutDoubledEasySteps(stairs), same(stairs));
   });
 
   test('bez tętna nic się nie zmienia', () {

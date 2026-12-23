@@ -84,6 +84,57 @@ void main() {
     expect(to - from, 1200);
   });
 
+  test('ciągły wysiłek ma dokładnie taką długość jak w planie', () {
+    // Rozgrzewka była prawie tak mocna, więc kusi, żeby go wydłużyć.
+    final recording = recordingOf(const [(600, 0.85), (1200, 0.9), (600, 0.3)]);
+    final [(from, to)] = _workOf(recording, '20 min');
+    expect(to - from, 1200);
+  });
+
+  test('krótki zryw po interwale go nie wydłuża', () {
+    final recording = recordingOf(
+      const [
+        (430, 0.35),
+        (180, 0.95),
+        (10, 0.35),
+        (15, 0.95),
+        (155, 0.35),
+        (180, 0.95),
+        (300, 0.35),
+      ],
+      channels: const {Channel.speed},
+    );
+    final work = _workOf(recording, '2 × 3 min, 3 min');
+    expect(work.first.$1, closeTo(430, 3));
+    expect(work.first.$2, closeTo(610, 3));
+  });
+
+  test('zapis zatrzymany chwilę przed końcem jeszcze pasuje', () {
+    final recording = recordingOf([
+      ...intervalsOf(3, 240, rest: 180),
+      (180, 0.35),
+      (230, 0.95),
+    ]);
+    final work = _workOf(recording, '4 × 4 min, 3 min');
+    expect(work, hasLength(4));
+    expect(work.last.$2, recording.seconds);
+  });
+
+  test('ciągły wysiłek porównuje się z resztą zapisu', () {
+    double clarityIn(List<Effort> efforts) =>
+        fitProtocol(recordingOf(efforts), _protocol('20 min')).clarity;
+    expect(
+      clarityIn(const [(600, 0.4), (1200, 0.9), (600, 0.4)]),
+      greaterThan(0.6),
+    );
+    // Po tych 20 minutach było prawie tak samo ciężko, więc nic ich nie
+    // wyróżnia.
+    expect(
+      clarityIn(const [(300, 0), (1200, 0.9), (900, 0.85)]),
+      lessThan(0.5),
+    );
+  });
+
   test('mówi, na ile protokół widać na wykresie', () {
     final recording = recordingOf([
       (430, 0.5),

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/fit_reader.dart';
 import 'package:planer_treningow/domain/errors.dart';
@@ -146,6 +148,40 @@ void main() {
     expect(recording.metersIn(), 297);
   });
 
+  test('druga część pliku liczy drogę od nowa', () {
+    // Plik sklejony z dwóch: każda część ma własny licznik drogi.
+    FitFile part({required int from, required int counter}) {
+      final file = FitFile()
+        ..define(0, fields: const [(253, 4), (8, 3)])
+        ..define(
+          1,
+          message: 18,
+          fields: const [(253, 4), (2, 4), (7, 4), (5, 1)],
+        );
+      for (var second = 0; second < 20; second++) {
+        // Trzy metry na sekundę to 48 szesnastych.
+        final state = counter + second * 48;
+        file.add(0, [
+          (_at(from + second), 4),
+          (0x2C | (0x1 | (state & 0xF) << 4) << 8 | (state >> 4) << 16, 3),
+        ]);
+      }
+      return file
+        ..add(1, [(_at(from + 20), 4), (_at(from), 4), (20000, 4), (1, 1)]);
+    }
+
+    final [first, second] = readRecordings(
+      Uint8List.fromList([
+        ...part(from: 0, counter: 100).build(),
+        ...part(from: 600, counter: 1600).build(),
+      ]),
+    );
+    for (final recording in [first, second]) {
+      expect(recording.valueAt(Channel.distance, Duration.zero), 0);
+      expect(recording.metersIn(), 57);
+    }
+  });
+
   test('dystans z samej prędkości i prędkość z samego dystansu', () {
     final speedOnly = FitFile()..define(0, fields: const [(253, 4), (6, 2)]);
     final distanceOnly = FitFile()..define(0, fields: const [(253, 4), (5, 4)]);
@@ -165,9 +201,13 @@ void main() {
     FitFile fileWith({
       required String name,
       required String units,
+      int type = 0x84,
+      int scale = 0xFF,
       int? replaces,
       int nativeValue = 0,
       int value = 210,
+      int from = 0,
+      bool isDescribed = true,
     }) {
       List<int> text(String value, int size) => [
         ...value.codeUnits,
@@ -182,6 +222,7 @@ void main() {
             (1, 1),
             (2, 1),
             (3, 12),
+            (6, 1),
             (8, 8),
             (14, 2),
             (15, 1),
@@ -189,13 +230,14 @@ void main() {
           types: const {3: FitFile.text, 8: FitFile.text},
         )
         ..addBytes(1, [
-          ...[0, 4, 0x84],
+          ...[0, isDescribed ? 4 : 5, type],
           ...text(name, 12),
+          scale,
           ...text(units, 8),
           ...(replaces == null ? [0xFF, 0xFF, 0xFF] : [20, 0, replaces]),
         ])
         ..define(0, fields: const [(253, 4), (7, 2)], extra: const [(4, 2)]);
-      for (var second = 0; second < 3; second++) {
+      for (var second = from; second < from + 3; second++) {
         file.add(0, [(_at(second), 4), (nativeValue, 2), (value, 2)]);
       }
       return file;
@@ -214,6 +256,42 @@ void main() {
             .average(Channel.power),
         210,
       );
+    });
+
+    test('mają własny przelicznik i mogą być ujemne', () {
+      expect(
+        _read(fileWith(name: 'Power', units: 'Watts', scale: 10, value: 2105))
+            .average(Channel.power),
+        210.5,
+      );
+      expect(
+        _read(
+          fileWith(
+            name: 'Height',
+            units: 'm',
+            type: 0x83,
+            replaces: 2,
+            value: 0x10000 - 5,
+          ),
+        ).average(Channel.altitude),
+        -5,
+      );
+    });
+
+    test('opis z jednej części pliku nie działa w następnej', () {
+      final recording = readRecordings(
+        Uint8List.fromList([
+          ...fileWith(name: 'Power', units: 'Watts').build(),
+          ...fileWith(
+            name: 'Power',
+            units: 'Watts',
+            nativeValue: 5,
+            from: 3,
+            isDescribed: false,
+          ).build(),
+        ]),
+      ).single;
+      expect(recording.valuesOf(Channel.power), [210, 210, 210, 5, 5, 5]);
     });
 
     test('inne są pomijane', () {
@@ -236,6 +314,21 @@ void main() {
         final recording = recordingOf([(60, 0.5)], activity: activity);
         expect(readRecordings(fitFileOf(recording)).single.activity, activity);
       }
+    });
+
+    test('pomiary sprzed startu stopera należą do treningu', () {
+      final file = FitFile()
+        ..define(0)
+        ..define(
+          1,
+          message: 18,
+          fields: const [(253, 4), (2, 4), (7, 4), (5, 1)],
+        );
+      for (var second = 0; second < 30; second++) {
+        file.heartRate(_start.add(Duration(seconds: second)), 120);
+      }
+      file.add(1, [(_at(30), 4), (_at(10), 4), (20000, 4), (1, 1)]);
+      expect(_read(file).seconds, 30);
     });
 
     test('plik z kilkoma treningami daje każdy osobno', () {

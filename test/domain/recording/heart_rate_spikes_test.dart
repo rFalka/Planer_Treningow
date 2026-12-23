@@ -60,10 +60,11 @@ void main() {
   });
 
   test('szybki, ale płynny spadek i powrót zostaje', () {
-    // Zjazd: w 20 s z 160 na 135 i z powrotem.
+    // Zjazd: w 20 s ze 160 na 115 i z powrotem. Różnica od otoczenia jest
+    // duża, ale w żadnych 2 s tętno nie skacze.
     final descent = _beats([
       for (var second = 0; second < 300; second++)
-        160 - 25 * (1 - ((second - 150).abs() / 20).clamp(0, 1)),
+        160 - 45 * (1 - ((second - 150).abs() / 20).clamp(0, 1)),
     ]);
     expect(HeartRateSpikes.of(descent), isNull);
   });
@@ -71,6 +72,13 @@ void main() {
   test('po pauzie tętno może być inne', () {
     final beats = _steadyWith({(120, 150): double.nan, (150, 300): 105});
     expect(HeartRateSpikes.of(_beats(beats)), isNull);
+    // Także krótki fragment między dwiema pauzami.
+    final between = _steadyWith({
+      (120, 121): double.nan,
+      (121, 131): 105,
+      (131, 132): double.nan,
+    });
+    expect(HeartRateSpikes.of(_beats(between)), isNull);
   });
 
   test('bez tętna nie ma czego szukać', () {

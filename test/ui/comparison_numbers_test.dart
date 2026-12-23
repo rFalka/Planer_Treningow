@@ -41,8 +41,8 @@ RecordingAnalysis _intervals({
           ],
         Channel.heartRate: [
           for (var index = 0; index < 4; index++) ...[
-            ...List.filled(interval, beats),
-            ...List.filled(rest, beats - 40),
+            ..._averaging(beats, interval),
+            ..._averaging(beats - 40, rest),
           ],
         ],
       },
@@ -53,6 +53,13 @@ RecordingAnalysis _intervals({
     ]),
   );
 }
+
+/// Całkowite uderzenia, których średnia to [beats], np. 170 i 171 na zmianę.
+List<double> _averaging(double beats, int seconds) => [
+  for (var second = 0; second < seconds; second++)
+    beats.floorToDouble() +
+        (second % 10 < ((beats - beats.floor()) * 10).round() ? 1 : 0),
+];
 
 ComparedNumber _row(List<ComparedNumber> rows, String label) =>
     rows.singleWhere((row) => row.label == label);
