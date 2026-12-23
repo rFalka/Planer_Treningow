@@ -16,7 +16,9 @@ abstract interface class TextSharing {
   /// Tekst ze schowka; `null`, gdy schowek jest pusty.
   Future<String?> paste();
 
-  Future<void> send(String text, {required String subject});
+  /// Otwiera systemowe udostępnianie. Zwraca `false`, gdy użytkownik zamknął
+  /// je bez wysłania.
+  Future<bool> send(String text, {required String subject});
 }
 
 class SystemTextSharing implements TextSharing {
@@ -37,7 +39,11 @@ class SystemTextSharing implements TextSharing {
       (await Clipboard.getData(Clipboard.kTextPlain))?.text;
 
   @override
-  Future<void> send(String text, {required String subject}) async {
-    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  Future<bool> send(String text, {required String subject}) async {
+    final result = await SharePlus.instance.share(
+      ShareParams(text: text, subject: subject),
+    );
+    // Przeglądarka nie zawsze mówi, co się stało; wtedy zakłada się wysłanie.
+    return result.status != ShareResultStatus.dismissed;
   }
 }

@@ -16,6 +16,8 @@ import 'editor/name_dialog.dart';
 import 'file_exchange.dart';
 import 'formatting.dart';
 import 'import_plan_screen.dart';
+import 'results_outbox.dart';
+import 'send_results_screen.dart';
 import 'share_plan_screen.dart';
 import 'text_sharing.dart';
 import 'editor/plan_editor_screen.dart';
@@ -31,6 +33,7 @@ import 'widgets/install_hint.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
 import 'widgets/test_card.dart';
+import 'widgets/week_ready_card.dart';
 import 'widgets/workout_cards.dart';
 import 'widgets/tile_description.dart';
 
@@ -194,6 +197,14 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     if (mounted) setState(() => _version++);
   }
 
+  /// Wyniki z planu trenera [planId], także przed końcem tygodnia i po
+  /// wysłaniu, gdyby wiadomość nie dotarła.
+  void _sendResults(String planId) {
+    final outbox = OutboxScope.maybeOf(context);
+    if (outbox == null) return;
+    Navigator.of(context).push(SendResultsScreen.route(outbox, planId: planId));
+  }
+
   Future<void> _openSample(TrainingPlan plan) async {
     final wantsCopy = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -236,6 +247,13 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
         padding: const EdgeInsets.fromLTRB(screenPadding, 4, screenPadding, 24),
         children: [
           if (_installHint) InstallHint(onHide: _hideInstallHint),
+          // Nowy numer wczytuje wyniki od nowa po zmianie planów.
+          if (OutboxScope.maybeOf(context) case final outbox?)
+            WeekReadyCards(
+              key: ValueKey('wyniki-$_version'),
+              outbox: outbox,
+              now: now,
+            ),
           ?_lighterWeek(context, now),
           DamageNotice(
             key: ValueKey(_version),
@@ -336,7 +354,13 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
               icon: const Icon(Icons.more_horiz_rounded),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
-                if (plan.isFromTrainer)
+                if (plan.source case final source?) ...[
+                  PopupMenuItem(
+                    value: () => _sendResults(source.originId),
+                    child: Text(
+                      tr('Wyślij wyniki trenerowi', 'Send results to coach'),
+                    ),
+                  ),
                   PopupMenuItem(
                     value: () => _copy(
                       plan,
@@ -346,8 +370,8 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                       ),
                     ),
                     child: Text(tr('Zrób własną kopię', 'Make my own copy')),
-                  )
-                else ...[
+                  ),
+                ] else ...[
                   PopupMenuItem(
                     value: () => _share(plan),
                     child: Text(tr('Udostępnij', 'Share')),

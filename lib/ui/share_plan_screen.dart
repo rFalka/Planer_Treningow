@@ -12,6 +12,7 @@ import 'theme.dart';
 import 'widgets/author_dialog.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
+import 'widgets/send_bar.dart';
 import 'widgets/tile_description.dart';
 
 /// Udostępnianie planu klientowi: wiadomość z kodem do wysłania albo
@@ -202,38 +203,9 @@ class _SharePlanScreenState extends State<SharePlanScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(screenPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            if (widget.sharing.canSend)
-              FilledButton.icon(
-                onPressed: _send,
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
-                icon: const Icon(Icons.ios_share_rounded),
-                label: Text(tr('Wyślij…', 'Send…')),
-              ),
-            // Na komputerze kopiowanie jest jedynym sposobem, więc jest
-            // głównym przyciskiem.
-            if (widget.sharing.canSend)
-              FilledButton.tonalIcon(
-                onPressed: _copy,
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
-                icon: const Icon(Icons.copy_rounded),
-                label: Text(tr('Kopiuj wiadomość', 'Copy message')),
-              )
-            else
-              FilledButton.icon(
-                onPressed: _copy,
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
-                icon: const Icon(Icons.copy_rounded),
-                label: Text(tr('Kopiuj wiadomość', 'Copy message')),
-              ),
-          ],
-        ),
+      bottomNavigationBar: SendBar(
+        onSend: widget.sharing.canSend ? _send : null,
+        onCopy: _copy,
       ),
     );
   }

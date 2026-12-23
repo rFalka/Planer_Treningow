@@ -212,9 +212,14 @@ class FakeTextSharing implements TextSharing {
     return clipboard;
   }
 
+  /// Czy użytkownik zamyka okno udostępniania bez wysłania.
+  bool isDismissed = false;
+
   @override
-  Future<void> send(String text, {required String subject}) async {
+  Future<bool> send(String text, {required String subject}) async {
+    if (isDismissed) return false;
     sent = text;
     sentSubject = subject;
+    return true;
   }
 }

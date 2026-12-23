@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
@@ -7,19 +8,22 @@ import '../domain/completed_workout.dart';
 import '../domain/formatting.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import 'results_outbox.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/async_content.dart';
 import 'widgets/completed_workout_details.dart';
 import 'widgets/note_dialog.dart';
 import 'widgets/signal_card.dart';
+import 'widgets/week_ready_card.dart';
 import 'widgets/workout_comment.dart';
 
 /// Podsumowanie po treningu. Zapisuje go do historii i pozwala ponowić zapis,
 /// gdy się nie powiedzie, żeby wyniki nie przepadły.
 ///
-/// Od razu można dopisać komentarz. Niżej są sygnały asystenta, jeśli plan
-/// i ustawienia na nie pozwalają.
+/// Od razu można dopisać komentarz, a po ostatnim treningu tygodnia wysłać
+/// wyniki trenerowi. Niżej są sygnały asystenta, jeśli plan i ustawienia na
+/// nie pozwalają.
 class SummaryScreen extends StatefulWidget {
   const SummaryScreen({
     super.key,
@@ -133,7 +137,28 @@ class _SummaryScreenState extends State<SummaryScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        Card(child: WorkoutComment(_workout.comment, onEdit: _comment)),
+        Card(
+          child: WorkoutComment(
+            _workout.comment,
+            hint: _workout.assigned == null
+                ? null
+                : tr(
+                    'Trener zobaczy go w podsumowaniu tygodnia.',
+                    'Your coach will see it in the weekly summary.',
+                  ),
+            onEdit: _comment,
+          ),
+        ),
+        if ((_workout.assigned, OutboxScope.maybeOf(context)) case (
+          final assigned?,
+          final outbox?,
+        ))
+          WeekReadyCards(
+            outbox: outbox,
+            now: clock.now(),
+            planId: assigned.planId,
+            padding: const EdgeInsets.only(top: 10),
+          ),
         for (final kind in SignalKind.values)
           if ([
                 for (final signal in signals)

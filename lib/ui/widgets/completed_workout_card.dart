@@ -9,6 +9,8 @@ import 'tile_description.dart';
 import 'workout_comment.dart';
 
 /// Ukończony trening; dotknięcie rozwija wyniki, a komentarz widać zawsze.
+///
+/// Ta sama karta jest w Postępach, w podsumowaniu tygodnia i u trenera.
 class CompletedWorkoutCard extends StatelessWidget {
   const CompletedWorkoutCard(
     this.workout, {

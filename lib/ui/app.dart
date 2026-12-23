@@ -8,6 +8,7 @@ import '../domain/language.dart';
 import 'browser.dart';
 import 'file_exchange.dart';
 import 'home_screen.dart';
+import 'results_outbox.dart';
 import 'text_sharing.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -37,6 +38,12 @@ class PlannerApp extends StatefulWidget {
 }
 
 class _PlannerAppState extends State<PlannerApp> with WidgetsBindingObserver {
+  late final _outbox = ResultsOutbox(
+    plans: widget.plans,
+    history: widget.history,
+    sharing: widget.sharing,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -94,8 +101,10 @@ class _PlannerAppState extends State<PlannerApp> with WidgetsBindingObserver {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _SwipeWithMouse(),
       debugShowCheckedModeBanner: false,
-      builder: (_, child) =>
-          SettingsScope(controller: widget.settings, child: child!),
+      builder: (_, child) => SettingsScope(
+        controller: widget.settings,
+        child: OutboxScope(outbox: _outbox, child: child!),
+      ),
       home: HomeScreen(
         plans: widget.plans,
         samples: widget.samples,

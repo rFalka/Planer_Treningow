@@ -36,6 +36,22 @@ Future<CompletedWorkout?> editWorkoutComment(
   return changed;
 }
 
+/// Pyta o własny powód opuszczenia treningu; pusty tekst usuwa powód.
+Future<String?> showSkipNoteDialog(
+  BuildContext context, {
+  String initial = '',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _NoteDialog(
+    title: tr('Inny powód', 'Other reason'),
+    label: tr('Powód', 'Reason'),
+    hint: tr('np. Wyjazd służbowy', 'e.g. Business trip'),
+    initial: initial,
+    maxLength: 100,
+    minLines: 1,
+  ),
+);
+
 class _NoteDialog extends StatefulWidget {
   const _NoteDialog({
     required this.title,

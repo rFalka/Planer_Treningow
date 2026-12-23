@@ -75,7 +75,7 @@ void main() {
       await openMenu(tester, 'Plan testowy');
       await tap(tester, find.text('Udostępnij'));
 
-      expect(find.text('Podpis w planach'), findsOneWidget);
+      expect(find.widgetWithText(AlertDialog, 'Podpis'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Jan Kubasiak');
       await tap(tester, find.text('Zapisz'));
       expect(settings.value.authorName, 'Jan Kubasiak');
@@ -104,7 +104,7 @@ void main() {
       await openMenu(tester, 'Plan testowy');
       await tap(tester, find.text('Udostępnij'));
 
-      expect(find.text('Podpis w planach'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Jan Kubasiak'), findsOneWidget);
       expect(find.text('Wyślij…'), findsNothing);
     });
