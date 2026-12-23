@@ -1,7 +1,7 @@
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/recording_analysis.dart';
-import '../../domain/recording/technique.dart';
+import '../../domain/recording/movement_technique.dart';
 import '../widgets/heart_rate_metrics.dart';
 
 // Wskaźniki pracy z pliku zegarka: technika biegu i moc. Są tylko te, które
@@ -27,7 +27,7 @@ List<Metric> techniqueMetrics(RecordingAnalysis analysis) {
 
 String _describe(
   TechniqueTrait trait,
-  Technique technique,
+  MovementTechnique technique,
   RecordingAnalysis analysis,
 ) {
   final activity = analysis.recording.activity;

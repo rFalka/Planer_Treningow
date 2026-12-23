@@ -9,7 +9,7 @@ import 'efficiency.dart';
 import 'elevation.dart';
 import 'power_summary.dart';
 import 'recording.dart';
-import 'technique.dart';
+import 'movement_technique.dart';
 import 'workout_split.dart';
 
 /// Wszystko, co da się policzyć z jednego pliku przy danym podziale na
@@ -43,7 +43,10 @@ class RecordingAnalysis {
   late final Elevation? elevation = Elevation.of(recording);
   late final PowerSummary? power = PowerSummary.of(recording);
   late final BestEfforts bestEfforts = BestEfforts(recording);
-  late final Technique? technique = Technique.of(recording, split);
+  late final MovementTechnique? technique = MovementTechnique.of(
+    recording,
+    split,
+  );
   late final Efficiency? efficiency = Efficiency.of(
     recording,
     split,
@@ -52,7 +55,7 @@ class RecordingAnalysis {
   );
 
   double? techniqueIn(Channel channel, TimeRange range) =>
-      Technique.valueIn(recording, channel, range);
+      MovementTechnique.valueIn(recording, channel, range);
 
   /// Ile metrów w górę pokonały kroki na schodach; `null` poza schodami.
   double? climbedIn(TimeRange range) {

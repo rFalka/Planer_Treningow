@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/recording/activity.dart';
 import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
-import 'package:planer_treningow/domain/recording/technique.dart';
+import 'package:planer_treningow/domain/recording/movement_technique.dart';
 import 'package:planer_treningow/domain/recording/workout_split.dart';
 
 import '../../recordings.dart';
@@ -24,7 +24,7 @@ Recording _tiring({Activity activity = Activity.running}) => Recording(
 
 void main() {
   test('porównuje początek ciągłego biegu z końcem', () {
-    final technique = Technique.of(_tiring(), WorkoutSplit(const []))!;
+    final technique = MovementTechnique.of(_tiring(), WorkoutSplit(const []))!;
     expect(technique.isAcrossIntervals, isFalse);
     final cadence = technique.traits.first;
     expect(cadence.channel, Channel.cadence);
@@ -32,7 +32,7 @@ void main() {
   });
 
   test('w interwałach porównuje pierwszy z ostatnim', () {
-    final technique = Technique.of(
+    final technique = MovementTechnique.of(
       _tiring(),
       WorkoutSplit([rangeOf(50, 100), rangeOf(180, 220), rangeOf(300, 350)]),
     )!;
@@ -44,7 +44,7 @@ void main() {
   });
 
   test('długość kroku wychodzi z prędkości i kadencji', () {
-    final technique = Technique.of(_tiring(), WorkoutSplit(const []))!;
+    final technique = MovementTechnique.of(_tiring(), WorkoutSplit(const []))!;
     final step = technique.traits.firstWhere(
       (trait) => trait.channel == Channel.stepLength,
     );
@@ -56,7 +56,10 @@ void main() {
   test('na rowerze i na schodach nie ma techniki biegu', () {
     for (final activity in [Activity.cycling, Activity.stairs]) {
       expect(
-        Technique.of(_tiring(activity: activity), WorkoutSplit(const [])),
+        MovementTechnique.of(
+          _tiring(activity: activity),
+          WorkoutSplit(const []),
+        ),
         isNull,
       );
     }

@@ -12,11 +12,11 @@ typedef TechniqueTrait = ({
 });
 
 /// Technika biegu i to, jak zmienia się ze zmęczeniem.
-class Technique {
-  Technique._(this.traits, {required this.isAcrossIntervals});
+class MovementTechnique {
+  MovementTechnique._(this.traits, {required this.isAcrossIntervals});
 
   /// `null`, gdy to nie był bieg ani marsz albo zegarek jej nie mierzył.
-  static Technique? of(Recording recording, WorkoutSplit split) {
+  static MovementTechnique? of(Recording recording, WorkoutSplit split) {
     if (!recording.activity.hasSteps || recording.activity.isPacedByCadence) {
       return null;
     }
@@ -28,7 +28,7 @@ class Technique {
     ];
     return traits.isEmpty
         ? null
-        : Technique._(traits, isAcrossIntervals: split.hasIntervals);
+        : MovementTechnique._(traits, isAcrossIntervals: split.hasIntervals);
   }
 
   final List<TechniqueTrait> traits;
