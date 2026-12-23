@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +9,9 @@ import '../domain/app_settings.dart';
 import '../domain/assistant_signals.dart';
 import '../domain/client.dart';
 import '../domain/completed_workout.dart';
+import '../domain/endurance_progress.dart';
 import '../domain/errors.dart';
+import '../domain/exercise.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
 import '../domain/skipped_workout.dart';
@@ -15,11 +19,13 @@ import '../domain/test_prediction.dart';
 import '../domain/week_results.dart';
 import '../domain/training_plan.dart';
 import 'editor/name_dialog.dart';
+import 'endurance_progress_screen.dart';
 import 'exercise_progress_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/completed_workout_card.dart';
 import 'widgets/confirm_dialog.dart';
+import 'widgets/endurance_view.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/progress_views.dart';
@@ -60,6 +66,7 @@ class ClientScreen extends StatefulWidget {
 class _ClientScreenState extends State<ClientScreen> {
   late Client _client = widget.client;
   late final _history = TrainingHistory(_client.workouts);
+  late final _endurance = EnduranceHistory(_client.workouts);
   int _view = 0;
 
   void _show(String text) =>
@@ -106,6 +113,20 @@ class _ClientScreenState extends State<ClientScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  void _openLog(ExerciseLog log) {
+    if (log.exercise case final EnduranceExercise exercise) {
+      return _openSeries(_endurance.seriesOf(exercise));
+    }
+    unawaited(_openExercise(_history.exerciseNamed(log.exerciseName)));
+  }
+
+  void _openSeries(EnduranceSeries? series) {
+    if (series == null) return;
+    unawaited(
+      Navigator.of(context).push(EnduranceProgressScreen.route(series)),
+    );
+  }
+
   Future<void> _openExercise(ExerciseSummary? summary) async {
     if (summary == null) return;
     final settings =
@@ -136,6 +157,31 @@ class _ClientScreenState extends State<ClientScreen> {
   @override
   Widget build(BuildContext context) {
     final weights = _history.bodyWeights;
+    final views = [
+      (
+        tr('Tygodnie', 'Weeks'),
+        _WeekList(
+          weeks: _client.weeks,
+          history: _history,
+          onExercise: _openLog,
+        ),
+      ),
+      (
+        tr('Ćwiczenia', 'Exercises'),
+        ExerciseSummaryList(
+          exercises: _history.exercises,
+          onOpen: _openExercise,
+        ),
+      ),
+      // Tych widoków podopieczny może nie mieć czym wypełnić.
+      if (!_endurance.isEmpty)
+        (
+          tr('Wytrzymałość', 'Endurance'),
+          EnduranceView(history: _endurance, onOpen: _openSeries),
+        ),
+      if (weights.isNotEmpty)
+        (tr('Masa ciała', 'Body weight'), BodyWeightView(weights)),
+    ];
     return Scaffold(
       appBar: LargeTitleBar(
         title: _client.name,
@@ -163,30 +209,14 @@ class _ClientScreenState extends State<ClientScreen> {
               4,
             ),
             child: SegmentedPills(
-              labels: [
-                tr('Tygodnie', 'Weeks'),
-                tr('Ćwiczenia', 'Exercises'),
-                if (weights.isNotEmpty) tr('Masa ciała', 'Body weight'),
-              ],
+              labels: [for (final (label, _) in views) label],
               selected: _view,
               onSelected: (view) => setState(() => _view = view),
             ),
           ),
         ),
       ),
-      body: switch (_view) {
-        0 => _WeekList(
-          weeks: _client.weeks,
-          history: _history,
-          onExercise: (log) =>
-              _openExercise(_history.exerciseNamed(log.exerciseName)),
-        ),
-        1 => ExerciseSummaryList(
-          exercises: _history.exercises,
-          onOpen: _openExercise,
-        ),
-        _ => BodyWeightView(weights),
-      },
+      body: views[_view].$2,
     );
   }
 }

@@ -25,13 +25,16 @@ const progressListPadding = EdgeInsets.fromLTRB(
 );
 
 /// Ćwiczenia z historii, od ostatnio robionego, a nad nimi trafność modeli
-/// 1RM.
+/// 1RM. Treningi wytrzymałościowe mają osobny widok.
 class ExerciseSummaryList extends StatelessWidget {
-  const ExerciseSummaryList({
+  ExerciseSummaryList({
     super.key,
-    required this.exercises,
+    required List<ExerciseSummary> exercises,
     required this.onOpen,
-  });
+  }) : exercises = [
+         for (final summary in exercises)
+           if (summary.endurance == null) summary,
+       ];
 
   final List<ExerciseSummary> exercises;
   final ValueChanged<ExerciseSummary> onOpen;
@@ -63,6 +66,23 @@ class ExerciseSummaryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (exercises.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            tr(
+              'Tu pojawią się ćwiczenia siłowe.',
+              'Strength exercises will appear here.',
+            ),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
     final settings =
         SettingsScope.maybeOf(context)?.current ?? const AppSettings();
     final comparison = ModelComparison.combine([

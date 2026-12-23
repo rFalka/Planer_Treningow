@@ -2,6 +2,8 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/client.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/endurance_equipment.dart';
 import 'package:planer_treningow/domain/endurance_result.dart';
 import 'package:planer_treningow/domain/exercise.dart';
@@ -102,6 +104,12 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String text) =>
       tap(tester, find.text(text));
+
+  /// Dolny pasek i segmenty na górze mają czasem te same nazwy.
+  Future<void> openTab(WidgetTester tester, String text) => tap(
+    tester,
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(text)),
+  );
 
   /// Przewija listę, której koniec powstaje dopiero po przewinięciu.
   Future<void> scrollToText(WidgetTester tester, String text) async {
@@ -595,6 +603,141 @@ void main() {
       expect(find.text('Bieżnia · 5%'), findsOneWidget);
       expect(find.text('30 s Z2'), findsOneWidget);
       expect(find.text('1 min 30 s'), findsOneWidget);
+    });
+  });
+
+  group('postępy', () {
+    final monday = DateTime(2026, 12, 14, 18);
+
+    List<CompletedWorkout> workouts() => [
+      enduranceWorkout(
+        endurance('6 × 2 min, 2 min Z1'),
+        monday,
+        output: 10,
+        effort: 8,
+      ),
+      enduranceWorkout(
+        endurance('8 × 2 min, 2 min Z1'),
+        monday.add(const Duration(days: 7)),
+        output: 10.5,
+        incline: 10,
+      ),
+    ];
+
+    void onWednesday(
+      String name,
+      Future<void> Function(WidgetTester tester) body,
+    ) => testWidgets(
+      name,
+      (tester) => withClock(
+        Clock.fixed(DateTime(2026, 12, 23, 12)),
+        () => body(tester),
+      ),
+    );
+
+    onWednesday('zakładka pojawia się z pierwszym protokołem', (tester) async {
+      await openApp(tester);
+      await openTab(tester, 'Postępy');
+      expect(find.text('Wytrzymałość'), findsNothing);
+      await history.add(workouts().first);
+      await openTab(tester, 'Treningi');
+      await openTab(tester, 'Postępy');
+      expect(find.text('Wytrzymałość'), findsOneWidget);
+      // W ćwiczeniach siłowych protokołu nie ma.
+      await tapText(tester, 'Ćwiczenia');
+      expect(find.text('Tu pojawią się ćwiczenia siłowe.'), findsOneWidget);
+    });
+
+    onWednesday('tydzień dzieli czas na intensywny i lekki', (tester) async {
+      history.saved.addAll(workouts());
+      await openApp(tester);
+      await tapText(tester, 'Postępy');
+      await tapText(tester, 'Wytrzymałość');
+      expect(find.text('21–27 gru'), findsOneWidget);
+      expect(
+        find.textContaining('tempo docelowe): 18\u00A0min'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('279\u00A0m\u00A0w\u00A0górę'),
+        findsOneWidget,
+      );
+
+      // Poprzedni tydzień wybiera się dotknięciem słupka.
+      await tap(tester, find.bySemanticsLabel(RegExp('^14–20 gru: 38')));
+      expect(find.text('14–20 gru'), findsOneWidget);
+      expect(
+        find.textContaining('tempo docelowe): 14\u00A0min'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Dystans');
+      expect(find.bySemanticsLabel('14–20 gru: 2 km'), findsOneWidget);
+    });
+
+    onWednesday('protokół ma wykres prędkości i listę treningów', (
+      tester,
+    ) async {
+      history.saved.addAll(workouts());
+      await openApp(tester);
+      await tapText(tester, 'Postępy');
+      await tapText(tester, 'Wytrzymałość');
+      await tapText(tester, 'VO2max');
+      expect(find.text('Ostatnio · 21 gru'), findsOneWidget);
+      expect(find.text('10,5 km/h'), findsNWidgets(2));
+      expect(find.text('Plan: 6 × 2 min, przerwa 2 min Z1'), findsOneWidget);
+    });
+
+    onWednesday('schody z ustawień są dla własnych wyników', (tester) async {
+      settings = settings
+          .withShowsClients(true)
+          .withStairMachine(StairMachine.technogymClimb);
+      final climbing = enduranceWorkout(
+        endurance('10 min', name: 'Schody', equipment: .stairs),
+        monday,
+        output: 12,
+      );
+      history.saved.add(climbing);
+      final client = Client(
+        id: 'anna',
+        name: 'Anna',
+        senderIds: const {'telefon'},
+        lastReportAt: monday,
+        workouts: [climbing],
+      );
+      await openApp(tester, clients: FakeClientRepository([client]));
+      final climb = find.textContaining('w\u00A0górę');
+
+      await openTab(tester, 'Postępy');
+      await tapText(tester, 'Wytrzymałość');
+      await tapText(tester, 'Schody');
+      expect(climb, findsOneWidget);
+      await tapTooltip(tester, 'Wstecz');
+
+      // Podopieczny może chodzić po innych schodach niż trener.
+      await openTab(tester, 'Podopieczni');
+      await tapText(tester, 'Anna');
+      await tapText(tester, 'Wytrzymałość');
+      await tapText(tester, 'Schody');
+      expect(find.text('Ostatnio · 14 gru'), findsOneWidget);
+      expect(climb, findsNothing);
+    });
+
+    onWednesday('trener widzi wytrzymałość podopiecznego', (tester) async {
+      settings = settings.withShowsClients(true);
+      final client = Client(
+        id: 'anna',
+        name: 'Anna',
+        senderIds: const {'telefon'},
+        lastReportAt: monday,
+        workouts: workouts(),
+      );
+      await openApp(tester, clients: FakeClientRepository([client]));
+      await tapText(tester, 'Podopieczni');
+      await tapText(tester, 'Anna');
+      await tapText(tester, 'Wytrzymałość');
+      expect(find.text('Protokoły'), findsOneWidget);
+      await tapText(tester, 'VO2max');
+      expect(find.text('Najlepiej · 21 gru'), findsOneWidget);
     });
   });
 

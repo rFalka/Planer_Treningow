@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,11 +7,15 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
+import '../domain/endurance_progress.dart';
 import '../domain/errors.dart';
+import '../domain/exercise.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import '../domain/stair_machine.dart';
 import '../domain/test_prediction.dart';
 import '../domain/training_plan.dart';
+import 'endurance_progress_screen.dart';
 import 'exercise_progress_screen.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
@@ -18,6 +24,7 @@ import 'widgets/async_content.dart';
 import 'widgets/completed_workout_card.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/damage_notice.dart';
+import 'widgets/endurance_view.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/progress_views.dart';
 import 'widgets/segmented_pills.dart';
@@ -37,8 +44,7 @@ class ProgressTab extends StatefulWidget {
 }
 
 class _ProgressTabState extends State<ProgressTab> {
-  /// 0: treningi, 1: ćwiczenia, 2: masa ciała.
-  int _view = 0;
+  _View _view = _View.workouts;
 
   /// Zmiana wczytuje historię od nowa, np. po usunięciu treningu.
   int _version = 0;
@@ -87,70 +93,123 @@ class _ProgressTabState extends State<ProgressTab> {
         .push(ExerciseProgressScreen.route(summary, outlook: outlook));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: LargeTitleBar(
-        title: tr('Postępy', 'Progress'),
-        canGoBack: false,
-        bottom: _ViewTabs(
-          selected: _view,
-          onSelected: (view) => setState(() => _view = view),
-        ),
-      ),
-      body: AsyncContent<List<CompletedWorkout>>(
-        version: _version,
-        load: widget.history.loadAll,
-        builder: (context, workouts) {
-          final past = TrainingHistory(workouts);
-          final content = workouts.isEmpty
-              ? const _NoHistory()
-              : switch (_view) {
-                  0 => _WorkoutList(
-                    workouts: workouts,
-                    onDelete: _delete,
-                    onExercise: (log) =>
-                        _open(past.exerciseNamed(log.exerciseName), past),
-                  ),
-                  1 => ExerciseSummaryList(
-                    exercises: past.exercises,
-                    onOpen: (summary) => _open(summary, past),
-                  ),
-                  _ => BodyWeightView(past.bodyWeights),
-                };
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  screenPadding,
-                  8,
-                  screenPadding,
-                  0,
-                ),
-                child: DamageNotice(
-                  source: widget.history,
-                  describe: (count) => countOf(
-                    count,
-                    tr('trening', 'workout'),
-                    tr('treningi', 'workouts'),
-                    tr('treningów', 'workouts'),
-                  ),
-                ),
-              ),
-              Expanded(child: content),
-            ],
-          );
-        },
-      ),
+  /// Protokół wytrzymałościowy ma własny ekran z innym wykresem.
+  void _openLog(ExerciseLog log, TrainingHistory past, EnduranceHistory runs) {
+    if (log.exercise case final EnduranceExercise exercise) {
+      return _openSeries(runs.seriesOf(exercise));
+    }
+    unawaited(_open(past.exerciseNamed(log.exerciseName), past));
+  }
+
+  void _openSeries(EnduranceSeries? series) {
+    if (series == null) return;
+    unawaited(
+      Navigator.of(context)
+          .push(EnduranceProgressScreen.route(series, machine: _machine)),
     );
   }
+
+  StairMachine? get _machine =>
+      SettingsScope.maybeOf(context)?.current.stairMachine;
+
+  @override
+  Widget build(BuildContext context) => AsyncContent<List<CompletedWorkout>>(
+    version: _version,
+    load: widget.history.loadAll,
+    frame: (status) => _page(_View.withoutEndurance, _view, status),
+    builder: (context, workouts) {
+      final past = TrainingHistory(workouts);
+      final endurance = EnduranceHistory(workouts);
+      return _page(
+        endurance.isEmpty ? _View.withoutEndurance : _View.values,
+        _view,
+        Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                screenPadding,
+                8,
+                screenPadding,
+                0,
+              ),
+              child: DamageNotice(
+                source: widget.history,
+                describe: (count) => countOf(
+                  count,
+                  tr('trening', 'workout'),
+                  tr('treningi', 'workouts'),
+                  tr('treningów', 'workouts'),
+                ),
+              ),
+            ),
+            Expanded(
+              child: workouts.isEmpty
+                  ? const _NoHistory()
+                  : switch (_view) {
+                      _View.workouts => _WorkoutList(
+                        workouts: workouts,
+                        onDelete: _delete,
+                        onExercise: (log) => _openLog(log, past, endurance),
+                      ),
+                      _View.exercises => ExerciseSummaryList(
+                        exercises: past.exercises,
+                        onOpen: (summary) => _open(summary, past),
+                      ),
+                      _View.endurance => EnduranceView(
+                        history: endurance,
+                        onOpen: _openSeries,
+                        machine: _machine,
+                      ),
+                      _View.bodyWeight => BodyWeightView(past.bodyWeights),
+                    },
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _page(List<_View> views, _View selected, Widget body) => Scaffold(
+    appBar: LargeTitleBar(
+      title: tr('Postępy', 'Progress'),
+      canGoBack: false,
+      bottom: _ViewTabs(
+        views: views,
+        selected: selected,
+        onSelected: (view) => setState(() => _view = view),
+      ),
+    ),
+    body: body,
+  );
+}
+
+/// Widoki zakładki. Wytrzymałość widać dopiero po pierwszym protokole.
+enum _View {
+  workouts,
+  exercises,
+  endurance,
+  bodyWeight;
+
+  static const withoutEndurance = [workouts, exercises, bodyWeight];
+
+  String get label => switch (this) {
+    workouts => tr('Treningi', 'Workouts'),
+    exercises => tr('Ćwiczenia', 'Exercises'),
+    endurance => tr('Wytrzymałość', 'Endurance'),
+    bodyWeight => tr('Masa ciała', 'Body weight'),
+  };
 }
 
 class _ViewTabs extends StatelessWidget implements PreferredSizeWidget {
-  const _ViewTabs({required this.selected, required this.onSelected});
+  const _ViewTabs({
+    required this.views,
+    required this.selected,
+    required this.onSelected,
+  });
 
-  final int selected;
-  final ValueChanged<int> onSelected;
+  final List<_View> views;
+  final _View selected;
+  final ValueChanged<_View> onSelected;
 
   @override
   Size get preferredSize => const Size.fromHeight(58);
@@ -159,13 +218,9 @@ class _ViewTabs extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 4),
     child: SegmentedPills(
-      labels: [
-        tr('Treningi', 'Workouts'),
-        tr('Ćwiczenia', 'Exercises'),
-        tr('Masa ciała', 'Body weight'),
-      ],
-      selected: selected,
-      onSelected: onSelected,
+      labels: [for (final view in views) view.label],
+      selected: views.indexOf(selected),
+      onSelected: (index) => onSelected(views[index]),
     ),
   );
 }

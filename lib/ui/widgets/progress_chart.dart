@@ -23,6 +23,8 @@ class ProgressChart extends StatefulWidget {
     required this.points,
     this.height = 200,
     this.describe = _kilograms,
+    this.axisLabel = formatWeight,
+    this.detailOf,
     this.ranges,
   }) : assert(ranges == null || ranges.length == points.length);
 
@@ -32,6 +34,12 @@ class ProgressChart extends StatefulWidget {
 
   /// Wartość punktu w podpowiedzi, np. „139,4 kg”.
   final String Function(double value) describe;
+
+  /// Podpis podziałki osi, zwykle sama liczba.
+  final String Function(double value) axisLabel;
+
+  /// Drugi wiersz podpowiedzi punktu, np. protokół; `null` bez niego.
+  final String Function(int index)? detailOf;
 
   /// Przedział dla każdego punktu, rysowany jako pasmo; `null` bez pasma.
   final List<ChartRange>? ranges;
@@ -53,7 +61,13 @@ class _ProgressChartState extends State<ProgressChart> {
   }
 
   void _pointAt(Offset position, Size size, TextStyle labels) {
-    final layout = _ChartLayout(widget.points, widget.ranges, size, labels);
+    final layout = _ChartLayout(
+      widget.points,
+      widget.ranges,
+      size,
+      labels,
+      widget.axisLabel,
+    );
     var nearest = 0;
     for (var index = 1; index < widget.points.length; index++) {
       if ((layout.offsetOf(index).dx - position.dx).abs() <
@@ -77,12 +91,15 @@ class _ProgressChartState extends State<ProgressChart> {
     final selected = _selected;
     final ranges = widget.ranges;
     String describePoint(int index) => [
-      formatShortDate(points[index].date),
-      widget.describe(points[index].value),
-      if (ranges != null)
-        '${formatWeight(ranges[index].low.roundToDouble())}–'
-            '${formatWeight(ranges[index].high.roundToDouble())} kg',
-    ].join(' · ');
+      [
+        formatShortDate(points[index].date),
+        widget.describe(points[index].value),
+        if (ranges != null)
+          '${formatWeight(ranges[index].low.roundToDouble())}–'
+              '${formatWeight(ranges[index].high.roundToDouble())} kg',
+      ].join(' · '),
+      ?widget.detailOf?.call(index),
+    ].join('\n');
     return Semantics(
       label: tr(
         'Wykres od ${formatShortDate(first.date)} '
@@ -120,6 +137,7 @@ class _ProgressChartState extends State<ProgressChart> {
                       tooltip: colors.inverseSurface,
                       onTooltip: colors.onInverseSurface,
                       labels: labels,
+                      axisLabel: widget.axisLabel,
                       selected: selected,
                       selectedLabel: selected == null
                           ? null
@@ -142,7 +160,13 @@ class _ProgressChartState extends State<ProgressChart> {
 
 /// Podziałka i położenie punktów; wspólne dla rysowania i wskazywania.
 class _ChartLayout {
-  _ChartLayout(this.points, this.ranges, Size size, TextStyle labels) {
+  _ChartLayout(
+    this.points,
+    this.ranges,
+    Size size,
+    TextStyle labels,
+    String Function(double value) axisLabel,
+  ) {
     final values = [
       for (final point in points) point.value,
       for (final range in ranges ?? const <ChartRange>[]) ...[
@@ -157,7 +181,7 @@ class _ChartLayout {
         value <= scale.high + 1e-9;
         value += scale.step
       )
-        (value, _text(formatWeight(value), labels)),
+        (value, _text(axisLabel(value), labels)),
     ];
     final left =
         axisLabels.map((label) => label.$2.width).reduce(math.max) + 10;
@@ -193,12 +217,16 @@ class _ChartLayout {
     return (low: low, high: high, step: step);
   }
 
-  static TextPainter _text(String text, TextStyle style) =>
+  static TextPainter _text(
+    String text,
+    TextStyle style, {
+    double maxWidth = double.infinity,
+  }) =>
       TextPainter(
           text: TextSpan(text: text, style: style),
         )
         ..textDirection = TextDirection.ltr
-        ..layout();
+        ..layout(maxWidth: maxWidth);
 
   double yOf(double value) =>
       area.bottom -
@@ -226,6 +254,7 @@ class _ChartPainter extends CustomPainter {
     required this.tooltip,
     required this.onTooltip,
     required this.labels,
+    required this.axisLabel,
     required this.dateLabels,
     this.selected,
     this.selectedLabel,
@@ -239,13 +268,14 @@ class _ChartPainter extends CustomPainter {
   final Color tooltip;
   final Color onTooltip;
   final TextStyle labels;
+  final String Function(double value) axisLabel;
   final List<String> dateLabels;
   final int? selected;
   final String? selectedLabel;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layout = _ChartLayout(points, ranges, size, labels);
+    final layout = _ChartLayout(points, ranges, size, labels, axisLabel);
     final area = layout.area;
 
     final gridPaint = Paint()
@@ -318,11 +348,12 @@ class _ChartPainter extends CustomPainter {
 
   /// Dymek nad punktem, przesunięty tak, żeby nie wychodził poza wykres.
   void _paintTooltip(Canvas canvas, Size size, Offset point, String text) {
+    const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
     final painter = _ChartLayout._text(
       text,
       labels.copyWith(color: onTooltip, fontWeight: FontWeight.w600),
+      maxWidth: size.width - padding.horizontal,
     );
-    const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
     final width = painter.width + padding.horizontal;
     final height = painter.height + padding.vertical;
     final left = (point.dx - width / 2).clamp(0.0, size.width - width);

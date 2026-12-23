@@ -366,8 +366,8 @@ class _EntryCard extends StatelessWidget {
               Text(
                 [
                   tr(
-                    'Plan: ${planned.sets} × ${planned.target}',
-                    'Plan: ${planned.sets} × ${planned.target}',
+                    'Plan: ${planned.prescription}',
+                    'Plan: ${planned.prescription}',
                   ),
                   if (entry.log.relief case final relief?)
                     tr(

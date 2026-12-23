@@ -17,6 +17,14 @@ class SegmentedPills extends StatelessWidget implements PreferredSizeWidget {
 
   static const _padding = 3.0;
 
+  /// Czy równe segmenty zmniejszyłyby najdłuższy napis. Wtedy szerokość
+  /// zależy od długości napisu.
+  bool get _isTight =>
+      labels.length > 3 ||
+      labels.length == 3 && labels.any((label) => label.length >= 12);
+
+  int _flexOf(String label) => _isTight ? label.length + 4 : 1;
+
   @override
   Size get preferredSize => const Size.fromHeight(46);
 
@@ -38,6 +46,7 @@ class SegmentedPills extends StatelessWidget implements PreferredSizeWidget {
         children: [
           for (final (index, label) in labels.indexed)
             Expanded(
+              flex: _flexOf(label),
               child: _segment(
                 theme,
                 label,
