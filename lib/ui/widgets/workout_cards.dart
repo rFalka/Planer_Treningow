@@ -58,11 +58,11 @@ class _WorkoutCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(workout.name, style: theme.textTheme.headlineSmall),
-              if (workout.description.isNotEmpty)
+              if (workout.caption.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    workout.description,
+                    workout.caption,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
+import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
@@ -77,6 +78,57 @@ void main() {
     await tapText(tester, 'A');
     await tapText(tester, tab);
   }
+
+  testWidgets('trening może mieć dzień tygodnia', (tester) async {
+    await openApp(
+      tester,
+      own: [
+        _plan([
+          Workout(
+            name: 'A',
+            description: 'Góra',
+            mainExercises: [_exercise('OHP')],
+          ),
+        ]),
+      ],
+      screen: const Size(320, 640),
+    );
+    Future<Weekday?> day() async => (await savedPlan()).workouts.first.day;
+
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+    await tapTooltip(tester, 'Dodaj trening');
+    await enter(tester, 'Nazwa', 'B');
+    await tapText(tester, 'Śr');
+    await tapText(tester, 'Zapisz');
+    await tap(tester, find.byType(CircleBackButton));
+    expect((await savedPlan()).workouts.last.day, Weekday.wednesday);
+    expect(find.text('Środa'), findsOneWidget);
+
+    await tapText(tester, 'A');
+    await tapTooltip(tester, 'Zmień nazwę');
+    await tapText(tester, 'Pn');
+    await tapText(tester, 'Pt');
+    await tapText(tester, 'Zapisz');
+    expect(await day(), Weekday.friday);
+    // Zmiana ćwiczeń nie gubi dnia.
+    await tapText(tester, 'Część główna (1)');
+    await tapTooltip(tester, 'Więcej: OHP');
+    await tapText(tester, 'Powiel');
+    expect(await day(), Weekday.friday);
+
+    // Drugie dotknięcie usuwa dzień.
+    await tapTooltip(tester, 'Zmień nazwę');
+    await tapText(tester, 'Pt');
+    await tapText(tester, 'Zapisz');
+    expect(await day(), isNull);
+
+    await tapTooltip(tester, 'Zmień nazwę');
+    await tapText(tester, 'Nd');
+    await tapText(tester, 'Zapisz');
+    await tap(tester, find.byType(CircleBackButton));
+    await tap(tester, find.byType(CircleBackButton));
+    expect(find.text('Niedziela · Góra'), findsOneWidget);
+  });
 
   testWidgets('nowy plan: od nazwy do rozpoczęcia treningu', (tester) async {
     await openApp(tester);

@@ -5,6 +5,7 @@ import '../domain/language.dart';
 import '../domain/ramp_up.dart';
 import '../domain/set_result.dart';
 import '../domain/tempo.dart';
+import '../domain/weekday.dart';
 import '../domain/workout.dart';
 import 'json_fields.dart';
 import 'test_json.dart';
@@ -28,6 +29,8 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
 Map<String, Object?> workoutToJson(Workout workout) => {
   'name': workout.name,
   if (workout.description.isNotEmpty) 'description': workout.description,
+  // Zapisuje się także brak dnia, żeby odróżnić go od zapisu sprzed 0.3.3.
+  'day': workout.day?.name,
   'warmUp': [
     for (final exercise in workout.exercisesIn(WorkoutPhase.warmUp))
       exerciseToJson(exercise),
@@ -121,12 +124,23 @@ TrainingPlan planFromFields(JsonFields fields) {
   );
 }
 
-Workout workoutFromFields(JsonFields fields) => Workout(
-  name: fields.text('name'),
-  description: fields.optionalText('description') ?? '',
-  warmUp: fields.objects('warmUp').map(exerciseFromFields).toList(),
-  mainExercises: fields.objects('main').map(exerciseFromFields).toList(),
-);
+Workout workoutFromFields(JsonFields fields) {
+  final name = fields.text('name');
+  final description = fields.optionalText('description') ?? '';
+  // Przed wersją 0.3.3 dzień wpisywało się jako opis albo nazwę treningu.
+  final dayInDescription = fields.has('day')
+      ? null
+      : Weekday.named(description);
+  return Workout(
+    name: name,
+    description: dayInDescription == null ? description : '',
+    day: fields.has('day')
+        ? Weekday.values.asNameMap()[fields.optionalText('day')]
+        : dayInDescription ?? Weekday.named(name),
+    warmUp: fields.objects('warmUp').map(exerciseFromFields).toList(),
+    mainExercises: fields.objects('main').map(exerciseFromFields).toList(),
+  );
+}
 
 Exercise exerciseFromFields(JsonFields fields) {
   final name = fields.text('name');

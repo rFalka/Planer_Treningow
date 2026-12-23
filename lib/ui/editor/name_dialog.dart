@@ -1,19 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/language.dart';
+import '../../domain/weekday.dart';
 import 'clean_text_formatter.dart';
+import 'day_picker.dart';
 
-typedef NameAndDescription = ({String name, String description});
+typedef NameDialogResult = ({String name, String description, Weekday? day});
 
-/// Pyta o nazwę i opis planu lub treningu; `null` oznacza rezygnację.
-Future<NameAndDescription?> showNameDialog(
+/// Pyta o nazwę i opis planu lub treningu, a z [asksForDay] także o dzień
+/// tygodnia; `null` oznacza rezygnację.
+Future<NameDialogResult?> showNameDialog(
   BuildContext context, {
   required String title,
   required String nameHint,
   String? descriptionHint,
   String name = '',
   String description = '',
-}) => showDialog<NameAndDescription>(
+  bool asksForDay = false,
+  Weekday? day,
+}) => showDialog<NameDialogResult>(
   context: context,
   builder: (_) => _NameDialog(
     title: title,
@@ -21,6 +26,8 @@ Future<NameAndDescription?> showNameDialog(
     descriptionHint: descriptionHint,
     name: name,
     description: description,
+    asksForDay: asksForDay,
+    day: day,
   ),
 );
 
@@ -31,6 +38,8 @@ class _NameDialog extends StatefulWidget {
     this.descriptionHint,
     required this.name,
     required this.description,
+    required this.asksForDay,
+    required this.day,
   });
 
   final String title;
@@ -40,6 +49,8 @@ class _NameDialog extends StatefulWidget {
   final String? descriptionHint;
   final String name;
   final String description;
+  final bool asksForDay;
+  final Weekday? day;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -48,6 +59,7 @@ class _NameDialog extends StatefulWidget {
 class _NameDialogState extends State<_NameDialog> {
   late final _name = TextEditingController(text: widget.name);
   late final _description = TextEditingController(text: widget.description);
+  late Weekday? _day = widget.day;
   String? _error;
 
   @override
@@ -64,13 +76,18 @@ class _NameDialogState extends State<_NameDialog> {
       return;
     }
     Navigator.of(context)
-        .pop((name: name, description: _description.text.trim()));
+        .pop((name: name, description: _description.text.trim(), day: _day));
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
     scrollable: true,
+    // Siedem dni w rzędzie potrzebuje szerszego okna.
+    insetPadding: EdgeInsets.symmetric(
+      horizontal: widget.asksForDay ? 20 : 40,
+      vertical: 24,
+    ),
     content: _fields(context),
     actions: [
       TextButton(
@@ -115,6 +132,11 @@ class _NameDialogState extends State<_NameDialog> {
               hintText: hint,
             ),
             onSubmitted: (_) => _save(),
+          ),
+        if (widget.asksForDay)
+          DayPicker(
+            value: _day,
+            onChanged: (day) => setState(() => _day = day),
           ),
       ],
     );

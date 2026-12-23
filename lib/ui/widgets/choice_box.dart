@@ -12,6 +12,7 @@ class ChoiceBox extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.isMarked = false,
+    this.background,
   });
 
   final String label;
@@ -20,6 +21,10 @@ class ChoiceBox extends StatelessWidget {
 
   /// Obwódka na niewybranym polu, np. cel RIR z planu.
   final bool isMarked;
+
+  /// Tło niewybranego pola, gdy stoi na karcie albo w oknie, a nie na tle
+  /// ekranu.
+  final Color? background;
   final VoidCallback onTap;
 
   @override
@@ -32,7 +37,9 @@ class ChoiceBox extends StatelessWidget {
         button: true,
         selected: isSelected,
         child: Material(
-          color: isSelected ? colors.secondary : colors.surfaceContainer,
+          color: isSelected
+              ? colors.secondary
+              : background ?? colors.surfaceContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(fieldRadius),
             side: isMarked && !isSelected

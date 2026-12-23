@@ -23,6 +23,9 @@ class JsonFields {
   /// Klucze obiektu, np. numery kroków w mapie.
   Iterable<String> get keys => _json.keys;
 
+  /// Czy pole jest w obiekcie, choćby puste.
+  bool has(String key) => _json.containsKey(key);
+
   String text(String key) => _required(key, optionalText(key));
   int number(String key) => _required(key, optionalNumber(key));
   double decimal(String key) => _required(key, optionalDecimal(key));

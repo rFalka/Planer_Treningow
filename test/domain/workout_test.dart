@@ -3,6 +3,7 @@ import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
+import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 StrengthExercise _exercise(String name, {int sets = 1}) =>
@@ -72,6 +73,39 @@ void main() {
       expect(renamed.description, 'Opis');
       expect(renamed.steps, hasLength(3));
       expect(workout.name, 'A');
+    });
+
+    test('dzień zostaje przy zmianie ćwiczeń i nazwy, a da się go zdjąć', () {
+      final monday = workout.copyWith(day: () => Weekday.monday);
+      expect(monday.day, Weekday.monday);
+      expect(monday.copyWith(name: 'B').day, Weekday.monday);
+      expect(
+        monday.withExercises(WorkoutPhase.warmUp, const []).day,
+        Weekday.monday,
+      );
+      expect(monday.copyWith(day: () => null).day, isNull);
+      expect(workout.day, isNull);
+    });
+
+    test('podpis łączy dzień z opisem i nie powtarza dnia z nazwy', () {
+      String captionOf(String name, {Weekday? day, String description = ''}) =>
+          Workout(name: name, day: day, description: description).caption;
+
+      expect(captionOf('A'), isEmpty);
+      expect(captionOf('A', description: 'Przysiad'), 'Przysiad');
+      expect(captionOf('A', day: Weekday.wednesday), 'Środa');
+      expect(
+        captionOf('A', day: Weekday.wednesday, description: 'Przysiad'),
+        'Środa · Przysiad',
+      );
+      expect(
+        captionOf(
+          'Trening B (środa)',
+          day: Weekday.wednesday,
+          description: 'Przysiad',
+        ),
+        'Przysiad',
+      );
     });
 
     test('zmiana jednej części nie rusza drugiej', () {

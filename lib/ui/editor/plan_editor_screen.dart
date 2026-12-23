@@ -183,12 +183,17 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
       context,
       title: tr('Nowy trening', 'New workout'),
       nameHint: tr('np. Workout A', 'e.g. Workout A'),
-      descriptionHint: tr('np. Poniedziałek', 'e.g. Monday'),
+      descriptionHint: tr('np. Nacisk na przysiad', 'e.g. Squat focus'),
+      asksForDay: true,
     );
     if (result == null || !mounted) return;
     _setWorkouts(
       _plan.workouts.withAdded(
-        Workout(name: result.name, description: result.description),
+        Workout(
+          name: result.name,
+          description: result.description,
+          day: result.day,
+        ),
       ),
     );
     await _open(_plan.workouts.length - 1);
@@ -221,7 +226,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
         body: EditableList<Workout>(
           items: _plan.workouts,
           describe: (workout) => (
-            label: workout.description.isEmpty ? null : workout.description,
+            label: workout.caption.isEmpty ? null : workout.caption,
             title: workout.name,
             subtitle: [
               for (final phase in WorkoutPhase.values)

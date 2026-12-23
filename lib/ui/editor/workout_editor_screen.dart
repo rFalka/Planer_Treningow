@@ -105,13 +105,19 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       context,
       title: tr('Nazwa treningu', 'Workout name'),
       nameHint: tr('np. Workout A', 'e.g. Workout A'),
-      descriptionHint: tr('np. Poniedziałek', 'e.g. Monday'),
+      descriptionHint: tr('np. Nacisk na przysiad', 'e.g. Squat focus'),
       name: _workout.name,
       description: _workout.description,
+      asksForDay: true,
+      day: _workout.day,
     );
     if (result == null) return;
     _update(
-      _workout.copyWith(name: result.name, description: result.description),
+      _workout.copyWith(
+        name: result.name,
+        description: result.description,
+        day: () => result.day,
+      ),
     );
   }
 

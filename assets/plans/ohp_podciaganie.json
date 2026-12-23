@@ -5,7 +5,7 @@
   "workouts": [
     {
       "name": "OHP Heavy + Main",
-      "description": "Poniedziałek",
+      "day": "monday",
       "warmUp": [
         {
           "type": "timed",
@@ -152,7 +152,7 @@
     },
     {
       "name": "Pull-up Heavy",
-      "description": "Środa",
+      "day": "wednesday",
       "warmUp": [
         {
           "type": "timed",

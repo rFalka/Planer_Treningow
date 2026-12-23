@@ -11,6 +11,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
+import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 
 Map<String, Object?> _planWith(Map<String, Object?> exercise) => {
@@ -39,6 +40,42 @@ class _MemoryBundle extends CachingAssetBundle {
 }
 
 void main() {
+  group('dzień treningu', () {
+    Workout read(Map<String, Object?> workout) => planFromJson({
+      'id': 'plan',
+      'name': 'Plan',
+      'workouts': [workout],
+    }).workouts.single;
+
+    test('zapisuje się w planie, także gdy go nie ma', () {
+      for (final day in [Weekday.friday, null]) {
+        final json = workoutToJson(
+          Workout(name: 'A', description: 'Środa', day: day),
+        );
+        final saved = read(
+          jsonDecode(jsonEncode(json)) as Map<String, Object?>,
+        );
+        expect(saved.day, day);
+        expect(saved.description, 'Środa');
+      }
+    });
+
+    test('w planie sprzed 0.3.3 przechodzi z opisu albo nazwy', () {
+      final described = read({'name': 'OHP', 'description': 'poniedziałek'});
+      expect(described.day, Weekday.monday);
+      expect(described.description, isEmpty);
+      expect(read({'name': 'Friday'}).day, Weekday.friday);
+      final other = read({'name': 'Piątek', 'description': 'Nogi, środa'});
+      expect(other.day, Weekday.friday);
+      expect(other.description, 'Nogi, środa');
+      expect(read({'name': 'A', 'description': 'Nogi'}).day, isNull);
+    });
+
+    test('nieznany dzień to brak dnia', () {
+      expect(read({'name': 'Piątek', 'day': 'ósmy'}).day, isNull);
+    });
+  });
+
   group('odczyt ćwiczeń', () {
     test('tworzy klasę odpowiednią do typu', () {
       expect(

@@ -3,6 +3,7 @@ import 'exercise.dart';
 import 'exercise_blocks.dart';
 import 'language.dart';
 import 'strength_test.dart';
+import 'weekday.dart';
 
 enum WorkoutPhase {
   warmUp('Rozgrzewka', 'Warm-up'),
@@ -35,6 +36,7 @@ class Workout {
   Workout({
     required this.name,
     this.description = '',
+    this.day,
     List<Exercise> warmUp = const [],
     List<Exercise> mainExercises = const [],
   }) : steps = List.unmodifiable([
@@ -52,6 +54,19 @@ class Workout {
 
   final String name;
   final String description;
+
+  /// Dzień, na który trening jest przewidziany; `null`, gdy można go zrobić
+  /// dowolnego dnia. Dzień niczego nie blokuje.
+  final Weekday? day;
+
+  /// Dzień i opis pod nazwą, np. „Środa · Nacisk na przysiad”. Dnia nie
+  /// powtarza, gdy jest już w nazwie.
+  String get caption => [
+    if (day case final day?
+        when !name.toLowerCase().contains(day.label.toLowerCase()))
+      day.label,
+    if (description.isNotEmpty) description,
+  ].join(' · ');
 
   /// Wszystkie ćwiczenia w kolejności wykonywania, od rozgrzewki.
   final List<WorkoutStep> steps;
@@ -82,9 +97,16 @@ class Workout {
   bool get usesBodyweight =>
       steps.any((step) => step.recordsResults && step.exercise.usesBodyweight);
 
-  Workout copyWith({String? name, String? description}) => Workout(
+  /// Kopia ze zmianami; [day] podaje się jako funkcję, bo `null` też jest
+  /// wartością.
+  Workout copyWith({
+    String? name,
+    String? description,
+    Weekday? Function()? day,
+  }) => Workout(
     name: name ?? this.name,
     description: description ?? this.description,
+    day: day == null ? this.day : day(),
     warmUp: exercisesIn(WorkoutPhase.warmUp),
     mainExercises: exercisesIn(WorkoutPhase.main),
   );
@@ -94,6 +116,7 @@ class Workout {
       Workout(
         name: name,
         description: description,
+        day: day,
         warmUp: phase == WorkoutPhase.warmUp
             ? exercises
             : exercisesIn(WorkoutPhase.warmUp),
@@ -103,7 +126,6 @@ class Workout {
       );
 }
 
-/// Plan treningowy, czyli zestaw jednostek dla jednej osoby lub celu.
 /// Skąd pochodzi plan udostępniony przez trenera.
 class PlanSource {
   const PlanSource({
@@ -123,6 +145,7 @@ class PlanSource {
   final String author;
 }
 
+/// Plan treningowy, czyli zestaw jednostek dla jednej osoby lub celu.
 class TrainingPlan {
   TrainingPlan({
     required this.id,
