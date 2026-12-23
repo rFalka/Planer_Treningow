@@ -9,11 +9,13 @@ import '../domain/progress.dart';
 import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
 import '../domain/training_plan.dart';
+import '../domain/watch_workout.dart';
 import '../domain/workout_variant.dart';
 import 'formatting.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
+import 'watch_workout_screen.dart';
 import 'widgets/day_builder.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
@@ -110,26 +112,48 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(screenPadding),
-        child: FilledButton.icon(
-          onPressed: workout.canStart
-              ? () => SessionScreen.start(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              onPressed: workout.canStart
+                  ? () => SessionScreen.start(
+                      context,
+                      plan,
+                      workout,
+                      widget.history,
+                      replace: true,
+                    )
+                  : null,
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(
+                workout.canStart
+                    ? tr('Rozpocznij trening', 'Start workout')
+                    : tr(
+                        'Najpierw dodaj ćwiczenia główne',
+                        'Add main exercises first',
+                      ),
+              ),
+            ),
+            if (WatchWorkout.isPossibleFor(workout))
+              TextButton.icon(
+                onPressed: () => WatchWorkoutScreen.open(
                   context,
-                  plan,
-                  workout,
-                  widget.history,
-                  replace: true,
-                )
-              : null,
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(
-            workout.canStart
-                ? tr('Rozpocznij trening', 'Start workout')
-                : tr(
-                    'Najpierw dodaj ćwiczenia główne',
-                    'Add main exercises first',
+                  plan: plan,
+                  workout: workout,
+                  history: widget.history,
+                ),
+                icon: const Icon(Icons.watch_outlined),
+                label: Text(
+                  tr(
+                    'Mam ten trening w zegarku',
+                    'I have this workout on my watch',
                   ),
-          ),
+                ),
+              ),
+          ],
         ),
       ),
     );

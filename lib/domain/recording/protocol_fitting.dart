@@ -22,8 +22,94 @@ typedef FittedProtocol = ({List<TimeRange> steps, double clarity});
 /// wysiłek najbardziej różni się od przerw. Potem, jeśli zegarek mierzył też
 /// pracę, a nie samo tętno, dociąga każdą granicę do zmiany na wykresie, bo
 /// odcinki zaczyna się z kilkusekundowym spóźnieniem.
-FittedProtocol fitProtocol(Recording recording, EnduranceProtocol protocol) {
+FittedProtocol fitProtocol(Recording recording, EnduranceProtocol protocol) =>
+    _fit(recording, protocol.steps) ??
+    (throw ValidationException(
+      tr(
+        'Ten protokół jest dłuższy niż zapis.',
+        'This protocol is longer than the recording.',
+      ),
+    ));
+
+/// Zrobiony odcinek protokołu: jego numer i miejsce w zapisie.
+typedef PlacedStep = ({int step, TimeRange range});
+
+/// Protokół z planu w zapisie, który może nie obejmować całego: zegarek
+/// włączono dopiero w trakcie rozgrzewki, zatrzymano przed rozchodzeniem albo
+/// trening skończono wcześniej.
+///
+/// Przesuwa plan po zapisie i pozwala mu wystawać z obu stron. Wygrywa
+/// miejsce, w którym wysiłek najbardziej różni się od przerw, a jednocześnie
+/// zapis obejmuje jak najwięcej planu. Urwany odcinek liczy się tyle, ile
+/// trwał.
+({List<PlacedStep> steps, double clarity}) placeProtocol(
+  Recording recording,
+  EnduranceProtocol protocol,
+) {
   final placement = _Placement(recording, protocol.steps);
+  _Covered? best;
+  RunningSums? bestSums;
+  var bestScore = double.negativeInfinity;
+  var bestClarity = 0.0;
+  var hasOutput = false;
+  for (final signal in EffortSignal.combined(recording)) {
+    final sums = RunningSums(signal.values);
+    for (final start in placement.starts) {
+      final covered = placement.coveredFrom(start);
+      if (covered == null) continue;
+      final clarity = placement.clarityOf(
+        covered.edges,
+        sums,
+        first: covered.first,
+      );
+      // Bez przerw nie ma z czym porównać wysiłku, więc liczy się głównie to,
+      // ile planu objął zapis.
+      final score = placement.hasContrast
+          ? clarity * covered.share
+          : covered.share + clarity / 100;
+      if (score <= bestScore) continue;
+      best = covered;
+      bestSums = sums;
+      bestScore = score;
+      bestClarity = clarity;
+      hasOutput = signal.hasOutput;
+    }
+  }
+  if (best == null || bestSums == null) {
+    throw ValidationException(
+      tr(
+        'Zapis jest krótszy niż pierwszy odcinek protokołu.',
+        'The recording is shorter than the first interval of the protocol.',
+      ),
+    );
+  }
+  final (:first, :edges, share: _) = best;
+  final moved = hasOutput
+      ? placement.adjusted(edges, bestSums, first: first)
+      : edges;
+  return (
+    steps: [
+      for (var index = 1; index < moved.length; index++)
+        if (moved[index] > moved[index - 1])
+          (
+            step: first + index - 1,
+            range: (
+              from: Duration(seconds: moved[index - 1]),
+              to: Duration(seconds: moved[index]),
+            ),
+          ),
+    ],
+    clarity: bestClarity,
+  );
+}
+
+/// Część protokołu, którą obejmuje zapis: numer pierwszego odcinka, granice
+/// w sekundach i udział w czasie całego planu.
+typedef _Covered = ({int first, List<int> edges, double share});
+
+/// Dopasowanie samych odcinków [steps]; `null`, gdy są dłuższe niż zapis.
+FittedProtocol? _fit(Recording recording, List<ProtocolStep> steps) {
+  final placement = _Placement(recording, steps);
   List<int>? best;
   RunningSums? bestSums;
   var bestClarity = double.negativeInfinity;
@@ -41,14 +127,7 @@ FittedProtocol fitProtocol(Recording recording, EnduranceProtocol protocol) {
       hasOutput = signal.hasOutput;
     }
   }
-  if (best == null || bestSums == null) {
-    throw ValidationException(
-      tr(
-        'Ten protokół jest dłuższy niż zapis.',
-        'This protocol is longer than the recording.',
-      ),
-    );
-  }
+  if (best == null || bestSums == null) return null;
   final edges = hasOutput ? placement.adjusted(best, bestSums) : best;
   return (
     steps: [
@@ -123,15 +202,83 @@ class _Placement {
     return low;
   }
 
+  /// Czy plan ma i wysiłek, i przerwy.
+  bool get hasContrast => _isHard.contains(true) && _isHard.contains(false);
+
+  /// Sekundy zapisu, w których plan mógł się zacząć. Ujemne znaczą, że
+  /// zegarek włączono już w trakcie; przy dystansie nie wiadomo wtedy, ile
+  /// metrów było wcześniej.
+  Iterable<int> get starts sync* {
+    final before = _meters.isEmpty ? _plannedEdges.last : 0;
+    for (var start = -before; start < _recording.seconds; start++) {
+      yield start;
+    }
+  }
+
+  /// Granice odcinków planu od jego początku; przy dystansie puste.
+  late final List<int> _plannedEdges = [
+    0,
+    if (_meters.isEmpty)
+      for (var index = 0, sum = 0; index < _steps.length; index++)
+        sum += _steps[index].length.duration!.inSeconds,
+  ];
+
+  /// Krótszy kawałek odcinka to raczej spóźnione zatrzymanie zegarka.
+  static const _shortestPart = 10;
+
+  /// Odcinki, które obejmuje zapis, gdy plan zaczął się w sekundzie [start];
+  /// `null`, gdy nie ma wśród nich ani jednego całego wysiłku.
+  _Covered? coveredFrom(int start) {
+    final planned = _meters.isEmpty
+        ? [for (final edge in _plannedEdges) start + edge]
+        : _measuredEdgesFrom(start);
+    int? first;
+    final edges = <int>[];
+    var hasWork = false;
+    for (var index = 0; index + 1 < planned.length; index++) {
+      final from = math.max(0, planned[index]);
+      final to = math.min(_recording.seconds, planned[index + 1]);
+      final isWhole = from == planned[index] && to == planned[index + 1];
+      if (to - from < (isWhole ? 1 : _shortestPart)) continue;
+      if (first == null) {
+        first = index;
+        edges.add(from);
+      }
+      edges.add(to);
+      hasWork |= isWhole && _steps[index].role == StepRole.work;
+    }
+    if (first == null || !hasWork) return null;
+    return (
+      first: first,
+      edges: edges,
+      share: (edges.last - edges.first) / (planned.last - planned.first),
+    );
+  }
+
+  /// Granice odcinków podanych w metrach. Ostatni może być urwany.
+  List<int> _measuredEdgesFrom(int start) {
+    final edges = [start];
+    for (final step in _steps) {
+      final to = switch (step.length.duration) {
+        final duration? => edges.last + duration.inSeconds,
+        null => _secondAfter(edges.last, step.length.meters!),
+      };
+      edges.add(to ?? _recording.seconds + 1);
+      if (to == null) break;
+    }
+    return edges;
+  }
+
   /// O ile średnio mocniejszy był wysiłek niż przerwy, a w protokole bez
-  /// przerw: niż reszta zapisu.
-  double clarityOf(List<int> edges, RunningSums sums) {
+  /// przerw: niż reszta zapisu. [first] to numer odcinka przy pierwszej
+  /// granicy.
+  double clarityOf(List<int> edges, RunningSums sums, {int first = 0}) {
     var hard = 0.0, easy = 0.0;
     var hardTime = 0, easyTime = 0;
     for (var index = 1; index < edges.length; index++) {
       final sum = sums.sum(edges[index - 1], edges[index]);
       final time = edges[index] - edges[index - 1];
-      if (_isHard[index - 1]) {
+      if (_isHard[first + index - 1]) {
         hard += sum;
         hardTime += time;
       } else {
@@ -158,10 +305,12 @@ class _Placement {
   /// lekkie, ale długości odcinków zostały blisko planu.
   ///
   /// To programowanie dynamiczne: dla każdego możliwego przesunięcia końca
-  /// odcinka pamięta najlepsze przesunięcie jego początku.
-  List<int> adjusted(List<int> edges, RunningSums sums) {
-    if (!_isHard.contains(false)) return edges;
-    final middle = _middleLevel(edges, sums);
+  /// odcinka pamięta najlepsze przesunięcie jego początku. [first] to numer
+  /// odcinka przy pierwszej granicy.
+  List<int> adjusted(List<int> edges, RunningSums sums, {int first = 0}) {
+    final isHard = _isHard.sublist(first, first + edges.length - 1);
+    if (!isHard.contains(true) || !isHard.contains(false)) return edges;
+    final middle = _middleLevel(edges, sums, isHard);
     // Suma tego, o ile sygnał jest powyżej środka, od początku do sekundy.
     double above(int second) => sums.sum(0, second) - middle * second;
     int at(int edge, int shift) =>
@@ -170,7 +319,11 @@ class _Placement {
     const count = 2 * _reach + 1;
     var scores = List.filled(count, 0.0);
     final origins = <List<int>>[];
-    for (final (index, isHard) in _isHard.indexed) {
+    for (final (index, hard) in isHard.indexed) {
+      // Skrajny lekki odcinek graniczy z czymś równie lekkim, więc na wykresie
+      // nie widać, gdzie się zaczął albo skończył. Zostaje tak długi jak
+      // w planie.
+      final isVague = !hard && (index == 0 || index == isHard.length - 1);
       final planned = edges[index + 1] - edges[index];
       final limit = (planned * 0.2).round().clamp(5, 30);
       final starts = [
@@ -186,10 +339,10 @@ class _Placement {
           start <= math.min(count - 1, end + limit);
           start++
         ) {
-          final gain = total - starts[start];
+          final gain = isVague ? 0 : total - starts[start];
           final score =
               scores[start] +
-              (isHard ? gain : -gain) -
+              (hard ? gain : -gain) -
               _stretchCost * (end - start).abs();
           if (score > next[end]) {
             next[end] = score;
@@ -200,8 +353,9 @@ class _Placement {
       scores = next;
       origins.add(origin);
     }
-    var shift = 0;
-    for (var index = 1; index < count; index++) {
+    // Przy remisie granica zostaje tam, gdzie była.
+    var shift = _reach;
+    for (var index = 0; index < count; index++) {
       if (scores[index] > scores[shift]) shift = index;
     }
     final moved = [at(edges.last, shift)];
@@ -213,12 +367,12 @@ class _Placement {
   }
 
   /// Poziom w połowie między wysiłkiem i przerwami.
-  double _middleLevel(List<int> edges, RunningSums sums) {
-    double average(bool isHard) {
+  double _middleLevel(List<int> edges, RunningSums sums, List<bool> isHard) {
+    double average(bool hard) {
       var sum = 0.0;
       var time = 0;
-      for (final (index, value) in _isHard.indexed) {
-        if (value != isHard) continue;
+      for (final (index, value) in isHard.indexed) {
+        if (value != hard) continue;
         sum += sums.sum(edges[index], edges[index + 1]);
         time += edges[index + 1] - edges[index];
       }

@@ -11,6 +11,7 @@ import '../file_exchange.dart';
 import '../formatting.dart';
 import '../settings_controller.dart';
 import '../theme.dart';
+import 'fit_file_steps.dart';
 
 /// Pyta o plik .fit z zegarka i dołącza z niego tętno do treningu albo je
 /// usuwa. Zwraca zmieniony trening albo `null`, gdy nic się nie zmieniło.
@@ -124,27 +125,10 @@ class _HeartRateSheetState extends State<_HeartRateSheet> {
               tr('Tętno z zegarka', 'Heart rate from a watch'),
               style: theme.textTheme.headlineSmall,
             ),
-            for (final (index, step) in _steps.indexed)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 10,
-                children: [
-                  Text(
-                    '${index + 1}.',
-                    // Równe cyfry, żeby kroki zaczynały się w jednej linii.
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Expanded(child: Text(step, style: theme.textTheme.bodyLarge)),
-                ],
-              ),
+            const FitFileSteps(),
             Text(
               [
-                tr(
-                  'Pliki .fit z innych zegarków też działają.',
-                  '.fit files from other watches work too.',
-                ),
+                FitFileSteps.otherWatches,
                 if (widget.workout.origin?.isFromTrainer ?? false)
                   tr(
                     'Trener zobaczy tętno po wysłaniu wyników tygodnia.',
@@ -184,25 +168,4 @@ class _HeartRateSheetState extends State<_HeartRateSheet> {
       ),
     );
   }
-
-  /// Aplikacja Garmin Connect na telefonie nie daje oryginalnego pliku, więc
-  /// trzeba wejść na stronę.
-  List<String> get _steps => [
-    tr(
-      'Otwórz connect.garmin.com w przeglądarce, na telefonie albo '
-          'komputerze. Sama aplikacja Garmin Connect nie daje tego pliku.',
-      'Open connect.garmin.com in a browser, on a phone or a computer. The '
-          'Garmin Connect app itself does not give you this file.',
-    ),
-    tr(
-      'Wejdź w ten trening i z jego menu wyeksportuj oryginalny plik.',
-      'Open this workout and export the original file from its menu.',
-    ),
-    tr(
-      'Wróć tutaj i wybierz pobrany plik. Archiwum ZIP nie trzeba '
-          'rozpakowywać.',
-      'Come back here and choose the downloaded file. There is no need to '
-          'unpack a ZIP archive.',
-    ),
-  ];
 }

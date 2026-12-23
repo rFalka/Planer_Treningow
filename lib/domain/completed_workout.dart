@@ -187,6 +187,14 @@ class CompletedWorkout {
   CompletedWorkout withHeartRate(HeartRateTrack? track) =>
       _copy(heartRate: () => track);
 
+  /// Trening z dopisanym ćwiczeniem [log], które skończyło się o [finishedAt],
+  /// np. protokołem zrobionym po siłowni samym zegarkiem.
+  CompletedWorkout withLog(ExerciseLog log, {required DateTime finishedAt}) =>
+      _copy(
+        logs: [...logs, log],
+        finishedAt: finishedAt.isAfter(this.finishedAt) ? finishedAt : null,
+      );
+
   /// Fragment [track] z czasu protokołów, z zapasem na tętno tuż przed nimi
   /// i spadek po ostatnim odcinku; `null`, gdy zegarek mierzył kiedy indziej.
   ///
@@ -201,13 +209,8 @@ class CompletedWorkout {
     final to = results
         .map((result) => result.endedAt)
         .reduce((a, b) => a.isAfter(b) ? a : b);
-    return track.between(from, to).isEmpty
-        ? null
-        : track.cut(from.subtract(_before), to.add(_after));
+    return track.cutAround(from, to);
   }
-
-  static const _before = Duration(minutes: 1);
-  static const _after = Duration(minutes: 3);
 
   /// Ten sam trening bez masy ciała, gdy podopieczny jej nie wysyła.
   CompletedWorkout withoutBodyWeight() => _copy(keepsBodyWeight: false);
@@ -216,11 +219,13 @@ class CompletedWorkout {
     String? comment,
     bool keepsBodyWeight = true,
     HeartRateTrack? Function()? heartRate,
+    List<ExerciseLog>? logs,
+    DateTime? finishedAt,
   }) => CompletedWorkout(
     workoutName: workoutName,
     startedAt: startedAt,
-    finishedAt: finishedAt,
-    logs: logs,
+    finishedAt: finishedAt ?? this.finishedAt,
+    logs: logs ?? this.logs,
     bodyWeightKg: keepsBodyWeight ? bodyWeightKg : null,
     variant: variant,
     origin: origin,

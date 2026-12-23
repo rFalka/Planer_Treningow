@@ -135,6 +135,35 @@ class HeartRateTrack {
           );
   }
 
+  /// Fragment z czasu protokołu od [from] do [to], z zapasem na tętno tuż
+  /// przed nim i spadek po ostatnim odcinku; `null`, gdy w samym protokole
+  /// zegarek nic nie zmierzył.
+  HeartRateTrack? cutAround(DateTime from, DateTime to) =>
+      between(from, to).isEmpty
+      ? null
+      : cut(from.subtract(_before), to.add(_after));
+
+  static const _before = Duration(minutes: 1);
+  static const _after = Duration(minutes: 3);
+
+  /// Ten sam zapis dołączony w chwili [addedAt].
+  HeartRateTrack addedOn(DateTime addedAt) =>
+      HeartRateTrack(start: start, beats: beats, addedAt: addedAt);
+
+  /// Ten zapis uzupełniony o [other], np. gdy dwa protokoły jednego treningu
+  /// są w dwóch plikach. Tam, gdzie mierzyły oba, zostaje ten nowszy.
+  HeartRateTrack joined(HeartRateTrack other) {
+    final from = start.isBefore(other.start) ? start : other.start;
+    final to = end.isAfter(other.end) ? end : other.end;
+    final newest = other.addedAt.isBefore(addedAt) ? this : other;
+    final older = identical(newest, other) ? this : other;
+    final beats = newest.secondsBetween(from, to);
+    for (final (index, value) in older.secondsBetween(from, to).indexed) {
+      if (beats[index] == missing) beats[index] = value;
+    }
+    return HeartRateTrack(start: from, beats: beats, addedAt: newest.addedAt);
+  }
+
   int _indexOf(DateTime time) =>
       (time.difference(start).inMilliseconds / 1000).floor();
 

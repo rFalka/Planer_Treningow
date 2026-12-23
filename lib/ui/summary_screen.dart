@@ -32,6 +32,7 @@ class SummaryScreen extends StatefulWidget {
     required this.workout,
     required this.history,
     this.assistantEnabled = true,
+    this.endsSession = true,
   });
 
   final CompletedWorkout workout;
@@ -40,6 +41,10 @@ class SummaryScreen extends StatefulWidget {
   /// Czy plan pozwala asystentowi podpowiadać zmiany; bez tego nie ma
   /// sygnałów.
   final bool assistantEnabled;
+
+  /// Czy to koniec treningu w toku, którego zapis już nie jest potrzebny.
+  /// Trening z zegarka niczego nie kończy.
+  final bool endsSession;
 
   @override
   State<SummaryScreen> createState() => _SummaryScreenState();
@@ -70,7 +75,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
       // Trening w toku znika dopiero po udanym zapisie do historii.
       load: () async {
         await widget.history.add(widget.workout);
-        await widget.history.discardUnfinished();
+        if (widget.endsSession) await widget.history.discardUnfinished();
         return _signals(settings);
       },
       frame: (status) => Scaffold(body: SafeArea(child: status)),
