@@ -15,13 +15,12 @@ import '../../domain/tempo.dart';
 import '../../domain/week_change.dart';
 import '../../domain/workout.dart';
 import '../theme.dart';
-import '../widgets/circle_button.dart';
-import '../widgets/confirm_dialog.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/number_field.dart';
 import '../widgets/segmented_pills.dart';
-import 'clean_text_formatter.dart';
 import '../widgets/tile_description.dart';
+import 'form_bar.dart';
+import 'plan_field.dart';
 import 'week_change_dialog.dart';
 
 /// Superseria lub blok, do którego trafi nowe ćwiczenie.
@@ -490,19 +489,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   }
 
   Future<void> _leave() async {
-    if (_snapshot() != _untouched) {
-      final confirmed = await confirm(
-        context,
-        title: tr('Odrzucić zmiany?', 'Discard changes?'),
-        message: tr(
-          'To ćwiczenie nie zostało jeszcze zapisane.',
-          'This exercise has not been saved yet.',
-        ),
-        action: tr('Odrzuć', 'Discard'),
-        cancel: tr('Wróć do edycji', 'Keep editing'),
-      );
-      if (!confirmed) return;
-    }
+    if (_snapshot() != _untouched && !await confirmDiscard(context)) return;
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -515,23 +502,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: 64,
-          leadingWidth: screenPadding + 44,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: screenPadding),
-            child: Center(
-              child: CircleButton(
-                icon: Icons.close_rounded,
-                tooltip: tr('Zamknij bez zapisu', 'Close without saving'),
-                onPressed: _leave,
-              ),
-            ),
-          ),
-          title: Text(_title),
-          // Odstęp po prawej trzyma tytuł na środku.
-          actions: const [SizedBox(width: screenPadding + 44)],
-        ),
+        appBar: FormBar(title: _title, onClose: _leave),
         // Zwykła kolumna zamiast listy: lista nie tworzy pól poza ekranem,
         // więc formularz by ich nie sprawdził.
         body: SingleChildScrollView(
@@ -543,7 +514,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                _nameField(),
+                ExerciseNameField(
+                  controller: _name,
+                  focusNode: _nameFocus,
+                  fieldKey: _keyOf(_name),
+                  library: _isNew ? widget.library : null,
+                  onSelected: _fillFromLibrary,
+                ),
                 SegmentedPills(
                   labels: [for (final kind in _Kind.values) kind.label],
                   selected: _kind.index,
@@ -950,37 +927,6 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     );
   }
 
-  /// Nazwa z podpowiedziami. Wybranie podpowiedzi wypełnia cały formularz,
-  /// dlatego pojawiają się tylko przy dodawaniu nowego ćwiczenia.
-  Widget _nameField() => Autocomplete<Exercise>(
-    textEditingController: _name,
-    focusNode: _nameFocus,
-    displayStringForOption: (exercise) => exercise.name,
-    optionsBuilder: (value) =>
-        _isNew ? widget.library.search(value.text) : const [],
-    onSelected: _fillFromLibrary,
-    fieldViewBuilder: (_, controller, focusNode, _) => TextFormField(
-      key: _keyOf(controller),
-      controller: controller,
-      focusNode: focusNode,
-      autofocus: _isNew,
-      textCapitalization: TextCapitalization.sentences,
-      inputFormatters: const [CleanTextFormatter(singleLine: true)],
-      decoration: InputDecoration(
-        labelText: tr('Nazwa ćwiczenia', 'Exercise name'),
-        helperText: _isNew
-            ? tr(
-                'Podpowiada ćwiczenia z Twoich planów',
-                'Suggests exercises from your plans',
-              )
-            : null,
-      ),
-      validator: (text) => (text ?? '').trim().isEmpty
-          ? tr('Wpisz nazwę ćwiczenia.', 'Enter the exercise name.')
-          : null,
-    ),
-  );
-
   Widget _pair(Widget left, Widget right) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 12,
@@ -998,30 +944,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     void Function(String text)? check,
     bool number = false,
     int lines = 1,
-  }) => TextFormField(
-    key: _keyOf(controller),
+  }) => PlanField(
+    fieldKey: _keyOf(controller),
     controller: controller,
-    onTap: number ? () => selectAll(controller) : null,
-    minLines: lines,
-    maxLines: lines == 1 ? 1 : lines * 3,
-    keyboardType: number
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : lines == 1
-        ? TextInputType.text
-        : TextInputType.multiline,
-    autovalidateMode: AutovalidateMode.onUnfocus,
-    inputFormatters: [CleanTextFormatter(singleLine: lines == 1)],
-    decoration: InputDecoration(
-      labelText: label,
-      // Podpowiedź zapisu ma być widoczna, zanim ktoś kliknie pole.
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      hintText: hint,
-      helperText: helper,
-      helperMaxLines: 3,
-      errorMaxLines: 3,
-      alignLabelWithHint: true,
-    ),
-    validator: check == null ? null : (text) => _messageFrom(check, text ?? ''),
+    label: label,
+    hint: hint,
+    helper: helper,
+    check: check,
+    number: number,
+    lines: lines,
   );
 
   Widget _toggle(
@@ -1036,16 +967,6 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     value: value,
     onChanged: (value) => setState(() => assign(value)),
   );
-
-  /// Uruchamia regułę z warstwy domenowej i zwraca jej komunikat o błędzie.
-  static String? _messageFrom(void Function(String text) check, String text) {
-    try {
-      check(text);
-      return null;
-    } on ValidationException catch (error) {
-      return error.message;
-    }
-  }
 
   static void Function(String text) _optional(
     void Function(String text) check,
@@ -1135,7 +1056,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   void _checkBar(String text) {
     final bar = _parseBar(text);
-    if (_messageFrom(_checkRampUp, _rampUp.text) == null) {
+    if (messageFrom(_checkRampUp, _rampUp.text) == null) {
       RampUp.parse(_rampUp.text, barKg: bar);
     }
   }

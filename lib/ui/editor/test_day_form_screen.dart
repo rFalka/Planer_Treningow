@@ -9,11 +9,11 @@ import '../../domain/training_plan.dart';
 import '../../domain/weekday.dart';
 import '../formatting.dart';
 import '../theme.dart';
-import '../widgets/circle_button.dart';
 import '../widgets/segmented_pills.dart';
 import '../widgets/tile_description.dart';
 import '../widgets/value_stepper.dart';
 import 'day_picker.dart';
+import 'form_bar.dart';
 
 /// Zapisany test; [blockIndex] mówi, w którym bloku planu jest, a przy teście
 /// ze stałą datą jest `null`.
@@ -189,25 +189,11 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64,
-        leadingWidth: screenPadding + 44,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: screenPadding),
-          child: Center(
-            child: CircleButton(
-              icon: Icons.close_rounded,
-              tooltip: tr('Zamknij bez zapisu', 'Close without saving'),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ),
-        title: Text(
-          widget.initial == null
-              ? tr('Nowy test', 'New test')
-              : tr('Test', 'Test'),
-        ),
-        actions: const [SizedBox(width: screenPadding + 44)],
+      appBar: FormBar(
+        title: widget.initial == null
+            ? tr('Nowy test', 'New test')
+            : tr('Test', 'Test'),
+        onClose: () => Navigator.of(context).pop(),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
