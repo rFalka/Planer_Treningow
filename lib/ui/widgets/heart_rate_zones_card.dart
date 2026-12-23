@@ -8,9 +8,17 @@ import 'section_card.dart';
 
 /// Czas w strefach tętna, od Z5.
 class HeartRateZonesCard extends StatelessWidget {
-  const HeartRateZonesCard(this.analysis, {super.key, required this.onEdit});
+  const HeartRateZonesCard(
+    this.analysis, {
+    super.key,
+    required this.onEdit,
+    this.source,
+  });
 
   final HeartRateAnalysis analysis;
+
+  /// Czyje to strefy, np. „Strefy z zegarka”; `null`, gdy to oczywiste.
+  final String? source;
 
   /// Otwiera zmianę stref.
   final VoidCallback onEdit;
@@ -73,10 +81,16 @@ class HeartRateZonesCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                tr(
-                  'Tętno maksymalne: ${zones.max}',
-                  'Maximum heart rate: ${zones.max}',
-                ),
+                switch (source) {
+                  final source? => tr(
+                    '$source, maks. ${zones.max}',
+                    '$source, max ${zones.max}',
+                  ),
+                  null => tr(
+                    'Tętno maksymalne: ${zones.max}',
+                    'Maximum heart rate: ${zones.max}',
+                  ),
+                },
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

@@ -9,115 +9,80 @@ import '../formatting.dart';
 import 'heart_rate_chart.dart';
 import 'section_card.dart';
 
-/// Tętno w kolejnych interwałach, wiersz po wierszu.
-class IntervalTableCard extends StatefulWidget {
-  const IntervalTableCard(this.analysis, {super.key, required this.onSelected});
+/// Tabela z interwałami: numer i kilka liczb w każdym wierszu.
+class IntervalTable extends StatefulWidget {
+  const IntervalTable({
+    super.key,
+    required this.header,
+    required this.rows,
+    required this.onSelected,
+    this.isNumberWide = false,
+    this.summary,
+  });
 
-  final HeartRateAnalysis analysis;
+  /// Podpisy kolumn; pierwsza to numer interwału.
+  final List<String> header;
+  final List<List<String>> rows;
 
-  /// Po dotknięciu wiersza.
-  final ValueChanged<IntervalHeartRate> onSelected;
+  /// Dostaje numer dotkniętego wiersza, od zera.
+  final ValueChanged<int> onSelected;
+
+  /// Czy obok numeru jest jeszcze długość interwału.
+  final bool isNumberWide;
+
+  /// Ostatni wiersz, np. ze średnimi.
+  final List<String>? summary;
 
   @override
-  State<IntervalTableCard> createState() => _IntervalTableCardState();
+  State<IntervalTable> createState() => _IntervalTableState();
 }
 
-class _IntervalTableCardState extends State<IntervalTableCard> {
+class _IntervalTableState extends State<IntervalTable> {
   bool _showsAll = false;
 
   /// Więcej wierszy schowałoby wszystko, co jest pod tabelą.
   static const _firstRows = 10;
 
-  HeartRateAnalysis get _analysis => widget.analysis;
-  List<IntervalHeartRate> get _intervals => _analysis.intervals;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final labels = theme.textTheme.labelMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+    final numbers = theme.textTheme.bodyLarge?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final isPyramid = _intervals.any(
-      (interval) => interval.step.length != _intervals.first.step.length,
-    );
-    final hasDrop = _intervals.any((interval) => interval.drop != null);
-    final hasRest = _intervals.any((interval) => interval.lowestAfter != null);
-    final hasZones = _analysis.zones != null;
-    final isLong = _intervals.length > _firstRows + 2 && !_showsAll;
-    return SectionCard(
-      title: tr('Interwały', 'Intervals'),
-      note: [
-        if (hasDrop)
-          tr(
-            'Spadek: o ile uderzeń niższe tętno '
-                '${_analysis.dropTime!.inSeconds} s po końcu interwału.',
-            'Drop: how many beats lower the heart rate is '
-                '${_analysis.dropTime!.inSeconds} s after the interval ends.',
-          ),
-        if (hasRest)
-          tr('Min.: najniższe w przerwie.', 'Min: the lowest in the recovery.'),
-        tr(
-          'Dotknij wiersza, żeby zaznaczyć interwał na wykresie.',
-          'Tap a row to select the interval on the chart.',
-        ),
-      ].join(' '),
+    final rows = widget.rows;
+    final isLong = rows.length > _firstRows + 2 && !_showsAll;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _row(
-              [
-                '',
-                tr('Śr.', 'Avg'),
-                tr('Maks.', 'Max'),
-                if (hasDrop) tr('Spadek', 'Drop'),
-                if (hasRest) tr('Min.', 'Min'),
-                if (hasZones) '≥90%',
-              ],
-              style: labels,
-              isPyramid: isPyramid,
-            ),
-            for (final interval in _intervals.take(
-              isLong ? _firstRows : _intervals.length,
-            )) ...[
-              const Divider(indent: 0),
-              Semantics(
-                button: true,
-                child: InkWell(
-                  onTap: () => widget.onSelected(interval),
-                  borderRadius: BorderRadius.circular(8),
-                  child: _row(
-                    [
-                      isPyramid
-                          ? '${interval.number} · ${interval.step.length}'
-                          : '${interval.number}',
-                      interval.average?.round().toString() ?? '–',
-                      interval.highest?.toString() ?? '–',
-                      if (hasDrop) formatDrop(interval.drop),
-                      if (hasRest) interval.lowestAfter?.toString() ?? '–',
-                      if (hasZones)
-                        switch (interval.timeNearMax) {
-                          final time? => formatClock(time),
-                          null => '–',
-                        },
-                    ],
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    isPyramid: isPyramid,
-                  ),
-                ),
-              ),
-            ],
-          ],
+        _row(
+          widget.header,
+          theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
+        for (final (index, cells)
+            in rows.take(isLong ? _firstRows : rows.length).indexed) ...[
+          const Divider(indent: 0),
+          Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => widget.onSelected(index),
+              borderRadius: BorderRadius.circular(8),
+              child: _row(cells, numbers),
+            ),
+          ),
+        ],
+        if (widget.summary case final summary?) ...[
+          const Divider(indent: 0),
+          _row(summary, numbers?.copyWith(fontWeight: FontWeight.w600)),
+        ],
         if (isLong)
           TextButton(
             onPressed: () => setState(() => _showsAll = true),
             child: Text(
               tr(
-                'Pokaż wszystkie (${_intervals.length})',
-                'Show all (${_intervals.length})',
+                'Pokaż wszystkie (${rows.length})',
+                'Show all (${rows.length})',
               ),
             ),
           ),
@@ -125,11 +90,7 @@ class _IntervalTableCardState extends State<IntervalTableCard> {
     );
   }
 
-  static Widget _row(
-    List<String> cells, {
-    required TextStyle? style,
-    required bool isPyramid,
-  }) => Padding(
+  Widget _row(List<String> cells, TextStyle? style) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 9),
     child: Row(
       spacing: 4,
@@ -137,7 +98,7 @@ class _IntervalTableCardState extends State<IntervalTableCard> {
         for (final (index, cell) in cells.indexed)
           Expanded(
             // Numer jest wąski, a z długością interwału dwa razy szerszy.
-            flex: index > 0 ? 4 : (isPyramid ? 6 : 2),
+            flex: index > 0 ? 4 : (widget.isNumberWide ? 6 : 2),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: index == 0
@@ -149,6 +110,130 @@ class _IntervalTableCardState extends State<IntervalTableCard> {
       ],
     ),
   );
+}
+
+/// Tętno w kolejnych interwałach, wiersz po wierszu.
+class IntervalTableCard extends StatelessWidget {
+  const IntervalTableCard(this.analysis, {super.key, required this.onSelected});
+
+  final HeartRateAnalysis analysis;
+
+  /// Po dotknięciu wiersza.
+  final ValueChanged<IntervalHeartRate> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final table = HeartRateColumns(analysis);
+    final intervals = analysis.intervals;
+    final isPyramid = intervals.any(
+      (interval) => interval.step.length != intervals.first.step.length,
+    );
+    return SectionCard(
+      title: tr('Interwały', 'Intervals'),
+      note: [...table.notes, tapToSelect].join(' '),
+      children: [
+        IntervalTable(
+          header: ['', ...table.header],
+          rows: [
+            for (final interval in intervals)
+              [
+                isPyramid
+                    ? '${interval.number} · ${interval.step.length}'
+                    : '${interval.number}',
+                ...table.cellsOf(interval),
+              ],
+          ],
+          isNumberWide: isPyramid,
+          onSelected: (index) => onSelected(intervals[index]),
+        ),
+      ],
+    );
+  }
+}
+
+/// Podpowiedź pod tabelą interwałów.
+String get tapToSelect => tr(
+  'Dotknij wiersza, żeby zaznaczyć interwał na wykresie.',
+  'Tap a row to select the interval on the chart.',
+);
+
+/// Kolumny tabeli z tętnem w interwałach. Są tylko te, dla których są dane.
+class HeartRateColumns {
+  HeartRateColumns(this._analysis);
+
+  final HeartRateAnalysis _analysis;
+
+  late final bool _hasDrop = _analysis.intervals.any(
+    (interval) => interval.drop != null,
+  );
+  late final bool _hasRest = _analysis.intervals.any(
+    (interval) => interval.lowestAfter != null,
+  );
+  late final bool _hasZones = _analysis.zones != null;
+
+  List<String> get header => [
+    tr('Śr.', 'Avg'),
+    tr('Maks.', 'Max'),
+    if (_hasDrop) tr('Spadek', 'Drop'),
+    if (_hasRest) tr('Min.', 'Min'),
+    if (_hasZones) '≥90%',
+  ];
+
+  List<String> cellsOf(IntervalHeartRate interval) => _cells(
+    average: interval.average,
+    highest: interval.highest,
+    drop: interval.drop,
+    lowest: interval.lowestAfter,
+    nearMax: interval.timeNearMax,
+  );
+
+  /// Średnie z wszystkich interwałów.
+  List<String> get averages {
+    double? mean(num? Function(IntervalHeartRate interval) value) {
+      final known = _analysis.intervals.map(value).nonNulls;
+      return known.isEmpty
+          ? null
+          : known.fold(0.0, (sum, value) => sum + value) / known.length;
+    }
+
+    return _cells(
+      average: mean((interval) => interval.average),
+      highest: mean((interval) => interval.highest),
+      drop: mean((interval) => interval.drop),
+      lowest: mean((interval) => interval.lowestAfter),
+      nearMax: switch (mean((interval) => interval.timeNearMax?.inSeconds)) {
+        final seconds? => Duration(seconds: seconds.round()),
+        null => null,
+      },
+    );
+  }
+
+  List<String> _cells({
+    required num? average,
+    required num? highest,
+    required num? drop,
+    required num? lowest,
+    required Duration? nearMax,
+  }) => [
+    average?.round().toString() ?? '–',
+    highest?.round().toString() ?? '–',
+    if (_hasDrop) formatDrop(drop),
+    if (_hasRest) lowest?.round().toString() ?? '–',
+    if (_hasZones) nearMax == null ? '–' : formatClock(nearMax),
+  ];
+
+  /// Co znaczą kolumny.
+  List<String> get notes => [
+    if (_hasDrop)
+      tr(
+        'Spadek: o ile uderzeń niższe tętno '
+            '${_analysis.dropTime!.inSeconds} s po końcu interwału.',
+        'Drop: how many beats lower the heart rate is '
+            '${_analysis.dropTime!.inSeconds} s after the interval ends.',
+      ),
+    if (_hasRest)
+      tr('Min.: najniższe w przerwie.', 'Min: the lowest in the recovery.'),
+  ];
 }
 
 /// Spadek ze znakiem, np. „−34”, a „+3”, gdy tętno jeszcze rosło.
