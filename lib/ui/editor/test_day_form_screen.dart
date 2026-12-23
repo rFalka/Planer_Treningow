@@ -5,31 +5,60 @@ import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/language.dart';
 import '../../domain/strength_test.dart';
+import '../../domain/training_plan.dart';
+import '../../domain/weekday.dart';
 import '../formatting.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';
 import '../widgets/segmented_pills.dart';
 import '../widgets/tile_description.dart';
+import '../widgets/value_stepper.dart';
+import 'day_picker.dart';
 
-/// Dzień testu w kreatorze: data, taper i ćwiczenia z rodzajem testu.
-/// Zwraca nowy [TestDay] albo `null` po zamknięciu bez zapisu.
+/// Zapisany test; [blockIndex] mówi, w którym bloku planu jest, a przy teście
+/// ze stałą datą jest `null`.
+typedef TestFormResult = ({PlannedTest test, int? blockIndex});
+
+/// Dzień testu w kreatorze: termin, taper i ćwiczenia z rodzajem testu.
+/// Zwraca `null` po zamknięciu bez zapisu.
+///
+/// W planie podzielonym na tygodnie test ma tydzień planu, z którym się
+/// przesuwa, albo stałą datę, np. zawody.
 class TestDayFormScreen extends StatefulWidget {
-  const TestDayFormScreen({super.key, required this.exercises, this.initial});
+  const TestDayFormScreen({
+    super.key,
+    required this.plan,
+    required this.exercises,
+    this.initial,
+    this.initialBlock,
+  });
+
+  final TrainingPlan plan;
 
   /// Ćwiczenia siłowe planu do wyboru, każde raz.
   final List<StrengthExercise> exercises;
 
   /// Test do zmiany; `null` przy nowym.
-  final TestDay? initial;
+  final PlannedTest? initial;
 
-  static Future<TestDay?> open(
+  /// Blok, w którym jest [initial]; `null` przy stałej dacie.
+  final int? initialBlock;
+
+  static Future<TestFormResult?> open(
     BuildContext context, {
+    required TrainingPlan plan,
     required List<StrengthExercise> exercises,
-    TestDay? initial,
+    PlannedTest? initial,
+    int? initialBlock,
   }) => Navigator.of(context).push(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => TestDayFormScreen(exercises: exercises, initial: initial),
+      builder: (_) => TestDayFormScreen(
+        plan: plan,
+        exercises: exercises,
+        initial: initial,
+        initialBlock: initialBlock,
+      ),
     ),
   );
 
@@ -82,8 +111,24 @@ class _Choice {
 }
 
 class _TestDayFormScreenState extends State<TestDayFormScreen> {
-  late DateTime _date =
-      widget.initial?.date ?? _day(clock.now().add(const Duration(days: 28)));
+  late DateTime _date = switch (widget.initial) {
+    TestDay(:final date) => date,
+    _ => _day(clock.now().add(const Duration(days: 28))),
+  };
+
+  /// Czy termin to tydzień planu, a nie data.
+  late bool _isInPlan = widget.plan.hasWeeks && widget.initial is! TestDay;
+
+  /// Tydzień w numeracji całego planu; nowy test zwykle kończy plan.
+  late int _week = switch ((widget.initial, widget.initialBlock)) {
+    (BlockTest(:final week), final blockIndex?) =>
+      widget.plan.firstWeekOf(blockIndex) + week - 1,
+    _ => widget.plan.weekCount,
+  };
+  late Weekday _weekday = switch (widget.initial) {
+    BlockTest(:final day) => day,
+    _ => Weekday.friday,
+  };
   late TaperMode _taper = widget.initial?.taper ?? TaperMode.days7;
   late final List<_Choice> _choices = [
     for (final exercise in widget.exercises)
@@ -116,15 +161,22 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
 
   void _save() {
     try {
-      final test = TestDay(
-        date: _date,
-        taper: _taper,
-        exercises: [
-          for (final choice in _choices)
-            if (choice.isOn) choice.build(),
-        ],
-      );
-      Navigator.of(context).pop(test);
+      final exercises = [
+        for (final choice in _choices)
+          if (choice.isOn) choice.build(),
+      ];
+      final week = _isInPlan ? widget.plan.weekNumbered(_week) : null;
+      Navigator.of(context).pop<TestFormResult>((
+        blockIndex: week?.blockIndex,
+        test: week == null
+            ? TestDay(date: _date, taper: _taper, exercises: exercises)
+            : BlockTest(
+                week: week.weekInBlock,
+                day: _weekday,
+                taper: _taper,
+                exercises: exercises,
+              ),
+      ));
     } on ValidationException catch (error) {
       setState(() => _error = error.message);
     }
@@ -160,15 +212,47 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.only(left: 18, right: 12),
-              title: Text(tr('Dzień testu', 'Test day')),
-              subtitle: TileDescription(formatShortDate(_date)),
-              trailing: const Icon(Icons.calendar_month_outlined),
-              onTap: _pickDate,
+          if (widget.plan.hasWeeks) ...[
+            SegmentedPills(
+              labels: [
+                tr('Tydzień planu', 'Plan week'),
+                tr('Stała data', 'Fixed date'),
+              ],
+              selected: _isInPlan ? 0 : 1,
+              onSelected: (index) => setState(() => _isInPlan = index == 0),
             ),
-          ),
+            const SizedBox(height: 10),
+          ],
+          if (_isInPlan)
+            _planWeekCard(theme)
+          else
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.only(left: 18, right: 12),
+                title: Text(tr('Dzień testu', 'Test day')),
+                subtitle: TileDescription(formatShortDate(_date)),
+                trailing: const Icon(Icons.calendar_month_outlined),
+                onTap: _pickDate,
+              ),
+            ),
+          if (widget.plan.hasWeeks) ...[
+            const SizedBox(height: 6),
+            Text(
+              _isInPlan
+                  ? tr(
+                      'Przesuwa się razem z planem, np. gdy ćwiczący powtórzy '
+                          'opuszczony tydzień.',
+                      'Moves together with the plan, e.g. when a missed week '
+                          'is repeated.',
+                    )
+                  : tr(
+                      'Np. zawody. Data zostaje, nawet gdy plan się przesunie.',
+                      'E.g. a competition. The date stays even if the plan '
+                          'moves.',
+                    ),
+              style: muted,
+            ),
+          ],
           const SizedBox(height: 16),
           Text('Taper', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -227,6 +311,65 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
           onPressed: _save,
           style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
           child: Text(tr('Zapisz', 'Save')),
+        ),
+      ),
+    );
+  }
+
+  /// Tydzień planu i dzień testu, z datą, gdy plan ma już początek.
+  Widget _planWeekCard(ThemeData theme) {
+    final plan = widget.plan;
+    final block = plan.weekNumbered(_week)!.blockIndex;
+    final date = plan.schedule?.weekOf(_week).dateOf(_weekday);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        tr('Tydzień', 'Week'),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        [
+                          plan.blockName(block),
+                          if (date != null) formatShortDate(date),
+                        ].join(' · '),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ValueStepper(
+                  value: '$_week',
+                  semanticsLabel: tr('Tydzień $_week', 'Week $_week'),
+                  lessTooltip: tr('Tydzień wcześniej', 'One week earlier'),
+                  moreTooltip: tr('Tydzień później', 'One week later'),
+                  background: theme.colorScheme.surfaceContainerHighest,
+                  onLess: _week > 1 ? () => setState(() => _week--) : null,
+                  onMore: _week < plan.weekCount
+                      ? () => setState(() => _week++)
+                      : null,
+                ),
+              ],
+            ),
+            DayPicker(
+              value: _weekday,
+              isRequired: true,
+              onChanged: (day) => setState(() => _weekday = day ?? _weekday),
+            ),
+          ],
         ),
       ),
     );

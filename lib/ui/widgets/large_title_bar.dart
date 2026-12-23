@@ -78,6 +78,34 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// Drobny podpis pod tytułem, np. „Tygodnie 1–4”.
+class TitleCaption extends StatelessWidget implements PreferredSizeWidget {
+  const TitleCaption(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(30);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      height: preferredSize.height,
+      alignment: Alignment.topLeft,
+      padding: const EdgeInsets.symmetric(horizontal: screenPadding + 2),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 /// Okrągła strzałka powrotu.
 class CircleBackButton extends StatelessWidget {
   const CircleBackButton({super.key});

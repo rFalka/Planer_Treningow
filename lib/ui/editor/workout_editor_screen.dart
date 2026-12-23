@@ -6,6 +6,9 @@ import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
+import '../../domain/plan_block.dart';
+import '../../domain/set_result.dart';
+import '../../domain/week_change.dart';
 import '../../domain/workout.dart';
 import '../../domain/training_plan.dart';
 import '../formatting.dart';
@@ -30,9 +33,13 @@ class WorkoutEditorScreen extends StatefulWidget {
     required this.workout,
     required this.knownPlans,
     required this.onChanged,
+    this.weeks,
   });
 
   final Workout workout;
+
+  /// Tygodnie bloku, w którym jest trening; `null` w planie bez tygodni.
+  final BlockWeeks? weeks;
 
   /// Wszystkie plany, od edytowanego: źródło podpowiedzi i rozgrzewek.
   final List<TrainingPlan> Function() knownPlans;
@@ -136,6 +143,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
         initial: initial,
         block: block,
         partners: partners,
+        weeks: phase == WorkoutPhase.main ? widget.weeks : null,
       ),
     ),
   );
@@ -329,11 +337,21 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
   /// Ta sama rozgrzewka zwykle wraca w kilku treningach planu.
   Future<void> _copyWarmUp() async {
     const phase = WorkoutPhase.warmUp;
+    // Kolejne bloki planu mają zwykle te same treningi z tą samą rozgrzewką.
+    final seen = <String>{};
     final sources = [
       for (final plan in widget.knownPlans())
         for (final workout in plan.workouts)
           if (workout != _workout && workout.exercisesIn(phase).isNotEmpty)
-            (plan: plan, workout: workout),
+            if (seen.add(
+              [
+                plan.id,
+                workout.name,
+                for (final exercise in workout.exercisesIn(phase))
+                  exercise.name,
+              ].join('\n'),
+            ))
+              (plan: plan, workout: workout),
     ];
     if (sources.isEmpty) {
       showMessage(
@@ -516,8 +534,20 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
             'step ${formatWeight(exercise.weightStepKg)} kg',
           ),
         ),
+      if (widget.weeks case final weeks?)
+        for (final change in exercise.changes)
+          if (change.fromWeek <= weeks.count)
+            _describeChange(weeks, change, exercise.measure),
     ].join(' · '),
   );
+}
+
+/// Zmiana tygodniowa z numerem tygodnia w całym planie, np. „od tyg. 3: 3
+/// serie”.
+String _describeChange(BlockWeeks weeks, WeekChange change, Measure measure) {
+  final week = weeks.first + change.fromWeek - 1;
+  final text = change.describe(measure: measure);
+  return '${noBreak(tr('od tyg. $week:', 'from week $week:'))} $text';
 }
 
 /// Przełącznik części treningu z liczbą ćwiczeń.

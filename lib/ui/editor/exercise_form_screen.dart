@@ -6,10 +6,13 @@ import '../../domain/exercise_library.dart';
 import '../../domain/formatting.dart';
 import '../../domain/int_range.dart';
 import '../../domain/language.dart';
+import '../../domain/list_editing.dart';
+import '../../domain/plan_block.dart';
 import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
 import '../../domain/tempo.dart';
+import '../../domain/week_change.dart';
 import '../../domain/workout.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';
@@ -19,6 +22,7 @@ import '../widgets/number_field.dart';
 import '../widgets/segmented_pills.dart';
 import 'clean_text_formatter.dart';
 import '../widgets/tile_description.dart';
+import 'week_change_dialog.dart';
 
 /// Superseria lub blok, do którego trafi nowe ćwiczenie.
 ///
@@ -38,6 +42,12 @@ enum _Kind {
     StrengthExercise() => strength,
     TimedExercise() => timed,
     DistanceExercise() => distance,
+  };
+
+  Measure get measure => switch (this) {
+    strength => Measure.reps,
+    timed => Measure.seconds,
+    distance => Measure.lengths,
   };
 
   String get label => switch (this) {
@@ -70,10 +80,15 @@ class ExerciseFormScreen extends StatefulWidget {
     this.initial,
     this.block,
     this.partners = const [],
+    this.weeks,
   });
 
   final WorkoutPhase phase;
   final ExerciseLibrary library;
+
+  /// Tygodnie bloku, w którym jest ćwiczenie; `null`, gdy plan nie ma
+  /// tygodni.
+  final BlockWeeks? weeks;
 
   /// Zmieniane ćwiczenie; `null` przy dodawaniu nowego.
   final Exercise? initial;
@@ -121,6 +136,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   bool _usesBodyweight = false;
   bool _isIsolation = false;
   ProgressionMode _progression = ProgressionMode.auto;
+  List<WeekChange> _changes = const [];
 
   /// Błąd, którego nie da się przypisać do jednego pola.
   String? _error;
@@ -131,6 +147,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   bool get _isMain => widget.phase == WorkoutPhase.main;
   bool get _isNew => widget.initial == null;
   bool get _hasRampUp => _isMain && _kind == _Kind.strength && _tracksWeight;
+  String get _reserveLabel => _kind.measure.reserveLabel;
 
   List<TextEditingController> get _controllers => [
     _name,
@@ -206,6 +223,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _usesBodyweight,
     _isIsolation,
     _progression,
+    for (final change in _changes) '${change.fromWeek}: ${change.describe()}',
   ].join('\u0000');
 
   void _fill(Exercise exercise) {
@@ -214,6 +232,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _sets.text = '${exercise.sets}';
     _reserve.text = exercise.reserveText;
     _isIsolation = exercise.isIsolation;
+    _changes = exercise.changes;
     _rest.text = exercise.hasRest ? formatDuration(exercise.rest) : '';
     _sideRest.text = exercise.hasSideRest
         ? formatDuration(exercise.sideRest)
@@ -283,13 +302,20 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
   }
 
-  void _changeKind(_Kind kind) => setState(() {
-    _kind = kind;
-    _amount.clear();
-    _pace.clear();
-  });
+  void _changeKind(_Kind kind) {
+    if (kind == _kind) return;
+    setState(() {
+      _kind = kind;
+      _amount.clear();
+      _pace.clear();
+      _changes = [for (final change in _changes) ?change.withoutAmount()];
+    });
+  }
 
-  Exercise _build() {
+  /// Ćwiczenie z pól formularza. Zmiany tygodniowe [changes] sprawdza razem
+  /// z nim, bo liczba serii decyduje o tym, ile wartości RIR jest poprawne.
+  Exercise _build({List<WeekChange>? changes}) {
+    changes ??= _changes;
     final name = _name.text.trim();
     final sets = _checkSets(_sets.text);
     final rest = _parseOptionalRest(_rest.text);
@@ -331,6 +357,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             : ProgressionMode.auto,
         group: group,
         notes: notes,
+        changes: changes,
       ),
       _Kind.timed => TimedExercise(
         name: name,
@@ -348,6 +375,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         isIsolation: isIsolation,
         group: group,
         notes: notes,
+        changes: changes,
       ),
       _Kind.distance => DistanceExercise(
         name: name,
@@ -367,8 +395,84 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         isIsolation: isIsolation,
         group: group,
         notes: notes,
+        changes: changes,
       ),
     };
+  }
+
+  /// Dodaje zmianę od wybranego tygodnia albo poprawia zmianę [index].
+  Future<void> _editChange(BlockWeeks weeks, {int? index}) async {
+    final initial = index == null ? null : _changes[index];
+    final others = index == null ? _changes : _changes.without(index);
+    final lastWeek = others.isEmpty ? 1 : others.last.fromWeek;
+    final change = await showWeekChangeDialog(
+      context,
+      weeks: weeks,
+      fromWeek: initial?.fromWeek ?? lastWeek + 1,
+      sets: (
+        label: tr('Serie', 'Sets'),
+        hint: tr('bez zmian', 'unchanged'),
+        value: '${initial?.sets ?? ''}',
+      ),
+      amount: (
+        label: _kind.amountLabel,
+        hint: tr('bez zmian', 'unchanged'),
+        value: switch (initial) {
+          WeekChange(:final range?) => '$range',
+          WeekChange(:final duration?) => formatDuration(duration),
+          _ => '',
+        },
+      ),
+      reserve: (
+        label: _reserveLabel,
+        hint: tr('bez zmian', 'unchanged'),
+        value: switch (initial?.reserveText) {
+          null => '',
+          '' => '-',
+          final text => text,
+        },
+      ),
+      build: (fromWeek, texts) {
+        final change = _readChange(fromWeek, texts);
+        _checkChanges([...others, change]);
+        return change;
+      },
+    );
+    if (change == null) return;
+    setState(
+      () =>
+          _changes = [...others, change]
+            ..sort((a, b) => a.fromWeek.compareTo(b.fromWeek)),
+    );
+  }
+
+  WeekChange _readChange(
+    int fromWeek,
+    ({String sets, String amount, String reserve}) texts,
+  ) {
+    T? read<T>(String text, T Function(String text) parse) =>
+        text.trim().isEmpty ? null : parse(text);
+    final reserve = read(texts.reserve, parseReservePlan);
+    return WeekChange(
+      fromWeek: fromWeek,
+      sets: read(texts.sets, _parseCount),
+      range: _kind == _Kind.timed ? null : read(texts.amount, IntRange.parse),
+      duration: _kind == _Kind.timed ? read(texts.amount, parseDuration) : null,
+      reserveTargets: reserve?.targets,
+      amrapSets: reserve?.amrap ?? const {},
+    );
+  }
+
+  /// Zgłasza błąd, gdy ćwiczenie z [changes] jest niemożliwe, np. liczba
+  /// wartości RIR nie pasuje do nowej liczby serii. Błędy w samym formularzu
+  /// pokażą się przy zapisie ćwiczenia.
+  void _checkChanges(List<WeekChange> changes) {
+    try {
+      _build(changes: const []);
+    } on ValidationException {
+      return;
+    }
+    _build(changes: changes);
   }
 
   void _save({required bool addAnother}) {
@@ -472,7 +576,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   _pair(
                     _field(
                       _reserve,
-                      _kind == _Kind.timed ? 'SIR' : 'RIR',
+                      _reserveLabel,
                       hint: _kind == _Kind.strength
                           ? tr('np. 2-2-A', 'e.g. 2-2-A')
                           : tr('np. 2-2-1', 'e.g. 2-2-1'),
@@ -498,6 +602,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                       tr('Sposób ruchu', 'Movement style'),
                       hint: tr('np. Normal walk pace', 'e.g. Normal walk pace'),
                     ),
+                  if (widget.weeks case final weeks? when weeks.count > 1)
+                    _changesCard(weeks),
                 ],
                 GroupedCard(
                   children: [
@@ -694,6 +800,65 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
 
   static Widget _buttonLabel(String text) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+
+  /// Zmiany w kolejnych tygodniach bloku, z numerami tygodni całego planu.
+  Widget _changesCard(BlockWeeks weeks) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: const EdgeInsets.only(left: 18, right: 12),
+          title: Text(
+            tr('Zmiany w kolejnych tygodniach', 'Changes in later weeks'),
+          ),
+          subtitle: TileDescription(
+            tr(
+              'Np. od tygodnia 3 więcej serii albo mniejszy RIR. Obowiązują do '
+                  'końca bloku albo do następnej zmiany.',
+              'E.g. more sets or a lower RIR from week 3. They apply until the '
+                  'end of the block or the next change.',
+            ),
+          ),
+        ),
+        for (final (index, change) in _changes.indexed)
+          ListTile(
+            contentPadding: const EdgeInsets.only(left: 18, right: 4),
+            title: Text(_changeTitle(weeks, change)),
+            subtitle: TileDescription(change.describe(measure: _kind.measure)),
+            onTap: () => _editChange(weeks, index: index),
+            trailing: IconButton(
+              tooltip: tr('Usuń zmianę', 'Delete the change'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () =>
+                  setState(() => _changes = _changes.without(index)),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _editChange(weeks),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(tr('Dodaj zmianę', 'Add a change')),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Tydzień zmiany w numeracji planu. Po skróceniu bloku zmiana może być
+  /// już za jego końcem.
+  static String _changeTitle(BlockWeeks weeks, WeekChange change) {
+    final week = weeks.first + change.fromWeek - 1;
+    return change.fromWeek > weeks.count
+        ? tr(
+            'Od tygodnia $week (po końcu bloku)',
+            'From week $week (after the block ends)',
+          )
+        : tr('Od tygodnia $week', 'From week $week');
+  }
 
   /// Strona, od której zaczyna się każdą serię, np. słabsza.
   Widget _progressionChoice(BuildContext context) {
