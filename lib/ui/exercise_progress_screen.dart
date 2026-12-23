@@ -165,7 +165,7 @@ class _ChartCard extends StatelessWidget {
 
 String get _bodyweightNote => tr(
   'Ciężar to masa ciała z dnia treningu plus obciążenie.',
-  'Weight is your body weight on that day plus the added weight.',
+  'Weight is the body weight on that day plus the added weight.',
 );
 
 /// Szacunek podaje się do 0,1 kg.
@@ -280,18 +280,16 @@ class _ExperimentalCard extends StatelessWidget {
     final k = formatWeight((curve.k * 10).round() / 10);
     return curve.isPersonal
         ? tr(
-            'Krzywa: k = $k z Twoich treningów o różnych ciężarach '
+            'Krzywa: k = $k z treningów o różnych ciężarach '
                 '(${countOf(curve.pairs, 'para', 'pary', 'par')}).',
-            'Curve: k = $k from your workouts at different weights '
+            'Curve: k = $k from workouts at different weights '
                 '(${countOf(curve.pairs, 'pair', 'pairs', 'pairs')}).',
           )
         : tr(
-            'Krzywa: k = $k, wartość startowa. Treningi w odstępie do 10 dni '
-                'z ciężarami różniącymi się o co najmniej 5% pozwolą dopasować '
-                'ją do Ciebie.',
+            'Krzywa: k = $k, wartość startowa. Dopasują ją treningi w odstępie '
+                'do 10 dni, z ciężarami różniącymi się o co najmniej 5%.',
             'Curve: k = $k, the starting value. Workouts up to 10 days '
-                'apart, with weights at least 5% different, will fit it to '
-                'you.',
+                'apart, with weights at least 5% different, will fit it.',
           );
   }
 
@@ -334,10 +332,10 @@ class _ExperimentalCard extends StatelessWidget {
               'Do wpisanego RIR model dolicza '
               '${correction == 0 ? '0' : '+${formatWeight(correction)}'} '
               'powt.',
-          'The band is the range that contains your 1RM with about '
+          'The band is the range that contains the 1RM with about '
               '80% certainty. The model adds '
               '${correction == 0 ? '0' : '+${formatWeight(correction)}'} '
-              'reps to the RIR you enter.',
+              'reps to the entered RIR.',
         ),
       ],
     );

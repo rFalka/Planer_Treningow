@@ -139,10 +139,7 @@ class Comeback {
         '−${formatPercent(_reductionInWeek(week))}%',
     ];
     if (next.isEmpty) {
-      return tr(
-        'Za 7 dni wracasz do pełnych ciężarów.',
-        'In 7 days you are back to full weights.',
-      );
+      return tr('Za 7 dni pełne ciężary.', 'Full weights again in 7 days.');
     }
     final later = next.skip(1).toList();
     final laterText = switch (later) {

@@ -114,7 +114,7 @@ void main() {
       final signal = _signals(workouts).single;
 
       expect(signal.kind, SignalKind.decline);
-      expect(signal.message, contains('poniżej Twojego szacunku 1RM'));
+      expect(signal.message, contains('poniżej szacunku 1RM'));
     });
 
     test('jeden słabszy trening to jeszcze nie spadek', () {
@@ -143,11 +143,66 @@ void main() {
   test('plan od trenera: do omówienia, bez lżejszego tygodnia', () {
     final signal = _signals(
       _block(10, (_) => 100),
-      finder: const SignalFinder(fromTrainer: true),
+      finder: const SignalFinder(reader: SignalReader.client),
     ).single;
 
     expect(signal.message, endsWith('Do omówienia z trenerem.'));
     expect(signal.suggestsLighterWeek, isFalse);
+  });
+
+  group('sygnały z całego tygodnia', () {
+    List<AssistantSignal> weekly(
+      List<CompletedWorkout> history,
+      int lastWorkouts,
+    ) => const SignalFinder(
+      reader: SignalReader.trainer,
+    ).afterAll(history.reversed.take(lastWorkouts), TrainingHistory(history));
+
+    test('u trenera są bez rad dla podopiecznego', () {
+      final signal = weekly(_block(10, (_) => 100), 1).single;
+      expect(signal.kind, SignalKind.plateau);
+      expect(signal.exerciseName, 'Squat');
+      expect(signal.message, isNot(contains('trenerem')));
+      expect(signal.suggestsLighterWeek, isFalse);
+    });
+
+    test('o ćwiczeniu mówi tylko ostatni trening, w którym było', () {
+      final plateau = _block(10, (_) => 100);
+      expect(weekly(plateau, 3), hasLength(1));
+
+      // Spadek z przedostatniego treningu wyjaśnił się w ostatnim.
+      final recovered = [
+        ..._block(6, (index) => 100 + index * 1.25),
+        _day(21, _sets(8, 92.5, 2)),
+        _day(24, _sets(8, 92.5, 2)),
+        _day(26, _sets(8, 108.75, 2)),
+      ];
+      expect(weekly(recovered.sublist(0, 8), 2), hasLength(1));
+      expect(weekly(recovered, 3), isEmpty);
+    });
+
+    test('zbiera sygnały o różnych ćwiczeniach z różnych dni', () {
+      final squat = _block(10, (_) => 100);
+      final bench = [
+        for (final workout in _block(
+          10,
+          (_) => 80,
+          exercise: _squat(name: 'Bench'),
+        ))
+          CompletedWorkout(
+            workoutName: 'Góra',
+            startedAt: workout.startedAt.add(const Duration(days: 1)),
+            finishedAt: workout.finishedAt.add(const Duration(days: 1)),
+            logs: workout.logs,
+          ),
+      ];
+      final history = [...squat, ...bench]
+        ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+      expect(weekly(history, 2).map((signal) => signal.exerciseName), {
+        'Squat',
+        'Bench',
+      });
+    });
   });
 
   test('pierwszy trening po przerwie', () {
@@ -161,7 +216,7 @@ void main() {
     expect(signal.kind, SignalKind.comeback);
     expect(signal.message, contains('po 14 dniach przerwy'));
     expect(signal.message, contains('o 5% niższe niż przed przerwą'));
-    expect(signal.message, contains('Za 7 dni wracasz do pełnych ciężarów'));
+    expect(signal.message, contains('Za 7 dni pełne ciężary'));
   });
 
   group('tygodnie z ulgą po przerwie', () {

@@ -14,11 +14,15 @@ import '../settings_controller.dart';
 /// Sygnały asystenta jednego rodzaju na podsumowaniu, np. zastój w dwóch
 /// ćwiczeniach, z przyciskiem zmiany poprawki RIR, gdy sygnał ją proponuje.
 class SignalCard extends StatelessWidget {
-  const SignalCard(this.signals, {super.key})
+  const SignalCard(this.signals, {super.key, this.isReadOnly = false})
     : assert(signals.length > 0, 'Karta potrzebuje sygnału.');
 
   /// Sygnały tego samego rodzaju.
   final List<AssistantSignal> signals;
+
+  /// Czy ukryć przycisk zmiany ustawień. U trenera dotyczyłby jego własnej
+  /// aplikacji, a nie telefonu podopiecznego.
+  final bool isReadOnly;
 
   static IconData _icon(SignalKind kind) => switch (kind) {
     SignalKind.plateau => Icons.trending_flat_rounded,
@@ -31,7 +35,7 @@ class SignalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final controller = SettingsScope.maybeOf(context);
+    final controller = isReadOnly ? null : SettingsScope.maybeOf(context);
     final settings = controller?.current;
     final kind = signals.first.kind;
     final correction = signals

@@ -80,8 +80,8 @@ class ModelComparisonCard extends StatelessWidget {
                     'przewidywały, ile powtórzeń z RIR wyjdzie przy użytym '
                     'ciężarze. Średni błąd z ${comparison.count} treningów.',
                 '$_verdict Before every workout with RIR entered, both '
-                    'models predicted how many reps, RIR included, you would '
-                    'get at the weight you used. Average error over '
+                    'models predicted how many reps, RIR included, the weight '
+                    'used would allow. Average error over '
                     '${comparison.count} workouts.',
               ),
               style: muted,

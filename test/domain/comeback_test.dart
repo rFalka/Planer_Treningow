@@ -100,7 +100,7 @@ void main() {
   });
 
   test('plan kolejnych tygodni w słowach', () {
-    expect(_after(8).plan, 'Za 7 dni wracasz do pełnych ciężarów.');
+    expect(_after(8).plan, 'Za 7 dni pełne ciężary.');
     expect(_after(15).plan, 'Za 7 dni −2,5%, a w 3. tygodniu pełne ciężary.');
     expect(
       _after(36).plan,

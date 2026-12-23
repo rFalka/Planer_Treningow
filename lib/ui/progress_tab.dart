@@ -6,10 +6,8 @@ import '../data/plan_repository.dart';
 import '../domain/app_settings.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
-import '../domain/formatting.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
-import '../domain/strength_model.dart';
 import '../domain/test_prediction.dart';
 import '../domain/workout.dart';
 import 'exercise_progress_screen.dart';
@@ -20,13 +18,9 @@ import 'widgets/async_content.dart';
 import 'widgets/completed_workout_card.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/damage_notice.dart';
-import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
-import 'widgets/model_comparison_card.dart';
-import 'widgets/progress_chart.dart';
+import 'widgets/progress_views.dart';
 import 'widgets/segmented_pills.dart';
-import 'widgets/stat_tile.dart';
-import 'widgets/tile_description.dart';
 
 /// Ukończone treningi i postępy w poszczególnych ćwiczeniach.
 class ProgressTab extends StatefulWidget {
@@ -118,11 +112,11 @@ class _ProgressTabState extends State<ProgressTab> {
                     onExercise: (log) =>
                         _open(past.exerciseNamed(log.exerciseName), past),
                   ),
-                  1 => _ExerciseList(
+                  1 => ExerciseSummaryList(
                     exercises: past.exercises,
                     onOpen: (summary) => _open(summary, past),
                   ),
-                  _ => _BodyWeightView(past.bodyWeights),
+                  _ => BodyWeightView(past.bodyWeights),
                 };
           return Column(
             children: [
@@ -206,8 +200,6 @@ class _NoHistory extends StatelessWidget {
   }
 }
 
-const _listPadding = EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24);
-
 class _WorkoutList extends StatelessWidget {
   const _WorkoutList({
     required this.workouts,
@@ -221,7 +213,7 @@ class _WorkoutList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.separated(
-    padding: _listPadding,
+    padding: progressListPadding,
     itemCount: workouts.length,
     separatorBuilder: (_, _) => const SizedBox(height: 10),
     itemBuilder: (_, index) => CompletedWorkoutCard(
@@ -233,175 +225,4 @@ class _WorkoutList extends StatelessWidget {
       onExercise: onExercise,
     ),
   );
-}
-
-class _ExerciseList extends StatelessWidget {
-  const _ExerciseList({required this.exercises, required this.onOpen});
-
-  final List<ExerciseSummary> exercises;
-  final ValueChanged<ExerciseSummary> onOpen;
-
-  static String _describe(ExerciseSummary summary) {
-    final latest = summary.latest;
-    return [
-      tr(
-        'Ostatnio ${formatShortDate(latest.date)}',
-        'Last ${formatShortDate(latest.date)}',
-      ),
-      if (latest.heaviestKg case final heaviest?)
-        noBreak(
-          tr(
-            'do ${formatWeight(heaviest)} kg',
-            'up to ${formatWeight(heaviest)} kg',
-          ),
-        ),
-      noBreak(
-        countOf(
-          summary.entries.length,
-          tr('trening', 'workout'),
-          tr('treningi', 'workouts'),
-          tr('treningów', 'workouts'),
-        ),
-      ),
-    ].join(' · ');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final settings =
-        SettingsScope.maybeOf(context)?.current ?? const AppSettings();
-    final comparison = ModelComparison.combine([
-      for (final summary in exercises)
-        ModelComparison.measure(
-          StrengthSample.fromSummary(summary),
-          experimental: settings.experimentalModel,
-        ),
-    ]);
-    final offset = comparison == null ? 0 : 1;
-    return ListView.separated(
-      padding: _listPadding,
-      itemCount: exercises.length + offset,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        if (comparison != null && index == 0) {
-          return ModelComparisonCard(
-            comparison: comparison,
-            scope: tr('we wszystkich ćwiczeniach', 'across all exercises'),
-          );
-        }
-        final summary = exercises[index - offset];
-        return Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-            title: Text(
-              summary.name,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            subtitle: TileDescription(_describe(summary)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => onOpen(summary),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Przebieg masy ciała wpisywanej przed treningami z ćwiczeniami z masą
-/// ciała.
-class _BodyWeightView extends StatelessWidget {
-  const _BodyWeightView(this.entries);
-
-  /// Od najnowszego.
-  final List<({DateTime date, double kilograms})> entries;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    if (entries.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            tr(
-              'Masę ciała wpisuje się na początku treningu z ćwiczeniem '
-                  'z masą ciała, np. z podciąganiem.',
-              'You enter body weight at the start of a workout with a '
-                  'body-weight exercise, e.g. pull-ups.',
-            ),
-            textAlign: TextAlign.center,
-            style: muted,
-          ),
-        ),
-      );
-    }
-    final latest = entries.first;
-    final first = entries.last;
-    final change = latest.kilograms - first.kilograms;
-    final sign = change > 0
-        ? '+'
-        : change < 0
-        ? '−'
-        : '';
-    return ListView(
-      padding: _listPadding,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        label: tr(
-                          'Ostatnio · ${formatShortDate(latest.date)}',
-                          'Latest · ${formatShortDate(latest.date)}',
-                        ),
-                        value: '${formatWeight(latest.kilograms)} kg',
-                      ),
-                    ),
-                    Expanded(
-                      child: StatTile(
-                        label: tr(
-                          'Zmiana od ${formatShortDate(first.date)}',
-                          'Change since ${formatShortDate(first.date)}',
-                        ),
-                        value: '$sign${formatWeight(change.abs())} kg',
-                      ),
-                    ),
-                  ],
-                ),
-                ProgressChart(
-                  points: [
-                    for (final entry in entries.reversed)
-                      (date: entry.date, value: entry.kilograms),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        GroupedCard(
-          children: [
-            for (final entry in entries)
-              ListTile(
-                title: Text(formatDateTime(entry.date)),
-                trailing: Text(
-                  '${formatWeight(entry.kilograms)} kg',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
 }

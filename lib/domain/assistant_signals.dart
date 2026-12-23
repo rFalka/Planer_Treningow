@@ -22,17 +22,33 @@ enum SignalKind {
   String get label => tr(_polish, _english);
 }
 
+/// Kto czyta sygnały. Od tego zależy, co może z nimi zrobić.
+enum SignalReader {
+  /// Ćwiczący według własnego planu: może sam zacząć lżejszy tydzień.
+  athlete,
+
+  /// Podopieczny: zmiany w planie omawia z trenerem.
+  client,
+
+  /// Trener, który ogląda wyniki podopiecznego.
+  trainer,
+}
+
 /// Sygnał asystenta na podsumowaniu po treningu.
 class AssistantSignal {
   const AssistantSignal({
     required this.kind,
     required this.message,
+    this.exerciseName,
     this.suggestsLighterWeek = false,
     this.suggestedCorrection,
   });
 
   final SignalKind kind;
   final String message;
+
+  /// Ćwiczenie, którego dotyczy; `null`, gdy całego treningu.
+  final String? exerciseName;
 
   /// Czy pod sygnałem pokazać przycisk „Lżejszy tydzień”.
   final bool suggestsLighterWeek;
@@ -46,16 +62,16 @@ class AssistantSignal {
 ///
 /// Zastój i spadek liczy z filtra modelu eksperymentalnego, bez treningów
 /// z lżejszego tygodnia i z ulgą po przerwie oraz bez ćwiczeń izolowanych.
-/// Zastój liczy się od nowa od powrotu po przerwie. Przy planie od trenera
-/// sygnał jest do omówienia z trenerem i nie proponuje lżejszego tygodnia.
+/// Zastój liczy się od nowa od powrotu po przerwie. Lżejszy tydzień
+/// proponuje tylko temu, kto ćwiczy według własnego planu.
 class SignalFinder {
   const SignalFinder({
     this.reserveCorrection = AppSettings.defaultReserveCorrection,
-    this.fromTrainer = false,
+    this.reader = SignalReader.athlete,
   });
 
   final double reserveCorrection;
-  final bool fromTrainer;
+  final SignalReader reader;
 
   static const plateauDays = 28;
   static const plateauMinSessions = 4;
@@ -85,7 +101,8 @@ class SignalFinder {
         comeback.since == workout.startedAt &&
         workout.logs.any((log) => log.isRelieved)) {
       final hasFewerSets =
-          !fromTrainer && comeback.hasFewerSetsAt(workout.startedAt);
+          reader == SignalReader.athlete &&
+          comeback.hasFewerSetsAt(workout.startedAt);
       return [
         AssistantSignal(
           kind: SignalKind.comeback,
@@ -127,13 +144,45 @@ class SignalFinder {
     return [...signals, ?calibration];
   }
 
-  String _withTrainer(String message) =>
-      fromTrainer ? '$message$_trainerNote' : message;
+  /// Sygnały z kilku treningów, np. z ostatniego tygodnia podopiecznego.
+  /// O ćwiczeniu mówi ostatni trening, w którym było, bo wcześniejszy sygnał
+  /// mógł się już wyjaśnić.
+  List<AssistantSignal> afterAll(
+    Iterable<CompletedWorkout> workouts,
+    TrainingHistory history,
+  ) {
+    final newestFirst = workouts.toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final examined = <String>{};
+    final kinds = <SignalKind>{};
+    final signals = <AssistantSignal>[];
+    for (final workout in newestFirst) {
+      final then = history.before(
+        workout.startedAt.add(const Duration(milliseconds: 1)),
+      );
+      for (final signal in after(workout, then)) {
+        final isNew = switch (signal.exerciseName) {
+          final name? => !examined.contains(exerciseKey(name)),
+          null => kinds.add(signal.kind),
+        };
+        if (isNew) signals.add(signal);
+      }
+      examined.addAll([
+        for (final log in workout.logs) exerciseKey(log.exerciseName),
+      ]);
+    }
+    return signals;
+  }
 
-  AssistantSignal _forPlan(SignalKind kind, String message) => AssistantSignal(
+  AssistantSignal _forPlan(
+    SignalKind kind,
+    String exerciseName,
+    String message,
+  ) => AssistantSignal(
     kind: kind,
-    message: _withTrainer(message),
-    suggestsLighterWeek: !fromTrainer,
+    exerciseName: exerciseName,
+    message: reader == SignalReader.client ? '$message$_trainerNote' : message,
+    suggestsLighterWeek: reader == SignalReader.athlete,
   );
 
   /// Spadek: dwa ostatnie treningi ponad 5% poniżej szacunku sprzed nich
@@ -146,10 +195,11 @@ class SignalFinder {
       final mean = (shortfalls[0]! + shortfalls[1]!) / 2;
       return _forPlan(
         SignalKind.decline,
+        name,
         tr(
           '$name: w dwóch ostatnich treningach RIR średnio o '
               '${_oneDecimal(-mean)} niższy niż w planie.',
-          '$name: in the last two workouts your RIR was on average '
+          '$name: in the last two workouts the RIR was on average '
               '${_oneDecimal(-mean)} lower than planned.',
         ),
       );
@@ -168,10 +218,11 @@ class SignalFinder {
       final worst = drops.reduce(math.min);
       return _forPlan(
         SignalKind.decline,
+        name,
         tr(
-          '$name: dwa ostatnie treningi poniżej Twojego szacunku 1RM '
+          '$name: dwa ostatnie treningi poniżej szacunku 1RM '
               '(do ${_percent(-worst)}% mniej).',
-          '$name: the last two workouts were below your estimated '
+          '$name: the last two workouts were below the estimated '
               '1RM (up to ${_percent(-worst)}% less).',
         ),
       );
@@ -209,6 +260,7 @@ class SignalFinder {
     final weeks = latest.date.difference(reference.date).inDays ~/ 7;
     return _forPlan(
       SignalKind.plateau,
+      name,
       tr(
         '$name: szacunek 1RM bez wyraźnego wzrostu od $weeks tygodni '
             '(${growth >= 0 ? '+' : '−'}${_percent(growth.abs())}%).',
@@ -219,7 +271,7 @@ class SignalFinder {
   }
 
   /// Kalibracja RIR po treningu z serią do upadku: o ile serie do upadku
-  /// różnią się od przewidywań z Twoich RIR, we wszystkich ćwiczeniach.
+  /// różnią się od przewidywań z wpisywanych RIR, we wszystkich ćwiczeniach.
   AssistantSignal? _calibration(
     CompletedWorkout workout,
     TrainingHistory history,
@@ -255,12 +307,12 @@ class SignalFinder {
     return AssistantSignal(
       kind: SignalKind.calibration,
       message: tr(
-        'W ${residuals.length} seriach do upadku robiłeś średnio o '
-            '${_oneDecimal(mean.abs())} powt. $direction, niż wynika z Twoich '
-            'RIR. Poprawka RIR ${_signed(suggested)} zamiast '
+        'W ${residuals.length} seriach do upadku wyszło średnio o '
+            '${_oneDecimal(mean.abs())} powt. $direction, niż wynika '
+            'z wpisywanych RIR. Poprawka RIR ${_signed(suggested)} zamiast '
             '${_signed(reserveCorrection)} lepiej by pasowała.',
-        'In ${residuals.length} sets to failure you did on average '
-            '${_oneDecimal(mean.abs())} reps $direction than your RIR '
+        '${residuals.length} sets to failure had on average '
+            '${_oneDecimal(mean.abs())} reps $direction than the entered RIR '
             'suggests. An RIR adjustment of ${_signed(suggested)} '
             'instead of ${_signed(reserveCorrection)} would fit better.',
       ),

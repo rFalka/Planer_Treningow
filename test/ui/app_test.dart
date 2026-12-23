@@ -1508,7 +1508,10 @@ void main() {
       await tapText(tester, 'Szacowany 1RM');
 
       expect(find.text('Przedział 80%'), findsOneWidget);
-      expect(find.textContaining('z Twoich treningów'), findsOneWidget);
+      expect(
+        find.textContaining('z treningów o różnych ciężarach'),
+        findsOneWidget,
+      );
       expect(find.textContaining('dolicza +1 powt.'), findsOneWidget);
       expect(find.textContaining('Wzór Epleya'), findsNothing);
       await tester.scrollUntilVisible(

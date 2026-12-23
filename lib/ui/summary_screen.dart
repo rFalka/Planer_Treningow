@@ -90,7 +90,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
       final all = TrainingHistory(await widget.history.loadAll());
       return SignalFinder(
         reserveCorrection: settings.reserveCorrection,
-        fromTrainer: widget.workout.assigned != null,
+        reader: widget.workout.assigned == null
+            ? SignalReader.athlete
+            : SignalReader.client,
       ).after(widget.workout, all);
     } on Exception {
       return const [];
