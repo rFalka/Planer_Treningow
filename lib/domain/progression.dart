@@ -145,11 +145,9 @@ class ProgressionAdvisor {
     }
     if (last.results.any((result) => result.weightKg == null)) return null;
     if (strength == null) {
-      return _allAtTop(last, exercise)
-          ? WeightAdvice.increase(step, isWholeSet: exercise is SpecialExercise)
-          : null;
+      return last.isFullyDone ? WeightAdvice.increase(step, exercise) : null;
     }
-    if (_allAtTop(last, exercise)) {
+    if (last.isFullyDone) {
       if (state != null) {
         final heaviest = last.results
             .map((result) => result.weightKg! + body!)
@@ -160,10 +158,10 @@ class ProgressionAdvisor {
         }
         final top = strength.reps.max + (reserve ?? 0);
         if (state.reportedRepsAt(heaviest + 2 * step) >= top) {
-          return WeightAdvice.increase(2 * step, isBig: true);
+          return WeightAdvice.increase(2 * step, exercise, isBig: true);
         }
       }
-      return WeightAdvice.increase(step);
+      return WeightAdvice.increase(step, exercise);
     }
     if (comparable.length >= 2 &&
         comparable.take(2).every((log) => _belowBottom(log, strength))) {
@@ -221,26 +219,15 @@ class ProgressionAdvisor {
   static double _floorToStep(double kg, double step) =>
       ((kg + 1e-9) / step).floorToDouble() * step;
 
-  /// Wszystkie serie z planu na tamten dzień zrobione, na górnej granicy
-  /// i z RIR nie niższym niż w tamtym planie.
-  static bool _allAtTop(ExerciseLog log, Exercise exercise) {
-    final planned = log.exercise ?? exercise;
-    if (log.results.length < planned.plannedResults) return false;
-    for (final (index, result) in log.results.indexed) {
-      if (!exercise.reachedTop(result)) return false;
-      final target = planned.reserveForSet(log.setNumber(index) - 1);
-      if (target != null && (result.reserve ?? -1) < target) return false;
-    }
-    return true;
-  }
-
   /// Któraś seria poniżej dolnej granicy przy RIR nie wyższym niż w planie
-  /// na tamten dzień.
+  /// na tamten dzień. Lżejsze serie po najcięższej się nie liczą.
   static bool _belowBottom(ExerciseLog log, StrengthExercise exercise) {
     final planned = log.exercise ?? exercise;
     for (final (index, result) in log.results.indexed) {
+      final set = log.setNumber(index) - 1;
+      if (!planned.leadsProgress(set)) continue;
       if (result.value >= exercise.reps.min) continue;
-      final target = planned.reserveForSet(log.setNumber(index) - 1);
+      final target = planned.reserveForSet(set);
       if (target == null || (result.reserve ?? 0) <= target) return true;
     }
     return false;

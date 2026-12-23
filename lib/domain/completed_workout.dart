@@ -54,6 +54,24 @@ class ExerciseLog {
   /// a sama pierwsza strona też liczy się jako seria.
   int get setCount => setNumber(results.length - 1);
 
+  /// Czy wszystkie serie, od których zależy progresja, wyszły w całości: na
+  /// górnej granicy i z RIR nie niższym niż w planie z tamtego dnia. Bez
+  /// rozpisu ćwiczenia nie da się tego powiedzieć.
+  bool get isFullyDone {
+    final planned = exercise;
+    if (planned == null) return false;
+    var leading = 0;
+    for (final (index, result) in results.indexed) {
+      final set = setNumber(index) - 1;
+      if (!planned.leadsProgress(set)) continue;
+      leading++;
+      if (!planned.reachedTop(result)) return false;
+      final target = planned.reserveForSet(set);
+      if (target != null && (result.reserve ?? -1) < target) return false;
+    }
+    return leading >= planned.leadingResults;
+  }
+
   /// Numer serii wyniku [index], licząc od 1. Wpisy sprzed wersji 0.1.6 nie
   /// mają rozpisu ćwiczenia, ale obie strony miały w nich zawsze tyle samo
   /// serii.

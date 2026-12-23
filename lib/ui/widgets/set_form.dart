@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
@@ -61,7 +63,7 @@ class _SetFormState extends SetEditorState<SetForm> {
   void initState() {
     super.initState();
     // Zero to brak celu, np. w AMRAP-ie na czas: pole czeka na wynik.
-    final value = widget.suggestedValue ?? exercise.suggestedValue;
+    final value = widget.suggestedValue ?? exercise.suggestedValueFor(setIndex);
     if (value > 0) _value.text = '$value';
     if (widget.suggestedWeight case final kg?) weight.text = formatWeight(kg);
   }
@@ -94,9 +96,7 @@ class _SetFormState extends SetEditorState<SetForm> {
       label: exercise.measure.label,
       controller: _value,
       step: exercise.measure == Measure.seconds ? 5 : 1,
-      startValue: exercise.suggestedValue > 0
-          ? exercise.suggestedValue.toDouble()
-          : 1,
+      startValue: math.max(1, exercise.suggestedValueFor(setIndex)).toDouble(),
     ),
     if (exercise.tracksWeight) weightField(),
     if (targetReserve case final target?)

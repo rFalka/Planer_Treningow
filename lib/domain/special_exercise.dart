@@ -94,6 +94,12 @@ class SpecialExercise extends Exercise {
   @override
   bool reachedTop(SetResult result) => technique.isFull(result);
 
+  @override
+  String get progressReason => tr(
+    'poprzednio wszystkie serie zrobione w całości',
+    'last time every set was completed in full',
+  );
+
   /// Porównuje się tylko serie zrobione dokładnie tą samą techniką: inna
   /// przerwa albo inny czas to inny wysiłek.
   @override
@@ -116,12 +122,12 @@ class SpecialExercise extends Exercise {
   }
 
   @override
-  SpecialExercise changedBy(WeekChange change) {
+  Set<GoalPart> get goalParts => const {GoalPart.technique};
+
+  @override
+  SpecialExercise _changed(WeekChange change) {
     final next = change.technique;
-    if (change.range != null ||
-        change.duration != null ||
-        change.intervals != null ||
-        (next != null && next.runtimeType != technique.runtimeType)) {
+    if (next != null && next.runtimeType != technique.runtimeType) {
       _wrongChange();
     }
     return copyWith(

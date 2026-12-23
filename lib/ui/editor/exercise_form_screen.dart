@@ -14,7 +14,6 @@ import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
 import '../../domain/side_sets.dart';
-import '../../domain/technique/technique.dart';
 import '../../domain/tempo.dart';
 import '../../domain/week_change.dart';
 import '../../domain/workout.dart';
@@ -25,6 +24,7 @@ import '../widgets/segmented_pills.dart';
 import '../widgets/tile_description.dart';
 import 'form_bar.dart';
 import 'plan_field.dart';
+import 'special_goal.dart';
 import 'special_kind.dart';
 import 'week_change_dialog.dart';
 
@@ -174,11 +174,21 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   bool get _isMain => widget.phase == WorkoutPhase.main;
   bool get _isNew => widget.initial == null;
   SpecialKind? get _special => widget.special;
-  Measure get _measure => _special?.example.measure ?? _kind.measure;
+  Measure get _measure => _special?.measure ?? _kind.measure;
   bool get _hasReps => _measure == Measure.reps;
-  bool get _hasReserve => _special?.example.hasReserve ?? true;
+  bool get _hasReserve => _special?.hasReserve ?? true;
   bool get _hasRampUp => _isMain && _hasReps && _tracksWeight;
   bool get _hasSideSets => _isMain && _perSide && _setsDiffer;
+
+  /// Zwykłe serie na powtórzenia, także ciężkie i lżejsze: z tempem, AMRAP-em
+  /// i asystentem progresji.
+  bool get _hasPlainSets => switch (_special) {
+    null => _kind == _Kind.strength,
+    final special => special == SpecialKind.topSet,
+  };
+
+  /// Czy serie mają własne pole, a nie są częścią pól techniki.
+  bool get _hasSetsField => !(_special?.countsSets ?? false);
   String get _reserveLabel => _measure.reserveLabel;
 
   List<TextEditingController> get _controllers => [
@@ -303,11 +313,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _rest.text = exercise.hasRest ? formatDuration(exercise.rest) : '';
     _changes = exercise.changes;
     _pace.text = exercise.pace ?? '';
+    if (SpecialGoal.of(exercise) case final goal?) _fillTechnique(goal);
     switch (exercise) {
-      case SpecialExercise(:final technique):
-        for (final (index, text) in _special!.write(technique).indexed) {
-          _technique[index].text = text;
-        }
       case StrengthExercise(:final reps, :final progression):
         _amount.text = reps.toString();
         _progression = progression;
@@ -316,9 +323,15 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       case DistanceExercise(:final lengths, :final lengthMeters):
         _amount.text = lengths.toString();
         _lengthMeters.text = '$lengthMeters';
-      case EnduranceExercise():
-        // [_Kind.of] już go odrzucił.
+      case SpecialExercise() || EnduranceExercise():
+        // Technika ma swoje pola, a wytrzymałość osobny formularz.
         break;
+    }
+  }
+
+  void _fillTechnique(SpecialGoal goal) {
+    for (final (index, text) in _special!.write(goal).indexed) {
+      _technique[index].text = text;
     }
   }
 
@@ -387,11 +400,35 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   /// Liczba serii ćwiczenia z formularza; `null`, dopóki pola są puste albo
   /// błędne.
   int? get _plannedSets {
+    if (!_hasSetsField) {
+      try {
+        return switch (_special!.read(_techniqueTexts)) {
+          TopSetGoal(:final sets) => sets,
+          TechniqueGoal() => null,
+        };
+      } on ValidationException {
+        return null;
+      }
+    }
     final counts = [
       for (final field in _hasSideSets ? _sideFields : [_sets])
         int.tryParse(field.text.trim()),
     ];
     return counts.contains(null) ? null : counts.nonNulls.reduce(math.max);
+  }
+
+  /// RIR z pola [text] dla celu [goal]. Przy ciężkich i lżejszych seriach
+  /// wystarczą dwie liczby.
+  static ReservePlan _parseReserveFor(SpecialGoal? goal, String text) {
+    final plan = parseReservePlan(text);
+    return switch (goal) {
+      TopSetGoal(:final sets, :final backOff) => spreadReserve(
+        plan,
+        topSets: backOff.topSets,
+        sets: sets,
+      ),
+      _ => plan,
+    };
   }
 
   /// Ćwiczenie z pól formularza. Zmiany tygodniowe [changes] sprawdza razem
@@ -405,15 +442,18 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             right: _checkSideSets(_rightSets.text),
           )
         : null;
-    final sets = _hasSideSets
-        ? _parseCount(_leftSets.text)
-        : _checkSets(_sets.text);
+    final goal = _special?.read(_techniqueTexts);
+    final sets = switch (goal) {
+      TopSetGoal(:final sets) => _checkSets('$sets'),
+      _ when _hasSideSets => parseCount(_leftSets.text),
+      _ => _checkSets(_sets.text),
+    };
     final rest = _parseOptionalRest(_rest.text);
     final sideRest = _perSide && _isMain
         ? _parseOptionalRest(_sideRest.text)
         : Duration.zero;
     final startSide = _perSide && _isMain ? _startSide : null;
-    final reserve = parseReservePlan(_reserve.text);
+    final reserve = _parseReserveFor(goal, _reserve.text);
     final isIsolation = _isMain && _isIsolation;
     final usesBodyweight = _isMain && _hasReps && _usesBodyweight;
     final weightStep = _isMain && _tracksWeight
@@ -425,10 +465,10 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     final rampUp = _hasRampUp && _rampUp.text.trim().isNotEmpty
         ? RampUp.parse(_rampUp.text, barKg: _parseBar(_bar.text))
         : null;
-    if (_special case final special?) {
+    if (goal case TechniqueGoal(:final technique)) {
       return SpecialExercise(
         name: name,
-        technique: special.read(_techniqueTexts),
+        technique: technique,
         rampUp: rampUp,
         sets: sets,
         sideSets: sideSets,
@@ -449,7 +489,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     return switch (_kind) {
       _Kind.strength => StrengthExercise(
         name: name,
-        reps: IntRange.parse(_amount.text),
+        reps: goal is TopSetGoal ? goal.reps : IntRange.parse(_amount.text),
+        backOff: goal is TopSetGoal ? goal.backOff : null,
         tempo: pace.isEmpty || pace == '-' ? null : Tempo.parse(pace),
         rampUp: rampUp,
         sets: sets,
@@ -493,7 +534,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       _Kind.distance => DistanceExercise(
         name: name,
         lengths: IntRange.parse(_amount.text),
-        lengthMeters: _parseCount(_lengthMeters.text),
+        lengthMeters: parseCount(_lengthMeters.text),
         movement: pace.isEmpty ? null : pace,
         sets: sets,
         sideSets: sideSets,
@@ -528,7 +569,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       weeks: weeks,
       fromWeek: initial?.fromWeek ?? lastWeek + 1,
       fields: [
-        for (final side in _hasSideSets ? Side.values : const [null])
+        for (final side in _setFields)
           (
             label: _setsLabel(side),
             hint: tr('bez zmian', 'unchanged'),
@@ -544,8 +585,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
             (
               label: field.label,
               hint: tr('bez zmian', 'unchanged'),
-              value: switch (initial?.technique) {
-                final technique? => special.write(technique)[index],
+              value: switch (_goalOf(initial)) {
+                final goal? => special.write(goal)[index],
                 null => '',
               },
             )
@@ -584,6 +625,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     );
   }
 
+  /// Strony, które w oknie zmiany mają pole z liczbą serii; `null` to jedno
+  /// wspólne pole.
+  List<Side?> get _setFields =>
+      _hasSideSets ? Side.values : [if (_hasSetsField) null];
+
+  static SpecialGoal? _goalOf(WeekChange? change) =>
+      change == null ? null : SpecialGoal.ofChange(change);
+
   /// Zmiana z pól okna: serii, celu i RIR. Puste pole jednej strony albo
   /// jednej liczby techniki zostawia to, co było wcześniej według [others].
   WeekChange _readChange(
@@ -598,47 +647,55 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         if (change.fromWeek < fromWeek) change,
     ]..sort((a, b) => a.fromWeek.compareTo(b.fromWeek));
 
-    final setFields = _hasSideSets ? Side.values.length : 1;
+    final setFields = _setFields.length;
     final sets = [
-      for (final text in texts.take(setFields)) read(text, _parseCount),
+      for (final text in texts.take(setFields)) read(text, parseCount),
     ];
     final changesSets = sets.any((count) => count != null);
     int setsOn(Side side) =>
         sets[side.index] ??
         earlier.map((change) => change.setsOn(side)).nonNulls.lastOrNull ??
-        _parseCount(_sideFields[side.index].text);
+        parseCount(_sideFields[side.index].text);
 
     final goal = texts
         .skip(setFields)
         .take(texts.length - setFields - (_hasReserve ? 1 : 0))
         .toList();
-    final changesTechnique =
-        _special != null && goal.any((text) => text.trim().isNotEmpty);
-    final before = switch (earlier
-        .map((change) => change.technique)
-        .nonNulls
-        .lastOrNull) {
-      final technique? => _special!.write(technique),
+    final before = switch (earlier.map(_goalOf).nonNulls.lastOrNull) {
+      final goal? => _special!.write(goal),
       null => _techniqueTexts,
     };
-    final reserve = _hasReserve ? read(texts.last, parseReservePlan) : null;
+    final changesGoal = goal.any((text) => text.trim().isNotEmpty);
+    // Cel jest też potrzebny, żeby rozpisać RIR na ciężkie i lżejsze serie.
+    final special = changesGoal || !_hasSetsField
+        ? _special?.read([
+            for (final (index, text) in goal.indexed)
+              text.trim().isEmpty ? before[index] : text,
+          ])
+        : null;
+    final changed = changesGoal ? special : null;
+    final reserve = _hasReserve
+        ? read(texts.last, (text) => _parseReserveFor(special, text))
+        : null;
     final isTimed = _special == null && _kind == _Kind.timed;
     return WeekChange(
       fromWeek: fromWeek,
-      sets: _hasSideSets && changesSets ? setsOn(Side.left) : sets.first,
+      sets: switch (changed) {
+        TopSetGoal(:final sets) => sets,
+        _ when _hasSideSets && changesSets => setsOn(Side.left),
+        _ => sets.firstOrNull,
+      },
       sideSets: _hasSideSets && changesSets
           ? SideSets.orNull(left: setsOn(Side.left), right: setsOn(Side.right))
           : null,
-      range: _special != null || isTimed
-          ? null
-          : read(goal.single, IntRange.parse),
+      range: switch (changed) {
+        TopSetGoal(:final reps) => reps,
+        _ when _special != null || isTimed => null,
+        _ => read(goal.single, IntRange.parse),
+      },
       duration: isTimed ? read(goal.single, parseDuration) : null,
-      technique: changesTechnique
-          ? _special!.read([
-              for (final (index, text) in goal.indexed)
-                text.trim().isEmpty ? before[index] : text,
-            ])
-          : null,
+      technique: changed is TechniqueGoal ? changed.technique : null,
+      backOff: changed is TopSetGoal ? changed.backOff : null,
       reserveTargets: reserve?.targets,
       amrapSets: reserve?.amrap ?? const {},
     );
@@ -712,7 +769,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   onSelected: _fillFromLibrary,
                 ),
                 if (_special case final special?)
-                  _TechniqueRules(special.example)
+                  _TechniqueRules(special.rules)
                 else
                   SegmentedPills(
                     labels: [for (final kind in _Kind.values) kind.label],
@@ -724,7 +781,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   _field(
                     _lengthMeters,
                     tr('Długość toru (m)', 'Lane length (m)'),
-                    check: _parseCount,
+                    check: parseCount,
                     number: true,
                   ),
                 if (_isMain) ...[
@@ -733,16 +790,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                       _field(
                         _reserve,
                         _reserveLabel,
-                        hint: _allowsAmrap
-                            ? tr('np. 2-2-A', 'e.g. 2-2-A')
-                            : tr('np. 2-2-1', 'e.g. 2-2-1'),
+                        hint: _reserveHint,
                         check: _checkReserve,
                       ),
                       _restField(),
                     )
                   else
                     _restField(),
-                  if (_special == null && _kind == _Kind.strength)
+                  if (_hasPlainSets)
                     _field(
                       _pace,
                       'Tempo',
@@ -760,7 +815,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                 ],
                 GroupedCard(
                   children: [
-                    if (_isMain)
+                    if (_isMain && _special != SpecialKind.topSet)
                       _toggle(
                         tr('Zapisuj ciężar', 'Record weight'),
                         _tracksWeight,
@@ -771,7 +826,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                         tr('Z masą ciała', 'With body weight'),
                         _usesBodyweight,
                         (value) => _usesBodyweight = value,
-                        subtitle: _special == null
+                        subtitle: _hasPlainSets
                             ? tr(
                                 'Np. podciąganie, dipy. Ciężar to wtedy '
                                     'obciążenie, a 1RM liczy się z masą ciała.',
@@ -804,7 +859,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                         _perSide = value;
                       },
                     ),
-                    if (_isMain && _perSide)
+                    if (_isMain && _perSide && _hasSetsField)
                       _toggle(
                         tr(
                           'Różna liczba serii na stronę',
@@ -828,10 +883,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                     check: _parseWeightStep,
                     number: true,
                   ),
-                if (_isMain &&
-                    _tracksWeight &&
-                    _special == null &&
-                    _kind == _Kind.strength)
+                if (_isMain && _tracksWeight && _hasPlainSets)
                   _progressionChoice(context),
                 if (_isMain && _perSide) ...[
                   _field(
@@ -1148,24 +1200,25 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       ],
       null => [_amountField()],
     };
+    final fields = [
+      if (_hasSetsField && !_hasSideSets) _setsField(null),
+      ...goal,
+    ];
     return [
-      if (_hasSideSets)
-        _pair(_setsField(Side.left), _setsField(Side.right))
-      else
-        _pair(_setsField(null), goal.removeAt(0)),
-      // Reszta parami, a ostatnie bez pary na całą szerokość.
-      for (var index = 0; index < goal.length; index += 2)
-        if (index + 1 < goal.length)
-          _pair(goal[index], goal[index + 1])
+      if (_hasSideSets) _pair(_setsField(Side.left), _setsField(Side.right)),
+      // Parami, a ostatnie bez pary na całą szerokość.
+      for (var index = 0; index < fields.length; index += 2)
+        if (index + 1 < fields.length)
+          _pair(fields[index], fields[index + 1])
         else
-          goal[index],
+          fields[index],
     ];
   }
 
   /// Kiedy aplikacja podbije ciężar o skok. AMRAP na czas nie ma górnej
   /// granicy, więc w nim skok to tylko krok przycisków.
   String get _weightStepNote => switch (_special) {
-    null => tr(
+    null || SpecialKind.topSet => tr(
       'O tyle aplikacja podbije ciężar, gdy zrobisz górę zakresu, '
           'np. 1,25 w podciąganiu',
       'The app adds this much when you hit the top of the range, '
@@ -1250,7 +1303,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       : parseRest(text).rest;
 
   int _checkSets(String text) {
-    final sets = _parseCount(text);
+    final sets = parseCount(text);
     if (_isMain) _checkPartners(sets);
     return sets;
   }
@@ -1258,7 +1311,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   /// Serie jednej strony. Z superserią porównuje się tę, która ma ich więcej,
   /// bo to ona decyduje o liczbie serii ćwiczenia.
   int _checkSideSets(String text) {
-    final sets = _parseCount(text);
+    final sets = parseCount(text);
     if (sets == _plannedSets) _checkPartners(sets);
     return sets;
   }
@@ -1276,16 +1329,6 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
         );
       }
     }
-  }
-
-  static int _parseCount(String text) {
-    final count = int.tryParse(text.trim());
-    if (count == null || count < 1 || count > 99) {
-      throw ValidationException(
-        tr('Podaj liczbę od 1 do 99.', 'Enter a number from 1 to 99.'),
-      );
-    }
-    return count;
   }
 
   static double? _parseBar(String text) {
@@ -1309,12 +1352,16 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     return step;
   }
 
-  /// Seria do upadku ma sens tylko w zwykłym ćwiczeniu na powtórzenia.
-  bool get _allowsAmrap => _special == null && _kind == _Kind.strength;
+  String get _reserveHint => switch (_special) {
+    // Dwie liczby: ciężkie i lżejsze serie.
+    SpecialKind.topSet => tr('np. 1-3', 'e.g. 1-3'),
+    _ when _hasPlainSets => tr('np. 2-2-A', 'e.g. 2-2-A'),
+    _ => tr('np. 2-2-1', 'e.g. 2-2-1'),
+  };
 
   void _checkReserve(String text) {
     final reserve = parseReservePlan(text);
-    if (reserve.amrap.isNotEmpty && !_allowsAmrap) {
+    if (reserve.amrap.isNotEmpty && !_hasPlainSets) {
       throw ValidationException(
         tr(
           'AMRAP (A) tylko w zwykłych ćwiczeniach na powtórzenia.',
@@ -1324,6 +1371,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
     final count = reserve.targets.length;
     final sets = _plannedSets;
+    // Dwie liczby przy ciężkich i lżejszych seriach rozpisze [spreadReserve].
+    if (count == 2 && _special == SpecialKind.topSet) return;
     if (count > 1 && sets != null && count != sets) {
       throw ValidationException(
         tr(
@@ -1345,11 +1394,11 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   }
 }
 
-/// Nazwa techniki specjalistycznej i jej zasady nad polami.
+/// Zasady techniki specjalistycznej nad jej polami.
 class _TechniqueRules extends StatelessWidget {
-  const _TechniqueRules(this.technique);
+  const _TechniqueRules(this.rules);
 
-  final Technique technique;
+  final String rules;
 
   @override
   Widget build(BuildContext context) {
@@ -1357,7 +1406,7 @@ class _TechniqueRules extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
-        technique.rules,
+        rules,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),

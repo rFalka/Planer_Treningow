@@ -1,3 +1,4 @@
+import 'back_off.dart';
 import 'endurance_protocol.dart';
 import 'errors.dart';
 import 'formatting.dart';
@@ -6,6 +7,10 @@ import 'language.dart';
 import 'set_result.dart';
 import 'side_sets.dart';
 import 'technique/technique.dart';
+
+/// Część celu serii, którą może zmienić [WeekChange]. Każde ćwiczenie ma tylko
+/// niektóre z nich.
+enum GoalPart { range, duration, intervals, technique, backOff }
 
 /// Zmiana ćwiczenia od wybranego tygodnia bloku, np. „od tygodnia 3: 3
 /// serie”. Obowiązuje do końca bloku albo do następnej zmiany tego samego
@@ -23,6 +28,7 @@ class WeekChange {
     Set<int> amrapSets = const {},
     List<ProtocolPart>? intervals,
     this.technique,
+    this.backOff,
   }) : sets = sideSets?.most ?? sets,
        reserveTargets = reserveTargets == null
            ? null
@@ -78,13 +84,21 @@ class WeekChange {
   /// 2 + 2 + 2.
   final Technique? technique;
 
+  /// Lżejsze serie po ciężkich, z nowymi liczbami. Zakres [range] dotyczy
+  /// wtedy ciężkich, a [sets] wszystkich.
+  final BackOff? backOff;
+
+  /// Części celu, które ta zmiana podaje.
+  Set<GoalPart> get goalParts => {
+    if (range != null) GoalPart.range,
+    if (duration != null) GoalPart.duration,
+    if (intervals != null) GoalPart.intervals,
+    if (technique != null) GoalPart.technique,
+    if (backOff != null) GoalPart.backOff,
+  };
+
   bool get isEmpty =>
-      sets == null &&
-      range == null &&
-      duration == null &&
-      reserveTargets == null &&
-      intervals == null &&
-      technique == null;
+      sets == null && reserveTargets == null && goalParts.isEmpty;
 
   /// RIR/SIR jak w planie, np. „4-3”.
   String? get reserveText => switch (reserveTargets) {
@@ -97,6 +111,11 @@ class WeekChange {
   String describe({Measure measure = Measure.reps}) => [
     if (sideSets case final sideSets?)
       tr('serie $sideSets', 'sets $sideSets')
+    else if ((sets, backOff) case (final sets?, final backOff?))
+      tr(
+        'serie ${backOff.topSets} + ${sets - backOff.topSets}',
+        'sets ${backOff.topSets} + ${sets - backOff.topSets}',
+      )
     else if (sets case final sets?)
       countOf(
         sets,
@@ -105,6 +124,8 @@ class WeekChange {
         tr('serii', 'sets'),
       ),
     if (range case final range?) measure.formatRange(range),
+    if (backOff case final backOff?)
+      tr('lżejsze ${backOff.goal}', 'back-off ${backOff.goal}'),
     if (duration case final duration?) formatDuration(duration),
     if (technique case final technique?) ...[technique.goal, ?technique.detail],
     if (reserveText case final text?)
@@ -114,8 +135,8 @@ class WeekChange {
     if (intervals case final intervals?) formatParts(intervals, isMain: true),
   ].join(', ');
 
-  /// Ta sama zmiana bez powtórzeń, czasu, długości i techniki, gdy ćwiczenie
-  /// zmienia rodzaj; `null`, gdy nic więcej nie zmieniała.
+  /// Ta sama zmiana bez celu serii, gdy ćwiczenie zmienia rodzaj; `null`, gdy
+  /// nic więcej nie zmieniała.
   WeekChange? withoutAmount() => sets == null && reserveTargets == null
       ? null
       : WeekChange(
@@ -137,6 +158,7 @@ class WeekChange {
           reserveTargets: reserveTargets,
           amrapSets: amrapSets,
           technique: technique,
+          backOff: backOff,
         );
 
   /// Ta sama zmiana od innego tygodnia.
@@ -150,5 +172,6 @@ class WeekChange {
     amrapSets: amrapSets,
     intervals: intervals,
     technique: technique,
+    backOff: backOff,
   );
 }

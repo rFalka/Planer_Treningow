@@ -276,7 +276,7 @@ class _ExerciseRow extends StatelessWidget {
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
               child: Text(
-                keepUnits(exercise.prescription),
+                exercise.prescriptionParts.map(keepUnits).join(' +\n'),
                 textAlign: TextAlign.end,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

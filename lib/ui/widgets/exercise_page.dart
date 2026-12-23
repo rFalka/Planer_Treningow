@@ -278,7 +278,15 @@ class _ExercisePageState extends State<ExercisePage>
         ? null
         : _results.last;
     final setsDone = _session.setsDoneIn(_index);
+    // Ciężar, który wynika z dzisiejszych serii, np. lżejszych po najcięższej.
+    final derivedWeight = exercise.loadAfter(
+      _results,
+      setsDone,
+      side: side,
+      bodyWeightKg: _session.bodyWeightKg ?? 0,
+    );
     final suggestedWeight =
+        derivedWeight ??
         firstSide?.weightKg ??
         suggestWeight(
           today: _results,
@@ -319,11 +327,16 @@ class _ExercisePageState extends State<ExercisePage>
                   ),
                   if (side != null && !_choosesSide)
                     tr('${side.label} strona', '${side.label} side'),
+                  ?exercise.setLabel(setsDone),
                 ].join(' · '),
                 style: styles.titleLarge,
               ),
               if (widget.previous case final previous?)
                 ..._previousLines(context, previous, setsDone, side),
+              if (derivedWeight != null)
+                if (exercise.derivedLoadNote(setsDone, derivedWeight)
+                    case final note?)
+                  Text(note, style: _accentStyle(context)),
             ],
           ),
         ),
@@ -413,6 +426,14 @@ class _ExercisePageState extends State<ExercisePage>
     );
   }
 
+  static TextStyle? _accentStyle(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.secondary,
+      fontWeight: FontWeight.w600,
+    );
+  }
+
   /// Wynik tej samej serii z poprzedniego razu i podpowiedź na dziś.
   List<Widget> _previousLines(
     BuildContext context,
@@ -425,10 +446,7 @@ class _ExercisePageState extends State<ExercisePage>
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final accent = muted?.copyWith(
-      color: theme.colorScheme.secondary,
-      fontWeight: FontWeight.w600,
-    );
+    final accent = _accentStyle(context);
     final planned = previous.log.exercise;
     final label = previous.advice?.isAfterBreak ?? false
         ? tr('Przed przerwą', 'Before the break')
@@ -440,7 +458,9 @@ class _ExercisePageState extends State<ExercisePage>
             'Ostatnio przy ${planned.prescription}',
             'Most recent at ${planned.prescription}',
           );
-    final advice = previous.advice;
+    // O lżejszej serii decyduje dzisiejsza najcięższa, a nie poprzedni raz.
+    final leads = _step.exercise.leadsProgress(setIndex);
+    final advice = leads ? previous.advice : null;
     final repTarget = result == null ? null : advice?.repTarget(result.value);
     return [
       if (result != null)
@@ -452,14 +472,8 @@ class _ExercisePageState extends State<ExercisePage>
         ),
       if (advice?.note case final note?)
         Text(note, style: accent)
-      else if (previous.weightIncreaseKg case final step?)
-        Text(
-          WeightAdvice.increaseNote(
-            step,
-            isWholeSet: _step.exercise is SpecialExercise,
-          ),
-          style: accent,
-        ),
+      else if (previous.weightIncreaseKg case final step? when leads)
+        Text(WeightAdvice.increaseNote(step, _step.exercise), style: accent),
       if (repTarget != null)
         Text(
           tr(

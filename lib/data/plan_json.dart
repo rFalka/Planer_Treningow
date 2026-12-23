@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../domain/back_off.dart';
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
@@ -52,11 +53,12 @@ int codeVersionOf(TrainingPlan plan) => [
 
 /// Najstarsza wersja kodu z [exercise] w planie albo w wynikach. Starsza
 /// aplikacja prosi wtedy o aktualizację, zamiast po cichu coś pominąć.
+/// Różną liczbę serii na stronę i techniki dodała wersja 0.3.7.
 int codeVersionFor(Exercise exercise) {
   final hasSideSets =
       exercise.sideSets != null ||
       exercise.changes.any((change) => change.sideSets != null);
-  if (hasSideSets || exercise is SpecialExercise) return 3;
+  if (hasSideSets || exercise.techniqueName != null) return 3;
   return exercise is EnduranceExercise ? 2 : 1;
 }
 
@@ -93,6 +95,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
       :final tempo,
       :final rampUp,
       :final progression,
+      :final backOff,
     ) =>
       {
         'type': 'strength',
@@ -102,6 +105,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
         'barKg': ?rampUp?.barKg,
         if (progression != ProgressionMode.auto)
           'progression': progression.name,
+        if (backOff != null) 'backOff': backOffToJson(backOff),
       },
     TimedExercise(:final duration) => {
       'type': 'timed',
@@ -154,6 +158,7 @@ Map<String, Object?> _changeToJson(WeekChange change) => {
     'main': partsToText(intervals, isMain: true),
   if (change.technique case final technique?)
     'technique': techniqueToJson(technique),
+  if (change.backOff case final backOff?) 'backOff': backOffToJson(backOff),
 };
 
 Map<String, int>? _sideSetsToJson(SideSets? sets) => sets == null
@@ -191,7 +196,14 @@ WeekChange _changeFromFields(JsonFields fields) => WeekChange(
     final technique? => techniqueFrom(technique),
     null => null,
   },
+  backOff: _backOffFrom(fields),
 );
+
+BackOff? _backOffFrom(JsonFields fields) =>
+    switch (fields.optionalObject('backOff')) {
+      final backOff? => backOffFrom(backOff),
+      null => null,
+    };
 
 /// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
 Side? sideFromJson(String? name) {
@@ -301,6 +313,7 @@ Exercise exerciseFromFields(JsonFields fields) {
               'progression',
             )] ??
             ProgressionMode.auto,
+        backOff: _backOffFrom(fields),
         sets: sets,
         sideSets: sideSets,
         rest: rest,

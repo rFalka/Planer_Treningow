@@ -1,3 +1,4 @@
+import '../domain/back_off.dart';
 import '../domain/errors.dart';
 import '../domain/int_range.dart';
 import '../domain/language.dart';
@@ -73,6 +74,18 @@ Technique techniqueFrom(JsonFields fields) {
     ),
   };
 }
+
+Map<String, Object?> backOffToJson(BackOff backOff) => {
+  if (backOff.topSets > 1) 'topSets': backOff.topSets,
+  'reps': rangeToText(backOff.reps),
+  'reduction': backOff.reduction,
+};
+
+BackOff backOffFrom(JsonFields fields) => BackOff(
+  topSets: fields.optionalNumber('topSets') ?? 1,
+  reps: IntRange.parse(fields.text('reps')),
+  reduction: fields.decimal('reduction'),
+);
 
 /// Zakres w zapisie, który czyta [IntRange.parse], np. „8-10”.
 String rangeToText(IntRange range) =>

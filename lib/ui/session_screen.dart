@@ -716,8 +716,17 @@ class _SessionScreenState extends State<SessionScreen> {
           'Set ${set + 1} of ${exercise.setsOn(side)}',
         ),
         if (side != null) tr('${side.label} strona', '${side.label} side'),
-        exercise.target,
+        exercise.targetFor(set),
         if (reserve != null) '${exercise.measure.reserveLabel} $reserve',
+        // Ciężar po top secie warto znać już w przerwie, żeby go zmienić.
+        if (exercise.loadAfter(
+              _session.resultsFor(index),
+              set,
+              side: side,
+              bodyWeightKg: _session.bodyWeightKg ?? 0,
+            )
+            case final kg?)
+          '${formatWeight(kg)} kg',
       ].join(' · '),
     );
   }

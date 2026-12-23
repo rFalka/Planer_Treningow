@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planer_treningow/domain/back_off.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -15,10 +16,12 @@ import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/exercise_progress_screen.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
 import 'package:planer_treningow/ui/widgets/rest_view.dart';
+import 'package:planer_treningow/ui/workout_preview_screen.dart';
 
 import 'fakes.dart';
 
@@ -165,6 +168,7 @@ void main() {
       await tap(tester, find.text('Specjalistyczne'));
       for (final name in [
         'Klaster',
+        'Top set + back-off',
         'Rest-pause / myo-reps',
         'Drop set',
         'Powtórzenia na czas',
@@ -273,6 +277,69 @@ void main() {
       expect(changed.technique, exercise.technique);
       expect(changed.rampUp.toString(), exercise.rampUp.toString());
       expect(changed.sets, 3);
+    });
+
+    testWidgets('top set ma ciężkie i lżejsze serie, a RIR z dwóch liczb', (
+      tester,
+    ) async {
+      await open(tester, const [], weeks: 4);
+      await tap(tester, find.text('Specjalistyczne'));
+      await tap(tester, find.text('Top set + back-off'));
+      expect(field('Serie'), findsNothing);
+      expect(find.text('Zapisuj ciężar'), findsNothing);
+      await enter(tester, 'Nazwa ćwiczenia', 'Przysiad');
+      await enter(tester, 'Powt. w ciężkich', '2-4');
+      await enter(tester, 'Lżejsze serie', '2');
+      await enter(tester, 'RIR', '1-3-3-3');
+      await tap(tester, find.text('Zapisz'));
+      expect(
+        find.text('Podaj 1 wartość albo 3, po jednej na serię.'),
+        findsOneWidget,
+      );
+      await enter(tester, 'RIR', '1-3');
+      await enter(tester, 'Tempo', '20x1');
+
+      await tap(tester, find.text('Dodaj zmianę'));
+      final dialog = find.byType(AlertDialog);
+      Future<void> change(String label, String text) => tester.enterText(
+        find.descendant(of: dialog, matching: field(label)),
+        text,
+      );
+      await change('Lżejsze serie', '3');
+      await change('RIR', '0-2');
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Zapisz')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'serie 1 + 3, 2–4 powt., lżejsze 6–8 powt. −12%, RIR 0-2-2-2',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Zapisz'));
+
+      final exercise = (await saved()).single as StrengthExercise;
+      expect(exercise.prescription, '1 × 2–4 powt. + 2 × 6–8 powt. −12%');
+      expect(exercise.reserveTargets, [1, 3, 3]);
+      expect(exercise.pace, '20x1');
+      expect(
+        exercise.inWeek(2).prescription,
+        '1 × 2–4 powt. + 3 × 6–8 powt. −12%',
+      );
+      expect(find.text('Top set + back-off'), findsOneWidget);
+
+      // Ponowne otwarcie pokazuje te same pola.
+      await tap(tester, find.text('Przysiad'));
+      expect(textIn(tester, 'Ciężkie serie'), '1');
+      expect(textIn(tester, 'Lżejsze serie'), '2');
+      expect(textIn(tester, 'Lżejsze o (%)'), '12');
+      expect(textIn(tester, 'RIR'), '1-3-3');
+      await enter(tester, 'Lżejsze o (%)', '15');
+      await tap(tester, find.text('Zapisz'));
+      final changed = (await saved()).single as StrengthExercise;
+      expect(changed.backOff!.reduction, 0.15);
+      expect(changed.changes, hasLength(1));
     });
 
     testWidgets('od wybranego tygodnia klaster może być dłuższy', (
@@ -556,6 +623,78 @@ void main() {
       });
     });
 
+    group('top set z back-offem', () {
+      StrengthExercise exercise({Duration rest = Duration.zero}) =>
+          StrengthExercise(
+            name: 'Squat',
+            reps: IntRange(3, 5),
+            sets: 3,
+            rest: rest,
+            tracksWeight: true,
+            reserveTargets: const [1, 3, 3],
+            backOff: BackOff(reps: IntRange(6, 8), reduction: 0.2),
+          );
+
+      testWidgets('po ciężkiej serii liczy lżejszą, już w przerwie', (
+        tester,
+      ) async {
+        await open(tester, [exercise(rest: const Duration(minutes: 3))]);
+        expect(find.text('Seria 1 z 3 · top set'), findsOneWidget);
+        expect(textIn(tester, 'Powtórzenia'), '3');
+        await enter(tester, 'Ciężar (kg)', '100');
+        await press(tester, 'Zapisz serię');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Seria 2 z 3 · 6–8 powt. · RIR 3 · 80 kg'),
+          findsOneWidget,
+        );
+        await press(tester, 'Pomiń');
+        await tester.pumpAndSettle();
+
+        expect(find.text('Seria 2 z 3 · back-off'), findsOneWidget);
+        expect(
+          find.text('20% lżej niż najcięższa dzisiejsza seria: 80 kg'),
+          findsOneWidget,
+        );
+        expect(textIn(tester, 'Powtórzenia'), '6');
+        expect(textIn(tester, 'Ciężar (kg)'), '80');
+        await enter(tester, 'Ciężar (kg)', '77,5');
+        await save(tester);
+        // Własna zmiana zostaje na następną serię.
+        expect(textIn(tester, 'Ciężar (kg)'), '77,5');
+        expect(find.textContaining('20% lżej'), findsNothing);
+      });
+
+      testWidgets('o podniesieniu ciężaru mówi tylko przy ciężkiej', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          [exercise()],
+          past: [
+            _done(16, exercise(), [
+              SetResult(
+                measure: Measure.reps,
+                value: 5,
+                weightKg: 100,
+                reserve: 1,
+              ),
+              for (var set = 0; set < 2; set++) _reps(6, kg: 80),
+            ]),
+          ],
+        );
+        expect(
+          find.text('+2,5 kg: poprzednio top set na górze zakresu'),
+          findsOneWidget,
+        );
+        expect(textIn(tester, 'Ciężar (kg)'), '102,5');
+        await save(tester);
+        expect(find.textContaining('+2,5 kg'), findsNothing);
+        expect(find.textContaining('Poprzednio (16'), findsOneWidget);
+        expect(textIn(tester, 'Ciężar (kg)'), '82,5');
+      });
+    });
+
     group('AMRAP na czas', () {
       final exercise = _exercise(
         TimedAmrap(_halfMinute),
@@ -723,6 +862,42 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     });
+  });
+
+  testWidgets('podgląd treningu mówi, jaka to technika', (tester) async {
+    _usePhone(tester);
+    final workout = Workout(
+      name: 'A',
+      mainExercises: [
+        _exercise(_cluster),
+        StrengthExercise(
+          name: 'Squat',
+          reps: IntRange(3, 5),
+          sets: 4,
+          tracksWeight: true,
+          backOff: BackOff(reps: IntRange(6, 8), reduction: 0.12),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkoutPreviewScreen(
+          plan: TrainingPlan(id: 'plan', name: 'Plan', workouts: [workout]),
+          workout: workout,
+          history: FakeHistoryRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Klaster'), findsOneWidget);
+    expect(find.text('Top set + back-off'), findsOneWidget);
+    expect(
+      find.text(
+        '${keepUnits('1 × 3–5 powt.')} +\n'
+        '${keepUnits('3 × 6–8 powt. −12%')}',
+      ),
+      findsOneWidget,
+    );
   });
 
   group('postępy', () {

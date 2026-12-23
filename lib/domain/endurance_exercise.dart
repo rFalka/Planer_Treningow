@@ -90,7 +90,10 @@ class EnduranceExercise extends Exercise {
   }
 
   @override
-  EnduranceExercise changedBy(WeekChange change) {
+  Set<GoalPart> get goalParts => const {GoalPart.intervals};
+
+  @override
+  EnduranceExercise _changed(WeekChange change) {
     final intervals = change.intervals;
     if (intervals == null) _wrongChange();
     return _with(protocol: protocol.withMain(intervals));

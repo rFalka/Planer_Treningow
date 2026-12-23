@@ -76,6 +76,11 @@ class SetCorrector {
     if (!exercise.tracksWeight || exercise.isAmrapSet(nextSetIndex)) {
       return null;
     }
+    // Pierwsza lżejsza seria liczy się z najcięższej, więc korekty nie
+    // potrzebuje.
+    if (exercise.isBackOffSet(nextSetIndex) != exercise.isBackOffSet(done)) {
+      return null;
+    }
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
     if (body == null) return null;
     final set = _weakestOfLastSet(today, exercise, nextSetIndex);
@@ -83,10 +88,11 @@ class SetCorrector {
     final weight = set.weightKg;
     if (weight == null || set.value < 1) return null;
 
+    final reps = exercise.repsFor(done);
     final planned = exercise.reserveForSet(done);
     final reported = set.toFailure ? 0 : set.reserve;
     final belowRange =
-        set.value < exercise.reps.min &&
+        set.value < reps.min &&
         (planned == null || reported == null || reported <= planned);
     final difference = planned == null || reported == null
         ? 0
@@ -106,8 +112,8 @@ class SetCorrector {
     final nextReserve = exercise.reserveForSet(nextSetIndex) ?? planned ?? 0;
     final targetReps =
         exercise.effectiveProgression == ProgressionMode.loadToReserve
-        ? exercise.reps.max
-        : set.value.clamp(exercise.reps.min, exercise.reps.max);
+        ? reps.max
+        : set.value.clamp(reps.min, reps.max);
     final step = exercise.weightStepKg;
     final ideal = todayState.loadFor(targetReps, nextReserve) - body;
     final rounded = math.max(0.0, (ideal / step).roundToDouble() * step);
@@ -123,11 +129,12 @@ class SetCorrector {
     }
     // Zmiana mniejsza niż skok: zostaje ciężar, zmienia się cel powtórzeń.
     // Odrobina zapasu, żeby 9,9999… z ułamków nie dało 9.
-    final reps = (todayState.reportedRepsAt(weight + body) - nextReserve + 1e-9)
-        .floor()
-        .clamp(1, exercise.reps.max);
-    if (reps == set.value) return null;
-    return SetCorrection(reason: reason, reps: reps);
+    final target =
+        (todayState.reportedRepsAt(weight + body) - nextReserve + 1e-9)
+            .floor()
+            .clamp(1, reps.max);
+    if (target == set.value) return null;
+    return SetCorrection(reason: reason, reps: target);
   }
 
   /// Wynik ostatniej pełnej serii; w ćwiczeniu jednostronnym słabsza

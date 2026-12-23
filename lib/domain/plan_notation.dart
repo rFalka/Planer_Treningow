@@ -106,6 +106,36 @@ ReservePlan parseReservePlan(String text) {
   return (targets: targets, amrap: amrap);
 }
 
+/// Rozpisuje na wszystkie serie RIR podany dwiema liczbami, jedną dla
+/// ciężkich serii i jedną dla lżejszych, np. „1-3”. Inny zapis zostaje bez
+/// zmian.
+ReservePlan spreadReserve(
+  ReservePlan plan, {
+  required int topSets,
+  required int sets,
+}) {
+  if (plan.targets.length != 2) return plan;
+  int sourceOf(int set) => set < topSets ? 0 : 1;
+  return (
+    targets: [for (var set = 0; set < sets; set++) plan.targets[sourceOf(set)]],
+    amrap: {
+      for (var set = 0; set < sets; set++)
+        if (plan.amrap.contains(sourceOf(set))) set,
+    },
+  );
+}
+
+/// Czyta liczbę serii albo długości, od 1 do 99.
+int parseCount(String text) {
+  final count = int.tryParse(text.trim());
+  if (count == null || count < 1 || count > 99) {
+    throw ValidationException(
+      tr('Podaj liczbę od 1 do 99.', 'Enter a number from 1 to 99.'),
+    );
+  }
+  return count;
+}
+
 /// Dzieli uwagi na osobne punkty.
 ///
 /// Tekst wklejony z PDF ma wiersze złamane w środku zdania, a nowy punkt

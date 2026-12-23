@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/back_off.dart';
 import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/int_range.dart';
 import '../../domain/language.dart';
+import '../../domain/plan_notation.dart';
+import '../../domain/set_result.dart';
 import '../../domain/technique/technique.dart';
 import '../../domain/technique/technique_notation.dart';
+import 'special_goal.dart';
 
 /// Pole techniki w kreatorze: podpis, przykład i to, czy wystarczy klawiatura
 /// z cyframi.
@@ -18,6 +22,7 @@ typedef TechniqueField = ({String label, String hint, bool isNumber});
 /// i nie muszą wiedzieć, której techniki dotyczą.
 enum SpecialKind {
   cluster(Icons.more_horiz_rounded),
+  topSet(Icons.vertical_align_top_rounded),
   restPause(Icons.pause_circle_outline_rounded),
   dropSet(Icons.trending_down_rounded),
   timedReps(Icons.hourglass_bottom_rounded),
@@ -26,30 +31,60 @@ enum SpecialKind {
 
   const SpecialKind(this.icon);
 
-  factory SpecialKind.of(Technique technique) => switch (technique) {
-    Cluster() => cluster,
-    RestPause() => restPause,
-    DropSet() => dropSet,
-    TimedReps() => timedReps,
-    TimedAmrap() => timedAmrap,
-    Emom() => emom,
+  factory SpecialKind.of(SpecialGoal goal) => switch (goal) {
+    TopSetGoal() => topSet,
+    TechniqueGoal(:final technique) => switch (technique) {
+      Cluster() => cluster,
+      RestPause() => restPause,
+      DropSet() => dropSet,
+      TimedReps() => timedReps,
+      TimedAmrap() => timedAmrap,
+      Emom() => emom,
+    },
   };
 
   /// `null`, gdy [exercise] to zwykłe ćwiczenie.
-  static SpecialKind? ofExercise(Exercise? exercise) => switch (exercise) {
-    SpecialExercise(:final technique) => SpecialKind.of(technique),
-    _ => null,
-  };
+  static SpecialKind? ofExercise(Exercise? exercise) =>
+      switch (SpecialGoal.of(exercise)) {
+        final goal? => SpecialKind.of(goal),
+        null => null,
+      };
 
   final IconData icon;
 
-  String get label => example.name;
+  String get label => switch (example) {
+    TechniqueGoal(:final technique) => technique.name,
+    TopSetGoal() => BackOff.name,
+  };
+
+  /// Zasady do przeczytania nad polami.
+  String get rules => switch (example) {
+    TechniqueGoal(:final technique) => technique.rules,
+    TopSetGoal() => BackOff.rules,
+  };
+
+  Measure get measure => switch (example) {
+    TechniqueGoal(:final technique) => technique.measure,
+    TopSetGoal() => Measure.reps,
+  };
+
+  bool get hasReserve => switch (example) {
+    TechniqueGoal(:final technique) => technique.hasReserve,
+    TopSetGoal() => true,
+  };
+
+  /// Czy serie są wśród [fields], więc osobne pole byłoby zbędne.
+  bool get countsSets => this == topSet;
 
   /// Jedno zdanie do menu.
   String get description => switch (this) {
     cluster => tr(
       'Kilka mini-serii z krótką przerwą w jednej serii, np. 2 + 2 + 2',
       'Several mini-sets with a short rest within one set, e.g. 2 + 2 + 2',
+    ),
+    topSet => tr(
+      'Jedna ciężka seria, a po niej lżejsze, liczone z niej procentem',
+      'One heavy set, then lighter ones as a percentage of it',
     ),
     restPause => tr(
       'Seria prawie do upadku, a po kilku oddechach krótkie mini-serie',
@@ -73,37 +108,48 @@ enum SpecialKind {
     ),
   };
 
-  /// Technika, od której zaczyna się nowe ćwiczenie.
-  Technique get example => switch (this) {
-    cluster => Cluster(
-      reps: const [2, 2, 2],
-      pause: const Duration(seconds: 30),
+  /// Liczby, od których zaczyna się nowe ćwiczenie.
+  SpecialGoal get example => switch (this) {
+    cluster => TechniqueGoal(
+      Cluster(reps: const [2, 2, 2], pause: const Duration(seconds: 30)),
     ),
-    restPause => RestPause(
-      reps: IntRange(12, 15),
-      miniSets: 4,
-      miniReps: IntRange(3, 5),
-      pause: const Duration(seconds: 15),
+    topSet => TopSetGoal(
+      sets: 4,
+      reps: IntRange(3, 5),
+      backOff: BackOff(reps: IntRange(6, 8), reduction: 0.12),
     ),
-    dropSet => DropSet(reps: IntRange(8, 10), drops: 2, reduction: 0.2),
-    timedReps => TimedReps(
-      count: 3,
-      seconds: IntRange(4, 6),
-      pause: const Duration(seconds: 5),
+    restPause => TechniqueGoal(
+      RestPause(
+        reps: IntRange(12, 15),
+        miniSets: 4,
+        miniReps: IntRange(3, 5),
+        pause: const Duration(seconds: 15),
+      ),
     ),
-    timedAmrap => TimedAmrap(const Duration(seconds: 60)),
-    emom => Emom(reps: 3, rounds: 10),
+    dropSet => TechniqueGoal(
+      DropSet(reps: IntRange(8, 10), drops: 2, reduction: 0.2),
+    ),
+    timedReps => TechniqueGoal(
+      TimedReps(
+        count: 3,
+        seconds: IntRange(4, 6),
+        pause: const Duration(seconds: 5),
+      ),
+    ),
+    timedAmrap => TechniqueGoal(TimedAmrap(const Duration(seconds: 60))),
+    emom => TechniqueGoal(Emom(reps: 3, rounds: 10)),
   };
 
   /// Serie i przerwa na początek nowego ćwiczenia.
   int get usualSets => switch (this) {
     cluster || dropSet || timedReps => 3,
+    topSet => 4,
     restPause => 2,
     timedAmrap || emom => 1,
   };
 
   Duration get usualRest => switch (this) {
-    cluster => const Duration(minutes: 3),
+    cluster || topSet => const Duration(minutes: 3),
     emom => Duration.zero,
     _ => const Duration(minutes: 2),
   };
@@ -122,6 +168,19 @@ enum SpecialKind {
       cluster => [
         text(tr('Mini-serie', 'Mini-sets'), tr('np. 2-2-2', 'e.g. 2-2-2')),
         pause,
+      ],
+      topSet => [
+        number(tr('Ciężkie serie', 'Top sets'), tr('np. 1', 'e.g. 1')),
+        text(
+          tr('Powt. w ciężkich', 'Reps in top sets'),
+          tr('np. 3-5', 'e.g. 3-5'),
+        ),
+        number(tr('Lżejsze serie', 'Back-off sets'), tr('np. 3', 'e.g. 3')),
+        text(
+          tr('Powt. w lżejszych', 'Back-off reps'),
+          tr('np. 6-8', 'e.g. 6-8'),
+        ),
+        number(tr('Lżejsze o (%)', 'Lighter by (%)'), tr('np. 12', 'e.g. 12')),
       ],
       restPause => [
         text(
@@ -163,8 +222,19 @@ enum SpecialKind {
     };
   }
 
-  /// Teksty pól z liczbami z [technique].
-  List<String> write(Technique technique) {
+  /// Teksty pól z liczbami z [goal].
+  List<String> write(SpecialGoal goal) => switch (goal) {
+    TechniqueGoal(:final technique) => _writeTechnique(technique),
+    TopSetGoal(:final sets, :final reps, :final backOff) => [
+      '${backOff.topSets}',
+      '$reps',
+      '${sets - backOff.topSets}',
+      '${backOff.reps}',
+      formatPercent(backOff.reduction),
+    ],
+  };
+
+  static List<String> _writeTechnique(Technique technique) {
     String seconds(Duration time) => '${time.inSeconds}';
     return switch (technique) {
       Cluster(:final reps, :final pause) => [reps.join('-'), seconds(pause)],
@@ -188,39 +258,60 @@ enum SpecialKind {
     };
   }
 
-  /// Technika z tekstów pól w kolejności [fields]. Zgłasza błąd, gdy któregoś
-  /// nie da się odczytać albo liczby są niemożliwe.
-  Technique read(List<String> texts) {
+  /// Cel z tekstów pól w kolejności [fields]. Zgłasza błąd, gdy któregoś nie
+  /// da się odczytać albo liczby są niemożliwe.
+  SpecialGoal read(List<String> texts) {
     // Pusta krótka przerwa znaczy „bez przerwy”, o ile technika na to pozwala.
     Duration pause(String text) =>
         text.trim().isEmpty ? Duration.zero : parseSeconds(text);
     switch (this) {
       case cluster:
-        return Cluster(reps: parseMiniSets(texts[0]), pause: pause(texts[1]));
+        return TechniqueGoal(
+          Cluster(reps: parseMiniSets(texts[0]), pause: pause(texts[1])),
+        );
+      case topSet:
+        final (top, lighter) = (parseCount(texts[0]), parseCount(texts[2]));
+        return TopSetGoal(
+          sets: top + lighter,
+          reps: IntRange.parse(texts[1]),
+          backOff: BackOff(
+            topSets: top,
+            reps: IntRange.parse(texts[3]),
+            reduction: parsePercent(texts[4]),
+          ),
+        );
       case restPause:
         final (:count, :range) = parseRepeated(texts[1]);
-        return RestPause(
-          reps: IntRange.parse(texts[0]),
-          miniSets: count,
-          miniReps: range,
-          pause: pause(texts[2]),
+        return TechniqueGoal(
+          RestPause(
+            reps: IntRange.parse(texts[0]),
+            miniSets: count,
+            miniReps: range,
+            pause: pause(texts[2]),
+          ),
         );
       case dropSet:
-        return DropSet(
-          reps: IntRange.parse(texts[0]),
-          drops: parseWhole(texts[1]),
-          reduction: parsePercent(texts[2]),
+        return TechniqueGoal(
+          DropSet(
+            reps: IntRange.parse(texts[0]),
+            drops: parseWhole(texts[1]),
+            reduction: parsePercent(texts[2]),
+          ),
         );
       case timedReps:
         final (:count, :range) = parseRepeated(texts[0]);
-        return TimedReps(count: count, seconds: range, pause: pause(texts[1]));
+        return TechniqueGoal(
+          TimedReps(count: count, seconds: range, pause: pause(texts[1])),
+        );
       case timedAmrap:
-        return TimedAmrap(parseSeconds(texts[0]));
+        return TechniqueGoal(TimedAmrap(parseSeconds(texts[0])));
       case emom:
-        return Emom(
-          reps: parseWhole(texts[0]),
-          rounds: parseWhole(texts[1]),
-          interval: parseSeconds(texts[2]),
+        return TechniqueGoal(
+          Emom(
+            reps: parseWhole(texts[0]),
+            rounds: parseWhole(texts[1]),
+            interval: parseSeconds(texts[2]),
+          ),
         );
     }
   }

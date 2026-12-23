@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'back_off.dart';
 import 'endurance_equipment.dart';
 import 'endurance_protocol.dart';
 import 'endurance_result.dart';
@@ -6,6 +9,7 @@ import 'formatting.dart';
 import 'int_range.dart';
 import 'language.dart';
 import 'ramp_up.dart';
+import 'reduced_load.dart';
 import 'set_result.dart';
 import 'side_sets.dart';
 import 'split_set_result.dart';
@@ -260,9 +264,17 @@ sealed class Exercise {
   static Exercise _apply(Exercise exercise, WeekChange change) =>
       exercise.changedBy(change);
 
-  /// To samo ćwiczenie po zmianie [change]. Klasa pochodna bierze z niej
-  /// pola, które ma, a resztę odrzuca z objaśnieniem.
-  Exercise changedBy(WeekChange change);
+  /// To samo ćwiczenie po zmianie [change]. Klasa pochodna mówi, które części
+  /// celu ma ([goalParts]) i jak je zmienić ([_changed]).
+  Exercise changedBy(WeekChange change) {
+    if (!goalParts.containsAll(change.goalParts)) _wrongChange();
+    return _changed(change);
+  }
+
+  /// Części celu, które można zmieniać co tydzień.
+  Set<GoalPart> get goalParts;
+
+  Exercise _changed(WeekChange change);
 
   /// Błąd, gdy zmiana dotyczy pola, którego to ćwiczenie nie ma.
   Never _wrongChange() => throw ValidationException(
@@ -308,13 +320,26 @@ sealed class Exercise {
   RampUp? get rampUp => null;
 
   /// Pełny cel serii, np. „10 powt. na stronę”.
-  String get target => perSide ? tr('$goal na stronę', '$goal per side') : goal;
+  String get target => _perSideText(goal);
+
+  /// Cel serii [index] (od zera). Zwykle każda ma ten sam [target].
+  String targetFor(int index) => target;
+
+  /// Wartość, od której zaczyna się formularz serii [index].
+  int suggestedValueFor(int index) => suggestedValue;
+
+  String _perSideText(String text) =>
+      perSide ? tr('$text na stronę', '$text per side') : text;
 
   /// Serie z celem, np. „3 × 8–10 powt.” albo „P: 3, L: 2 × 8–10 powt.”.
   String get prescription => switch (sideSets) {
     final sideSets? => '$sideSets × $goal',
     null => '$sets × $target',
   };
+
+  /// [prescription] w częściach, które najlepiej pokazać w osobnych
+  /// wierszach, np. serie ciężkie i lżejsze.
+  List<String> get prescriptionParts => [prescription];
 
   bool get hasRest => rest > Duration.zero;
   bool get hasSideRest => sideRest > Duration.zero;
@@ -331,6 +356,36 @@ sealed class Exercise {
 
   /// Czy seria [result] doszła do górnej granicy celu.
   bool reachedTop(SetResult result) => result.value >= goalMax;
+
+  /// Czy od serii [index] zależy, kiedy podnieść ciężar. Lżejsze serie po
+  /// najcięższej o tym nie decydują.
+  bool leadsProgress(int index) => true;
+
+  /// Ile wyników mają serie, od których zależy progresja.
+  int get leadingResults => plannedResults;
+
+  /// Powód skoku ciężaru, gdy poprzednio wszystko wyszło jak trzeba.
+  String get progressReason => tr(
+    'poprzednio wszystkie serie na górze zakresu',
+    'last time every set hit the top of the range',
+  );
+
+  /// Czym seria [index] różni się od pozostałych, np. „back-off”; `null`,
+  /// gdy niczym.
+  String? setLabel(int index) => null;
+
+  /// Skąd wziął się ciężar [kilograms] serii [index] z [loadAfter]; `null`,
+  /// gdy nie trzeba tego tłumaczyć.
+  String? derivedLoadNote(int index, double kilograms) => null;
+
+  /// Ciężar serii [index], który wynika z dzisiejszych wyników [today], np.
+  /// lżejszej po najcięższej; `null`, gdy od nich nie zależy.
+  double? loadAfter(
+    List<SetResult> today,
+    int index, {
+    Side? side,
+    double bodyWeightKg = 0,
+  }) => null;
 
   /// Czy seria o numerze [index] (od zera) to AMRAP.
   bool isAmrapSet(int index) => switch (reserveTargets.length) {
@@ -438,6 +493,7 @@ class StrengthExercise extends Exercise {
     this.tempo,
     this.rampUp,
     this.progression = ProgressionMode.auto,
+    this.backOff,
     super.sets,
     super.sideSets,
     super.rest,
@@ -462,10 +518,29 @@ class StrengthExercise extends Exercise {
         ),
       );
     }
+    if (backOff != null && !tracksWeight) {
+      throw ValidationException(
+        tr(
+          '$name: lżejsze serie wymagają ćwiczenia z ciężarem.',
+          '$name: back-off sets need an exercise with weight.',
+        ),
+      );
+    }
+    if (backOff != null && sideSets != null) {
+      throw ValidationException(
+        tr(
+          '$name: przy lżejszych seriach obie strony mają ich tyle samo.',
+          '$name: with back-off sets both sides do the same number of sets.',
+        ),
+      );
+    }
   }
 
   final IntRange reps;
   final Tempo? tempo;
+
+  /// Lżejsze serie po ciężkich; `null`, gdy wszystkie serie są takie same.
+  final BackOff? backOff;
 
   @override
   final RampUp? rampUp;
@@ -500,36 +575,142 @@ class StrengthExercise extends Exercise {
   @override
   int get goalMax => reps.max;
 
+  /// Ile pierwszych serii jest ciężkich. Gdy serii ubywa, np. w lżejszym
+  /// tygodniu, co najmniej jedna zostaje lżejsza, o ile są dwie.
+  int get topSets => switch (backOff) {
+    final backOff? => math.min(backOff.topSets, math.max(1, sets - 1)),
+    null => sets,
+  };
+
+  /// Czy seria [index] (od zera) jest już tą lżejszą.
+  bool isBackOffSet(int index) => backOff != null && index >= topSets;
+
+  /// Zakres powtórzeń serii [index].
+  IntRange repsFor(int index) => isBackOffSet(index) ? backOff!.reps : reps;
+
+  /// Np. „1 × 3–5 powt. + 3 × 6–8 powt. −12%”.
+  @override
+  String get prescription => prescriptionParts.join(' + ');
+
+  @override
+  List<String> get prescriptionParts => switch (backOff) {
+    final backOff? when topSets < sets => [
+      '$topSets × $goal',
+      _perSideText('${sets - topSets} × ${backOff.goal}'),
+    ],
+    _ => [super.prescription],
+  };
+
+  @override
+  String targetFor(int index) =>
+      isBackOffSet(index) ? _perSideText(formatReps(backOff!.reps)) : target;
+
+  @override
+  int suggestedValueFor(int index) => repsFor(index).min;
+
+  @override
+  bool leadsProgress(int index) => !isBackOffSet(index);
+
+  @override
+  int get leadingResults =>
+      backOff == null ? plannedResults : topSets * (perSide ? 2 : 1);
+
+  @override
+  String get progressReason => backOff == null
+      ? super.progressReason
+      : tr(
+          'poprzednio top set na górze zakresu',
+          'last time the top set hit the top of the range',
+        );
+
+  @override
+  String? setLabel(int index) => backOff == null
+      ? null
+      : isBackOffSet(index)
+      ? 'back-off'
+      : 'top set';
+
+  /// Tylko przy pierwszej lżejszej serii: następne powtarzają jej ciężar.
+  @override
+  String? derivedLoadNote(int index, double kilograms) => switch (backOff) {
+    final backOff? when index == topSets => tr(
+      '${formatPercent(backOff.reduction)}% lżej niż najcięższa dzisiejsza '
+          'seria: ${formatWeight(kilograms)} kg',
+      '${formatPercent(backOff.reduction)}% lighter than today’s heaviest '
+          'set: ${formatWeight(kilograms)} kg',
+    ),
+    _ => null,
+  };
+
+  /// Pierwsza lżejsza seria liczy się z najcięższej tego dnia, a następne
+  /// idą za nią, żeby zmiana wpisana przez ćwiczącego została.
+  @override
+  double? loadAfter(
+    List<SetResult> today,
+    int index, {
+    Side? side,
+    double bodyWeightKg = 0,
+  }) {
+    if (!isBackOffSet(index)) return null;
+    final weights = [
+      for (final (position, result) in today.indexed)
+        if (result.side == side)
+          if (result.weightKg case final kg?)
+            (kg: kg, isLighter: isBackOffSet(setOfResult(position))),
+    ];
+    if (weights.isEmpty) return null;
+    if (weights.last.isLighter) return weights.last.kg;
+    return reducedLoad(
+      weights.map((set) => set.kg).reduce(math.max),
+      backOff!.reduction,
+      stepKg: weightStepKg,
+      bodyKg: usesBodyweight ? bodyWeightKg : 0,
+    );
+  }
+
+  /// Z lżejszymi seriami porównuje się tylko takie samo ćwiczenie. O ile są
+  /// lżejsze, nie ma znaczenia, bo ich ciężar i tak wynika z najcięższej.
+  @override
+  bool hasSameGoalAs(Exercise other) =>
+      super.hasSameGoalAs(other) &&
+      other is StrengthExercise &&
+      other.backOff?.reps == backOff?.reps;
+
+  @override
+  String? get techniqueName => backOff == null ? null : BackOff.name;
+
   @override
   String? get pace => tempo?.toString();
 
   @override
   List<({String title, String text})> get explanations => [
+    if (backOff != null) (title: BackOff.name, text: BackOff.rules),
     if (tempo case final tempo?)
       (title: 'Tempo $tempo', text: tempo.description),
   ];
 
   @override
-  StrengthExercise changedBy(WeekChange change) {
-    if (change.duration != null ||
-        change.intervals != null ||
-        change.technique != null) {
-      _wrongChange();
-    }
-    return copyWith(
-      sets: change.sets,
-      sideSets: change.sideSets,
-      reps: change.range,
-      reserveTargets: change.reserveTargets,
-      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
-    );
-  }
+  Set<GoalPart> get goalParts => {
+    GoalPart.range,
+    if (backOff != null) GoalPart.backOff,
+  };
+
+  @override
+  StrengthExercise _changed(WeekChange change) => copyWith(
+    sets: change.sets,
+    sideSets: change.sideSets,
+    reps: change.range,
+    backOff: change.backOff,
+    reserveTargets: change.reserveTargets,
+    amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+  );
 
   @override
   StrengthExercise copyWith({
     int? sets,
     SideSets? sideSets,
     IntRange? reps,
+    BackOff? backOff,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
@@ -540,6 +721,7 @@ class StrengthExercise extends Exercise {
     tempo: tempo,
     rampUp: rampUp,
     progression: progression,
+    backOff: backOff ?? this.backOff,
     sets: sets ?? this.sets,
     sideSets: _sidesFor(sets, sideSets),
     rest: rest,
@@ -607,20 +789,16 @@ class TimedExercise extends Exercise {
   Duration? get countdown => duration;
 
   @override
-  TimedExercise changedBy(WeekChange change) {
-    if (change.range != null ||
-        change.intervals != null ||
-        change.technique != null) {
-      _wrongChange();
-    }
-    return copyWith(
-      sets: change.sets,
-      sideSets: change.sideSets,
-      duration: change.duration,
-      reserveTargets: change.reserveTargets,
-      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
-    );
-  }
+  Set<GoalPart> get goalParts => const {GoalPart.duration};
+
+  @override
+  TimedExercise _changed(WeekChange change) => copyWith(
+    sets: change.sets,
+    sideSets: change.sideSets,
+    duration: change.duration,
+    reserveTargets: change.reserveTargets,
+    amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+  );
 
   @override
   TimedExercise copyWith({
@@ -715,20 +893,16 @@ class DistanceExercise extends Exercise {
   String? get pace => movement;
 
   @override
-  DistanceExercise changedBy(WeekChange change) {
-    if (change.duration != null ||
-        change.intervals != null ||
-        change.technique != null) {
-      _wrongChange();
-    }
-    return copyWith(
-      sets: change.sets,
-      sideSets: change.sideSets,
-      lengths: change.range,
-      reserveTargets: change.reserveTargets,
-      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
-    );
-  }
+  Set<GoalPart> get goalParts => const {GoalPart.range};
+
+  @override
+  DistanceExercise _changed(WeekChange change) => copyWith(
+    sets: change.sets,
+    sideSets: change.sideSets,
+    lengths: change.range,
+    reserveTargets: change.reserveTargets,
+    amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+  );
 
   @override
   DistanceExercise copyWith({

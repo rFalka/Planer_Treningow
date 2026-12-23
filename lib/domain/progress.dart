@@ -70,40 +70,24 @@ class WeightAdvice {
     this.relief,
   });
 
-  /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny,
-  /// a [isWholeSet] w technikach, które zamiast zakresu mają całą serię do
-  /// zrobienia.
+  /// Skok w górę w ćwiczeniu [exercise]; [isBig], gdy model widzi duży zapas
+  /// i skok jest podwójny.
   factory WeightAdvice.increase(
-    double kg, {
+    double kg,
+    Exercise exercise, {
     bool isBig = false,
-    bool isWholeSet = false,
   }) => WeightAdvice._(
     AdviceKind.increase,
     changeKg: kg,
-    note: isBig
-        ? tr(
-            '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-                'zakresu z dużym zapasem',
-            '+${formatWeight(kg)} kg: last time every set hit the top '
-                'of the range with plenty in reserve',
-          )
-        : increaseNote(kg, isWholeSet: isWholeSet),
+    note: [
+      increaseNote(kg, exercise),
+      if (isBig) tr('z dużym zapasem', 'with plenty in reserve'),
+    ].join(' '),
   );
 
   /// Powód zwykłego skoku ciężaru, także bez asystenta.
-  static String increaseNote(double kg, {required bool isWholeSet}) =>
-      isWholeSet
-      ? tr(
-          '+${formatWeight(kg)} kg: poprzednio wszystkie serie zrobione '
-              'w całości',
-          '+${formatWeight(kg)} kg: last time every set was completed in full',
-        )
-      : tr(
-          '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-              'zakresu',
-          '+${formatWeight(kg)} kg: last time every set hit the top '
-              'of the range',
-        );
+  static String increaseNote(double kg, Exercise exercise) =>
+      '+${formatWeight(kg)} kg: ${exercise.progressReason}';
 
   /// Ten sam ciężar i cel o powtórzenie wyżej, najwyżej do [goalMax].
   /// [tooBigStepKg], gdy skok byłby za duży na ten zakres.
@@ -531,7 +515,7 @@ class TrainingHistory {
             date: workout.startedAt,
             log: log,
             isComparable: true,
-            weightIncreaseKg: _increase(exercise, planned, log),
+            weightIncreaseKg: _increase(exercise, log),
           );
         }
         final other = PreviousPerformance(
@@ -562,22 +546,14 @@ class TrainingHistory {
     ];
   }
 
-  /// Skok ciężaru, gdy poprzednio wszystkie serie były na górnej granicy
-  /// zakresu, z ciężarem i z zapasem nie mniejszym niż w planie.
-  static double? _increase(
-    Exercise exercise,
-    Exercise planned,
-    ExerciseLog log,
-  ) {
-    if (!exercise.tracksWeight) return null;
-    if (log.results.length < planned.plannedResults) return null;
-    for (final (index, result) in log.results.indexed) {
-      if (result.weightKg == null || !planned.reachedTop(result)) return null;
-      final target = planned.reserveForSet(log.setNumber(index) - 1);
-      if (target != null && (result.reserve ?? -1) < target) return null;
-    }
-    return exercise.weightStepKg;
-  }
+  /// Skok ciężaru, gdy poprzednio wszystko wyszło w całości i ze znanym
+  /// ciężarem.
+  static double? _increase(Exercise exercise, ExerciseLog log) =>
+      exercise.tracksWeight &&
+          log.isFullyDone &&
+          log.results.every((result) => result.weightKg != null)
+      ? exercise.weightStepKg
+      : null;
 
   /// Ćwiczenia z historii, od ostatnio robionego.
   List<ExerciseSummary> get exercises {
