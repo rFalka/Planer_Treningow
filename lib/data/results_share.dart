@@ -2,6 +2,7 @@ import '../domain/client.dart';
 import '../domain/endurance_progress.dart';
 import '../domain/language.dart';
 import '../domain/training_week.dart';
+import 'heart_rate_json.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
 import 'results_json.dart';
@@ -51,6 +52,7 @@ class ResultsCode extends ShareCode<ClientReport> {
       'skipped': [
         for (final workout in content.skipped) skippedToJson(workout),
       ],
+    if (content.heartRateZones case final zones?) 'zones': zonesToJson(zones),
   };
 
   @override
@@ -63,6 +65,7 @@ class ResultsCode extends ShareCode<ClientReport> {
         completedWorkoutFromJson(workout),
     ],
     skipped: fields.objects('skipped').map(skippedFromFields),
+    heartRateZones: zonesFrom(fields.optionalObject('zones')),
   );
 }
 

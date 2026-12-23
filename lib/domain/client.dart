@@ -1,5 +1,6 @@
 import 'completed_workout.dart';
 import 'errors.dart';
+import 'heart_rate_zones.dart';
 import 'identifier.dart';
 import 'language.dart';
 import 'result_sharing.dart';
@@ -16,6 +17,7 @@ class ClientReport {
     required this.sentAt,
     required Iterable<CompletedWorkout> workouts,
     Iterable<SkippedWorkout> skipped = const [],
+    this.heartRateZones,
   }) : name = _cleaned(name),
        workouts = List.unmodifiable(workouts),
        skipped = List.unmodifiable(skipped) {
@@ -39,24 +41,38 @@ class ClientReport {
     }
   }
 
-  /// Wyniki z tygodni [weeks] podpisane [name]. Masa ciała idzie tylko
-  /// wtedy, gdy pozwala na to [sharing].
+  /// Wyniki z tygodni [weeks] podpisane [name]. Masa ciała i tętno idą tylko
+  /// wtedy, gdy pozwala na to [sharing], a strefy [zones] tylko razem
+  /// z tętnem.
   factory ClientReport.of(
     Iterable<WeekResults> weeks, {
     required ResultSharing sharing,
     required String name,
     required DateTime sentAt,
-  }) => ClientReport(
-    senderId: sharing.senderId ?? '',
-    name: name,
-    sentAt: sentAt,
-    workouts: [
+    HeartRateZones? zones,
+  }) {
+    CompletedWorkout allowed(CompletedWorkout workout) {
+      final weighed = sharing.includesBodyWeight
+          ? workout
+          : workout.withoutBodyWeight();
+      return sharing.includesHeartRate ? weighed : weighed.withHeartRate(null);
+    }
+
+    final workouts = [
       for (final week in weeks)
-        for (final workout in week.done)
-          sharing.includesBodyWeight ? workout : workout.withoutBodyWeight(),
-    ],
-    skipped: [for (final week in weeks) ...week.skipped],
-  );
+        for (final workout in week.done) allowed(workout),
+    ];
+    return ClientReport(
+      senderId: sharing.senderId ?? '',
+      name: name,
+      sentAt: sentAt,
+      workouts: workouts,
+      skipped: [for (final week in weeks) ...week.skipped],
+      heartRateZones: workouts.any((workout) => workout.heartRate != null)
+          ? zones
+          : null,
+    );
+  }
 
   /// Losowy identyfikator aplikacji podopiecznego.
   final String senderId;
@@ -66,6 +82,10 @@ class ClientReport {
   final DateTime sentAt;
   final List<CompletedWorkout> workouts;
   final List<SkippedWorkout> skipped;
+
+  /// Strefy tętna podopiecznego, potrzebne do analizy; `null`, gdy ich nie
+  /// podał albo nie wysyła tętna.
+  final HeartRateZones? heartRateZones;
 
   /// Tygodnie z wiadomości, od najnowszego.
   List<WeekResults> get weeks => WeekResults.split(workouts, skipped);
@@ -83,6 +103,7 @@ class Client {
     required this.lastReportAt,
     required Iterable<CompletedWorkout> workouts,
     Iterable<SkippedWorkout> skipped = const [],
+    this.heartRateZones,
   }) : senderIds = Set.unmodifiable(senderIds),
        workouts = List.unmodifiable(
          workouts.toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
@@ -111,6 +132,7 @@ class Client {
     lastReportAt: report.sentAt,
     workouts: report.workouts,
     skipped: report.skipped,
+    heartRateZones: report.heartRateZones,
   );
 
   /// Identyfikator w aplikacji trenera, także nazwa pliku.
@@ -130,6 +152,10 @@ class Client {
   /// Treningi, od najnowszego.
   final List<CompletedWorkout> workouts;
   final List<SkippedWorkout> skipped;
+
+  /// Strefy tętna z ostatniej wiadomości, która je miała, albo podane przez
+  /// trenera.
+  final HeartRateZones? heartRateZones;
 
   /// Tygodnie, od najnowszego.
   List<WeekResults> get weeks => WeekResults.split(workouts, skipped);
@@ -158,6 +184,9 @@ class Client {
               (done: report.workouts, skipped: report.skipped),
               (done: workouts, skipped: skipped),
             ),
+      heartRateZones: isNewer
+          ? report.heartRateZones ?? heartRateZones
+          : heartRateZones ?? report.heartRateZones,
     );
   }
 
@@ -175,16 +204,26 @@ class Client {
       (done: other.workouts, skipped: other.skipped),
       (done: workouts, skipped: skipped),
     ),
+    heartRateZones: heartRateZones ?? other.heartRateZones,
   );
 
-  Client renamed(String name) => Client(
-    id: id,
-    name: name.trim(),
-    senderIds: senderIds,
-    lastReportAt: lastReportAt,
-    workouts: workouts,
-    skipped: skipped,
-  );
+  Client renamed(String name) => _copy(name: name.trim());
+
+  Client withHeartRateZones(HeartRateZones? zones) =>
+      _copy(heartRateZones: () => zones);
+
+  Client _copy({String? name, HeartRateZones? Function()? heartRateZones}) =>
+      Client(
+        id: id,
+        name: name ?? this.name,
+        senderIds: senderIds,
+        lastReportAt: lastReportAt,
+        workouts: workouts,
+        skipped: skipped,
+        heartRateZones: heartRateZones == null
+            ? this.heartRateZones
+            : heartRateZones(),
+      );
 
   /// Czy oba mają te same wyniki; nazwa i data wysłania się nie liczą.
   bool hasSameResultsAs(Client other) {
@@ -194,10 +233,12 @@ class Client {
           final own = mine[_keyOf(workout)];
           return own != null &&
               own.comment == workout.comment &&
-              own.bodyWeightKg == workout.bodyWeightKg;
+              own.bodyWeightKg == workout.bodyWeightKg &&
+              own.heartRate == workout.heartRate;
         }) &&
         other.skipped.length == skipped.length &&
-        other.skipped.every(skipped.contains);
+        other.skipped.every(skipped.contains) &&
+        other.heartRateZones == heartRateZones;
   }
 
   /// Ile treningów z [other] tu brakuje.
@@ -210,13 +251,24 @@ class Client {
   static int _keyOf(CompletedWorkout workout) =>
       workout.startedAt.millisecondsSinceEpoch;
 
+  /// Nowszy zapis treningu zastępuje starszy, ale bez tętna nie kasuje tego,
+  /// które trener już dostał.
   static Iterable<CompletedWorkout> _merged(
     Iterable<CompletedWorkout> older,
     Iterable<CompletedWorkout> newer,
-  ) => {
-    for (final workout in older) _keyOf(workout): workout,
-    for (final workout in newer) _keyOf(workout): workout,
-  }.values;
+  ) {
+    final merged = {for (final workout in older) _keyOf(workout): workout};
+    for (final workout in newer) {
+      merged.update(
+        _keyOf(workout),
+        (known) => workout.heartRate == null
+            ? workout.withHeartRate(known.heartRate)
+            : workout,
+        ifAbsent: () => workout,
+      );
+    }
+    return merged.values;
+  }
 
   /// Opuszczone treningi po połączeniu. Tydzień, który jest w obu, bierze
   /// z nowszych danych, ale bez treningów zrobionych według starszych

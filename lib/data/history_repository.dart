@@ -7,6 +7,7 @@ import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/set_result.dart';
 import 'endurance_json.dart';
+import 'heart_rate_json.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
 import 'plan_json.dart';
@@ -122,6 +123,7 @@ Map<String, Object?> completedWorkoutToJson(
   'variant': ?workout.variant?.name,
   'assigned': ?originToJson(workout.origin),
   if (workout.comment.isNotEmpty) 'comment': workout.comment,
+  if (workout.heartRate case final track?) 'heartRate': heartRateToJson(track),
   'logs': [
     for (final log in workout.logs)
       {
@@ -185,6 +187,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     variant: variantFromJson(fields),
     origin: originFromFields(fields.optionalObject('assigned')),
     comment: fields.optionalText('comment') ?? '',
+    heartRate: heartRateFrom(fields.optionalObject('heartRate')),
     logs: [
       for (final log in fields.objects('logs'))
         ExerciseLog(

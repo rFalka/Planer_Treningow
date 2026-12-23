@@ -6,6 +6,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/protocol_notation.dart';
 import 'package:planer_treningow/domain/stair_machine.dart';
 import 'package:planer_treningow/domain/week_change.dart';
+import 'package:planer_treningow/domain/workout_origin.dart';
 import 'package:planer_treningow/domain/workout_variant.dart';
 
 // Wspólne dane do testów treningu wytrzymałościowego.
@@ -91,11 +92,13 @@ CompletedWorkout enduranceWorkout(
   StairMachine? machine,
   int? effort,
   WorkoutVariant? variant,
+  WorkoutOrigin? origin,
 }) => CompletedWorkout(
   workoutName: 'Bieganie',
   startedAt: date,
   finishedAt: date.add(const Duration(hours: 1)),
   variant: variant,
+  origin: origin,
   logs: [
     ExerciseLog(
       exerciseName: exercise.name,

@@ -1,9 +1,8 @@
 import '../domain/app_settings.dart';
-import '../domain/errors.dart';
-import '../domain/heart_rate_zones.dart';
 import '../domain/language.dart';
 import '../domain/result_sharing.dart';
 import '../domain/stair_machine.dart';
+import 'heart_rate_json.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
 import 'results_json.dart';
@@ -58,7 +57,7 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   if (settings.resultSharing != const ResultSharing.none())
     'resultSharing': resultSharingToJson(settings.resultSharing),
   if (settings.heartRateZones case final zones?)
-    'heartRate': {'max': zones.max, 'zones': zones.starts},
+    'heartRate': zonesToJson(zones),
   'stairMachine': ?settings.stairMachine?.name,
 };
 
@@ -107,20 +106,10 @@ AppSettings settingsFromJson(Object? json) {
       final saved? => resultSharingFromFields(saved),
       null => standard.resultSharing,
     },
-    heartRateZones: _zonesFrom(fields.optionalObject('heartRate')),
+    heartRateZones: zonesFrom(fields.optionalObject('heartRate')),
     stairMachine: StairMachine.values
         .asNameMap()[fields.optionalText('stairMachine')],
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );
-}
-
-/// Błędne strefy znikają, zamiast zabrać ze sobą resztę ustawień.
-HeartRateZones? _zonesFrom(JsonFields? fields) {
-  if (fields == null) return null;
-  try {
-    return HeartRateZones(fields.number('max'), fields.list<int>('zones'));
-  } on AppException {
-    return null;
-  }
 }

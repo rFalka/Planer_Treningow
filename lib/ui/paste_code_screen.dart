@@ -334,8 +334,9 @@ class _ResultsPreview extends StatelessWidget {
         ? tr('Masz już te wyniki.', 'You already have these results.')
         : switch (known.countNewIn(report.workouts)) {
             0 => tr(
-              'Bez nowych treningów: zmieniły się komentarze albo powody.',
-              'No new workouts: comments or reasons have changed.',
+              'Bez nowych treningów: zmieniły się komentarze, powody albo '
+                  'tętno.',
+              'No new workouts: comments, reasons or heart rate have changed.',
             ),
             final count => tr(
               'Nowe treningi: $count.',

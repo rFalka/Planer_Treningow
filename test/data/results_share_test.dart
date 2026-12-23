@@ -4,12 +4,15 @@ import 'package:planer_treningow/data/results_share.dart';
 import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/ui/formatting.dart';
 
 import '../client_results.dart';
+import '../endurance.dart';
+import '../heart_rate.dart';
 
 const _code = ResultsCode();
 final _plan = receivedPlan();
@@ -91,6 +94,34 @@ void main() {
     expect(read.skipped.first.week, week);
     expect(read.skipped.first.reason?.label, 'Wyjazd służbowy');
     expect(read.skipped.last.reason, isNull);
+  });
+
+  test('tętno idzie razem ze strefami', () {
+    final start = DateTime(2026, 12, 14, 18);
+    // Sekunda po sekundzie coś innego, jak w prawdziwym pomiarze.
+    final track = trackOf(start, [
+      for (var second = 0; second < 3000; second++)
+        (1, 110 + (second ~/ 40) % 50 + second * 7 % 3),
+      (30, 0),
+      (30, 150),
+    ]);
+    final zones = HeartRateZones(190, const [95, 120, 133, 152, 171]);
+    final code = _code.encode(
+      ClientReport(
+        senderId: 'telefon-anny',
+        name: 'Anna Nowak',
+        sentAt: DateTime(2026, 12, 18, 19),
+        workouts: [
+          enduranceWorkout(endurance('30 min Z2'), start).withHeartRate(track),
+        ],
+        heartRateZones: zones,
+      ),
+    );
+    expect(code, startsWith('WYNIKI2.'));
+    final read = _code.decode(code);
+    expect(read.workouts.single.heartRate, track);
+    expect(read.heartRateZones, zones);
+    expect(_code.decode(_code.encode(_report())).heartRateZones, isNull);
   });
 
   test('pomija uwagi do ćwiczeń, bo trener ma je w planie', () {

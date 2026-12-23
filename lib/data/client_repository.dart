@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../domain/client.dart';
+import 'heart_rate_json.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
@@ -68,6 +69,7 @@ Map<String, Object?> clientToJson(Client client) => {
   ],
   if (client.skipped.isNotEmpty)
     'skipped': [for (final workout in client.skipped) skippedToJson(workout)],
+  if (client.heartRateZones case final zones?) 'zones': zonesToJson(zones),
 };
 
 Client clientFromJson(Object? json) {
@@ -82,5 +84,6 @@ Client clientFromJson(Object? json) {
         completedWorkoutFromJson(workout),
     ],
     skipped: fields.objects('skipped').map(skippedFromFields),
+    heartRateZones: zonesFrom(fields.optionalObject('zones')),
   );
 }

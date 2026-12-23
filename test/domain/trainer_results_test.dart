@@ -13,6 +13,7 @@ import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 
 import '../client_results.dart';
+import '../heart_rate.dart';
 
 /// Dzień grudnia 2026; 7, 14 i 21 to poniedziałki.
 DateTime _day(int day, [int hour = 18]) => DateTime(2026, 12, day, hour);
@@ -53,6 +54,22 @@ List<String> _ready(TrainerResults results, DateTime now) =>
     results.readyAt(now).map(_describe).toList();
 
 void main() {
+  test('tętno dołączone po wysłaniu znowu daje tydzień do wysłania', () {
+    final history = [_done('A', 14), _done('B', 16), _done('C', 18)];
+    final sharing = _afterSending(_results(history), 14, at: _day(18, 20));
+    expect(_results(history, sharing: sharing).readyAt(_day(20)), isEmpty);
+
+    final track = trackOf(_day(16), [(60, 150)], addedAt: _day(19));
+    history[1] = history[1].withHeartRate(track);
+    final results = _results(history, sharing: sharing);
+    expect(_ready(results, _day(20)), ['14: A B C']);
+    final resent = sharing.withSent(
+      results.planIds,
+      results.markOf(TrainingWeek.of(_day(14)), at: _day(20)),
+    );
+    expect(_results(history, sharing: resent).readyAt(_day(20)), isEmpty);
+  });
+
   group('kiedy tydzień jest gotowy', () {
     test('po ostatnim treningu tygodnia', () {
       final monday = [_done('A', 14)];

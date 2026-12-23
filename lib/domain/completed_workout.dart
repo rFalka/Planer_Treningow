@@ -1,6 +1,8 @@
 import 'workout_origin.dart';
+import 'endurance_result.dart';
 import 'errors.dart';
 import 'exercise.dart';
+import 'heart_rate_track.dart';
 import 'language.dart';
 import 'set_result.dart';
 import 'workout_variant.dart';
@@ -87,6 +89,7 @@ class CompletedWorkout {
     this.variant,
     this.origin,
     this.comment = '',
+    this.heartRate,
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
     if (workoutName.trim().isEmpty) {
@@ -136,6 +139,16 @@ class CompletedWorkout {
   /// Dłuższy komentarz niepotrzebnie wydłużałby kod z wynikami.
   static const maxCommentLength = 500;
 
+  /// Tętno z zegarka z czasu protokołów; `null`, gdy nie dołączono pliku.
+  /// Jest jedno na trening, bo zegarek zapisuje cały trening w jednym pliku.
+  final HeartRateTrack? heartRate;
+
+  /// Wyniki protokołów wytrzymałościowych.
+  Iterable<EnduranceResult> get endurance => logs
+      .where((log) => log.exercise is EnduranceExercise)
+      .expand((log) => log.results)
+      .whereType<EnduranceResult>();
+
   /// Czy trening miał celowo mniej pracy niż w planie. Sygnały zastoju
   /// i spadku go pomijają.
   bool get isReduced => variant?.isReduced ?? false;
@@ -151,18 +164,48 @@ class CompletedWorkout {
   CompletedWorkout withComment(String comment) =>
       _copy(comment: comment.trim());
 
+  /// Trening z tętnem [track]; `null` je usuwa.
+  CompletedWorkout withHeartRate(HeartRateTrack? track) =>
+      _copy(heartRate: () => track);
+
+  /// Fragment [track] z czasu protokołów, z zapasem na tętno tuż przed nimi
+  /// i spadek po ostatnim odcinku; `null`, gdy zegarek mierzył kiedy indziej.
+  ///
+  /// Reszta pliku, np. ćwiczenia siłowe, niepotrzebnie wydłużałaby kod
+  /// z wynikami.
+  HeartRateTrack? heartRateFrom(HeartRateTrack track) {
+    final results = endurance;
+    if (results.isEmpty) return null;
+    final from = results
+        .map((result) => result.startedAt)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final to = results
+        .map((result) => result.endedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return track.between(from, to).isEmpty
+        ? null
+        : track.cut(from.subtract(_before), to.add(_after));
+  }
+
+  static const _before = Duration(minutes: 1);
+  static const _after = Duration(minutes: 3);
+
   /// Ten sam trening bez masy ciała, gdy podopieczny jej nie wysyła.
   CompletedWorkout withoutBodyWeight() => _copy(keepsBodyWeight: false);
 
-  CompletedWorkout _copy({String? comment, bool keepsBodyWeight = true}) =>
-      CompletedWorkout(
-        workoutName: workoutName,
-        startedAt: startedAt,
-        finishedAt: finishedAt,
-        logs: logs,
-        bodyWeightKg: keepsBodyWeight ? bodyWeightKg : null,
-        variant: variant,
-        origin: origin,
-        comment: comment ?? this.comment,
-      );
+  CompletedWorkout _copy({
+    String? comment,
+    bool keepsBodyWeight = true,
+    HeartRateTrack? Function()? heartRate,
+  }) => CompletedWorkout(
+    workoutName: workoutName,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    logs: logs,
+    bodyWeightKg: keepsBodyWeight ? bodyWeightKg : null,
+    variant: variant,
+    origin: origin,
+    comment: comment ?? this.comment,
+    heartRate: heartRate == null ? this.heartRate : heartRate(),
+  );
 }

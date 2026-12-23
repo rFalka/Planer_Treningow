@@ -30,6 +30,7 @@ SkippedWorkout skippedFromFields(JsonFields fields) => SkippedWorkout(
 Map<String, Object?> resultSharingToJson(ResultSharing sharing) => {
   'senderId': ?sharing.senderId,
   if (sharing.includesBodyWeight) 'bodyWeight': true,
+  if (!sharing.includesHeartRate) 'heartRate': false,
   if (!sharing.reminds) 'reminds': false,
   if (sharing.sent.isNotEmpty)
     'sent': {
@@ -38,6 +39,8 @@ Map<String, Object?> resultSharingToJson(ResultSharing sharing) => {
           'week': weekToText(mark.week),
           'at': mark.at.toUtc().toIso8601String(),
           if (!mark.isWhole) 'whole': false,
+          if (mark.heartRatesAt != mark.at)
+            'heartRatesAt': mark.heartRatesAt.toUtc().toIso8601String(),
         },
     },
   if (sharing.reasons.isNotEmpty)
@@ -49,6 +52,7 @@ ResultSharing resultSharingFromFields(JsonFields fields) {
   return ResultSharing(
     senderId: fields.optionalText('senderId'),
     includesBodyWeight: fields.flag('bodyWeight'),
+    includesHeartRate: fields.optionalFlag('heartRate') ?? true,
     reminds: fields.optionalFlag('reminds') ?? true,
     sent: {
       if (sent != null)
@@ -63,4 +67,7 @@ SentMark _markFromFields(JsonFields fields) => SentMark(
   week: weekFromFields(fields, 'week'),
   at: fields.dateTime('at'),
   isWhole: fields.optionalFlag('whole') ?? true,
+  heartRatesAt: fields.has('heartRatesAt')
+      ? fields.dateTime('heartRatesAt')
+      : null,
 );

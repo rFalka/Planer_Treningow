@@ -5,10 +5,19 @@ import 'training_week.dart';
 /// Ostatnia wysyłka: tydzień, do którego sięgała, i chwila, z której są
 /// wyniki.
 class SentMark {
-  const SentMark({required this.week, required this.at, this.isWhole = true});
+  const SentMark({
+    required this.week,
+    required this.at,
+    this.isWhole = true,
+    DateTime? heartRatesAt,
+  }) : heartRatesAt = heartRatesAt ?? at;
 
   final TrainingWeek week;
   final DateTime at;
+
+  /// Tętno dołączone do tej chwili trener już ma. Bywa późniejsze niż [at],
+  /// gdy plik dołączono do starszego tygodnia i wysłano go jeszcze raz.
+  final DateTime heartRatesAt;
 
   /// Czy [week] był wtedy skończony. Tydzień wysłany wcześniej czeka na
   /// resztę treningów. Zapamiętuje się to, bo trener może później zmienić
@@ -25,15 +34,27 @@ class SentMark {
       !TrainingWeek.of(workout.startedAt).isAfter(week) &&
       !workout.finishedAt.isAfter(at);
 
+  /// Czy poszło też tętno, jeśli [workout] je ma.
+  bool includesHeartRateOf(CompletedWorkout workout) =>
+      !(workout.heartRate?.addedAt.isAfter(heartRatesAt) ?? false);
+
+  SentMark withHeartRatesAt(DateTime heartRatesAt) => SentMark(
+    week: week,
+    at: at,
+    isWhole: isWhole,
+    heartRatesAt: heartRatesAt,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is SentMark &&
       other.week == week &&
       other.at == at &&
-      other.isWhole == isWhole;
+      other.isWhole == isWhole &&
+      other.heartRatesAt == heartRatesAt;
 
   @override
-  int get hashCode => Object.hash(week, at, isWhole);
+  int get hashCode => Object.hash(week, at, isWhole, heartRatesAt);
 }
 
 /// Wysyłanie wyników trenerowi: kto wysyła, co wysyła i co już poszło.
@@ -42,6 +63,7 @@ class ResultSharing {
   ResultSharing({
     this.senderId,
     this.includesBodyWeight = false,
+    this.includesHeartRate = true,
     this.reminds = true,
     Map<String, SentMark> sent = const {},
     Iterable<SkippedWorkout> reasons = const [],
@@ -51,6 +73,7 @@ class ResultSharing {
   const ResultSharing.none()
     : senderId = null,
       includesBodyWeight = false,
+      includesHeartRate = true,
       reminds = true,
       sent = const {},
       reasons = const [];
@@ -61,6 +84,9 @@ class ResultSharing {
 
   /// Czy wysyłać też masę ciała. Domyślnie nie: to osobna zgoda.
   final bool includesBodyWeight;
+
+  /// Czy wysyłać tętno. Domyślnie tak, bo ćwiczący sam dołącza każdy plik.
+  final bool includesHeartRate;
 
   /// Czy po ostatnim treningu tygodnia przypominać o wysłaniu.
   final bool reminds;
@@ -73,9 +99,13 @@ class ResultSharing {
   /// wysłaniu, żeby były też w wiadomości wysłanej jeszcze raz.
   final List<SkippedWorkout> reasons;
 
-  /// Czy trener dostał już [workout].
-  bool wasSent(CompletedWorkout workout) =>
-      sent[workout.origin?.planId]?.includes(workout) ?? false;
+  /// Czy trener dostał już [workout], razem z tętnem, jeśli ma je dostawać.
+  bool wasSent(CompletedWorkout workout) {
+    final mark = sent[workout.origin?.planId];
+    return mark != null &&
+        mark.includes(workout) &&
+        (!includesHeartRate || mark.includesHeartRateOf(workout));
+  }
 
   /// [workout] z zapamiętanym powodem.
   SkippedWorkout explained(SkippedWorkout workout) =>
@@ -85,6 +115,9 @@ class ResultSharing {
 
   ResultSharing withBodyWeight(bool included) =>
       _copy(includesBodyWeight: included);
+
+  ResultSharing withHeartRate(bool included) =>
+      _copy(includesHeartRate: included);
 
   ResultSharing withReminders(bool on) => _copy(reminds: on);
 
@@ -103,13 +136,14 @@ class ResultSharing {
   );
 
   /// Po wysłaniu wyników z planów [planIds] do tygodnia [mark] włącznie.
-  /// Ponowne wysłanie starszych tygodni nie cofa znacznika.
+  /// Ponowne wysłanie starszych tygodni nie cofa znacznika, tylko zapamiętuje,
+  /// że poszło dołączone do nich tętno.
   ResultSharing withSent(Iterable<String> planIds, SentMark mark) => _copy(
     sent: {
       ...sent,
       for (final id in planIds)
         if (sent[id] case final known? when known.week.isAfter(mark.week))
-          id: known
+          id: known.withHeartRatesAt(mark.heartRatesAt)
         else
           id: mark,
     },
@@ -118,12 +152,14 @@ class ResultSharing {
   ResultSharing _copy({
     String? senderId,
     bool? includesBodyWeight,
+    bool? includesHeartRate,
     bool? reminds,
     Map<String, SentMark>? sent,
     List<SkippedWorkout>? reasons,
   }) => ResultSharing(
     senderId: senderId ?? this.senderId,
     includesBodyWeight: includesBodyWeight ?? this.includesBodyWeight,
+    includesHeartRate: includesHeartRate ?? this.includesHeartRate,
     reminds: reminds ?? this.reminds,
     sent: sent ?? this.sent,
     reasons: reasons ?? this.reasons,
@@ -134,6 +170,7 @@ class ResultSharing {
       other is ResultSharing &&
       other.senderId == senderId &&
       other.includesBodyWeight == includesBodyWeight &&
+      other.includesHeartRate == includesHeartRate &&
       other.reminds == reminds &&
       other.sent.length == sent.length &&
       other.sent.entries.every((entry) => sent[entry.key] == entry.value) &&
@@ -144,6 +181,7 @@ class ResultSharing {
   int get hashCode => Object.hash(
     senderId,
     includesBodyWeight,
+    includesHeartRate,
     reminds,
     Object.hashAllUnordered(sent.keys),
     Object.hashAll(reasons),

@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/client_repository.dart';
 import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/client.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 
 import '../client_results.dart';
+import '../heart_rate.dart';
 
 Client _client(String id, String name) => Client(
   id: id,
@@ -20,7 +22,7 @@ Client _client(String id, String name) => Client(
       'A',
       DateTime(2026, 12, 14, 18),
       comment: 'Dobrze poszło',
-    ),
+    ).withHeartRate(trackOf(DateTime(2026, 12, 14, 18), [(60, 150)])),
   ],
   skipped: [
     SkippedWorkout(
@@ -30,6 +32,7 @@ Client _client(String id, String name) => Client(
       reason: const SkipReason(SkipCause.illness),
     ),
   ],
+  heartRateZones: HeartRateZones.fromMax(190),
 );
 
 void main() {
@@ -56,6 +59,9 @@ void main() {
     expect(anna.workouts.single.comment, 'Dobrze poszło');
     expect(anna.workouts.single.origin?.workoutName, 'A');
     expect(anna.skipped, _client('1', 'Anna').skipped);
+    expect(anna.hasSameResultsAs(_client('1', 'Anna')), isTrue);
+    expect(anna.workouts.single.heartRate, isNotNull);
+    expect(anna.heartRateZones, HeartRateZones.fromMax(190));
   });
 
   test('zmiana zastępuje wpis i daje znać ekranom', () async {

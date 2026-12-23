@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/identifier.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
@@ -11,6 +12,7 @@ import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/week_results.dart';
 
 import '../client_results.dart';
+import '../heart_rate.dart';
 
 DateTime _day(int day, [int hour = 18]) => DateTime(2026, 12, day, hour);
 
@@ -33,13 +35,19 @@ ClientReport _report(
   String sender = 'telefon-anny',
   String name = 'Anna Nowak',
   int sentOn = 20,
+  HeartRateZones? zones,
 }) => ClientReport(
   senderId: sender,
   name: name,
   sentAt: _day(sentOn, 20),
   workouts: workouts,
   skipped: skipped,
+  heartRateZones: zones,
 );
+
+/// Trening z tętnem [beats] przez minutę.
+CompletedWorkout _measured(String name, int day, int beats) =>
+    _done(name, day).withHeartRate(trackOf(_day(day), [(60, beats)]));
 
 /// Tygodnie jako „14: A B, bez C (Choroba)”.
 List<String> _weeks(Client client) => [
@@ -75,6 +83,31 @@ void main() {
         report(sharing.withBodyWeight(true)).workouts.first.bodyWeightKg,
         80,
       );
+    });
+
+    test('tętno i strefy idą, dopóki podopieczny tego nie wyłączy', () {
+      final zones = HeartRateZones.fromMax(190);
+      ClientReport sent(CompletedWorkout workout, ResultSharing sharing) =>
+          ClientReport.of(
+            [
+              WeekResults(week: TrainingWeek.of(_day(14)), done: [workout]),
+            ],
+            sharing: sharing,
+            name: 'Anna',
+            sentAt: _day(20),
+            zones: zones,
+          );
+      final sharing = const ResultSharing.none().withSenderId('abc');
+      final measured = _measured('A', 14, 150);
+
+      final full = sent(measured, sharing);
+      expect(full.workouts.single.heartRate, measured.heartRate);
+      expect(full.heartRateZones, zones);
+      final without = sent(measured, sharing.withHeartRate(false));
+      expect(without.workouts.single.heartRate, isNull);
+      expect(without.heartRateZones, isNull);
+      // Same strefy, bez żadnego wykresu, nic trenerowi nie mówią.
+      expect(sent(_done('A', 14), sharing).heartRateZones, isNull);
     });
 
     test('ma całe tygodnie i podpis bez zbędnych spacji', () {
@@ -195,6 +228,64 @@ void main() {
       );
       expect(_weeks(newPhone), ['14: A B C']);
       expect(newPhone.senderIds, {'telefon-anny', 'nowy-telefon'});
+    });
+
+    test('dołączone później tętno dochodzi do znanego treningu', () {
+      final next = first.receive(
+        _report([_measured('A', 14, 150), _done('B', 16)], sentOn: 21),
+      );
+      expect(next.workouts.last.heartRate!.beats.first, 150);
+      expect(next.hasSameResultsAs(first), isFalse);
+      expect(first.countNewIn(next.workouts), 0);
+      // Poprawiony plik zastępuje poprzedni, także gdy wiadomości przyjdą
+      // w odwrotnej kolejności.
+      final corrected = _report([_measured('A', 14, 160)], sentOn: 22);
+      final earlier = _report([_measured('A', 14, 150)], sentOn: 21);
+      for (final reports in [
+        [corrected, earlier],
+        [earlier, corrected],
+      ]) {
+        final client = first.receive(reports.first).receive(reports.last);
+        expect(client.workouts.last.heartRate!.beats.first, 160);
+      }
+    });
+
+    test('wiadomość bez tętna go nie kasuje', () {
+      final measured = Client.from(
+        _report([_measured('A', 14, 150)]),
+        id: 'anna',
+      );
+      final next = measured.receive(
+        _report([_done('A', 14, comment: 'Ciężko')], sentOn: 21),
+      );
+      expect(next.workouts.single.heartRate, isNotNull);
+      expect(next.workouts.single.comment, 'Ciężko');
+    });
+
+    test('strefy bierze z najnowszej wiadomości, która je ma', () {
+      final zones = HeartRateZones.fromMax(190);
+      final newer = HeartRateZones.fromMax(195);
+      ClientReport report(int sentOn, HeartRateZones? zones) =>
+          _report([_done('A', 14)], sentOn: sentOn, zones: zones);
+
+      final client = Client.from(report(20, zones), id: 'anna');
+      expect(client.heartRateZones, zones);
+      expect(client.receive(report(21, null)).heartRateZones, zones);
+      expect(client.receive(report(21, newer)).heartRateZones, newer);
+      expect(client.receive(report(19, newer)).heartRateZones, zones);
+      expect(first.receive(report(19, newer)).heartRateZones, newer);
+      expect(
+        client.receive(report(21, newer)).hasSameResultsAs(client),
+        isFalse,
+      );
+      // Trener może je poprawić, a zmiana nazwy ich nie rusza.
+      final corrected = client.withHeartRateZones(newer).renamed('Ania');
+      expect(corrected.heartRateZones, newer);
+      expect(corrected.withHeartRateZones(null).heartRateZones, isNull);
+      expect(corrected.withHeartRateZones(null).name, 'Ania');
+      // Kopia zapasowa tylko uzupełnia.
+      expect(corrected.completedWith(client).heartRateZones, newer);
+      expect(first.completedWith(client).heartRateZones, zones);
     });
 
     test('kopia zapasowa tylko uzupełnia', () {

@@ -52,11 +52,13 @@ void main() {
       resultSharing: ResultSharing(
         senderId: 'telefon',
         includesBodyWeight: true,
+        includesHeartRate: false,
         reminds: false,
         sent: {
           'plan-1': SentMark(
             week: TrainingWeek.of(DateTime(2026, 12, 14)),
             at: DateTime(2026, 12, 18, 19, 30, 5, 7),
+            heartRatesAt: DateTime(2026, 12, 20, 9),
           ),
           'plan-2': SentMark(
             week: TrainingWeek.of(DateTime(2026, 12, 14)),

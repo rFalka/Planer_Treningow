@@ -85,6 +85,9 @@ class EnduranceResult extends SetResult {
 
   Duration get time => Duration(seconds: value);
 
+  /// Koniec ostatniego odcinka na zegarze, więc razem z pauzami.
+  DateTime get endedAt => startedAt.add(laps.last.start + laps.last.duration);
+
   /// Np. „34 min · 10,5 km/h · 18% · RPE 8”.
   @override
   String get summary => [
