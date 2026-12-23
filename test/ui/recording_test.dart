@@ -92,10 +92,11 @@ void main() {
   group('tabela interwałów', () {
     testWidgets('pokazuje pracę, tętno i średnie', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
-      expect(find.text('min/km'), findsOneWidget);
+      // Raz w interwałach, raz w częściach treningu.
+      expect(find.text('min/km'), findsNWidgets(2));
       // Trzy minuty to mniej niż kilometr.
       expect(find.text('m'), findsOneWidget);
-      expect(find.text('Śr.'), findsOneWidget);
+      expect(find.text('Śr.'), findsNWidgets(2));
       expect(find.text('3:00'), findsWidgets);
       await tool.tapText('Tętno');
       expect(find.text('Spadek'), findsOneWidget);
@@ -138,19 +139,22 @@ void main() {
     );
   });
 
-  group('wpisany protokół', () {
+  group('narzucony schemat', () {
     Future<void> enter(RecordingTool tool, String text) async {
-      await tool.tapText('Protokół');
-      await tool.tester.enterText(find.byType(TextField), text);
+      await tool.tapText('Schemat');
+      await tool.tester.enterText(
+        find.widgetWithText(TextFormField, 'Część główna'),
+        text,
+      );
       await tool.tapText('Dopasuj do wykresu');
     }
 
     testWidgets('trafia w swoje miejsce i daje się przesunąć', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
       await enter(tool, '6 x 3 min, 3 min');
-      expect(find.text('Pierwszy odcinek od 10:00.'), findsOneWidget);
+      expect(find.textContaining('6 z 6, pierwszy od 10:00.'), findsOneWidget);
       await tool.tap(find.byTooltip('Przesuń o 5 s później'));
-      expect(find.text('Pierwszy odcinek od 10:05.'), findsOneWidget);
+      expect(find.textContaining('6 z 6, pierwszy od 10:05.'), findsOneWidget);
       expect(find.textContaining('słabo pasuje'), findsNothing);
     });
 
@@ -166,8 +170,10 @@ void main() {
       final tool = await RecordingTool.showing(tester, run);
       await enter(tool, 'dużo');
       expect(find.textContaining('Nie widzę długości'), findsOneWidget);
-      await enter(tool, '10 x 10 min, 5 min');
-      expect(find.textContaining('dłuższy niż zapis'), findsOneWidget);
+      await enter(tool, '');
+      expect(find.text('Wpisz część główną.'), findsOneWidget);
+      await enter(tool, '2 x 60 min, 5 min');
+      expect(find.textContaining('krótszy niż pierwszy'), findsOneWidget);
       expect(find.textContaining('Interwały nałożone'), findsOneWidget);
     });
 

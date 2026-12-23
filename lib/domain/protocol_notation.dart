@@ -20,6 +20,17 @@ List<ProtocolPart> parseProtocolParts(String text, {bool isMain = false}) => [
       _parsePart(_normalize(part), isMain: isMain, text: part),
 ];
 
+/// Cały protokół: część główna [main], a przed nią i po niej to, co podano.
+EnduranceProtocol parseProtocol(
+  String main, {
+  String warmUp = '',
+  String coolDown = '',
+}) => EnduranceProtocol(
+  warmUp: parseProtocolParts(warmUp),
+  main: parseProtocolParts(main, isMain: true),
+  coolDown: parseProtocolParts(coolDown),
+);
+
 final _partBreak = RegExp(r'→|->|=>|;|\n|\s\+\s');
 
 /// Jednolity zapis: małe litery, kropka w ułamkach i „x” jako mnożenie.

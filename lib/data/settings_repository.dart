@@ -1,7 +1,10 @@
 import '../domain/app_settings.dart';
+import '../domain/errors.dart';
 import '../domain/language.dart';
+import '../domain/recording/workout_scheme.dart';
 import '../domain/result_sharing.dart';
 import '../domain/stair_machine.dart';
+import 'endurance_json.dart';
 import 'heart_rate_json.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
@@ -59,6 +62,11 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
   if (settings.heartRateZones case final zones?)
     'heartRate': zonesToJson(zones),
   'stairMachine': ?settings.stairMachine?.name,
+  if (settings.schemes.isNotEmpty)
+    'schemes': [
+      for (final scheme in settings.schemes)
+        {'name': scheme.name, ...protocolToJson(scheme.protocol)},
+    ],
 };
 
 /// Nieznana nazwa, np. z nowszej wersji aplikacji, oznacza wartość domyślną.
@@ -109,7 +117,20 @@ AppSettings settingsFromJson(Object? json) {
     heartRateZones: zonesFrom(fields.optionalObject('heartRate')),
     stairMachine: StairMachine.values
         .asNameMap()[fields.optionalText('stairMachine')],
+    schemes: [
+      for (final saved in fields.objects('schemes')) ?_schemeFrom(saved),
+    ],
   ).withReserveCorrection(
     fields.optionalDecimal('reserveCorrection') ?? standard.reserveCorrection,
   );
+}
+
+/// `null` dla schematu z nowszej wersji aplikacji, którego ta nie rozumie.
+/// Reszta ustawień ma się wczytać mimo to.
+WorkoutScheme? _schemeFrom(JsonFields fields) {
+  try {
+    return WorkoutScheme(fields.text('name'), protocolFrom(fields));
+  } on AppException {
+    return null;
+  }
 }

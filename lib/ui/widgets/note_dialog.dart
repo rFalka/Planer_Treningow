@@ -52,6 +52,22 @@ Future<String?> showSkipNoteDialog(
   ),
 );
 
+/// Pyta o nazwę, pod którą ma się zapisać schemat treningu.
+Future<String?> showSchemeNameDialog(
+  BuildContext context, {
+  String initial = '',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _NoteDialog(
+    title: tr('Zapisz schemat', 'Save the scheme'),
+    label: tr('Nazwa', 'Name'),
+    hint: tr('np. Schody 4 × 4', 'e.g. Stairs 4 × 4'),
+    initial: initial,
+    maxLength: 40,
+    minLines: 1,
+  ),
+);
+
 class _NoteDialog extends StatefulWidget {
   const _NoteDialog({
     required this.title,

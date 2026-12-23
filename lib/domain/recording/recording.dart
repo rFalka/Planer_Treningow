@@ -286,6 +286,19 @@ class Recording {
     return count == 0 ? null : sum / count;
   }
 
+  /// Średnia z kilku fragmentów razem; dłuższy waży więcej.
+  double? averageAcross(Channel channel, Iterable<TimeRange> ranges) {
+    var sum = 0.0;
+    var time = 0;
+    for (final range in ranges) {
+      final value = average(channel, range);
+      if (value == null) continue;
+      sum += value * range.length.inSeconds;
+      time += range.length.inSeconds;
+    }
+    return time == 0 ? null : sum / time;
+  }
+
   /// Liczby jednego kanału we fragmencie; `null` bez pomiaru.
   ChannelRange? rangeOf(Channel channel, [TimeRange? range]) {
     final values = [

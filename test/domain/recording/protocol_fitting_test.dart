@@ -13,12 +13,8 @@ EnduranceProtocol _protocol(String text) =>
 
 /// Odcinki wysiłku z dopasowanego protokołu, w sekundach.
 List<(int, int)> _workOf(Recording recording, String text) {
-  final protocol = _protocol(text);
-  final fitted = fitProtocol(recording, protocol);
-  return secondsOf([
-    for (final (index, step) in protocol.steps.indexed)
-      if (step.role == StepRole.work) fitted.steps[index],
-  ]);
+  final placed = placeProtocol(recording, _protocol(text));
+  return secondsOf(placed.rangesOf(StepRole.work));
 }
 
 void main() {
@@ -122,7 +118,7 @@ void main() {
 
   test('ciągły wysiłek porównuje się z resztą zapisu', () {
     double clarityIn(List<Effort> efforts) =>
-        fitProtocol(recordingOf(efforts), _protocol('20 min')).clarity;
+        placeProtocol(recordingOf(efforts), _protocol('20 min')).clarity;
     expect(
       clarityIn(const [(600, 0.4), (1200, 0.9), (600, 0.4)]),
       greaterThan(0.6),
@@ -141,21 +137,86 @@ void main() {
       ...intervalsOf(6, 180, rest: 180),
       (300, 0.4),
     ]);
-    final right = fitProtocol(recording, _protocol('6 × 3 min, 3 min'));
-    final wrong = fitProtocol(recording, _protocol('5 × 6 min, 1 min'));
+    final right = placeProtocol(recording, _protocol('6 × 3 min, 3 min'));
+    final wrong = placeProtocol(recording, _protocol('5 × 6 min, 1 min'));
     expect(right.clarity, greaterThan(0.6));
-    expect(wrong.clarity, lessThan(0.35));
+    expect((right.isClear, wrong.isClear), (true, false));
   });
 
-  test('protokół dłuższy niż zapis to czytelny błąd', () {
-    final recording = recordingOf(const [(600, 0.6)]);
+  group('schemat z rozgrzewką i rozchodzeniem', () {
+    final scheme = parseProtocol(
+      '4 × 4 min, 3 min',
+      warmUp: '6 min',
+      coolDown: '9 min',
+    );
+    // Każda zmiana prędkości 8 s po czasie ze schematu.
+    final recording = recordingOf([
+      (368, 0.4),
+      ...intervalsOf(4, 240, rest: 180),
+      (532, 0.3),
+    ]);
+
+    List<(int, int)> placedIn(Recording recording, {bool followsChart = true}) {
+      final placed = placeProtocol(
+        recording,
+        scheme,
+        followsChart: followsChart,
+      );
+      return secondsOf([for (final (step: _, :range) in placed.steps) range]);
+    }
+
+    test('obejmuje cały zapis, od rozgrzewki do końca', () {
+      final steps = placedIn(recording);
+      expect(steps, hasLength(9));
+      expect(steps.first.$1, lessThan(10));
+      expect(steps[1].$1, closeTo(368, 3));
+      expect(steps.last.$2, recording.seconds);
+    });
+
+    test('co do sekundy trzyma się czasów, gdy granic się nie dociąga', () {
+      final uneven = recordingOf([
+        (368, 0.4),
+        (252, 0.95),
+        (168, 0.35),
+        (240, 0.95),
+        (180, 0.35),
+        (228, 0.95),
+        (192, 0.35),
+        (240, 0.95),
+        (532, 0.3),
+      ]);
+      final exact = placedIn(uneven, followsChart: false);
+      expect(
+        [for (final (from, to) in exact.sublist(1, 8)) to - from],
+        [240, 180, 240, 180, 240, 180, 240],
+      );
+      final loose = placedIn(uneven);
+      expect(loose[1].$2 - loose[1].$1, closeTo(252, 7));
+      expect(loose[5].$2 - loose[5].$1, closeTo(228, 7));
+    });
+
+    test('zapis skończony wcześniej daje tyle odcinków, ile w nim jest', () {
+      final short = recording.cut(rangeOf(0, 368 + 240 + 180 + 240 + 60));
+      expect(placedIn(short), hasLength(5));
+    });
+
+    test('zegarek włączony dopiero po rozgrzewce', () {
+      final late = recording.cut(rangeOf(330, recording.seconds));
+      final steps = placedIn(late);
+      expect(steps.first.$1, 0);
+      expect(steps[1].$1, closeTo(38, 3));
+    });
+  });
+
+  test('zapis krótszy niż jeden odcinek to czytelny błąd', () {
+    final recording = recordingOf(const [(200, 0.6)]);
     expect(
-      () => fitProtocol(recording, _protocol('4 × 4 min, 3 min')),
+      () => placeProtocol(recording, _protocol('4 × 4 min, 3 min')),
       throwsA(
         isA<ValidationException>().having(
           (error) => error.message,
           'message',
-          contains('dłuższy niż zapis'),
+          contains('krótszy niż pierwszy odcinek'),
         ),
       ),
     );
@@ -167,7 +228,7 @@ void main() {
       channels: const {Channel.heartRate},
     );
     expect(
-      () => fitProtocol(recording, _protocol('4 × 800 m, 2 min')),
+      () => placeProtocol(recording, _protocol('4 × 800 m, 2 min')),
       throwsA(
         isA<ValidationException>().having(
           (error) => error.message,

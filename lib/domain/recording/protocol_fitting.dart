@@ -9,43 +9,54 @@ import 'effort_signal.dart';
 import 'recording.dart';
 import 'smoothing.dart';
 
-/// Protokół znaleziony w zapisie: kiedy trwał każdy odcinek i jak wyraźnie
-/// go widać.
-///
-/// [clarity] to różnica między wysiłkiem i przerwami, od 0 do 1. Blisko zera
-/// protokół do zapisu nie pasuje.
-typedef FittedProtocol = ({List<TimeRange> steps, double clarity});
-
-/// Szuka w zapisie miejsca, w którym odcinki [protocol] pasują najlepiej.
-///
-/// Najpierw przesuwa cały protokół po zapisie i wybiera początek, przy którym
-/// wysiłek najbardziej różni się od przerw. Potem, jeśli zegarek mierzył też
-/// pracę, a nie samo tętno, dociąga każdą granicę do zmiany na wykresie, bo
-/// odcinki zaczyna się z kilkusekundowym spóźnieniem.
-FittedProtocol fitProtocol(Recording recording, EnduranceProtocol protocol) =>
-    _fit(recording, protocol.steps) ??
-    (throw ValidationException(
-      tr(
-        'Ten protokół jest dłuższy niż zapis.',
-        'This protocol is longer than the recording.',
-      ),
-    ));
-
 /// Zrobiony odcinek protokołu: jego numer i miejsce w zapisie.
 typedef PlacedStep = ({int step, TimeRange range});
 
-/// Protokół z planu w zapisie, który może nie obejmować całego: zegarek
-/// włączono dopiero w trakcie rozgrzewki, zatrzymano przed rozchodzeniem albo
-/// trening skończono wcześniej.
+/// Protokół położony na zapisie: kiedy trwał każdy odcinek i jak wyraźnie go
+/// widać.
+class PlacedProtocol {
+  const PlacedProtocol(this.protocol, this.steps, {required this.clarity});
+
+  final EnduranceProtocol protocol;
+  final List<PlacedStep> steps;
+
+  /// Różnica między wysiłkiem i przerwami, od 0 do 1. Blisko zera protokół do
+  /// zapisu nie pasuje.
+  final double clarity;
+
+  /// W sprawdzonych treningach dobry protokół dawał od 0,58 do 0,75, a zły
+  /// najwyżej 0,48.
+  static const _clear = 0.5;
+
+  /// Czy wysiłek i przerwy z protokołu widać w zapisie. Ciągły wysiłek nie ma
+  /// przerw, więc nie ma też czego sprawdzić.
+  bool get isClear => clarity >= _clear || protocol.intervals == 1;
+
+  /// Miejsca odcinków o roli [role], po kolei.
+  List<TimeRange> rangesOf(StepRole role) => [
+    for (final (:step, :range) in steps)
+      if (protocol.steps[step].role == role) range,
+  ];
+}
+
+/// Szuka w zapisie miejsca, w którym odcinki [protocol] pasują najlepiej.
 ///
-/// Przesuwa plan po zapisie i pozwala mu wystawać z obu stron. Wygrywa
+/// Zapis może nie obejmować całego protokołu: zegarek włączono dopiero
+/// w trakcie rozgrzewki, zatrzymano przed rozchodzeniem albo trening
+/// skończono wcześniej. Dlatego protokół może wystawać z obu stron. Wygrywa
 /// miejsce, w którym wysiłek najbardziej różni się od przerw, a jednocześnie
-/// zapis obejmuje jak najwięcej planu. Urwany odcinek liczy się tyle, ile
+/// zapis obejmuje jak najwięcej protokołu. Urwany odcinek liczy się tyle, ile
 /// trwał.
-({List<PlacedStep> steps, double clarity}) placeProtocol(
+///
+/// Potem, jeśli zegarek mierzył też pracę, a nie samo tętno, dociąga każdą
+/// granicę do zmiany na wykresie, bo odcinki zaczyna się z kilkusekundowym
+/// spóźnieniem. Bez [followsChart] długości zostają dokładnie takie jak
+/// w protokole.
+PlacedProtocol placeProtocol(
   Recording recording,
-  EnduranceProtocol protocol,
-) {
+  EnduranceProtocol protocol, {
+  bool followsChart = true,
+}) {
   final placement = _Placement(recording, protocol.steps);
   _Covered? best;
   RunningSums? bestSums;
@@ -62,10 +73,11 @@ typedef PlacedStep = ({int step, TimeRange range});
         sums,
         first: covered.first,
       );
-      // Bez przerw nie ma z czym porównać wysiłku, więc liczy się głównie to,
-      // ile planu objął zapis.
+      // Kwadrat, bo inaczej zły protokół wolałby wystawać poza zapis, niż
+      // pokazać, że nie pasuje. Bez przerw nie ma z czym porównać wysiłku,
+      // więc liczy się głównie to, ile protokołu objął zapis.
       final score = placement.hasContrast
-          ? clarity * covered.share
+          ? clarity * covered.share * covered.share
           : covered.share + clarity / 100;
       if (score <= bestScore) continue;
       best = covered;
@@ -84,62 +96,25 @@ typedef PlacedStep = ({int step, TimeRange range});
     );
   }
   final (:first, :edges, share: _) = best;
-  final moved = hasOutput
+  final moved = hasOutput && followsChart
       ? placement.adjusted(edges, bestSums, first: first)
       : edges;
-  return (
-    steps: [
-      for (var index = 1; index < moved.length; index++)
-        if (moved[index] > moved[index - 1])
-          (
-            step: first + index - 1,
-            range: (
-              from: Duration(seconds: moved[index - 1]),
-              to: Duration(seconds: moved[index]),
-            ),
+  return PlacedProtocol(protocol, [
+    for (var index = 1; index < moved.length; index++)
+      if (moved[index] > moved[index - 1])
+        (
+          step: first + index - 1,
+          range: (
+            from: Duration(seconds: moved[index - 1]),
+            to: Duration(seconds: moved[index]),
           ),
-    ],
-    clarity: bestClarity,
-  );
+        ),
+  ], clarity: bestClarity);
 }
 
 /// Część protokołu, którą obejmuje zapis: numer pierwszego odcinka, granice
 /// w sekundach i udział w czasie całego planu.
 typedef _Covered = ({int first, List<int> edges, double share});
-
-/// Dopasowanie samych odcinków [steps]; `null`, gdy są dłuższe niż zapis.
-FittedProtocol? _fit(Recording recording, List<ProtocolStep> steps) {
-  final placement = _Placement(recording, steps);
-  List<int>? best;
-  RunningSums? bestSums;
-  var bestClarity = double.negativeInfinity;
-  var hasOutput = false;
-  for (final signal in EffortSignal.combined(recording)) {
-    final sums = RunningSums(signal.values);
-    for (var start = 0; start < recording.seconds; start++) {
-      final edges = placement.edgesFrom(start);
-      if (edges == null) break;
-      final clarity = placement.clarityOf(edges, sums);
-      if (clarity <= bestClarity) continue;
-      best = edges;
-      bestSums = sums;
-      bestClarity = clarity;
-      hasOutput = signal.hasOutput;
-    }
-  }
-  if (best == null || bestSums == null) return null;
-  final edges = hasOutput ? placement.adjusted(best, bestSums) : best;
-  return (
-    steps: [
-      for (var index = 1; index < edges.length; index++)
-        (
-          from: Duration(seconds: edges[index - 1]),
-          to: Duration(seconds: edges[index]),
-        ),
-    ],
-    clarity: bestClarity,
-  );
-}
 
 /// Układa odcinki protokołu na osi czasu zapisu.
 class _Placement {
@@ -168,26 +143,6 @@ class _Placement {
   /// Droga od początku zapisu w każdej sekundzie; pusta, gdy protokół podaje
   /// same czasy.
   final _meters = <double>[];
-
-  /// O tyle sekund protokół może wystawać poza zapis, np. gdy zegarek
-  /// zatrzymano chwilę przed końcem.
-  static const _overhang = 20;
-
-  /// Granice odcinków, gdy pierwszy zaczyna się w sekundzie [start]; `null`,
-  /// gdy protokół się nie mieści.
-  List<int>? edgesFrom(int start) {
-    final edges = [start];
-    for (final step in _steps) {
-      final from = edges.last;
-      final to = switch (step.length.duration) {
-        final duration? => from + duration.inSeconds,
-        null => _secondAfter(from, step.length.meters!),
-      };
-      if (to == null || to > _recording.seconds + _overhang) return null;
-      edges.add(to);
-    }
-    return [for (final edge in edges) math.min(edge, _recording.seconds)];
-  }
 
   /// Sekunda, w której od [from] minęło [meters] metrów.
   int? _secondAfter(int from, int meters) {

@@ -150,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _HomeTab.tools => ToolsTab(
           history: widget.history,
           clients: widget.clients,
+          plans: widget.plans,
           sharing: widget.sharing,
         ),
         _HomeTab.clients => ClientsTab(

@@ -23,12 +23,20 @@ Map<String, Object?> enduranceToJson(EnduranceExercise exercise) => {
   if (exercise.equipmentName.isNotEmpty)
     'equipmentName': exercise.equipmentName,
   'incline': ?exercise.incline,
-  if (exercise.protocol.warmUp.isNotEmpty)
-    'warmUp': partsToText(exercise.protocol.warmUp),
-  'main': partsToText(exercise.protocol.main, isMain: true),
-  if (exercise.protocol.coolDown.isNotEmpty)
-    'coolDown': partsToText(exercise.protocol.coolDown),
+  ...protocolToJson(exercise.protocol),
 };
+
+Map<String, Object?> protocolToJson(EnduranceProtocol protocol) => {
+  if (protocol.warmUp.isNotEmpty) 'warmUp': partsToText(protocol.warmUp),
+  'main': partsToText(protocol.main, isMain: true),
+  if (protocol.coolDown.isNotEmpty) 'coolDown': partsToText(protocol.coolDown),
+};
+
+EnduranceProtocol protocolFrom(JsonFields fields) => parseProtocol(
+  fields.text('main'),
+  warmUp: fields.optionalText('warmUp') ?? '',
+  coolDown: fields.optionalText('coolDown') ?? '',
+);
 
 EnduranceExercise enduranceFromFields(
   JsonFields fields, {
@@ -46,11 +54,7 @@ EnduranceExercise enduranceFromFields(
         fields.optionalText('equipmentName') ??
         (known == null ? equipment : ''),
     incline: fields.optionalDecimal('incline'),
-    protocol: EnduranceProtocol(
-      warmUp: parseProtocolParts(fields.optionalText('warmUp') ?? ''),
-      main: parseProtocolParts(fields.text('main'), isMain: true),
-      coolDown: parseProtocolParts(fields.optionalText('coolDown') ?? ''),
-    ),
+    protocol: protocolFrom(fields),
     notes: notes,
     changes: changes,
   );

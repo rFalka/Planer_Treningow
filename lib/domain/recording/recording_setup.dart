@@ -41,6 +41,7 @@ class RecordingSetup {
     this.method = SplitMethod.found,
     this.searched,
     this.protocol,
+    this.followsChart = true,
     this.shift = Duration.zero,
     this._custom,
   });
@@ -62,10 +63,14 @@ class RecordingSetup {
   /// Kanał, w którym szuka się interwałów; `null`, gdy we wszystkich naraz.
   final Channel? searched;
 
-  /// Ostatnio wpisany protokół.
+  /// Ostatnio wpisany protokół, zwykle razem z rozgrzewką i rozchodzeniem.
   final EnduranceProtocol? protocol;
 
-  /// O ile ręcznie przesunięto dopasowany protokół.
+  /// Czy granice odcinków protokołu dociągać do zmian na wykresie. Bez tego
+  /// odcinki trwają co do sekundy tyle, ile w protokole.
+  final bool followsChart;
+
+  /// O ile ręcznie przesunięto położony protokół.
   final Duration shift;
 
   /// Odcinki poprawione ręcznie.
@@ -94,11 +99,12 @@ class RecordingSetup {
   /// Czy zegarek policzył gdzieś kroki podwójnie.
   bool get hasDoubledSteps => _source.uncorrected != null;
 
-  /// Dopasowany protokół; `null` przy innym podziale.
-  late final FittedProtocol? fitted = switch (protocol) {
-    final protocol? when method == SplitMethod.protocol => fitProtocol(
+  /// Protokół położony na zapisie; `null` przy innym podziale.
+  late final PlacedProtocol? placed = switch (protocol) {
+    final protocol? when method == SplitMethod.protocol => placeProtocol(
       recording,
       protocol,
+      followsChart: followsChart,
     ),
     _ => null,
   };
@@ -116,15 +122,8 @@ class RecordingSetup {
     return WorkoutSplit([if (searched == null) ?findMainEffort(recording)]);
   }
 
-  WorkoutSplit _fromProtocol() {
-    final fitted = this.fitted;
-    final protocol = this.protocol;
-    if (fitted == null || protocol == null) return WorkoutSplit(const []);
-    return WorkoutSplit([
-      for (final (index, step) in protocol.steps.indexed)
-        if (step.role == StepRole.work) fitted.steps[index],
-    ], protocol: protocol).shifted(shift, length: recording.length);
-  }
+  WorkoutSplit _fromProtocol() =>
+      WorkoutSplit.placed(placed!).shifted(shift, length: recording.length);
 
   /// Kanały, w których można szukać interwałów osobno.
   List<Channel> get searchable => [
@@ -153,10 +152,10 @@ class RecordingSetup {
       custom: () => _custom?.cut(range),
     );
     try {
-      next.fitted;
+      next.placed;
       return next;
     } on ValidationException {
-      // Protokół nie mieści się w tym, co zostało.
+      // Z protokołu nie został ani jeden cały odcinek.
       return next.searching();
     }
   }
@@ -181,21 +180,22 @@ class RecordingSetup {
   RecordingSetup withoutSplit() =>
       _copy(method: SplitMethod.whole, custom: () => null);
 
-  /// Dopasowuje [protocol] do zapisu. Rzuca [ValidationException], gdy nie
-  /// da się go zmieścić.
-  RecordingSetup fittedTo(EnduranceProtocol protocol) {
+  /// Kładzie [protocol] na zapisie. Rzuca [ValidationException], gdy nie
+  /// mieści się w nim ani jeden odcinek wysiłku.
+  RecordingSetup placing(EnduranceProtocol protocol, {bool? followsChart}) {
     final next = _copy(
       method: SplitMethod.protocol,
       protocol: protocol,
+      followsChart: followsChart,
       shift: Duration.zero,
       custom: () => null,
     );
-    // Liczy dopasowanie od razu, żeby błąd wyszedł tutaj, a nie na ekranie.
-    next.fitted;
+    // Szuka miejsca od razu, żeby błąd wyszedł tutaj, a nie na ekranie.
+    next.placed;
     return next;
   }
 
-  /// Przesuwa dopasowany protokół o [change].
+  /// Przesuwa położony protokół o [change].
   RecordingSetup shiftedBy(Duration change) => _copy(shift: shift + change);
 
   RecordingSetup withInterval(TimeRange range) =>
@@ -205,8 +205,8 @@ class RecordingSetup {
       _customized(split.without(index));
 
   /// Inny plik potraktowany tak samo: z tym samym sposobem podziału
-  /// i usuwaniem skoków. Protokół, który się w nim nie mieści, i odcinki
-  /// poprawione ręcznie zastępuje wykrywanie.
+  /// i usuwaniem skoków. Protokół, z którego nic się w nim nie mieści,
+  /// i odcinki poprawione ręcznie zastępuje wykrywanie.
   RecordingSetup appliedTo(Recording other) {
     final next = RecordingSetup(other).withSpikes(isKept: keepsSpikes);
     switch (method) {
@@ -218,7 +218,7 @@ class RecordingSetup {
         return next;
       case SplitMethod.protocol:
         try {
-          return next.fittedTo(protocol!);
+          return next.placing(protocol!, followsChart: followsChart);
         } on ValidationException {
           return next;
         }
@@ -235,6 +235,7 @@ class RecordingSetup {
     SplitMethod? method,
     Channel? Function()? searched,
     EnduranceProtocol? protocol,
+    bool? followsChart,
     Duration? shift,
     WorkoutSplit? Function()? custom,
   }) => RecordingSetup._(
@@ -245,6 +246,7 @@ class RecordingSetup {
     method: method ?? this.method,
     searched: searched == null ? this.searched : searched(),
     protocol: protocol ?? this.protocol,
+    followsChart: followsChart ?? this.followsChart,
     shift: shift ?? this.shift,
     custom: custom == null ? _custom : custom(),
   );

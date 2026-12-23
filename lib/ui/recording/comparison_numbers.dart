@@ -1,4 +1,5 @@
 import '../../domain/endurance_equipment.dart';
+import '../../domain/endurance_protocol.dart';
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/activity.dart';
@@ -9,6 +10,7 @@ import '../formatting.dart';
 import '../widgets/comparison_table.dart';
 import '../widgets/interval_heart_rate_cards.dart';
 import 'efficiency_card.dart';
+import 'parts_card.dart';
 
 /// Jak liczyć jedną wielkość i jak zapisać ją oraz różnicę.
 typedef _Quantity = ({
@@ -124,6 +126,28 @@ List<ComparedNumber> workNumbers(RecordingComparison comparison) {
       ),
   ]);
 }
+
+String get warmUpEndLabel => tr('Koniec rozgrzewki', 'End of the warm-up');
+
+/// Tętno w tych częściach treningu, które mają oba.
+List<ComparedNumber> partNumbers(
+  RecordingComparison comparison,
+) => _numbersOf(comparison, [
+  for (final role in StepRole.values) ...[
+    _whole(
+      PartsCard.nameOf(role, isSingle: !comparison.after.split.hasIntervals),
+      (analysis) => analysis.beatsIn(role),
+    ),
+    if (role == StepRole.warmUp)
+      _whole(
+        warmUpEndLabel,
+        (analysis) => switch (analysis.warmUpEnd) {
+          final range? => analysis.recording.average(Channel.heartRate, range),
+          null => null,
+        },
+      ),
+  ],
+]);
 
 /// Interwały po kolei, każdy z odpowiadającym mu z drugiego treningu.
 /// [channel] to tętno albo praca.

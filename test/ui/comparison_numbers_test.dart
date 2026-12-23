@@ -185,4 +185,58 @@ void main() {
       );
     });
   });
+
+  group('części treningu', () {
+    /// Rozgrzewka [warmUp] s przy [beats], potem 2 × 4 min przy 170.
+    RecordingAnalysis workout({
+      required int month,
+      required int warmUp,
+      required double beats,
+    }) => RecordingAnalysis(
+      recording: Recording(
+        activity: Activity.stairs,
+        start: DateTime.utc(2026, month, 20, 16),
+        channels: {
+          Channel.heartRate: [
+            ..._averaging(beats - 20, warmUp - 60),
+            ..._averaging(beats, 60),
+            ..._averaging(170, 240),
+            ..._averaging(130, 180),
+            ..._averaging(170, 240),
+          ],
+        },
+      ),
+      split: WorkoutSplit([
+        rangeOf(warmUp, warmUp + 240),
+        rangeOf(warmUp + 420, warmUp + 660),
+      ]),
+    );
+
+    test('mają tętno obok siebie, a koniec rozgrzewki osobno', () {
+      final rows = partNumbers(
+        RecordingComparison(
+          workout(month: 6, warmUp: 360, beats: 140),
+          workout(month: 7, warmUp: 360, beats: 134),
+        ),
+      );
+      expect(
+        [for (final row in rows) row.label],
+        ['Rozgrzewka', 'Koniec rozgrzewki', 'Interwały', 'Przerwy'],
+      );
+      final end = _row(rows, 'Koniec rozgrzewki');
+      expect((end.before, end.after, end.change), ('140', '134', '−6'));
+      expect(_row(rows, 'Przerwy').after, '130');
+    });
+
+    test('w krótkiej rozgrzewce tętno nie zdąży się ustalić', () {
+      final rows = partNumbers(
+        RecordingComparison(
+          workout(month: 6, warmUp: 150, beats: 140),
+          workout(month: 7, warmUp: 360, beats: 134),
+        ),
+      );
+      expect([for (final row in rows) row.label], isNot(contains('Koniec')));
+      expect(rows.any((row) => row.label == 'Koniec rozgrzewki'), isFalse);
+    });
+  });
 }

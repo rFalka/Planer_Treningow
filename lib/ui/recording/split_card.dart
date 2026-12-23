@@ -1,21 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/endurance_protocol.dart';
+import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/language.dart';
-import '../../domain/protocol_notation.dart';
 import '../../domain/recording/recording_setup.dart';
 import '../formatting.dart';
-import '../widgets/circle_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/segmented_pills.dart';
+import 'scheme_fields.dart';
 
-/// Skąd biorą się interwały: znalezione przez program, z wpisanego protokołu
-/// albo żadne.
+/// Skąd biorą się interwały: znalezione przez program, ze schematu narzuconego
+/// z góry albo żadne.
 class SplitCard extends StatefulWidget {
-  const SplitCard({super.key, required this.setup, required this.onChanged});
+  const SplitCard({
+    super.key,
+    required this.setup,
+    required this.plans,
+    required this.onChanged,
+  });
 
   final RecordingSetup setup;
+
+  /// Plany, z których da się wziąć schemat.
+  final PlanRepository plans;
   final ValueChanged<RecordingSetup> onChanged;
 
   @override
@@ -23,11 +30,7 @@ class SplitCard extends StatefulWidget {
 }
 
 class _SplitCardState extends State<SplitCard> {
-  late final _protocol = TextEditingController(
-    text: widget.setup.protocol?.summary ?? '',
-  );
   late SplitMethod _shown = _methodOf(widget.setup);
-  String? _error;
 
   /// Kolejność przycisków u góry karty.
   static const _methods = [
@@ -48,41 +51,23 @@ class _SplitCardState extends State<SplitCard> {
     }
   }
 
-  @override
-  void dispose() {
-    _protocol.dispose();
-    super.dispose();
-  }
-
   void _show(int index) {
     final method = _methods[index];
-    setState(() {
-      _shown = method;
-      _error = null;
-    });
+    setState(() => _shown = method);
+    final setup = widget.setup;
     switch (method) {
       case SplitMethod.found:
-        widget.onChanged(widget.setup.searching(by: widget.setup.searched));
+        widget.onChanged(setup.searching(by: setup.searched));
       case SplitMethod.whole:
-        widget.onChanged(widget.setup.withoutSplit());
-      // Protokół trzeba najpierw wpisać; poprzedni dopasowuje się od razu.
-      case SplitMethod.protocol when widget.setup.protocol != null:
-        _fit();
+        widget.onChanged(setup.withoutSplit());
+      // Schemat trzeba najpierw podać; poprzedni kładzie się od razu.
+      case SplitMethod.protocol when setup.protocol != null:
+        try {
+          widget.onChanged(setup.placing(setup.protocol!));
+        } on AppException {
+          // Po przycięciu mógł się przestać mieścić; pola go pokażą.
+        }
       case SplitMethod.protocol || SplitMethod.custom:
-    }
-  }
-
-  void _fit() {
-    try {
-      final parts = parseProtocolParts(_protocol.text, isMain: true);
-      if (parts.isEmpty) {
-        throw ValidationException(tr('Wpisz protokół.', 'Enter the protocol.'));
-      }
-      widget.onChanged(widget.setup.fittedTo(EnduranceProtocol(main: parts)));
-      setState(() => _error = null);
-      FocusScope.of(context).unfocus();
-    } on AppException catch (error) {
-      setState(() => _error = error.message);
     }
   }
 
@@ -93,14 +78,20 @@ class _SplitCardState extends State<SplitCard> {
       SegmentedPills(
         labels: [
           tr('Wykryty', 'Detected'),
-          tr('Protokół', 'Protocol'),
+          tr('Schemat', 'Scheme'),
           tr('Bez podziału', 'None'),
         ],
         selected: _methods.indexOf(_shown),
         onSelected: _show,
       ),
       ...switch (_shown) {
-        SplitMethod.protocol => _protocolFields(context),
+        SplitMethod.protocol => [
+          SchemeFields(
+            setup: widget.setup,
+            plans: widget.plans,
+            onChanged: widget.onChanged,
+          ),
+        ],
         SplitMethod.whole => [
           _text(
             context,
@@ -189,75 +180,10 @@ class _SplitCardState extends State<SplitCard> {
     return tr(
       'Nie widać powtarzanych interwałów, więc cały zapis liczy się jako '
           'jeden wysiłek. Możesz zaznaczyć fragment na wykresie i dodać go '
-          'jako interwał albo wpisać protokół.',
+          'jako interwał albo narzucić schemat.',
       'No repeated intervals here, so the whole recording counts as one '
           'effort. You can select a part of the chart and add it as an '
-          'interval, or enter a protocol.',
+          'interval, or impose a scheme.',
     );
   }
-
-  List<Widget> _protocolFields(BuildContext context) {
-    final theme = Theme.of(context);
-    final setup = widget.setup;
-    return [
-      TextField(
-        controller: _protocol,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _fit(),
-        decoration: InputDecoration(
-          labelText: tr('Część główna', 'Main part'),
-          hintText: tr('4 × 4 min, przerwa 3 min', '4 × 4 min, 3 min recovery'),
-          errorText: _error,
-          errorMaxLines: 4,
-        ),
-      ),
-      FilledButton.tonal(
-        onPressed: _fit,
-        child: Text(tr('Dopasuj do wykresu', 'Fit to the chart')),
-      ),
-      if (setup.fitted case final fitted?) ...[
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Text(
-                tr(
-                  'Pierwszy odcinek od '
-                      '${formatClock(setup.split.work.first.from)}.',
-                  'First interval from '
-                      '${formatClock(setup.split.work.first.from)}.',
-                ),
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            CircleButton(
-              icon: Icons.remove_rounded,
-              tooltip: tr('Przesuń o 5 s wcześniej', 'Move 5 s earlier'),
-              background: theme.colorScheme.surfaceContainerHighest,
-              onPressed: () => _shift(-5),
-            ),
-            CircleButton(
-              icon: Icons.add_rounded,
-              tooltip: tr('Przesuń o 5 s później', 'Move 5 s later'),
-              background: theme.colorScheme.surfaceContainerHighest,
-              onPressed: () => _shift(5),
-            ),
-          ],
-        ),
-        if (fitted.clarity < 0.4)
-          _text(
-            context,
-            tr(
-              'Ten protokół słabo pasuje do wykresu. Sprawdź czasy albo '
-                  'przesuń go ręcznie.',
-              'This protocol does not fit the chart well. Check the times or '
-                  'move it by hand.',
-            ),
-          ),
-      ],
-    ];
-  }
-
-  void _shift(int seconds) =>
-      widget.onChanged(widget.setup.shiftedBy(Duration(seconds: seconds)));
 }

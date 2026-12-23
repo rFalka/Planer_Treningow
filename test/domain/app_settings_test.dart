@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/protocol_notation.dart';
+import 'package:planer_treningow/domain/recording/workout_scheme.dart';
 import 'package:planer_treningow/domain/strength_model.dart';
 
 void main() {
@@ -158,5 +160,23 @@ void main() {
     final chosen = settings.withLanguage(Language.polish);
     expect(chosen.languageFor('en'), Language.polish);
     expect(chosen.withLanguage(null), settings);
+  });
+
+  test('schemat o tej samej nazwie zastępuje poprzedni', () {
+    final long = WorkoutScheme('Schody', parseProtocol('4 × 4 min, 3 min'));
+    final short = WorkoutScheme('Schody', parseProtocol('3 × 4 min, 3 min'));
+    final run = WorkoutScheme('Bieg', parseProtocol('20 min'));
+    final settings = const AppSettings().withScheme(long).withScheme(run);
+    expect(settings.schemes, [run, long]);
+    expect(settings, isNot(const AppSettings()));
+    expect(settings.withDefaultAppearance().schemes, settings.schemes);
+
+    final changed = settings.withScheme(short);
+    expect(changed.schemes, [short, run]);
+    expect(changed, isNot(settings));
+    expect(
+      changed.withoutScheme(short).withoutScheme(run),
+      const AppSettings(),
+    );
   });
 }

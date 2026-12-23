@@ -1,5 +1,6 @@
 import 'heart_rate_zones.dart';
 import 'language.dart';
+import 'recording/workout_scheme.dart';
 import 'result_sharing.dart';
 import 'stair_machine.dart';
 import 'strength_model.dart';
@@ -85,6 +86,7 @@ class AppSettings {
     this.resultSharing = const ResultSharing.none(),
     this.heartRateZones,
     this.stairMachine,
+    this.schemes = const [],
   });
 
   /// Czas na wejście w pozycję przed ćwiczeniem na czas, dopóki użytkownik
@@ -169,6 +171,9 @@ class AppSettings {
   /// da się policzyć przewyższenia.
   final StairMachine? stairMachine;
 
+  /// Własne schematy treningu do analizy plików z zegarka, od najnowszego.
+  final List<WorkoutScheme> schemes;
+
   /// Język aplikacji na telefonie ustawionym na [systemCode], np. „pl”.
   Language languageFor(String systemCode) =>
       language ?? Language.forSystem(systemCode);
@@ -243,6 +248,22 @@ class AppSettings {
   AppSettings withStairMachine(StairMachine? machine) =>
       _copy(stairMachine: () => machine);
 
+  /// Zapamiętuje [scheme] w miejsce starego o tej samej nazwie.
+  AppSettings withScheme(WorkoutScheme scheme) => _copy(
+    schemes: [
+      scheme,
+      for (final other in schemes)
+        if (other.name != scheme.name) other,
+    ],
+  );
+
+  AppSettings withoutScheme(WorkoutScheme scheme) => _copy(
+    schemes: [
+      for (final other in schemes)
+        if (other != scheme) other,
+    ],
+  );
+
   /// Przygotowanie dla [exerciseName], ograniczone do 0–60 s. Domyślnego nie
   /// zapisuje, żeby lista miała tylko zmienione ćwiczenia.
   AppSettings withPreparationFor(String exerciseName, Duration preparation) {
@@ -287,6 +308,7 @@ class AppSettings {
     resultSharing: resultSharing,
     heartRateZones: heartRateZones,
     stairMachine: stairMachine,
+    schemes: schemes,
   );
 
   /// Pola, w których `null` też jest wyborem, np. motyw i język, przychodzą
@@ -310,6 +332,7 @@ class AppSettings {
     ResultSharing? resultSharing,
     HeartRateZones? Function()? heartRateZones,
     StairMachine? Function()? stairMachine,
+    List<WorkoutScheme>? schemes,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -333,6 +356,7 @@ class AppSettings {
         ? this.heartRateZones
         : heartRateZones(),
     stairMachine: stairMachine == null ? this.stairMachine : stairMachine(),
+    schemes: schemes ?? this.schemes,
   );
 
   @override
@@ -356,7 +380,9 @@ class AppSettings {
       other.showsClients == showsClients &&
       other.resultSharing == resultSharing &&
       other.heartRateZones == heartRateZones &&
-      other.stairMachine == stairMachine;
+      other.stairMachine == stairMachine &&
+      other.schemes.length == schemes.length &&
+      other.schemes.indexed.every((entry) => entry.$2 == schemes[entry.$1]);
 
   static bool _sameEntries(
     Map<String, Duration> first,
@@ -385,5 +411,6 @@ class AppSettings {
     resultSharing,
     heartRateZones,
     stairMachine,
+    Object.hashAll(schemes),
   );
 }

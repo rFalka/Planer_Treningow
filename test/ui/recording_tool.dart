@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/time_chart.dart';
@@ -21,9 +22,10 @@ class RecordingTool {
     WidgetTester tester,
     Recording recording, {
     AppSettings settings = const AppSettings(),
+    List<TrainingPlan> plans = const [],
   }) async {
     final tool = RecordingTool(tester);
-    await tool.open(settings: settings);
+    await tool.open(settings: settings, plans: plans);
     await tool.choose(fitFileOf(recording));
     return tool;
   }
@@ -37,6 +39,7 @@ class RecordingTool {
   Future<void> open({
     AppSettings settings = const AppSettings(),
     FakeClientRepository? clients,
+    List<TrainingPlan> plans = const [],
   }) async {
     tester.view.physicalSize = const Size(412, 9000);
     tester.view.devicePixelRatio = 1;
@@ -45,7 +48,7 @@ class RecordingTool {
     await controller.change(settings);
     await tester.pumpWidget(
       PlannerApp(
-        plans: FakePlanRepository(),
+        plans: FakePlanRepository(plans),
         samples: FakePlanRepository([shortPlan]),
         history: FakeHistoryRepository(),
         clients: clients ?? FakeClientRepository(),

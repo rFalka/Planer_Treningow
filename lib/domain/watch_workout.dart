@@ -80,10 +80,12 @@ class WatchWorkout {
       .toList();
 
   /// Protokół [exercise] znaleziony w zapisie.
-  WatchRun find(EnduranceExercise exercise) {
-    final (:steps, :clarity) = placeProtocol(recording, exercise.protocol);
-    return WatchRun._(recording, _start, exercise, steps, clarity);
-  }
+  WatchRun find(EnduranceExercise exercise) => WatchRun._(
+    recording,
+    _start,
+    exercise,
+    placeProtocol(recording, exercise.protocol),
+  );
 
   /// Trening do historii z wynikiem [result] protokołu [exercise].
   ///
@@ -151,44 +153,28 @@ class WatchRun {
     this._recording,
     this._start,
     this.exercise,
-    this._steps,
-    this._clarity, {
+    this._placed, {
     this._shift = Duration.zero,
   });
 
   final Recording _recording;
   final DateTime _start;
   final EnduranceExercise exercise;
-  final List<PlacedStep> _steps;
-  final double _clarity;
+  final PlacedProtocol _placed;
   final Duration _shift;
 
-  /// Poniżej tej różnicy między wysiłkiem i przerwami protokół pewnie nie jest
-  /// z tego treningu.
-  static const _clear = 0.4;
+  List<PlacedStep> get _steps => _placed.steps;
 
-  /// Czy wysiłek i przerwy z planu widać w zapisie. Ciągły wysiłek nie ma
-  /// przerw, więc nie ma też czego sprawdzić.
-  bool get isClear =>
-      _clarity >= _clear ||
-      exercise.protocol.steps
-              .where((step) => step.role == StepRole.work)
-              .length ==
-          1;
+  /// Czy wysiłek i przerwy z planu widać w zapisie.
+  bool get isClear => _placed.isClear;
 
   /// Ile odcinków planu objął zapis i ile ich było.
   ({int done, int planned}) get coverage =>
       (done: _steps.length, planned: exercise.protocol.steps.length);
 
   /// Początek pierwszego wysiłku, licząc od początku zapisu.
-  Duration get firstWorkAt {
-    final steps = exercise.protocol.steps;
-    final first = _steps.firstWhere(
-      (placed) => steps[placed.step].role == StepRole.work,
-      orElse: () => _steps.first,
-    );
-    return first.range.from + _shift;
-  }
+  Duration get firstWorkAt =>
+      _placed.rangesOf(StepRole.work).first.from + _shift;
 
   /// Przesunięte o [change], o ile nic nie wyjdzie poza zapis.
   WatchRun shiftedBy(Duration change) {
@@ -197,14 +183,7 @@ class WatchRun {
         !(_steps.first.range.from + shift).isNegative &&
         _steps.last.range.to + shift <= _recording.length;
     return fits
-        ? WatchRun._(
-            _recording,
-            _start,
-            exercise,
-            _steps,
-            _clarity,
-            shift: shift,
-          )
+        ? WatchRun._(_recording, _start, exercise, _placed, shift: shift)
         : this;
   }
 

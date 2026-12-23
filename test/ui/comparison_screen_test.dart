@@ -48,6 +48,7 @@ void main() {
     expect(find.textContaining('20 lip · '), findsOneWidget);
     for (final title in [
       'Interwał po interwale',
+      'Tętno w częściach treningu',
       'W interwałach',
       'Cały trening',
     ]) {

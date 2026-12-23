@@ -74,20 +74,24 @@ void main() {
       );
     });
 
-    test('gdy protokół przestaje się mieścić, wraca wykrywanie', () {
-      final fitted = setup.fittedTo(_protocol('4 × 4 min, 3 min'));
-      final trimmed = fitted.trimmedTo(rangeOf(400, 1000));
-      expect(trimmed.method, SplitMethod.found);
+    test('protokół zostaje z tyloma odcinkami, ile się mieści', () {
+      final fitted = setup.placing(_protocol('4 × 4 min, 3 min'));
+      final trimmed = fitted.trimmedTo(rangeOf(400, 1120));
+      expect(trimmed.method, SplitMethod.protocol);
+      expect(trimmed.split.work, hasLength(2));
+      // Z niecałego odcinka nic nie wynika, więc wraca wykrywanie.
+      final rest = fitted.trimmedTo(rangeOf(400, 600));
+      expect(rest.method, SplitMethod.found);
     });
   });
 
   group('protokół', () {
-    final fitted = setup.fittedTo(_protocol('4 × 4 min, 3 min'));
+    final fitted = setup.placing(_protocol('4 × 4 min, 3 min'));
 
     test('daje swoje odcinki', () {
       expect(fitted.split.work, hasLength(4));
       expect(fitted.split.protocol, isNotNull);
-      expect(fitted.fitted!.clarity, greaterThan(0.5));
+      expect(fitted.placed!.clarity, greaterThan(0.5));
     });
 
     test('da się przesunąć', () {
@@ -103,15 +107,44 @@ void main() {
     test('nowe dopasowanie zaczyna bez przesunięcia', () {
       final again = fitted
           .shiftedBy(const Duration(seconds: 30))
-          .fittedTo(_protocol('4 × 4 min, 3 min'));
+          .placing(_protocol('4 × 4 min, 3 min'));
       expect(again.shift, Duration.zero);
     });
 
     test('za długi rzuca błąd od razu', () {
       expect(
-        () => setup.fittedTo(_protocol('10 × 10 min, 3 min')),
+        () => setup.placing(_protocol('2 × 60 min, 3 min')),
         throwsA(isA<ValidationException>()),
       );
+    });
+
+    test('z rozgrzewką i rozchodzeniem dzieli cały trening', () {
+      final scheme = setup.placing(
+        parseProtocol('4 × 4 min, 3 min', warmUp: '7 min', coolDown: '5 min'),
+      );
+      expect(
+        [for (final part in scheme.split.partsIn(recording)) part.role],
+        [StepRole.warmUp, StepRole.work, StepRole.recovery, StepRole.coolDown],
+      );
+      final moved = scheme.shiftedBy(const Duration(seconds: 5));
+      expect(
+        moved.split.warmUp!.to - scheme.split.warmUp!.to,
+        const Duration(seconds: 5),
+      );
+    });
+
+    test('może trzymać się dokładnie czasów, także w drugim pliku', () {
+      final exact = setup.placing(
+        _protocol('4 × 230 s, 190 s'),
+        followsChart: false,
+      );
+      for (final work in exact.split.work) {
+        expect(work.length, const Duration(seconds: 230));
+      }
+      final other = exact.appliedTo(recording);
+      expect(other.followsChart, isFalse);
+      expect(other.split.work, exact.split.work);
+      expect(exact.placing(_protocol('4 × 4 min')).followsChart, isFalse);
     });
 
     test('zostaje w pamięci po przejściu na wykrywanie', () {
@@ -179,16 +212,16 @@ void main() {
 
     test('dostaje ten sam protokół', () {
       final next = setup
-          .fittedTo(_protocol('4 × 4 min, 3 min'))
+          .placing(_protocol('4 × 4 min, 3 min'))
           .appliedTo(other);
       expect(next.method, SplitMethod.protocol);
       expect(next.split.work.first.from.inSeconds, closeTo(300, 5));
     });
 
-    test('gdy protokół się nie mieści, szuka interwałów', () {
+    test('gdy nie mieści się ani jeden odcinek, szuka interwałów', () {
       final next = setup
-          .fittedTo(_protocol('4 × 4 min, 3 min'))
-          .appliedTo(recordingOf(const [(600, 0.5)]));
+          .placing(_protocol('4 × 4 min, 3 min'))
+          .appliedTo(recordingOf(const [(200, 0.5)]));
       expect(next.method, SplitMethod.found);
     });
 

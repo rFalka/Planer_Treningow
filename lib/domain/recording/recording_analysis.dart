@@ -1,3 +1,4 @@
+import '../endurance_protocol.dart';
 import '../heart_rate_analysis.dart';
 import '../heart_rate_zones.dart';
 import '../stair_machine.dart';
@@ -53,6 +54,32 @@ class RecordingAnalysis {
     stepMeters: _stepMeters,
     elevation: elevation,
   );
+
+  /// Średnie tętno w całej części [role], np. we wszystkich przerwach;
+  /// `null`, gdy jej nie było albo zegarek nic w niej nie zmierzył.
+  double? beatsIn(StepRole role) => switch (_partOf(role)) {
+    final ranges? => recording.averageAcross(Channel.heartRate, ranges),
+    null => null,
+  };
+
+  List<TimeRange>? _partOf(StepRole role) => split
+      .partsIn(recording)
+      .where((part) => part.role == role)
+      .firstOrNull
+      ?.ranges;
+
+  /// Ostatnia minuta rozgrzewki; `null`, gdy trwała krócej niż 3 min i tętno
+  /// nie zdążyło się ustalić.
+  ///
+  /// Rozgrzewka robiona zawsze tak samo jest gotowym testem: przy tej samej
+  /// pracy niższe tętno znaczy zwykle lepszą formę.
+  late final TimeRange? warmUpEnd = switch (_partOf(StepRole.warmUp)) {
+    [final range] when range.length >= const Duration(minutes: 3) => (
+      from: range.to - const Duration(minutes: 1),
+      to: range.to,
+    ),
+    _ => null,
+  };
 
   double? techniqueIn(Channel channel, TimeRange range) =>
       MovementTechnique.valueIn(recording, channel, range);

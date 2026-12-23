@@ -395,6 +395,13 @@ class EnduranceProtocol {
   /// Część główna w bieżącym języku.
   String get summary => formatParts(main, isMain: true);
 
+  /// Całość w bieżącym języku, np. „6 min → 4 × 4 min, przerwa 3 min → 9 min”.
+  String get outline => [
+    if (warmUp.isNotEmpty) formatParts(warmUp),
+    summary,
+    if (coolDown.isNotEmpty) formatParts(coolDown),
+  ].join(' → ');
+
   /// Część główna bez przerw i intensywności, np. „3 × 8 × 30 s”.
   String get shortSummary => [
     for (final part in main.take(2))

@@ -80,6 +80,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     const gap = SizedBox(height: 12);
     final whole = wholeNumbers(_comparison);
     final work = workNumbers(_comparison);
+    final parts = partNumbers(_comparison);
     return Scaffold(
       appBar: LargeTitleBar(
         title: tr('Porównanie', 'Comparison'),
@@ -122,6 +123,26 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
               _comparison,
               names: names,
               onSelected: _selectInterval,
+            ),
+            gap,
+          ],
+          if (parts.length > 1) ...[
+            SectionCard(
+              title: tr(
+                'Tętno w częściach treningu',
+                'Heart rate in the parts of the workout',
+              ),
+              note: parts.any((part) => part.label == warmUpEndLabel)
+                  ? tr(
+                      'Koniec rozgrzewki to jej ostatnia minuta. Przy takiej '
+                          'samej rozgrzewce niższe tętno to zwykle lepsza '
+                          'forma.',
+                      'The end of the warm-up is its last minute. With the '
+                          'same warm-up a lower heart rate usually means '
+                          'better fitness.',
+                    )
+                  : null,
+              children: [ComparisonTable(names: names, rows: parts)],
             ),
             gap,
           ],

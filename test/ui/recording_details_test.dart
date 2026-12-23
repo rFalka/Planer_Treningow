@@ -158,12 +158,13 @@ void main() {
       );
       expect(find.text('Nagłe skoki tętna'), findsOneWidget);
       expect(find.textContaining('1 skok, razem 6 s'), findsOneWidget);
-      expect(find.text('230'), findsOneWidget, reason: 'maksymalne');
+      // W liczbach pod wykresem i w częściach treningu.
+      expect(find.text('230'), findsNWidgets(2), reason: 'maksymalne');
       await tool.tapText('Usuń');
       expect(find.text('Skoki tętna usunięte'), findsOneWidget);
       expect(find.text('230'), findsNothing);
       await tool.tapText('Cofnij');
-      expect(find.text('230'), findsOneWidget);
+      expect(find.text('230'), findsNWidgets(2));
     });
 
     testWidgets('podwójne kroki na schodach wracają na życzenie', (

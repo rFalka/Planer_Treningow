@@ -7,6 +7,8 @@ import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/protocol_notation.dart';
+import 'package:planer_treningow/domain/recording/workout_scheme.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
 import 'package:planer_treningow/domain/stair_machine.dart';
@@ -49,6 +51,10 @@ void main() {
       showsClients: true,
       heartRateZones: HeartRateZones(190, const [95, 120, 133, 152, 171]),
       stairMachine: StairMachine.technogymClimb,
+      schemes: [
+        WorkoutScheme('Schody', WorkoutScheme.common.first.protocol),
+        WorkoutScheme('Bieg', parseProtocol('6 × 800 m Z4, 2 min Z1')),
+      ],
       resultSharing: ResultSharing(
         senderId: 'telefon',
         includesBodyWeight: true,
@@ -144,6 +150,17 @@ void main() {
       expect(settings.stairMachine, isNull);
       expect(settings.authorName, 'Jan');
     }
+  });
+
+  test('niezrozumiały schemat znika, a pozostałe zostają', () {
+    final settings = settingsFromJson({
+      'schemes': [
+        {'name': 'Z przyszłości', 'main': '4 fale'},
+        {'main': '20 min'},
+        {'name': 'Schody', 'main': '4 × 4 min, 3 min'},
+      ],
+    });
+    expect([for (final scheme in settings.schemes) scheme.name], ['Schody']);
   });
 
   test('przygotowanie spoza zakresu wraca do granicy', () {

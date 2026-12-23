@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/client_repository.dart';
 import '../data/history_repository.dart';
+import '../data/plan_repository.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
 import 'interval_timer_screen.dart';
@@ -20,6 +21,7 @@ class ToolsTab extends StatelessWidget {
     super.key,
     required this.history,
     required this.clients,
+    required this.plans,
     required this.sharing,
   });
 
@@ -28,6 +30,9 @@ class ToolsTab extends StatelessWidget {
 
   /// Źródło stref tętna podopiecznych do analizy pliku z zegarka.
   final ClientRepository clients;
+
+  /// Źródło schematów treningu do analizy pliku z zegarka.
+  final PlanRepository plans;
 
   /// Do wysyłania raportu z pliku z zegarka.
   final TextSharing sharing;
@@ -83,7 +88,11 @@ class ToolsTab extends StatelessWidget {
               'Heart rate, pace, power and intervals from a watch file, '
                   'without saving it',
             ),
-            open: (_) => RecordingScreen(clients: clients, sharing: sharing),
+            open: (_) => RecordingScreen(
+              clients: clients,
+              plans: plans,
+              sharing: sharing,
+            ),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/client_repository.dart';
+import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/language.dart';
@@ -29,6 +30,7 @@ import 'comparison_screen.dart';
 import 'efficiency_card.dart';
 import 'correction_notes.dart';
 import 'interval_numbers_card.dart';
+import 'parts_card.dart';
 import 'recording_explanations.dart';
 import 'recording_picker.dart';
 import 'recording_start_view.dart';
@@ -45,11 +47,15 @@ class RecordingScreen extends StatefulWidget {
   const RecordingScreen({
     super.key,
     required this.clients,
+    required this.plans,
     required this.sharing,
   });
 
   /// Podopieczni, których strefy można wybrać.
   final ClientRepository clients;
+
+  /// Plany, z których można wziąć schemat treningu.
+  final PlanRepository plans;
 
   /// Do wysyłania raportu.
   final TextSharing sharing;
@@ -295,7 +301,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
       ),
       gap,
       ...correctionNotes(_setup!, onChanged: _apply),
-      SplitCard(setup: _setup!, onChanged: _apply),
+      SplitCard(setup: _setup!, plans: widget.plans, onChanged: _apply),
       gap,
       ..._tabs(analysis, heart, gap),
     ];
@@ -369,12 +375,14 @@ class _RecordingScreenState extends State<RecordingScreen> {
     HeartRateAnalysis? heart,
     Widget gap,
   ) {
+    final parts = PartsCard(analysis, onSelected: _reveal);
     final tabs = [
       if (analysis.split.hasIntervals)
         (
           name: tr('Interwały', 'Intervals'),
           cards: [
             IntervalNumbersCard(analysis, onSelected: _selectInterval),
+            if (parts.isUseful) parts,
             if (heart != null) IntervalOverlayCard(heart),
           ],
         ),
@@ -382,6 +390,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
         name: tr('Wskaźniki', 'Metrics'),
         cards: [
           if (heart != null) MetricsCard(heartRateMetrics(heart)),
+          if (parts.isUseful && !analysis.split.hasIntervals) parts,
           if (heart != null)
             HeartRateZonesCard(
               heart,

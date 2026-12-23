@@ -19,9 +19,9 @@ import 'formatting.dart';
 import 'settings_controller.dart';
 import 'summary_screen.dart';
 import 'theme.dart';
-import 'widgets/circle_button.dart';
 import 'widgets/endurance_result_form.dart';
 import 'widgets/heart_rate_summary.dart';
+import 'widgets/placement_row.dart';
 import 'widgets/protocol_overview.dart';
 import 'widgets/section_card.dart';
 import 'widgets/watch_file_sheet.dart';
@@ -93,8 +93,6 @@ class _WatchWorkoutScreenState extends State<WatchWorkoutScreen> {
   String? _error;
 
   WatchWorkout get _watched => widget.watched;
-
-  static const _step = Duration(seconds: 5);
 
   @override
   void initState() {
@@ -255,32 +253,13 @@ class _WatchWorkoutScreenState extends State<WatchWorkoutScreen> {
           HeartRateSummary(analysis)
         else
           ProtocolOverview(_exercise.protocol),
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Text(
-                tr(
-                  'Pierwszy wysiłek od ${formatClock(run.firstWorkAt)} zapisu.',
-                  'First work interval from ${formatClock(run.firstWorkAt)} '
-                      'of the recording.',
-                ),
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            CircleButton(
-              icon: Icons.remove_rounded,
-              tooltip: tr('Przesuń o 5 s wcześniej', 'Move 5 s earlier'),
-              background: theme.colorScheme.surfaceContainerHighest,
-              onPressed: () => _shift(-_step),
-            ),
-            CircleButton(
-              icon: Icons.add_rounded,
-              tooltip: tr('Przesuń o 5 s później', 'Move 5 s later'),
-              background: theme.colorScheme.surfaceContainerHighest,
-              onPressed: () => _shift(_step),
-            ),
-          ],
+        PlacementRow(
+          text: tr(
+            'Pierwszy wysiłek od ${formatClock(run.firstWorkAt)} zapisu.',
+            'First work interval from ${formatClock(run.firstWorkAt)} '
+                'of the recording.',
+          ),
+          onShifted: _shift,
         ),
         for (final warning in [
           if (done < planned)
