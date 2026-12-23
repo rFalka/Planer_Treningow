@@ -166,9 +166,26 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 ## 6. Narzędzia
 
 Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
-żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM, a wersja 0.3.2
-dodaje kalkulator talerzy, a 0.3.4 minutnik interwałów poza treningiem.
-Kolejne są do omówienia, np. tabela % 1RM i przelicznik RIR ↔ RPE.
+żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM, wersja 0.3.2
+dodaje kalkulator talerzy, 0.3.4 minutnik interwałów poza treningiem, a 0.3.6
+analizę plików `.fit`. Kolejne są do omówienia, np. tabela % 1RM
+i przelicznik RIR ↔ RPE.
+
+### Analiza pliku .fit
+
+Narzędzie samodzielne: bez planu, bez podopiecznego i bez zapisywania.
+Ustalenia z 23 grudnia 2026:
+
+- cała analiza tętna z wersji 0.3.5, a oprócz niej tempo i dystans, moc,
+  kadencja i technika biegu, wysokość i trasa (sam kształt, bez mapy w tle),
+- interwały znajduje program albo pochodzą z wpisanego protokołu; okrążeń
+  zegarka i podziału na równe odcinki nie ma,
+- po zamknięciu narzędzia analiza znika,
+- porównanie dwóch plików, najlepsze odcinki, raport dla podopiecznego jako
+  tekst albo obraz oraz korekta zapisu.
+
+Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
+[analiza-fit.md](analiza-fit.md).
 
 ## 7. Asystent progresji
 
@@ -261,6 +278,8 @@ wytrzymałościowy (punkt 2) i minutnik interwałów (punkt 6).
 
 Wersja 0.3.5 dodaje tętno z zegarka i jego analizę (punkt 2).
 
+Wersja 0.3.6 dodaje analizę dowolnego pliku `.fit` (punkt 6).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -287,5 +306,6 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.3** | wyniki dla trenera wiadomością z kodem raz w tygodniu, komentarze i powody opuszczonych treningów, dzień tygodnia w planie, zakładka Podopieczni |
 | **v0.3.4** | plan podzielony na tygodnie i bloki, deload, trening wytrzymałościowy i interwałowy ze strefami tętna, postępy wytrzymałości, minutnik interwałów, sześć nowych kolorów |
 | **v0.3.5** | tętno z pliku `.fit` przy treningu wytrzymałościowym, skrót dla podopiecznego i pełna analiza dla trenera, obciążenie tygodni |
+| **v0.3.6** | samodzielna analiza plików `.fit`: szukanie interwałów, tętno względem pracy, najlepsze odcinki, technika, trasa, korekta zapisu, porównanie dwóch plików i raport do wysłania |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, różna liczba serii na stronę, publikacja w sklepach |
