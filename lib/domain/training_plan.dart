@@ -283,21 +283,19 @@ class TrainingPlan {
     },
   );
 
-  /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
-  /// ma.
-  StrengthExercise? strengthExerciseNamed(String name) {
+  /// Ćwiczenie o nazwie [name], z którego da się zrobić test; `null`, gdy go
+  /// nie ma. Zwykłe serie mają pierwszeństwo przed techniką specjalistyczną.
+  Exercise? testableNamed(String name) {
     final key = exerciseKey(name);
-    for (final workout in workouts) {
-      for (final step in workout.steps) {
-        final exercise = step.exercise;
-        if (step.recordsResults &&
-            exercise is StrengthExercise &&
-            exerciseKey(exercise.name) == key) {
-          return exercise;
-        }
-      }
-    }
-    return null;
+    final found = [
+      for (final workout in workouts)
+        for (final step in workout.steps)
+          if (step.recordsResults &&
+              step.exercise.isTestable &&
+              exerciseKey(step.exercise.name) == key)
+            step.exercise,
+    ];
+    return found.whereType<StrengthExercise>().firstOrNull ?? found.firstOrNull;
   }
 
   /// Plan z blokiem [index] po zmianach w kreatorze.
@@ -333,7 +331,7 @@ class TrainingPlan {
     final fresh = missingIn(before, after).toList();
     if (old.length != 1 || fresh.length != 1) return updated;
     final (from, to) = (old.single.name, fresh.single.name);
-    if (updated.strengthExerciseNamed(from) != null) return updated;
+    if (updated.testableNamed(from) != null) return updated;
     return updated.copyWith(
       fixedTests: [for (final test in fixedTests) test.withRenamed(from, to)],
       blocks: [

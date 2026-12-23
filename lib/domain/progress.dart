@@ -70,25 +70,40 @@ class WeightAdvice {
     this.relief,
   });
 
-  /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny.
-  factory WeightAdvice.increase(double kg, {bool isBig = false}) =>
-      WeightAdvice._(
-        AdviceKind.increase,
-        changeKg: kg,
-        note: isBig
-            ? tr(
-                '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-                    'zakresu z dużym zapasem',
-                '+${formatWeight(kg)} kg: last time every set hit the top '
-                    'of the range with plenty in reserve',
-              )
-            : tr(
-                '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
-                    'zakresu',
-                '+${formatWeight(kg)} kg: last time every set hit the top '
-                    'of the range',
-              ),
-      );
+  /// Skok w górę; [isBig], gdy model widzi duży zapas i skok jest podwójny,
+  /// a [isWholeSet] w technikach, które zamiast zakresu mają całą serię do
+  /// zrobienia.
+  factory WeightAdvice.increase(
+    double kg, {
+    bool isBig = false,
+    bool isWholeSet = false,
+  }) => WeightAdvice._(
+    AdviceKind.increase,
+    changeKg: kg,
+    note: isBig
+        ? tr(
+            '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+                'zakresu z dużym zapasem',
+            '+${formatWeight(kg)} kg: last time every set hit the top '
+                'of the range with plenty in reserve',
+          )
+        : increaseNote(kg, isWholeSet: isWholeSet),
+  );
+
+  /// Powód zwykłego skoku ciężaru, także bez asystenta.
+  static String increaseNote(double kg, {required bool isWholeSet}) =>
+      isWholeSet
+      ? tr(
+          '+${formatWeight(kg)} kg: poprzednio wszystkie serie zrobione '
+              'w całości',
+          '+${formatWeight(kg)} kg: last time every set was completed in full',
+        )
+      : tr(
+          '+${formatWeight(kg)} kg: poprzednio wszystkie serie na górze '
+              'zakresu',
+          '+${formatWeight(kg)} kg: last time every set hit the top '
+              'of the range',
+        );
 
   /// Ten sam ciężar i cel o powtórzenie wyżej, najwyżej do [goalMax].
   /// [tooBigStepKg], gdy skok byłby za duży na ten zakres.
@@ -400,9 +415,15 @@ class ExerciseEntry {
     return heaviest;
   }
 
-  /// Szacowany 1RM z najlepszej serii; `null`, gdy nie ma serii
+  /// Czy z serii można szacować 1RM. Techniki specjalistyczne mają przerwy
+  /// w serii, zrzuty albo limit czasu, więc liczba powtórzeń znaczy w nich co
+  /// innego niż w zwykłej serii.
+  bool get countsForOneRepMax => log.exercise is! SpecialExercise;
+
+  /// Szacowany 1RM z najlepszej serii; `null`, gdy nie ma zwykłej serii
   /// powtórzeń z ciężarem.
   double? get estimatedOneRepMaxKg {
+    if (!countsForOneRepMax) return null;
     double? best;
     for (final result in log.results) {
       final weight = loadOf(result);
@@ -421,6 +442,12 @@ class ExerciseEntry {
     return best;
   }
 }
+
+/// Najlepsza seria każdego treningu zrobionego tą samą techniką.
+typedef TechniqueProgress = ({
+  SpecialExercise exercise,
+  List<({DateTime date, SetResult best})> sets,
+});
 
 /// Wszystkie treningi jednego ćwiczenia, od najnowszego.
 class ExerciseSummary {
@@ -442,6 +469,32 @@ class ExerciseSummary {
   /// Czy jest choć jedna seria z ciężarem, czyli jest co pokazać na
   /// wykresie.
   bool get hasWeights => entries.any((entry) => entry.heaviestKg != null);
+
+  /// Postęp w ostatnio robionej technice specjalistycznej, od najstarszego
+  /// treningu: suma powtórzeń albo sekund w najlepszej serii. Liczą się tylko
+  /// treningi z tym samym zapisem, np. AMRAP z tym samym czasem. `null`, gdy
+  /// ćwiczenie było tylko zwykłe albo z celowo mniejszą pracą.
+  TechniqueProgress? get technique {
+    final full = entries.where((entry) => !entry.isReduced).toList();
+    final exercise = full
+        .map((entry) => entry.log.exercise)
+        .whereType<SpecialExercise>()
+        .firstOrNull;
+    if (exercise == null) return null;
+    return (
+      exercise: exercise,
+      sets: [
+        for (final entry in full.reversed)
+          if (entry.log.exercise?.hasSameGoalAs(exercise) ?? false)
+            (
+              date: entry.date,
+              best: entry.log.results.reduce(
+                (a, b) => b.value > a.value ? b : a,
+              ),
+            ),
+      ],
+    );
+  }
 }
 
 /// Historia ćwiczeń zebrana ze wszystkich treningów.
@@ -519,9 +572,7 @@ class TrainingHistory {
     if (!exercise.tracksWeight) return null;
     if (log.results.length < planned.plannedResults) return null;
     for (final (index, result) in log.results.indexed) {
-      if (result.weightKg == null || result.value < planned.goalMax) {
-        return null;
-      }
+      if (result.weightKg == null || !planned.reachedTop(result)) return null;
       final target = planned.reserveForSet(log.setNumber(index) - 1);
       if (target != null && (result.reserve ?? -1) < target) return null;
     }

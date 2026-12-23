@@ -10,18 +10,28 @@ import 'signal_player.dart';
 /// Łączy [Countdown] z ekranem: odświeża go w trakcie odliczania i daje sygnał
 /// na koniec. W przygotowaniu gra też ostatnie trzy sekundy i start, bo
 /// w pozycji zwykle nie widać telefonu.
+///
+/// Z [signalsEnding] trzy ostatnie sekundy słychać także w samym odliczaniu,
+/// np. pod koniec AMRAP-u na czas.
 class CountdownController extends ChangeNotifier {
-  CountdownController(Duration total, {Duration preparation = Duration.zero})
-    : _countdown = Countdown(total, preparation: preparation, now: clock.now);
+  CountdownController(
+    Duration total, {
+    Duration preparation = Duration.zero,
+    this.signalsEnding = false,
+  }) : _countdown = Countdown(total, preparation: preparation, now: clock.now);
 
   static const _refreshInterval = Duration(milliseconds: 100);
 
+  final bool signalsEnding;
   final Countdown _countdown;
   Timer? _timer;
 
   /// Pełne sekundy przygotowania przy ostatnim odświeżeniu; zero po starcie
   /// ćwiczenia.
   int _preparationSeconds = 0;
+
+  /// Pełne sekundy do końca przy ostatnim odświeżeniu.
+  int? _endingSeconds;
 
   Duration get total => _countdown.total;
   Duration get remaining => _countdown.remaining;
@@ -80,8 +90,16 @@ class CountdownController extends ChangeNotifier {
       unawaited(playSignal(Signal.end));
     } else {
       _signalPreparation();
+      if (signalsEnding && !_countdown.isPreparing) _signalEnding();
     }
     notifyListeners();
+  }
+
+  void _signalEnding() {
+    final seconds = _secondsLeft(_countdown.remaining);
+    if (seconds == _endingSeconds) return;
+    _endingSeconds = seconds;
+    if (seconds >= 1 && seconds <= 3) unawaited(playSignal(Signal.tick));
   }
 
   void _signalPreparation() {

@@ -64,13 +64,14 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     super.dispose();
   }
 
-  /// Ćwiczenia siłowe z ciężarem albo z masą ciała, każde raz, do testu.
-  List<StrengthExercise> get _testable {
+  /// Ćwiczenia na powtórzenia z ciężarem albo z masą ciała, każde raz, do
+  /// testu.
+  List<Exercise> get _testable {
     final seen = <String>{};
     return [
       for (final workout in plan.workouts)
         for (final exercise in workout.exercisesIn(WorkoutPhase.main))
-          if (exercise is StrengthExercise &&
+          if (exercise.isTestable &&
               (exercise.tracksWeight || exercise.usesBodyweight) &&
               seen.add(exerciseKey(exercise.name)))
             exercise,
@@ -165,7 +166,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
             subtitle: TileDescription(
               [
                 for (final exercise in entry.test.exercises)
-                  if (plan.strengthExerciseNamed(exercise.name) == null)
+                  if (plan.testableNamed(exercise.name) == null)
                     tr(
                       '${exercise.name} (nie ma go w planie)',
                       '${exercise.name} (not in the plan)',

@@ -61,4 +61,16 @@ String noBreak(String text) => text.replaceAll(' ', '\u00A0');
 /// nimi: „53 min · RPE 9” nigdy nie zostawi samej dziewiątki.
 String keepItems(String text) => text.split(' · ').map(noBreak).join(' · ');
 
+/// Tekst, w którym wiersz nie łamie się między liczbą a tym, czego dotyczy:
+/// „4 × 3–5”, „95 kg”, „RIR 2” ani „co 1 min”.
+String keepUnits(String text) => text
+    .replaceAllMapped(_product, (match) => '${match[1]}\u00A0×\u00A0')
+    .replaceAllMapped(_unit, (match) => '${match[1]}\u00A0')
+    .replaceAllMapped(_leadIn, (match) => '${match[1]}\u00A0');
+
+/// „2” z zapisu „P: 3, L: 2 × 8 powt.” należy do stron, a nie do powtórzeń.
+final _product = RegExp(r'(?<!: )\b(\d+) × (?=\d)');
+final _unit = RegExp(r'(\d) (?=(?:min|s|m|km|kg|powt|reps?|zrzuty?|drops?)\b)');
+final _leadIn = RegExp(r'\b(RIR|SIR|w|co|in|every) (?=\d)');
+
 String _twoDigits(int value) => value.toString().padLeft(2, '0');

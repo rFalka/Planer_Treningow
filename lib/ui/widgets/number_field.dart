@@ -69,10 +69,11 @@ class NumberField extends StatelessWidget {
       // Stała szerokość: na wąskim telefonie ma się zmieścić np. „102,5”.
       SizedBox(
         width: _inputWidth,
-        child: _input(
-          style: Theme.of(context).textTheme.titleLarge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          fill: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: NumberInput(
+          label: label,
+          controller: controller,
+          decimal: decimal,
+          hint: hint,
         ),
       ),
       _more(context, 44),
@@ -92,11 +93,14 @@ class NumberField extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  _input(
+                  NumberInput.large(
+                    label: label,
+                    controller: controller,
+                    decimal: decimal,
+                    hint: hint,
                     style: isNarrow
                         ? styles.displaySmall
                         : styles.displayMedium,
-                    contentPadding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -116,35 +120,6 @@ class NumberField extends StatelessWidget {
     );
   }
 
-  Widget _input({
-    required TextStyle? style,
-    required EdgeInsetsGeometry contentPadding,
-    Color? fill,
-  }) => Semantics(
-    label: label,
-    child: TextField(
-      controller: controller,
-      onTap: () => selectAll(controller),
-      textAlign: TextAlign.center,
-      style: style,
-      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          decimal ? RegExp('[0-9.,]') : RegExp('[0-9]'),
-        ),
-      ],
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: fill != null,
-        fillColor: fill,
-        isDense: true,
-        contentPadding: contentPadding,
-        enabledBorder: fill == null ? InputBorder.none : null,
-        focusedBorder: fill == null ? InputBorder.none : null,
-      ),
-    ),
-  );
-
   Widget _less(BuildContext context, double size) => CircleButton(
     icon: Icons.remove_rounded,
     tooltip: tr('$label: mniej', '$label: less'),
@@ -160,6 +135,68 @@ class NumberField extends StatelessWidget {
     background: Theme.of(context).colorScheme.surfaceContainerHighest,
     onPressed: () => _change(step),
   );
+}
+
+/// Samo pole na liczbę: z tłem, np. w wierszu tabeli, albo duże, bez ramki.
+class NumberInput extends StatelessWidget {
+  const NumberInput({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.decimal = false,
+    this.hint,
+    this.style,
+  }) : _isLarge = false;
+
+  const NumberInput.large({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.decimal = false,
+    this.hint,
+    this.style,
+  }) : _isLarge = true;
+
+  /// Nazwa pola dla czytnika ekranu.
+  final String label;
+  final TextEditingController controller;
+  final bool decimal;
+  final String? hint;
+  final TextStyle? style;
+  final bool _isLarge;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        onTap: () => selectAll(controller),
+        textAlign: TextAlign.center,
+        style: style ?? theme.textTheme.titleLarge,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(
+            decimal ? RegExp('[0-9.,]') : RegExp('[0-9]'),
+          ),
+        ],
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: !_isLarge,
+          fillColor: _isLarge
+              ? null
+              : theme.colorScheme.surfaceContainerHighest,
+          isDense: true,
+          contentPadding: _isLarge
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(vertical: 8),
+          enabledBorder: _isLarge ? InputBorder.none : null,
+          focusedBorder: _isLarge ? InputBorder.none : null,
+        ),
+      ),
+    );
+  }
 }
 
 /// Zaznacza całą liczbę po kliknięciu pola. Wpisana cyfra zastępuje wtedy

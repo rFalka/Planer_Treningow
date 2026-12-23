@@ -5,7 +5,7 @@ import '../../domain/language.dart';
 import '../countdown_controller.dart';
 import '../formatting.dart';
 import 'countdown_ring.dart';
-import 'value_stepper.dart';
+import 'preparation_row.dart';
 
 /// Duża tarcza do ćwiczeń na czas: przygotowanie, start, pauza i powrót do
 /// początku.
@@ -15,9 +15,13 @@ class CountdownDial extends StatefulWidget {
     required this.duration,
     this.preparation = AppSettings.defaultPreparation,
     this.onPreparationChanged,
+    this.signalsEnding = false,
   });
 
   final Duration duration;
+
+  /// Czy trzy ostatnie sekundy mają sygnał.
+  final bool signalsEnding;
 
   /// Czas na wejście w pozycję przed startem.
   final Duration preparation;
@@ -33,6 +37,7 @@ class _CountdownDialState extends State<CountdownDial> {
   late final _controller = CountdownController(
     widget.duration,
     preparation: widget.preparation,
+    signalsEnding: widget.signalsEnding,
   );
 
   @override
@@ -71,7 +76,7 @@ class _CountdownDialState extends State<CountdownDial> {
         ),
         // W trakcie odliczania zmiana przesunęłaby start.
         if (_controller.isUntouched || _controller.isFinished)
-          _PreparationRow(
+          PreparationRow(
             _controller.preparation,
             onChanged: _changePreparation,
           ),
@@ -154,47 +159,5 @@ class _CountdownDialState extends State<CountdownDial> {
     return _controller.isUntouched
         ? tr('Odliczaj', 'Start')
         : tr('Wznów', 'Resume');
-  }
-}
-
-/// Ustawienie czasu na wejście w pozycję.
-class _PreparationRow extends StatelessWidget {
-  const _PreparationRow(this.preparation, {required this.onChanged});
-
-  final Duration preparation;
-  final ValueChanged<Duration> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final seconds = preparation.inSeconds;
-    final value = seconds == 0 ? tr('brak', 'none') : '$seconds s';
-    final label = tr('Przygotowanie', 'Get ready time');
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 14,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        ValueStepper(
-          value: value,
-          semanticsLabel: '$label: $value',
-          lessTooltip: tr('Krótsze przygotowanie', 'Less time to get ready'),
-          moreTooltip: tr('Dłuższe przygotowanie', 'More time to get ready'),
-          onLess: preparation > Duration.zero
-              ? () => onChanged(preparation - AppSettings.preparationStep)
-              : null,
-          onMore: preparation < AppSettings.maxPreparation
-              ? () => onChanged(preparation + AppSettings.preparationStep)
-              : null,
-        ),
-      ],
-    );
   }
 }

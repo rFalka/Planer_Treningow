@@ -22,6 +22,8 @@ import 'endurance_form_screen.dart';
 import 'exercise_form_screen.dart';
 import 'exercise_list_screen.dart';
 import 'name_dialog.dart';
+import 'special_kind.dart';
+import 'special_menu.dart';
 import 'undo_messenger.dart';
 
 /// Edycja jednego treningu: rozgrzewka i część główna w osobnych zakładkach.
@@ -135,24 +137,37 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     Exercise? initial,
     TargetBlock? block,
     List<Exercise> partners = const [],
+    SpecialKind? special,
   }) => Navigator.of(context).push<ExerciseFormResult>(
     MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => ExerciseFormScreen(
         phase: phase,
-        library: ExerciseLibrary(widget.knownPlans(), phase),
+        library: ExerciseLibrary(
+          widget.knownPlans(),
+          phase,
+          prefers: (exercise) => SpecialKind.ofExercise(exercise) == special,
+        ),
         initial: initial,
         block: block,
         partners: partners,
         weeks: phase == WorkoutPhase.main ? widget.weeks : null,
+        special: special,
       ),
     ),
   );
 
-  Future<void> _add(WorkoutPhase phase) async {
+  Future<void> _addSpecial() async {
+    final kind = await showSpecialMenu(context);
+    if (kind != null && mounted) {
+      await _add(WorkoutPhase.main, special: kind);
+    }
+  }
+
+  Future<void> _add(WorkoutPhase phase, {SpecialKind? special}) async {
     var addAnother = true;
     while (addAnother && mounted) {
-      final result = await _openForm(phase);
+      final result = await _openForm(phase, special: special);
       if (result == null) return;
       _setExercises(
         phase,
@@ -485,49 +500,73 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           ),
   );
 
+  /// Zwykłe ćwiczenie jest zawsze w prawym dolnym rogu, pod kciukiem.
   Widget _actions(WorkoutPhase phase) {
     final exercises = _workout.exercisesIn(phase);
-    return EditorActions(
-      children: [
-        EditorAction(
-          icon: Icons.add_rounded,
-          label: tr('Ćwiczenie', 'Exercise'),
-          description: tr('Dodaj ćwiczenie', 'Add an exercise'),
-          isMain: true,
-          onPressed: () => _add(phase),
+    final add = EditorAction(
+      icon: Icons.add_rounded,
+      label: tr('Ćwiczenie', 'Exercise'),
+      description: tr('Dodaj ćwiczenie', 'Add an exercise'),
+      isMain: true,
+      onPressed: () => _add(phase),
+    );
+    final deleteAll = CircleButton(
+      icon: Icons.delete_outline_rounded,
+      tooltip: tr('Usuń wszystkie ćwiczenia', 'Delete all exercises'),
+      size: 56,
+      color: Theme.of(context).colorScheme.error,
+      background: Theme.of(context).colorScheme.surfaceContainerHighest,
+      onPressed: () => _setWithUndo(
+        phase,
+        const [],
+        tr(
+          'Usunięto ćwiczenia: ${exercises.length}',
+          'Exercises deleted: ${exercises.length}',
         ),
-        switch (phase) {
-          WorkoutPhase.warmUp => EditorAction(
+      ),
+    );
+    return switch (phase) {
+      WorkoutPhase.warmUp => EditorActions(
+        children: [
+          if (exercises.isNotEmpty) deleteAll,
+          EditorAction(
             icon: Icons.content_paste_rounded,
             label: tr('Wklej z PDF', 'Paste from PDF'),
             description: tr('Wklej listę z PDF', 'Paste a list from a PDF'),
             onPressed: _pasteList,
           ),
-          WorkoutPhase.main => EditorAction(
+          add,
+        ],
+      ),
+      WorkoutPhase.main => EditorActions(
+        above: [
+          EditorAction(
             icon: Icons.link_rounded,
             label: tr('Superseria', 'Superset'),
             description: tr('Dodaj superserię', 'Add a superset'),
             onPressed: _addSuperset,
           ),
-        },
-        if (exercises.isNotEmpty)
-          CircleButton(
-            icon: Icons.delete_outline_rounded,
-            tooltip: tr('Usuń wszystkie ćwiczenia', 'Delete all exercises'),
-            size: 56,
-            color: Theme.of(context).colorScheme.error,
-            background: Theme.of(context).colorScheme.surfaceContainerHighest,
-            onPressed: () => _setWithUndo(
-              phase,
-              const [],
-              tr(
-                'Usunięto ćwiczenia: ${exercises.length}',
-                'Exercises deleted: ${exercises.length}',
-              ),
+          EditorAction(
+            icon: Icons.auto_awesome_rounded,
+            label: tr('Specjalistyczne', 'Specialist'),
+            description: tr(
+              'Dodaj technikę specjalistyczną, np. klaster',
+              'Add a specialist technique, e.g. a cluster set',
+            ),
+            onPressed: _addSpecial,
+          ),
+        ],
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: exercises.isEmpty ? null : deleteAll,
             ),
           ),
-      ],
-    );
+          add,
+        ],
+      ),
+    };
   }
 
   EditableRow _describe(Exercise exercise) => exercise is EnduranceExercise
@@ -565,11 +604,11 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
 
   EditableRow _describeSets(Exercise exercise) => (
     // Nazwę bloku pokazuje wspólna ramka.
-    label: null,
+    label: exercise.techniqueName,
     title: exercise.name,
     subtitle: [
-      exercise.prescription,
-      ?exercise.pace,
+      keepUnits(exercise.prescription),
+      if (exercise is SpecialExercise) ?exercise.manner else ?exercise.pace,
       if (exercise.reserveTargets.isNotEmpty)
         noBreak(
           '${exercise.measure.reserveLabel} '

@@ -2,17 +2,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
-/// Pasek na dole kreatora: główne dodawanie, druga możliwość i usunięcie
+/// Pasek na dole kreatora: główne dodawanie, inne możliwości i usunięcie
 /// wszystkiego.
 class EditorActions extends StatelessWidget {
-  const EditorActions({super.key, required this.children});
+  const EditorActions({
+    super.key,
+    this.above = const [],
+    required this.children,
+  });
 
+  /// Rzadziej używane przyciski, rząd wyżej.
+  final List<Widget> above;
+
+  /// Rząd przy krawędzi ekranu.
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => SafeArea(
     minimum: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 16),
-    child: Row(spacing: 10, children: children),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 10,
+      children: [
+        if (above.isNotEmpty) Row(spacing: 10, children: above),
+        Row(spacing: 10, children: children),
+      ],
+    ),
   );
 }
 

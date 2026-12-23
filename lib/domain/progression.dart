@@ -10,6 +10,10 @@ import 'workout_variant.dart';
 
 /// Asystent ciężaru na kolejny trening: podwójna progresja albo ciężar
 /// dobierany do RIR z szacunku 1RM wybranego modelu.
+///
+/// Ćwiczenia bez szacunku 1RM (na czas, na dystans i techniką
+/// specjalistyczną) dostają skok, gdy poprzednio wszystko wyszło w całości,
+/// a poza tym te same ulgi co pozostałe.
 class ProgressionAdvisor {
   const ProgressionAdvisor(this.model);
 
@@ -26,7 +30,7 @@ class ProgressionAdvisor {
   /// mniej serii i wyższy RIR, a [latest] to ostatnie wykonanie ćwiczenia
   /// w dowolnym zapisie. `null`, gdy nie ma podstaw do podpowiedzi.
   WeightAdvice? adviseFor(
-    StrengthExercise exercise, {
+    Exercise exercise, {
     required List<ExerciseLog> comparable,
     required List<StrengthSample> samples,
     required DateTime today,
@@ -37,7 +41,10 @@ class ProgressionAdvisor {
   }) {
     if (!exercise.tracksWeight) return null;
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
-    final state = body == null ? null : model.stateAt(samples, today);
+    final strength = exercise is StrengthExercise ? exercise : null;
+    final state = body == null || strength == null
+        ? null
+        : model.stateAt(samples, today);
     final step = exercise.weightStepKg;
     final reserve = exercise.reserveForSet(0);
     final reduction = comeback?.reductionAt(today) ?? 0;
@@ -67,11 +74,11 @@ class ProgressionAdvisor {
     if (variant != null) {
       if (!variant.isReduced) return null;
       final last = samples.lastOrNull;
-      if (last != null && state != null && body != null) {
+      if (last != null && state != null && body != null && strength != null) {
         final reps =
-            exercise.effectiveProgression == ProgressionMode.loadToReserve
-            ? exercise.reps.max
-            : last.reps.clamp(exercise.reps.min, exercise.reps.max);
+            strength.effectiveProgression == ProgressionMode.loadToReserve
+            ? strength.reps.max
+            : last.reps.clamp(strength.reps.min, strength.reps.max);
         final suggestion = load(state.loadFor(reps, reserve ?? 0));
         return WeightAdvice.reduced(
           variant,
@@ -107,13 +114,14 @@ class ProgressionAdvisor {
       );
     }
 
-    if (exercise.effectiveProgression == ProgressionMode.loadToReserve &&
+    if (strength != null &&
+        strength.effectiveProgression == ProgressionMode.loadToReserve &&
         state != null &&
         reserve != null) {
-      final suggestion = load(state.loadFor(exercise.reps.max, reserve));
+      final suggestion = load(state.loadFor(strength.reps.max, reserve));
       return WeightAdvice.load(
         suggestion.kg,
-        reps: exercise.reps.max,
+        reps: strength.reps.max,
         reserve: reserve,
         isBodyweightOnly: suggestion.isBodyweightOnly,
         relief: suggestion.relief,
@@ -136,16 +144,21 @@ class ProgressionAdvisor {
       );
     }
     if (last.results.any((result) => result.weightKg == null)) return null;
+    if (strength == null) {
+      return _allAtTop(last, exercise)
+          ? WeightAdvice.increase(step, isWholeSet: exercise is SpecialExercise)
+          : null;
+    }
     if (_allAtTop(last, exercise)) {
       if (state != null) {
         final heaviest = last.results
             .map((result) => result.weightKg! + body!)
             .reduce(math.max);
-        final needed = exercise.reps.min + (reserve ?? 0);
+        final needed = strength.reps.min + (reserve ?? 0);
         if (state.reportedRepsAt(heaviest + step) < needed) {
-          return WeightAdvice.addReps(exercise.reps.max, tooBigStepKg: step);
+          return WeightAdvice.addReps(strength.reps.max, tooBigStepKg: step);
         }
-        final top = exercise.reps.max + (reserve ?? 0);
+        final top = strength.reps.max + (reserve ?? 0);
         if (state.reportedRepsAt(heaviest + 2 * step) >= top) {
           return WeightAdvice.increase(2 * step, isBig: true);
         }
@@ -153,10 +166,10 @@ class ProgressionAdvisor {
       return WeightAdvice.increase(step);
     }
     if (comparable.length >= 2 &&
-        comparable.take(2).every((log) => _belowBottom(log, exercise))) {
+        comparable.take(2).every((log) => _belowBottom(log, strength))) {
       return WeightAdvice.decrease(step);
     }
-    return WeightAdvice.addReps(exercise.reps.max);
+    return WeightAdvice.addReps(strength.reps.max);
   }
 
   /// Najwyższy ciężar w [log]; `null`, gdy serie były bez ciężaru.
@@ -182,11 +195,7 @@ class ProgressionAdvisor {
   }) {
     final comeback = history.comebackAt(today);
     final previous = history.previousFor(exercise);
-    if (previous == null ||
-        exercise is! StrengthExercise ||
-        !exercise.tracksWeight) {
-      return previous;
-    }
+    if (previous == null || !exercise.tracksWeight) return previous;
     final summary = history.exerciseNamed(exercise.name);
     final lastFull = history.lastFullLoadOf(exercise.name);
     final isStillLighter =
@@ -214,11 +223,11 @@ class ProgressionAdvisor {
 
   /// Wszystkie serie z planu na tamten dzień zrobione, na górnej granicy
   /// i z RIR nie niższym niż w tamtym planie.
-  static bool _allAtTop(ExerciseLog log, StrengthExercise exercise) {
+  static bool _allAtTop(ExerciseLog log, Exercise exercise) {
     final planned = log.exercise ?? exercise;
     if (log.results.length < planned.plannedResults) return false;
     for (final (index, result) in log.results.indexed) {
-      if (result.value < exercise.reps.max) return false;
+      if (!exercise.reachedTop(result)) return false;
       final target = planned.reserveForSet(log.setNumber(index) - 1);
       if (target != null && (result.reserve ?? -1) < target) return false;
     }

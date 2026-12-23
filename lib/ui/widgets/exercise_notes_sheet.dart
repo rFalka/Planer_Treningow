@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/exercise.dart';
 
-/// Wysuwany panel z uwagami trenera i objaśnieniem tempa.
+/// Wysuwany panel z uwagami trenera i objaśnieniem tempa albo techniki.
 Future<void> showExerciseNotes(BuildContext context, Exercise exercise) {
   return showModalBottomSheet<void>(
     context: context,
@@ -14,7 +14,7 @@ Future<void> showExerciseNotes(BuildContext context, Exercise exercise) {
 
 /// Czy panel miałby co pokazać.
 bool hasExerciseNotes(Exercise exercise) =>
-    exercise.notes.isNotEmpty || exercise.paceDescription != null;
+    exercise.notes.isNotEmpty || exercise.explanations.isNotEmpty;
 
 class _ExerciseNotes extends StatelessWidget {
   const _ExerciseNotes(this.exercise);
@@ -46,11 +46,11 @@ class _ExerciseNotes extends StatelessWidget {
                 ],
               ),
             ),
-          if (exercise.paceDescription case final description?) ...[
+          for (final (:title, :text) in exercise.explanations) ...[
             const SizedBox(height: 8),
-            Text('Tempo ${exercise.pace}', style: styles.titleSmall),
+            Text(title, style: styles.titleSmall),
             const SizedBox(height: 4),
-            Text(description),
+            Text(text),
           ],
         ],
       ),

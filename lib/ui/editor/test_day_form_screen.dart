@@ -35,8 +35,8 @@ class TestDayFormScreen extends StatefulWidget {
 
   final TrainingPlan plan;
 
-  /// Ćwiczenia siłowe planu do wyboru, każde raz.
-  final List<StrengthExercise> exercises;
+  /// Ćwiczenia planu, z których da się zrobić test, każde raz.
+  final List<Exercise> exercises;
 
   /// Test do zmiany; `null` przy nowym.
   final PlannedTest? initial;
@@ -47,7 +47,7 @@ class TestDayFormScreen extends StatefulWidget {
   static Future<TestFormResult?> open(
     BuildContext context, {
     required TrainingPlan plan,
-    required List<StrengthExercise> exercises,
+    required List<Exercise> exercises,
     PlannedTest? initial,
     int? initialBlock,
   }) => Navigator.of(context).push(
@@ -76,7 +76,7 @@ class _Choice {
       ),
       load = TextEditingController(text: initial?.load?.text ?? '');
 
-  final StrengthExercise exercise;
+  final Exercise exercise;
   bool isOn;
   TestKind kind;
   final TextEditingController reps;

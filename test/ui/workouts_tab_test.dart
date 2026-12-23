@@ -14,6 +14,7 @@ import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -152,7 +153,7 @@ void main() {
         // Bez żadnego zdarzenia, które odświeżyłoby listę.
         now = DateTime(2026, 12, 22, 9);
         await tap(tester, find.byTooltip('Rozpocznij: Trening A'));
-        expect(find.textContaining('2 × 5–8 powt.'), findsOneWidget);
+        expect(find.textContaining(keepUnits('2 × 5–8 powt.')), findsOneWidget);
       });
     });
   });
@@ -347,7 +348,7 @@ void main() {
         expect(find.text('Powrót po przerwie: −17,5%'), findsOneWidget);
         expect(find.textContaining('Tydzień 1 z 4'), findsOneWidget);
         expect(find.textContaining('mniej serii'), findsOneWidget);
-        expect(find.text('2 × 6–8 powt.'), findsOneWidget);
+        expect(find.text(keepUnits('2 × 6–8 powt.')), findsOneWidget);
         await tap(tester, find.text('Rozpocznij trening'));
         expect(find.text('Seria 1 z 2'), findsOneWidget);
         expect(weight(tester), '82,5');

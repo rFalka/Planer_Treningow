@@ -57,10 +57,11 @@ class StrengthSample {
   /// Powtórzenia plus wpisany RIR, czyli liczba, którą widzi użytkownik.
   int get reportedToFailure => reps + (reportedReserve ?? 0);
 
-  /// Reprezentatywna seria treningu; `null`, gdy nie było serii powtórzeń
-  /// ze znanym ciężarem. Seria do upadku ma pierwszeństwo, bo jej wynik nie
-  /// zależy od szacowania zapasu.
+  /// Reprezentatywna seria treningu; `null`, gdy nie było zwykłej serii
+  /// powtórzeń ze znanym ciężarem. Seria do upadku ma pierwszeństwo, bo jej
+  /// wynik nie zależy od szacowania zapasu.
   static StrengthSample? of(ExerciseEntry entry) {
+    if (!entry.countsForOneRepMax) return null;
     StrengthSample? best;
     double? bestEstimate;
     final log = entry.log;

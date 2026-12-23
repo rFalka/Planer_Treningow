@@ -67,9 +67,18 @@ abstract final class LighterWeek {
     ];
   }
 
-  /// Ćwiczenie na lżejszy tydzień. RIR podnosi się tylko w ćwiczeniach na
-  /// powtórzenia; w ćwiczeniach na czas i dystans zmienia się liczba serii,
-  /// a trening wytrzymałościowy ma około połowy odcinków albo czasu.
+  /// Technika z około połową pracy, gdy ćwiczenie ma jedną serię: wtedy nie
+  /// ma całych serii do ujęcia.
+  static Exercise halveSingleSet(Exercise exercise) =>
+      exercise is SpecialExercise && exercise.sets == 1
+      ? exercise.copyWith(technique: exercise.technique.halved)
+      : exercise;
+
+  /// Ćwiczenie na lżejszy tydzień. RIR podnosi się tylko w zwykłych
+  /// ćwiczeniach na powtórzenia, bo tylko dla nich da się policzyć lżejszy
+  /// ciężar; w ćwiczeniach na czas, na dystans i techniką specjalistyczną
+  /// zmienia się liczba serii, a trening wytrzymałościowy ma około połowy
+  /// odcinków albo czasu.
   static Exercise lighten(Exercise exercise) {
     if (exercise is EnduranceExercise) return exercise.halved;
     final sets = setsFor(exercise.sets);
@@ -85,7 +94,7 @@ abstract final class LighterWeek {
         ...targets.sublist(targets.length - (sets - 1)),
       ];
     }
-    return exercise.copyWith(
+    return halveSingleSet(exercise).copyWith(
       sets: sets,
       sideSets: exercise.sideSets?.map(setsFor),
       reserveTargets: reserve,

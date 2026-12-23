@@ -8,10 +8,13 @@ import 'language.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'side_sets.dart';
+import 'split_set_result.dart';
+import 'technique/technique.dart';
 import 'tempo.dart';
 import 'week_change.dart';
 
 part 'endurance_exercise.dart';
+part 'special_exercise.dart';
 
 /// Nazwa ćwiczenia do porównywania, bez względu na wielkość liter
 /// i nadmiarowe spacje. Historia, testy i plan wskazują ćwiczenie nazwą,
@@ -285,8 +288,18 @@ sealed class Exercise {
   /// Tempo lub sposób ruchu; `null`, gdy plan go nie określa.
   String? get pace => null;
 
-  /// Objaśnienie [pace] dla osoby, która nie zna zapisu.
-  String? get paceDescription => null;
+  /// Jak robi się serię, w jednym wierszu z celem, np. „tempo 20x1”; `null`,
+  /// gdy plan tego nie określa.
+  String? get manner => switch (pace) {
+    final pace? when measure == Measure.reps => 'tempo $pace',
+    final pace => pace,
+  };
+
+  /// Objaśnienia zapisu dla osoby, która go nie zna, np. fazy tempa.
+  List<({String title, String text})> get explanations => const [];
+
+  /// Nazwa techniki specjalistycznej; `null` w zwykłym ćwiczeniu.
+  String? get techniqueName => null;
 
   /// Czas do odliczenia; `null`, gdy ćwiczenie nie jest na czas.
   Duration? get countdown => null;
@@ -312,6 +325,12 @@ sealed class Exercise {
     1 => reserveTargets.single,
     _ => index >= 0 && index < sets ? reserveTargets[index] : null,
   };
+
+  /// Czy ćwiczenie nadaje się na test najwyższego ciężaru albo powtórzeń.
+  bool get isTestable => measure == Measure.reps;
+
+  /// Czy seria [result] doszła do górnej granicy celu.
+  bool reachedTop(SetResult result) => result.value >= goalMax;
 
   /// Czy seria o numerze [index] (od zera) to AMRAP.
   bool isAmrapSet(int index) => switch (reserveTargets.length) {
@@ -485,11 +504,18 @@ class StrengthExercise extends Exercise {
   String? get pace => tempo?.toString();
 
   @override
-  String? get paceDescription => tempo?.description;
+  List<({String title, String text})> get explanations => [
+    if (tempo case final tempo?)
+      (title: 'Tempo $tempo', text: tempo.description),
+  ];
 
   @override
   StrengthExercise changedBy(WeekChange change) {
-    if (change.duration != null || change.intervals != null) _wrongChange();
+    if (change.duration != null ||
+        change.intervals != null ||
+        change.technique != null) {
+      _wrongChange();
+    }
     return copyWith(
       sets: change.sets,
       sideSets: change.sideSets,
@@ -582,7 +608,11 @@ class TimedExercise extends Exercise {
 
   @override
   TimedExercise changedBy(WeekChange change) {
-    if (change.range != null || change.intervals != null) _wrongChange();
+    if (change.range != null ||
+        change.intervals != null ||
+        change.technique != null) {
+      _wrongChange();
+    }
     return copyWith(
       sets: change.sets,
       sideSets: change.sideSets,
@@ -686,7 +716,11 @@ class DistanceExercise extends Exercise {
 
   @override
   DistanceExercise changedBy(WeekChange change) {
-    if (change.duration != null || change.intervals != null) _wrongChange();
+    if (change.duration != null ||
+        change.intervals != null ||
+        change.technique != null) {
+      _wrongChange();
+    }
     return copyWith(
       sets: change.sets,
       sideSets: change.sideSets,

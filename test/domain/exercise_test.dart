@@ -56,9 +56,9 @@ void main() {
 
   test('tempo siłowe ma objaśnienie, a sposób ruchu go nie potrzebuje', () {
     expect(press.pace, '20x1');
-    expect(press.paceDescription, contains('Faza ekscentryczna: 2 s'));
+    expect(press.explanations.single.text, contains('Faza ekscentryczna: 2 s'));
     expect(carry.pace, 'Normal walk pace');
-    expect(carry.paceDescription, isNull);
+    expect(carry.explanations, isEmpty);
     expect(plank.pace, isNull);
   });
 

@@ -6,6 +6,7 @@ import '../domain/endurance_result.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/set_result.dart';
+import '../domain/split_set_result.dart';
 import 'endurance_json.dart';
 import 'heart_rate_json.dart';
 import 'json_fields.dart';
@@ -175,6 +176,15 @@ Map<String, Object?> setResultToJson(SetResult result) => {
   if (result.toFailure) 'amrap': true,
   'side': ?result.side?.name,
   if (result is EnduranceResult) 'endurance': enduranceResultToJson(result),
+  if (result is SplitSetResult) ..._partsToJson(result.parts),
+};
+
+/// Części serii; ciężary osobno tylko wtedy, gdy się zmieniały, jak w drop
+/// secie.
+Map<String, Object?> _partsToJson(List<SetPart> parts) => {
+  'parts': [for (final part in parts) part.value],
+  if (parts.any((part) => part.weightKg != parts.first.weightKg))
+    'partWeights': [for (final part in parts) part.weightKg ?? 0],
 };
 
 CompletedWorkout completedWorkoutFromJson(Object? json) {
@@ -214,6 +224,7 @@ SetResult setResultFrom(JsonFields fields) {
       tr('Nieznany rodzaj pomiaru „$name”.', 'Unknown measure “$name”.'),
     );
   }
+  if (fields.has('parts')) return _splitResultFrom(fields, measure);
   return SetResult(
     measure: measure,
     value: fields.number('value'),
@@ -221,6 +232,24 @@ SetResult setResultFrom(JsonFields fields) {
     reserve: fields.optionalNumber('reserve'),
     side: sideFromJson(fields.optionalText('side')),
     toFailure: fields.flag('amrap'),
+  );
+}
+
+SplitSetResult _splitResultFrom(JsonFields fields, Measure measure) {
+  final values = fields.list<int>('parts');
+  final weights = fields.list<num>('partWeights');
+  final weight = fields.optionalDecimal('weightKg');
+  return SplitSetResult(
+    measure: measure,
+    reserve: fields.optionalNumber('reserve'),
+    side: sideFromJson(fields.optionalText('side')),
+    parts: [
+      for (final (index, value) in values.indexed)
+        (
+          value: value,
+          weightKg: weights.elementAtOrNull(index)?.toDouble() ?? weight,
+        ),
+    ],
   );
 }
 

@@ -10,6 +10,7 @@ import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
 import '../domain/training_plan.dart';
 import '../domain/workout_variant.dart';
+import 'formatting.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';
@@ -252,24 +253,38 @@ class _ExerciseRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      child: Row(
-        spacing: 12,
-        children: [
-          Expanded(
-            flex: 3,
-            child: Text(exercise.name, style: theme.textTheme.bodyLarge),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              exercise.prescription,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      // Rozpis zajmuje tyle, ile potrzebuje, ale najwyżej połowę wiersza.
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(exercise.name, style: theme.textTheme.bodyLarge),
+                  if (exercise.techniqueName case final technique?)
+                    Text(
+                      technique,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.tertiary,
+                      ),
+                    ),
+                ],
               ),
             ),
-          ),
-        ],
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: Text(
+                keepUnits(exercise.prescription),
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

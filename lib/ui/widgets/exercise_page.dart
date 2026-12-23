@@ -9,14 +9,21 @@ import '../../domain/language.dart';
 import '../../domain/progress.dart';
 import '../../domain/set_correction.dart';
 import '../../domain/set_result.dart';
+import '../../domain/split_set_result.dart';
+import '../../domain/technique/technique.dart';
 import '../../domain/workout.dart';
 import '../../domain/workout_session.dart';
 import '../formatting.dart';
+import '../set_parts_controller.dart';
 import '../settings_controller.dart';
 import '../theme.dart';
+import 'clocked_set_view.dart';
 import 'countdown_dial.dart';
 import 'grouped_card.dart';
 import 'segmented_pills.dart';
+import 'set_editor.dart';
+import 'set_parts_view.dart';
+import 'split_set_form.dart';
 import 'ramp_up_card.dart';
 import 'set_form.dart';
 import 'tile_description.dart';
@@ -71,15 +78,52 @@ class _ExercisePageState extends State<ExercisePage>
 
   /// Formularz bieżącej serii. Nowa seria dostaje nowy klucz, a z nim pusty
   /// formularz.
-  var _form = GlobalKey<SetFormState>();
+  var _form = GlobalKey<SetEditorState>();
   Object? _formId;
 
-  GlobalKey<SetFormState> _formFor(Object id) {
+  GlobalKey<SetEditorState> _formFor(Object id) {
     if (_formId != id) {
       _formId = id;
       _form = GlobalKey();
     }
     return _form;
+  }
+
+  /// Przebieg bieżącej serii klastra albo rest-pause i liczba wyników, przy
+  /// której powstał: następna seria zaczyna się od nowa.
+  ({int results, SetPartsController controller})? _run;
+
+  SetPartsController? get _parts {
+    final exercise = _step.exercise;
+    if (!_canLogSet || exercise is! SpecialExercise) return null;
+    final technique = exercise.technique;
+    if (technique is! PausedTechnique) return null;
+    if (_run?.results != _results.length) {
+      _run?.controller.dispose();
+      _run = (results: _results.length, controller: _startParts(technique));
+    }
+    return _run!.controller;
+  }
+
+  /// Krąg i przyciski odświeżają się same, co ułamek sekundy. Cała strona
+  /// dopiero wtedy, gdy zmieni się część albo wejdzie „Zapisz serię”.
+  SetPartsController _startParts(PausedTechnique technique) {
+    final controller = SetPartsController(technique);
+    ({int done, bool isFinished}) state() =>
+        (done: controller.done, isFinished: controller.isFinished);
+    var last = state();
+    return controller..addListener(() {
+      if (state() == last) return;
+      last = state();
+      if (last.isFinished) _form.currentState?.keepParts(last.done);
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _run?.controller.dispose();
+    super.dispose();
   }
 
   /// Strona wybrana przez użytkownika na początek serii.
@@ -129,6 +173,8 @@ class _ExercisePageState extends State<ExercisePage>
     _session.undoLastSet(_index);
     // Poprawiona seria może dać inną korektę niż ta już przyjęta.
     _correctionHandledAt = null;
+    // Zrobionej serii się nie powtarza, tylko poprawia jej liczby.
+    _parts?.stop();
     widget.onChanged();
   }
 
@@ -178,17 +224,10 @@ class _ExercisePageState extends State<ExercisePage>
               spacing: 16,
               children: [
                 _Heading(_step, _session.workout.blockAt(_index), _index),
-                if (exercise.countdown case final duration?)
+                if (_clock(context, exercise) case final clock?)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: CountdownDial(
-                      duration: duration,
-                      preparation:
-                          SettingsScope.maybeOf(context)?.current
-                              .preparationFor(exercise.name) ??
-                          AppSettings.defaultPreparation,
-                      onPreparationChanged: _changePreparation,
-                    ),
+                    child: clock,
                   ),
                 if (_step.recordsResults) ..._sets(context, exercise),
               ],
@@ -198,6 +237,38 @@ class _ExercisePageState extends State<ExercisePage>
         if (_canLogSet) _actions(exercise),
       ],
     );
+  }
+
+  /// Zegar serii: odliczanie całej, rundy albo krótkie przerwy; `null`, gdy
+  /// serii nic nie odmierza.
+  Widget? _clock(BuildContext context, Exercise exercise) {
+    if (_parts case final parts?) {
+      return parts.isFinished ? null : SetPartsView(parts);
+    }
+    final preparation =
+        SettingsScope.maybeOf(context)?.current.preparationFor(exercise.name) ??
+        AppSettings.defaultPreparation;
+    if (exercise case SpecialExercise(:final ClockedTechnique technique)) {
+      return ClockedSetView(
+        // Zapisana seria zatrzymuje zegar, a następna zaczyna od nowa.
+        key: ValueKey(_results.length),
+        technique: technique,
+        preparation: preparation,
+        onPreparationChanged: _changePreparation,
+        onStopped: (done) => _form.currentState?.keepParts(done),
+      );
+    }
+    return switch (exercise.countdown) {
+      final duration? => CountdownDial(
+        key: exercise is SpecialExercise ? ValueKey(_results.length) : null,
+        duration: duration,
+        preparation: preparation,
+        onPreparationChanged: _changePreparation,
+        // W AMRAP-ie warto wiedzieć, że czas się kończy.
+        signalsEnding: exercise is SpecialExercise,
+      ),
+      null => null,
+    };
   }
 
   List<Widget> _sets(BuildContext context, Exercise exercise) {
@@ -218,8 +289,10 @@ class _ExercisePageState extends State<ExercisePage>
         );
     final styles = Theme.of(context).textTheme;
     return [
-      // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce.
-      if (exercise.rampUp case final rampUp? when _results.isEmpty)
+      // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce, tak jak
+      // w trakcie klastra.
+      if (exercise.rampUp case final rampUp?
+          when _results.isEmpty && (_parts?.done ?? 0) == 0)
         RampUpCard(
           rampUp: rampUp,
           perSide: exercise.perSide,
@@ -282,17 +355,7 @@ class _ExercisePageState extends State<ExercisePage>
               onDismiss: () =>
                   setState(() => _correctionHandledAt = _results.length),
             ),
-        SetForm(
-          // Każdy zapisany wynik daje nowy formularz, a pierwsza seria
-          // odświeża się także po zmianie ciężaru docelowego.
-          key: _formFor((_results.length, suggestedWeight)),
-          exercise: exercise,
-          setIndex: setsDone,
-          side: side,
-          suggestedValue: firstSide?.value,
-          suggestedWeight: suggestedWeight,
-          onSave: _saveSet,
-        ),
+        _setForm(exercise, setsDone, side, firstSide, suggestedWeight),
       ],
       if (_results.isNotEmpty)
         GroupedCard(
@@ -306,6 +369,48 @@ class _ExercisePageState extends State<ExercisePage>
           ],
         ),
     ];
+  }
+
+  /// Formularz serii. Każdy zapisany wynik daje nowy, a pierwsza seria
+  /// odświeża się także po zmianie ciężaru docelowego.
+  Widget _setForm(
+    Exercise exercise,
+    int setIndex,
+    Side? side,
+    SetResult? firstSide,
+    double? suggestedWeight,
+  ) {
+    if (exercise is SpecialExercise &&
+        exercise.technique.plannedParts.isNotEmpty) {
+      return SplitSetForm.of(
+        exercise,
+        key: _formFor((_results.length, suggestedWeight)),
+        setIndex: setIndex,
+        side: side,
+        suggestedWeight: suggestedWeight,
+        suggestedParts: firstSide is SplitSetResult ? firstSide.parts : null,
+        bodyWeightKg: _session.bodyWeightKg ?? 0,
+        onSave: _saveSet,
+      );
+    }
+    // W AMRAP-ie na czas plan nie podaje liczby powtórzeń, więc zaczyna się
+    // od wyniku poprzedniej takiej samej próby. Historia wczytuje się chwilę
+    // po otwarciu ekranu, dlatego ta podpowiedź jest też częścią klucza.
+    final attempt = exercise is SpecialExercise ? widget.previous : null;
+    final suggestedValue =
+        firstSide?.value ??
+        (attempt != null && attempt.isComparable
+            ? attempt.resultFor(setIndex, side: side)?.value
+            : null);
+    return SetForm(
+      key: _formFor((_results.length, suggestedWeight, suggestedValue)),
+      exercise: exercise,
+      setIndex: setIndex,
+      side: side,
+      suggestedValue: suggestedValue,
+      suggestedWeight: suggestedWeight,
+      onSave: _saveSet,
+    );
   }
 
   /// Wynik tej samej serii z poprzedniego razu i podpowiedź na dziś.
@@ -340,18 +445,18 @@ class _ExercisePageState extends State<ExercisePage>
     return [
       if (result != null)
         Text(
-          '$label (${formatShortDate(previous.date)}): ${result.summary}',
+          keepUnits(
+            '$label (${formatShortDate(previous.date)}): ${result.summary}',
+          ),
           style: muted,
         ),
       if (advice?.note case final note?)
         Text(note, style: accent)
       else if (previous.weightIncreaseKg case final step?)
         Text(
-          tr(
-            '+${formatWeight(step)} kg: poprzednio wszystkie serie '
-                'na górze zakresu',
-            '+${formatWeight(step)} kg: last time every set hit the '
-                'top of the range',
+          WeightAdvice.increaseNote(
+            step,
+            isWholeSet: _step.exercise is SpecialExercise,
           ),
           style: accent,
         ),
@@ -370,19 +475,27 @@ class _ExercisePageState extends State<ExercisePage>
     padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
       children: [
-        FilledButton(
-          onPressed: () => _form.currentState?.save(),
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
-          child: Text(switch (_side) {
-            final side? => tr(
-              'Zapisz ${side.accusative} stronę',
-              'Save ${side.accusative} side',
+        if (_parts case final parts? when !parts.isFinished)
+          SetPartsActions(parts)
+        else ...[
+          FilledButton(
+            onPressed: () => _form.currentState?.save(),
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 58)),
+            child: Text(switch (_side) {
+              final side? => tr(
+                'Zapisz ${side.accusative} stronę',
+                'Save ${side.accusative} side',
+              ),
+              null => tr('Zapisz serię', 'Save set'),
+            }),
+          ),
+          if (_parts case final parts?)
+            TextButton(
+              onPressed: parts.undo,
+              child: Text(tr('Wróć do zegara', 'Back to the timer')),
             ),
-            null => tr('Zapisz serię', 'Save set'),
-          }),
-        ),
+        ],
       ],
     ),
   );
@@ -461,6 +574,12 @@ class _Heading extends StatelessWidget {
   final BlockRange block;
   final int stepIndex;
 
+  /// Superseria i technika nad nazwą, np. „Shoulder Superset · 1 z 2”.
+  List<String> get _labels => [
+    if (step.exercise.group case final group?) _describeBlock(group),
+    ?step.exercise.techniqueName,
+  ];
+
   /// Np. „Shoulder Superset · 1 z 2”.
   String _describeBlock(String name) {
     final size = block.end - block.start;
@@ -482,9 +601,9 @@ class _Heading extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          if (exercise.group case final group?)
+          for (final label in _labels)
             Text(
-              _describeBlock(group),
+              label,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: phaseColor(theme.colorScheme, step.phase),
               ),
@@ -504,11 +623,11 @@ class _Heading extends StatelessWidget {
 
 /// Parametry w jednym wierszu, np. „3 × 12–15 powt. · RIR 1-1-0 · tempo 31x1”.
 String describeTargets(Exercise exercise) => [
-  exercise.prescription,
+  keepUnits(exercise.prescription),
   if (exercise.reserveTargets.isNotEmpty)
     noBreak('${exercise.measure.reserveLabel} ${exercise.reserveText}'),
-  if (exercise.pace case final pace?)
-    exercise.measure == Measure.reps ? noBreak('tempo $pace') : pace,
+  if (exercise.manner case final manner?)
+    exercise.measure == Measure.reps ? noBreak(manner) : manner,
 ].join(' · ');
 
 /// Propozycja na następną serię po serii wyraźnie lżejszej albo cięższej

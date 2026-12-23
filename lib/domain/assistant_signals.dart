@@ -134,7 +134,7 @@ class SignalFinder {
       final summary = history.exerciseNamed(log.exerciseName);
       if (summary == null) continue;
       final entries = summary.entries.reversed
-          .where((entry) => !entry.isReduced)
+          .where((entry) => !entry.isReduced && entry.countsForOneRepMax)
           .toList();
       final signal =
           _decline(log.exerciseName, entries) ??

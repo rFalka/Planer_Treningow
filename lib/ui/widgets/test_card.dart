@@ -62,7 +62,7 @@ class _TestCardState extends State<TestCard> {
   /// Czy ćwiczenie z testu jest jeszcze w planie; mogło zniknąć po zmianach
   /// w kreatorze.
   bool _isInPlan(TestedExercise tested) =>
-      widget.plan.strengthExerciseNamed(tested.name) != null;
+      widget.plan.testableNamed(tested.name) != null;
 
   Map<String, TestPrediction> _predictions(AppSettings settings) =>
       switch (_history) {

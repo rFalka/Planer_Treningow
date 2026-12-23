@@ -15,6 +15,7 @@ import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -117,7 +118,7 @@ void main() {
     await swipeToNext(tester);
     expect(find.text('Squat'), findsOneWidget);
     expect(
-      find.text('2 × 6–8 powt. · RIR\u00A02-1 · tempo\u00A030x1'),
+      find.text(keepUnits('2 × 6–8 powt. · RIR 2-1 · tempo\u00A030x1')),
       findsOneWidget,
     );
 
@@ -178,7 +179,10 @@ void main() {
 
     await startWorkout(tester);
     await swipeToNext(tester);
-    expect(find.textContaining('): 8 powt. × 60 kg · RIR 2'), findsOneWidget);
+    expect(
+      find.textContaining(keepUnits('): 8 powt. × 60 kg · RIR 2')),
+      findsOneWidget,
+    );
     expect(
       find.text('+2,5 kg: poprzednio wszystkie serie na górze zakresu'),
       findsOneWidget,
@@ -192,7 +196,10 @@ void main() {
 
     await tester.enterText(_field('Powtórzenia'), '8');
     await saveSet(tester);
-    expect(find.textContaining('): 8 powt. × 60 kg · RIR 1'), findsOneWidget);
+    expect(
+      find.textContaining(keepUnits('): 8 powt. × 60 kg · RIR 1')),
+      findsOneWidget,
+    );
     expect(weight(), '62,5');
   });
 
@@ -385,7 +392,7 @@ void main() {
       await swipeToNext(tester);
 
       expect(
-        find.text('2 × 6–8 powt. · RIR\u00A04-3 · tempo\u00A030x1'),
+        find.text(keepUnits('2 × 6–8 powt. · RIR 4-3 · tempo\u00A030x1')),
         findsOneWidget,
       );
     });
@@ -416,7 +423,7 @@ void main() {
       await swipeToNext(tester);
 
       expect(
-        find.text('2 × 6–8 powt. · RIR\u00A02-1 · tempo\u00A030x1'),
+        find.text(keepUnits('2 × 6–8 powt. · RIR 2-1 · tempo\u00A030x1')),
         findsOneWidget,
       );
     });
@@ -660,7 +667,7 @@ void main() {
       expect(find.text('Curl'), findsNothing);
       await tapText(tester, 'Rozpocznij trening');
 
-      expect(find.text('2 × 5 powt. · RIR\u00A02-1'), findsOneWidget);
+      expect(find.text(keepUnits('2 × 5 powt. · RIR 2-1')), findsOneWidget);
     });
 
     testWidgets('dzień testu: podejścia z podpowiedzią ciężaru', (
@@ -934,7 +941,7 @@ void main() {
           home: SessionScreen(session: session, history: history),
         ),
       );
-      expect(find.text('P: 2, L: 1 × 8 powt.'), findsOneWidget);
+      expect(find.text(keepUnits('P: 2, L: 1 × 8 powt.')), findsOneWidget);
       await tester.tap(find.text('Zapisz lewą stronę'));
       await tester.pump();
       expect(find.text('Seria 1 z 2 · prawa strona'), findsOneWidget);

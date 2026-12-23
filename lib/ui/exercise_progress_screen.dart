@@ -5,7 +5,9 @@ import '../domain/app_settings.dart';
 import '../domain/formatting.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import '../domain/set_result.dart';
 import '../domain/strength_model.dart';
+import '../domain/technique/technique.dart';
 import '../domain/test_prediction.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
@@ -20,7 +22,8 @@ import 'widgets/stat_tile.dart';
 /// Co pokazuje wykres ćwiczenia.
 enum _Metric {
   heaviest('Największy ciężar', 'Heaviest weight'),
-  oneRepMax('Szacowany 1RM', 'Estimated 1RM');
+  oneRepMax('Szacowany 1RM', 'Estimated 1RM'),
+  technique('Wynik serii', 'Set result');
 
   const _Metric(this._polish, this._english);
 
@@ -55,9 +58,19 @@ class ExerciseProgressScreen extends StatefulWidget {
 }
 
 class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
-  _Metric _metric = _Metric.heaviest;
+  /// Wykres wybrany przez użytkownika; `null`, dopóki żadnego nie wybrał.
+  _Metric? _chosen;
 
   ExerciseSummary get _summary => widget.summary;
+
+  /// Wykres na początek. W AMRAP-ie na czas liczą się powtórzenia, a nie
+  /// ciężar.
+  static _Metric _firstOf(
+    List<_Metric> metrics,
+    TechniqueProgress? technique,
+  ) => technique?.exercise.technique is TimedAmrap
+      ? _Metric.technique
+      : metrics.first;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +78,17 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
         SettingsScope.maybeOf(context)?.current ?? const AppSettings();
     final entries = _summary.entries;
     final samples = StrengthSample.fromSummary(_summary);
-    final hasOneRepMax = samples.isNotEmpty;
+    final technique = _summary.technique;
+    final metrics = [
+      if (_summary.hasWeights) _Metric.heaviest,
+      if (samples.isNotEmpty) _Metric.oneRepMax,
+      if (technique != null) _Metric.technique,
+    ];
+    final metric = metrics.isEmpty
+        ? null
+        : metrics.contains(_chosen)
+        ? _chosen
+        : _firstOf(metrics, technique);
     final comparison = ModelComparison.of(
       samples,
       experimental: settings.experimentalModel,
@@ -76,19 +99,20 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
         padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
         children: [
           if (widget.outlook case final outlook?) _TestOutlookCard(outlook),
-          if (_summary.hasWeights) ...[
-            if (hasOneRepMax)
+          if (metric != null) ...[
+            if (metrics.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: SegmentedPills(
-                  labels: [for (final metric in _Metric.values) metric.label],
-                  selected: _metric.index,
+                  labels: [for (final metric in metrics) metric.label],
+                  selected: metrics.indexOf(metric),
                   onSelected: (index) =>
-                      setState(() => _metric = _Metric.values[index]),
+                      setState(() => _chosen = metrics[index]),
                 ),
               ),
-            if (_metric == _Metric.oneRepMax && hasOneRepMax)
-              switch (settings.estimateMethod) {
+            switch (metric) {
+              _Metric.heaviest => _HeaviestCard(entries: entries),
+              _Metric.oneRepMax => switch (settings.estimateMethod) {
                 EstimateMethod.classic => _ClassicCard(
                   entries: entries,
                   samples: samples,
@@ -98,10 +122,10 @@ class _ExerciseProgressScreenState extends State<ExerciseProgressScreen> {
                   analysis: settings.experimentalModel.analyze(samples)!,
                   correction: settings.reserveCorrection,
                 ),
-              }
-            else
-              _HeaviestCard(entries: entries),
-            if (_metric == _Metric.oneRepMax && comparison != null) ...[
+              },
+              _Metric.technique => _TechniqueCard(technique!),
+            },
+            if (metric == _Metric.oneRepMax && comparison != null) ...[
               const SizedBox(height: 12),
               ModelComparisonCard(
                 comparison: comparison,
@@ -206,6 +230,57 @@ class _HeaviestCard extends StatelessWidget {
       ],
       chart: ProgressChart(points: points, describe: describe),
       notes: [if (entries.first.usesBodyweight) _bodyweightNote],
+    );
+  }
+}
+
+/// Powtórzenia albo sekundy w najlepszej serii techniki specjalistycznej.
+class _TechniqueCard extends StatelessWidget {
+  const _TechniqueCard(this.progress);
+
+  final TechniqueProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:exercise, :sets) = progress;
+    final best = sets.reduce((a, b) => b.best.value > a.best.value ? b : a);
+    String describe(num value) => switch (exercise.measure) {
+      Measure.reps => formatReps(value.round()),
+      _ => '${value.round()} s',
+    };
+    return _ChartCard(
+      tiles: [
+        StatTile(
+          label: tr(
+            'Ostatnio · ${formatShortDate(sets.last.date)}',
+            'Latest · ${formatShortDate(sets.last.date)}',
+          ),
+          value: describe(sets.last.best.value),
+        ),
+        StatTile(
+          label: tr(
+            'Najlepiej · ${formatShortDate(best.date)}',
+            'Best · ${formatShortDate(best.date)}',
+          ),
+          value: describe(best.best.value),
+        ),
+      ],
+      chart: ProgressChart(
+        points: [
+          for (final set in sets)
+            (date: set.date, value: set.best.value.toDouble()),
+        ],
+        describe: describe,
+        detailOf: (index) => sets[index].best.summary,
+      ),
+      notes: [
+        tr(
+          'Najlepsza seria z każdego treningu z zapisem ${exercise.goal}, '
+              'suma jej części.',
+          'The best set of every workout prescribed as ${exercise.goal}, all '
+              'its parts added up.',
+        ),
+      ],
     );
   }
 }
@@ -369,6 +444,7 @@ class _EntryCard extends StatelessWidget {
                     'Plan: ${planned.prescription}',
                     'Plan: ${planned.prescription}',
                   ),
+                  ?planned.techniqueName,
                   if (entry.log.relief case final relief?)
                     tr(
                       'ulga po przerwie −${formatPercent(relief)}%',

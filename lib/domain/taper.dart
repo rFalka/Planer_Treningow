@@ -44,7 +44,7 @@ abstract final class Taper {
   static Exercise taper(Exercise exercise) {
     if (exercise is EnduranceExercise) return exercise.halved;
     final sets = LighterWeek.setsFor(exercise.sets);
-    return exercise.copyWith(
+    return LighterWeek.halveSingleSet(exercise).copyWith(
       sets: sets,
       sideSets: exercise.sideSets?.map(LighterWeek.setsFor),
       reserveTargets: [

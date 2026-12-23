@@ -13,22 +13,29 @@ class ExerciseLibrary {
   /// podpowiada, bo pasują tylko do bloku, w którym powstały.
   ///
   /// Trening wytrzymałościowy ma osobny formularz, więc [isEndurance] wybiera
-  /// albo same protokoły, albo wszystko poza nimi.
+  /// albo same protokoły, albo wszystko poza nimi. Gdy pod tą samą nazwą jest
+  /// zwykłe ćwiczenie i technika specjalistyczna, pierwszeństwo ma to, które
+  /// pasuje do [prefers].
   ExerciseLibrary(
     Iterable<TrainingPlan> plans,
     WorkoutPhase phase, {
     bool isEndurance = false,
+    bool Function(Exercise exercise)? prefers,
   }) {
-    for (final plan in plans) {
-      for (final workout in plan.workouts) {
-        for (final exercise in workout.exercisesIn(phase)) {
-          if ((exercise is EnduranceExercise) != isEndurance) continue;
-          _byName.putIfAbsent(
-            exercise.name.toLowerCase(),
-            () => exercise.inWeek(1),
-          );
-        }
-      }
+    final exercises = [
+      for (final plan in plans)
+        for (final workout in plan.workouts)
+          for (final exercise in workout.exercisesIn(phase))
+            if ((exercise is EnduranceExercise) == isEndurance) exercise,
+    ];
+    for (final exercise in [
+      if (prefers != null) ...exercises.where(prefers),
+      ...exercises,
+    ]) {
+      _byName.putIfAbsent(
+        exercise.name.toLowerCase(),
+        () => exercise.inWeek(1),
+      );
     }
   }
 

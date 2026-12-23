@@ -174,7 +174,7 @@ void main() {
     await tapText(tester, 'Zapisz');
     expect(
       find.text(
-        '3 × 8–10 powt. · 20x1 · RIR\u00A02-2-1 · '
+        '${keepUnits('3 × 8–10 powt.')} · 20x1 · RIR\u00A02-2-1 · '
         'przerwa\u00A04\u00A0min',
       ),
       findsOneWidget,
@@ -315,7 +315,10 @@ void main() {
     await enter(tester, 'RIR', '2-1-1');
     await tapText(tester, 'Zapisz');
     expect((await saved()).sideSets, SideSets(left: 2, right: 3));
-    expect(find.textContaining('P: 3, L: 2 × 6–8 powt.'), findsOneWidget);
+    expect(
+      find.textContaining(keepUnits('P: 3, L: 2 × 6–8 powt.')),
+      findsOneWidget,
+    );
 
     // Powrót do jednego pola zostawia większą liczbę.
     await tapText(tester, 'Split Squat');

@@ -16,6 +16,7 @@ import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
@@ -587,7 +588,7 @@ void main() {
       expect(find.text('Tydzień 3 z 7'), findsOneWidget);
       await tapText(tester, 'B');
       expect(find.text('Tydzień 3 z 7 · Akumulacja'), findsOneWidget);
-      expect(find.text('4 × 5 powt.'), findsOneWidget);
+      expect(find.text(keepUnits('4 × 5 powt.')), findsOneWidget);
     });
 
     onToday('w deloadzie mówi, że trening jest celowo lżejszy', (tester) async {

@@ -16,6 +16,7 @@ import '../domain/workout.dart';
 import '../domain/training_plan.dart';
 import 'endurance_json.dart';
 import 'json_fields.dart';
+import 'technique_json.dart';
 import 'test_json.dart';
 import 'week_json.dart';
 
@@ -55,7 +56,7 @@ int codeVersionFor(Exercise exercise) {
   final hasSideSets =
       exercise.sideSets != null ||
       exercise.changes.any((change) => change.sideSets != null);
-  if (hasSideSets) return 3;
+  if (hasSideSets || exercise is SpecialExercise) return 3;
   return exercise is EnduranceExercise ? 2 : 1;
 }
 
@@ -95,7 +96,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
     ) =>
       {
         'type': 'strength',
-        'reps': _rangeToText(reps),
+        'reps': rangeToText(reps),
         'tempo': ?tempo?.toString(),
         'rampUp': ?rampUp?.toString(),
         'barKg': ?rampUp?.barKg,
@@ -108,11 +109,17 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
     },
     DistanceExercise(:final lengths, :final lengthMeters, :final movement) => {
       'type': 'distance',
-      'lengths': _rangeToText(lengths),
+      'lengths': rangeToText(lengths),
       'lengthMeters': lengthMeters,
       'movement': ?movement,
     },
     EnduranceExercise() => enduranceToJson(exercise),
+    SpecialExercise(:final technique, :final rampUp) => {
+      'type': 'special',
+      'technique': techniqueToJson(technique),
+      'rampUp': ?rampUp?.toString(),
+      'barKg': ?rampUp?.barKg,
+    },
   },
   'name': exercise.name,
   'sets': exercise.sets,
@@ -139,12 +146,14 @@ Map<String, Object?> _changeToJson(WeekChange change) => {
   'fromWeek': change.fromWeek,
   'sets': ?change.sets,
   'sideSets': ?_sideSetsToJson(change.sideSets),
-  if (change.range case final range?) 'range': _rangeToText(range),
+  if (change.range case final range?) 'range': rangeToText(range),
   'seconds': ?change.duration?.inSeconds,
   'reserve': ?change.reserveTargets,
   if (change.amrapSets.isNotEmpty) 'amrap': change.amrapSets.toList()..sort(),
   if (change.intervals case final intervals?)
     'main': partsToText(intervals, isMain: true),
+  if (change.technique case final technique?)
+    'technique': techniqueToJson(technique),
 };
 
 Map<String, int>? _sideSetsToJson(SideSets? sets) => sets == null
@@ -178,6 +187,10 @@ WeekChange _changeFromFields(JsonFields fields) => WeekChange(
     final text? => parseProtocolParts(text, isMain: true),
     null => null,
   },
+  technique: switch (fields.optionalObject('technique')) {
+    final technique? => techniqueFrom(technique),
+    null => null,
+  },
 );
 
 /// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
@@ -188,9 +201,6 @@ Side? sideFromJson(String? name) {
         tr('Nieznana strona „$name”.', 'Unknown side “$name”.'),
       ));
 }
-
-String _rangeToText(IntRange range) =>
-    range.min == range.max ? '${range.min}' : '${range.min}-${range.max}';
 
 TrainingPlan planFromJson(Object? json) => planFromFields(JsonFields.of(json));
 
@@ -272,18 +282,19 @@ Exercise exerciseFromFields(JsonFields fields) {
   final group = fields.optionalText('group');
   final notes = fields.list<String>('notes');
   final changes = fields.objects('changes').map(_changeFromFields).toList();
+  final rampUp = switch (fields.optionalText('rampUp')) {
+    final text? => RampUp.parse(text, barKg: fields.optionalDecimal('barKg')),
+    null => null,
+  };
 
   switch (fields.text('type')) {
     case 'strength':
       final tempo = fields.optionalText('tempo');
-      final rampUp = fields.optionalText('rampUp');
       return StrengthExercise(
         name: name,
         reps: IntRange.parse(fields.text('reps')),
         tempo: tempo == null ? null : Tempo.parse(tempo),
-        rampUp: rampUp == null
-            ? null
-            : RampUp.parse(rampUp, barKg: fields.optionalDecimal('barKg')),
+        rampUp: rampUp,
         // Nieznany tryb z nowszej wersji aplikacji działa jak automatyczny.
         progression:
             ProgressionMode.values.asNameMap()[fields.optionalText(
@@ -343,6 +354,26 @@ Exercise exerciseFromFields(JsonFields fields) {
         weightStepKg: weightStepKg,
         reserveTargets: reserveTargets,
         amrapSets: amrapSets,
+        isIsolation: isIsolation,
+        group: group,
+        notes: notes,
+        changes: changes,
+      );
+    case 'special':
+      return SpecialExercise(
+        name: name,
+        technique: techniqueFrom(fields.object('technique')),
+        rampUp: rampUp,
+        sets: sets,
+        sideSets: sideSets,
+        rest: rest,
+        sideRest: sideRest,
+        perSide: perSide,
+        startSide: startSide,
+        tracksWeight: tracksWeight,
+        usesBodyweight: usesBodyweight,
+        weightStepKg: weightStepKg,
+        reserveTargets: reserveTargets,
         isIsolation: isIsolation,
         group: group,
         notes: notes,

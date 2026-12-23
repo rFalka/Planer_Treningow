@@ -5,6 +5,7 @@ import 'int_range.dart';
 import 'language.dart';
 import 'set_result.dart';
 import 'side_sets.dart';
+import 'technique/technique.dart';
 
 /// Zmiana ćwiczenia od wybranego tygodnia bloku, np. „od tygodnia 3: 3
 /// serie”. Obowiązuje do końca bloku albo do następnej zmiany tego samego
@@ -21,6 +22,7 @@ class WeekChange {
     List<int>? reserveTargets,
     Set<int> amrapSets = const {},
     List<ProtocolPart>? intervals,
+    this.technique,
   }) : sets = sideSets?.most ?? sets,
        reserveTargets = reserveTargets == null
            ? null
@@ -72,12 +74,17 @@ class WeekChange {
   /// Część główna protokołu w treningu wytrzymałościowym.
   final List<ProtocolPart>? intervals;
 
+  /// Ta sama technika z nowymi liczbami, np. klaster 3 + 3 + 3 zamiast
+  /// 2 + 2 + 2.
+  final Technique? technique;
+
   bool get isEmpty =>
       sets == null &&
       range == null &&
       duration == null &&
       reserveTargets == null &&
-      intervals == null;
+      intervals == null &&
+      technique == null;
 
   /// RIR/SIR jak w planie, np. „4-3”.
   String? get reserveText => switch (reserveTargets) {
@@ -99,6 +106,7 @@ class WeekChange {
       ),
     if (range case final range?) measure.formatRange(range),
     if (duration case final duration?) formatDuration(duration),
+    if (technique case final technique?) ...[technique.goal, ?technique.detail],
     if (reserveText case final text?)
       text.isEmpty
           ? tr('bez ${measure.reserveLabel}', 'no ${measure.reserveLabel}')
@@ -106,8 +114,8 @@ class WeekChange {
     if (intervals case final intervals?) formatParts(intervals, isMain: true),
   ].join(', ');
 
-  /// Ta sama zmiana bez powtórzeń, czasu i długości, gdy ćwiczenie zmienia
-  /// rodzaj; `null`, gdy nic więcej nie zmieniała.
+  /// Ta sama zmiana bez powtórzeń, czasu, długości i techniki, gdy ćwiczenie
+  /// zmienia rodzaj; `null`, gdy nic więcej nie zmieniała.
   WeekChange? withoutAmount() => sets == null && reserveTargets == null
       ? null
       : WeekChange(
@@ -128,6 +136,7 @@ class WeekChange {
           duration: duration,
           reserveTargets: reserveTargets,
           amrapSets: amrapSets,
+          technique: technique,
         );
 
   /// Ta sama zmiana od innego tygodnia.
@@ -140,5 +149,6 @@ class WeekChange {
     reserveTargets: reserveTargets,
     amrapSets: amrapSets,
     intervals: intervals,
+    technique: technique,
   );
 }

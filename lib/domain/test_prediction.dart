@@ -223,7 +223,7 @@ abstract final class TestExercises {
   /// Ćwiczenie do treningu testu na bazie [base] z planu.
   static StrengthExercise build(
     TestedExercise test,
-    StrengthExercise base, {
+    Exercise base, {
     TestPrediction? prediction,
   }) {
     final notes = [
@@ -287,7 +287,7 @@ abstract final class TestWorkout {
   }) {
     final main = <Exercise>[];
     for (final tested in test.exercises) {
-      final base = plan.strengthExerciseNamed(tested.name);
+      final base = plan.testableNamed(tested.name);
       if (base == null) continue;
       main.add(
         TestExercises.build(tested, base, prediction: predictions[tested.name]),
@@ -405,7 +405,7 @@ abstract final class TestReadiness {
     TrainingHistory history,
     ExperimentalModel model,
   ) {
-    final base = plan.strengthExerciseNamed(tested.name);
+    final base = plan.testableNamed(tested.name);
     final summary = history.exerciseNamed(tested.name);
     if (base == null || summary == null) return null;
     final forecast = model.forecast(

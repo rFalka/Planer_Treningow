@@ -18,6 +18,8 @@ class ProtocolPlayer extends StatelessWidget {
     required this.controller,
     this.zones,
     this.warmUpLabel,
+    this.workName,
+    this.workGoal,
   });
 
   final ProtocolController controller;
@@ -25,6 +27,13 @@ class ProtocolPlayer extends StatelessWidget {
   /// Nazwa odcinków przed pierwszym wysiłkiem, gdy nie są rozgrzewką, np.
   /// „Przygotuj się” w minutniku.
   final String? warmUpLabel;
+
+  /// Nazwa odcinka wysiłku o numerze (od zera), gdy nie jest interwałem, np.
+  /// „Runda 3”.
+  final String Function(int index)? workName;
+
+  /// Co robi się w każdym odcinku wysiłku, np. „3 powt.”.
+  final String? workGoal;
 
   /// Strefy tętna do zakresów przy intensywności; `null`, gdy ich nie podano.
   final HeartRateZones? zones;
@@ -104,22 +113,24 @@ class ProtocolPlayer extends StatelessWidget {
     final total = controller.run.steps
         .where((step) => step.role == StepRole.work)
         .length;
-    return step.role == StepRole.work && total > 1
-        ? tr(
-            'Interwał ${step.interval} z $total',
-            'Interval ${step.interval} of $total',
-          )
-        : _nameOf(step);
+    if (step.role != StepRole.work || total == 1) return _nameOf(step);
+    final name =
+        workName?.call(step.interval - 1) ??
+        tr('Interwał ${step.interval}', 'Interval ${step.interval}');
+    return tr('$name z $total', '$name of $total');
   }
 
-  String _nameOf(ProtocolStep step) => step.role == StepRole.warmUp
-      ? warmUpLabel ?? step.role.label
-      : step.role.label;
+  String _nameOf(ProtocolStep step) => switch (step.role) {
+    StepRole.warmUp => warmUpLabel ?? step.role.label,
+    StepRole.work => workName?.call(step.interval - 1) ?? step.role.label,
+    _ => step.role.label,
+  };
 
   Widget _ring(ThemeData theme, ProtocolStep step) {
     final colors = theme.colorScheme;
     final isPaused = controller.run.isPaused;
-    final intensity = describeIntensity(step.intensity, zones);
+    final goal = step.role == StepRole.work ? workGoal : null;
+    final intensity = goal ?? describeIntensity(step.intensity, zones);
     return CountdownRing(
       size: _ringSize,
       fractionLeft: controller.fractionLeft,
@@ -187,8 +198,13 @@ class ProtocolPlayer extends StatelessWidget {
     ],
   );
 
+  /// Np. „przerwa 30 s”. Nazwany wysiłek obywa się bez czasu, bo „runda 2
+  /// 1 min” trudno przeczytać.
   String _describe(ProtocolStep step) => [
-    '${_nameOf(step).toLowerCase()} ${step.length}',
+    [
+      _nameOf(step).toLowerCase(),
+      if (step.role != StepRole.work || workName == null) '${step.length}',
+    ].join(' '),
     ?describeIntensity(step.intensity, zones),
   ].map(noBreak).join(' · ');
 
