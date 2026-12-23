@@ -3,7 +3,8 @@ import 'package:clock/clock.dart';
 import '../domain/language.dart';
 import '../domain/training_week.dart';
 
-export '../domain/formatting.dart' show countOf, formatWeekCount;
+export '../domain/formatting.dart'
+    show countOf, formatNumber, formatWeekCount, nounFor;
 
 /// Czas na tarczy odliczania, np. „1:05”.
 ///
@@ -55,5 +56,9 @@ List<String> get _months => tr(
 
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
 String noBreak(String text) => text.replaceAll(' ', '\u00A0');
+
+/// Pozycje rozdzielone kropkami, w których wiersz łamie się tylko między
+/// nimi: „53 min · RPE 9” nigdy nie zostawi samej dziewiątki.
+String keepItems(String text) => text.split(' · ').map(noBreak).join(' · ');
 
 String _twoDigits(int value) => value.toString().padLeft(2, '0');

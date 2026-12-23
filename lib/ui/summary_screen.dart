@@ -127,9 +127,10 @@ class _SummaryScreenState extends State<SummaryScreen> {
         Row(
           spacing: 10,
           children: [
-            Expanded(
-              child: _Figure('${_workout.totalSets}', tr('Serie', 'Sets')),
-            ),
+            if (_workout.totalSets > 0)
+              Expanded(
+                child: _Figure('${_workout.totalSets}', tr('Serie', 'Sets')),
+              ),
             Expanded(
               child: _Figure(
                 formatDuration(_workout.duration),

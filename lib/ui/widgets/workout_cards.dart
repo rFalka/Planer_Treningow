@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/history_repository.dart';
 import '../../domain/completed_workout.dart';
+import '../../domain/endurance_protocol.dart';
+import '../../domain/exercise.dart';
 import '../../domain/language.dart';
 import '../../domain/training_plan.dart';
 import '../../domain/week_agenda.dart';
@@ -54,6 +56,13 @@ class _WorkoutCard extends StatelessWidget {
 
   Workout get workout => item.workout;
 
+  /// Protokół treningu, w którym poza nim nic nie ma. Karta mówi wtedy, ile
+  /// potrwa, bo „0 rozgrzewka” przy protokole z rozgrzewką wprowadza w błąd.
+  EnduranceProtocol? get _onlyProtocol => switch (workout.steps) {
+    [WorkoutStep(exercise: EnduranceExercise(:final protocol))] => protocol,
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -98,10 +107,18 @@ class _WorkoutCard extends StatelessWidget {
                     child: Wrap(
                       spacing: 24,
                       runSpacing: 8,
-                      children: [
-                        for (final phase in WorkoutPhase.values)
-                          _count(theme, phase),
-                      ],
+                      children: switch (_onlyProtocol) {
+                        final protocol? => _figuresOf(theme, protocol),
+                        null => [
+                          for (final phase in WorkoutPhase.values)
+                            _figure(
+                              theme,
+                              '${workout.exercisesIn(phase).length}',
+                              phase.label.toLowerCase(),
+                              color: phaseColor(colors, phase),
+                            ),
+                        ],
+                      },
                     ),
                   ),
                   IconButton.filled(
@@ -132,27 +149,66 @@ class _WorkoutCard extends StatelessWidget {
     );
   }
 
-  Widget _count(ThemeData theme, WorkoutPhase phase) {
+  /// Czas i dystans całego protokołu oraz liczba interwałów.
+  List<Widget> _figuresOf(ThemeData theme, EnduranceProtocol protocol) {
     final colors = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(
-          '${workout.exercisesIn(phase).length}',
-          style: theme.textTheme.displaySmall?.copyWith(
-            color: phaseColor(colors, phase),
+    final minutes = (protocol.time.inSeconds / 60).round();
+    final intervals = protocol.intervals;
+    final neutral = phaseColor(colors, WorkoutPhase.warmUp);
+    final strong = phaseColor(colors, WorkoutPhase.main);
+    return [
+      if (minutes > 0)
+        _figure(
+          theme,
+          '$minutes',
+          nounFor(
+            minutes,
+            tr('minuta', 'minute'),
+            tr('minuty', 'minutes'),
+            tr('minut', 'minutes'),
           ),
+          color: intervals > 1 || protocol.meters > 0 ? neutral : strong,
         ),
-        Text(
-          phase.label.toLowerCase(),
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: colors.onSurfaceVariant,
+      if (protocol.meters > 0)
+        _figure(
+          theme,
+          formatNumber((protocol.meters / 10).round() / 100),
+          'km',
+          color: intervals > 1 ? neutral : strong,
+        ),
+      if (intervals > 1)
+        _figure(
+          theme,
+          '$intervals',
+          nounFor(
+            intervals,
+            tr('interwał', 'interval'),
+            tr('interwały', 'intervals'),
+            tr('interwałów', 'intervals'),
           ),
+          color: strong,
         ),
-      ],
-    );
+    ];
   }
+
+  Widget _figure(
+    ThemeData theme,
+    String value,
+    String label, {
+    required Color color,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 4,
+    children: [
+      Text(value, style: theme.textTheme.displaySmall?.copyWith(color: color)),
+      Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ],
+  );
 }
 
 /// Znacznik nad nazwą: trening na dziś albo zrobiony w tym tygodniu.

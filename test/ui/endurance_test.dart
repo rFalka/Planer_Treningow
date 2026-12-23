@@ -1,14 +1,21 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/endurance_equipment.dart';
+import 'package:planer_treningow/domain/endurance_result.dart';
 import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/plan_block.dart';
+import 'package:planer_treningow/domain/stair_machine.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
+import 'package:planer_treningow/ui/widgets/number_field.dart';
+import 'package:planer_treningow/ui/widgets/protocol_player.dart';
 
 import '../endurance.dart';
 import 'fakes.dart';
@@ -41,6 +48,14 @@ TrainingPlan _plan(List<Exercise> exercises, {int? weeks}) => TrainingPlan(
 
 Finder _field(String label) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == label,
+);
+
+/// Duże pole z przyciskami − i +.
+Finder _number(String label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is NumberField && widget.label == label,
+  ),
+  matching: find.byType(TextField),
 );
 
 void main() {
@@ -87,6 +102,17 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String text) =>
       tap(tester, find.text(text));
+
+  /// Przewija listę, której koniec powstaje dopiero po przewinięciu.
+  Future<void> scrollToText(WidgetTester tester, String text) async {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tapText(tester, text);
+  }
 
   Future<void> tapTooltip(WidgetTester tester, String text) =>
       tap(tester, find.byTooltip(text));
@@ -249,6 +275,369 @@ void main() {
       await tapTooltip(tester, 'Więcej: Squat');
       expect(find.text('Powiel'), findsOneWidget);
       expect(find.text('Połącz z następnym w superserię'), findsNothing);
+    });
+  });
+
+  group('trening', () {
+    final intervals = endurance(
+      '2 × 20 s Z4, 10 s Z1',
+      warmUp: '30 s Z2',
+      coolDown: '10 s Z1',
+      incline: 5,
+      notes: const ['Równe tempo.'],
+    );
+
+    Future<void> openSession(
+      WidgetTester tester, [
+      List<Exercise>? exercises,
+    ]) async {
+      await openApp(tester, plan: _plan(exercises ?? [intervals]));
+      await tapTooltip(tester, 'Rozpocznij: Bieganie');
+    }
+
+    /// Przesuwa zegar, a nie czeka na koniec animacji: odliczanie odświeża
+    /// ekran bez końca.
+    Future<void> wait(WidgetTester tester, int seconds) async {
+      for (var tenth = 0; tenth < seconds * 10; tenth++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> press(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pump();
+      await tester.tap(finder);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    EnduranceResult result() =>
+        history.saved.single.logs.single.results.single as EnduranceResult;
+
+    testWidgets('odcinki zmieniają się same, a na koniec wpisuje się wynik', (
+      tester,
+    ) async {
+      settings = settings.withHeartRateZones(HeartRateZones.fromMax(190));
+      await openSession(tester);
+      expect(find.text('2 × 20 s Z4, przerwa 10 s Z1'), findsOneWidget);
+      expect(find.text('Podaj tętno maksymalne'), findsNothing);
+      await press(tester, find.text('Zacznij protokół'));
+      expect(find.text('Rozgrzewka'), findsOneWidget);
+      expect(find.textContaining('114–133'), findsOneWidget);
+      expect(find.text('Równe tempo.'), findsOneWidget);
+
+      await wait(tester, 30);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      expect(find.textContaining('152–171'), findsOneWidget);
+      await wait(tester, 20);
+      expect(find.text('Przerwa'), findsOneWidget);
+      await wait(tester, 45);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProtocolPlayer), findsNothing);
+      expect(find.textContaining('Zrobione: 1 min 30 s'), findsOneWidget);
+
+      await tester.enterText(_number('Prędkość (km/h)'), '12,5');
+      await tapTooltip(tester, 'RPE 8: ciężko');
+      await tapText(tester, 'Zapisz wynik');
+      expect(
+        find.text(keepItems('1 min 30 s · 12,5 km/h · 5% · RPE 8')),
+        findsOneWidget,
+      );
+
+      // Wynik można poprawić bez powtarzania odcinków.
+      await tapTooltip(tester, 'Popraw wynik');
+      await tester.enterText(_number('Prędkość (km/h)'), '99');
+      await tapText(tester, 'Zapisz wynik');
+      expect(find.text('Prędkość (km/h): podaj od 0,5 do 45.'), findsOneWidget);
+      await tester.enterText(_number('Prędkość (km/h)'), '13');
+      await tapText(tester, 'Zapisz wynik');
+      await tapText(tester, 'Zakończ trening');
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      // Protokół nie udaje serii.
+      expect(find.text('Serie'), findsNothing);
+      expect(result().output, 13);
+      expect(result().effort, 8);
+      expect(result().laps, hasLength(5));
+    });
+
+    testWidgets('pauza, następny i powtórzenie odcinka', (tester) async {
+      await openSession(tester);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 10);
+      await press(tester, find.byTooltip('Pauza'));
+      await wait(tester, 60);
+      expect(find.text('Rozgrzewka'), findsOneWidget);
+      expect(find.text('Pauza'), findsOneWidget);
+      await press(tester, find.byTooltip('Wznów'));
+      await press(tester, find.byTooltip('Następny odcinek'));
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      await wait(tester, 10);
+      await press(tester, find.byTooltip('Od początku odcinka'));
+      await wait(tester, 15);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      await press(tester, find.text('Zakończ wcześniej'));
+      await tapText(tester, 'Zakończ');
+      await tapText(tester, 'Zapisz wynik');
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    });
+
+    testWidgets('odcinek na dystans kończy dotknięcie', (tester) async {
+      await openSession(tester, [
+        endurance(
+          '2 × 500 m, 10 s',
+          equipment: EnduranceEquipment.rower,
+          warmUp: '',
+          coolDown: '',
+        ),
+      ]);
+      await press(tester, find.text('Zacznij protokół'));
+      expect(find.text('500 m'), findsOneWidget);
+      await wait(tester, 100);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      expect(find.text('1:40'), findsOneWidget);
+      await press(tester, find.text('Odcinek zrobiony'));
+      expect(find.text('Przerwa'), findsOneWidget);
+      await wait(tester, 11);
+      await press(tester, find.text('Odcinek zrobiony'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Card),
+          matching: find.byType(TextField),
+        ),
+        '1:58,5',
+      );
+      await tapText(tester, 'Zapisz wynik');
+      expect(find.textContaining(noBreak('1:58,5/500 m')), findsOneWidget);
+    });
+
+    testWidgets('wyjście w trakcie zapisuje zrobione odcinki', (tester) async {
+      await openSession(tester);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 35);
+      await press(tester, find.byTooltip('Zakończ trening'));
+      await wait(tester, 1);
+      expect(
+        find.textContaining('Protokół zapisze się z odcinkami'),
+        findsOneWidget,
+      );
+      // Protokół nie jest serią, więc serii tu nie ma.
+      expect(find.textContaining('Zapisane serie'), findsNothing);
+      await tapText(tester, 'Zakończ i zapisz');
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(result().laps, hasLength(2));
+      expect(result().output, isNull);
+    });
+
+    testWidgets('po zamknięciu aplikacji protokół biegnie dalej', (
+      tester,
+    ) async {
+      await openSession(tester);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 5);
+      expect(history.unfinishedJson, isNotNull);
+
+      // Nowe uruchomienie aplikacji po 30 sekundach.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 30));
+      await openApp(tester, plan: _plan([intervals]));
+      expect(find.text('Niedokończony trening'), findsOneWidget);
+      await tester.tap(find.text('Wróć do treningu'));
+      await wait(tester, 1);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      await wait(tester, 60);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Zrobione: 1 min 30 s'), findsOneWidget);
+    });
+
+    /// Zamyka aplikację w trakcie protokołu i wybiera „Zakończ i zapisz”.
+    Future<void> killAndSave(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(hours: 2));
+      await openApp(tester);
+      await tapText(tester, 'Zakończ i zapisz');
+    }
+
+    testWidgets('długi odcinek zapisuje się też w trakcie', (tester) async {
+      await openSession(tester, [
+        endurance('20 min', warmUp: '', coolDown: ''),
+      ]);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 100);
+      await killAndSave(tester);
+      expect(find.text('Trening ukończony'), findsOneWidget);
+      expect(result().time.inSeconds, inInclusiveRange(70, 101));
+    });
+
+    testWidgets('protokołu przerwanego od razu nie ma czym zapisać', (
+      tester,
+    ) async {
+      await openSession(tester);
+      await press(tester, find.text('Zacznij protokół'));
+      await killAndSave(tester);
+      expect(
+        find.text('Zapisz przynajmniej jedną serię, żeby zakończyć trening.'),
+        findsOneWidget,
+      );
+      expect(history.saved, isEmpty);
+    });
+
+    testWidgets('zaczęcie od nowa pyta o zrobione odcinki', (tester) async {
+      await openSession(tester, [endurance('10 s', warmUp: '', coolDown: '')]);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 11);
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Zacznij protokół od nowa');
+      await tapText(tester, 'Wróć');
+      expect(find.text('Zapisz wynik'), findsOneWidget);
+      await tapText(tester, 'Zacznij protokół od nowa');
+      await tapText(tester, 'Od nowa');
+      expect(find.text('Zacznij protokół'), findsOneWidget);
+      expect(history.unfinishedJson, isNull);
+    });
+
+    testWidgets('pokazuje poprzedni wynik i podpowiada jego wartość', (
+      tester,
+    ) async {
+      history.saved.add(
+        enduranceWorkout(
+          endurance('3 × 10 s, 5 s'),
+          clock.now().subtract(const Duration(days: 7)),
+          output: 11,
+          effort: 7,
+        ),
+      );
+      await openSession(tester, [endurance('10 s', warmUp: '', coolDown: '')]);
+      expect(find.textContaining(keepItems('11 km/h · RPE 7')), findsOneWidget);
+      expect(
+        find.textContaining('Protokół: 3 × 10 s, przerwa 5 s'),
+        findsOneWidget,
+      );
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 11);
+      await tester.pumpAndSettle();
+      // Szara podpowiedź sama się nie zapisze.
+      await tapText(tester, 'Zapisz wynik');
+      expect(find.text(noBreak('10 s')), findsOneWidget);
+      expect(find.textContaining(noBreak('11 km/h')), findsNothing);
+    });
+
+    testWidgets('schody zapisują maszynę z ustawień', (tester) async {
+      settings = settings.withStairMachine(StairMachine.technogymClimb);
+      await openSession(tester, [
+        endurance(
+          '10 s',
+          equipment: EnduranceEquipment.stairs,
+          warmUp: '',
+          coolDown: '',
+        ),
+      ]);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 11);
+      await tester.pumpAndSettle();
+      await tester.enterText(_number('Poziom'), '8');
+      await tester.enterText(
+        _number('Kroki na minutę z ekranu (opcjonalnie)'),
+        '82',
+      );
+      await tapText(tester, 'Zapisz wynik');
+      await tapText(tester, 'Zakończ trening');
+      expect(result().machine, StairMachine.technogymClimb);
+      expect(result().stepsPerMinute, 82);
+    });
+
+    testWidgets('bez stref prowadzi do ich ustawienia', (tester) async {
+      await openSession(tester);
+      await tapText(tester, 'Podaj tętno maksymalne');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(NumberField),
+          matching: find.byType(TextField),
+        ),
+        '200',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('160–180 ud./min'), findsOneWidget);
+      await tapText(tester, 'Zapisz');
+      expect(savedSettings.value.heartRateZones, HeartRateZones.fromMax(200));
+      expect(find.text('Podaj tętno maksymalne'), findsNothing);
+    });
+
+    testWidgets('karta mówi, ile potrwa protokół, a nie „0 rozgrzewka”', (
+      tester,
+    ) async {
+      await openApp(tester, plan: _plan([endurance('6 × 3 min, 3 min Z1')]));
+      expect(find.text('49'), findsOneWidget);
+      expect(find.text('minut'), findsOneWidget);
+      expect(find.text('6'), findsOneWidget);
+      expect(find.text('interwałów'), findsOneWidget);
+      expect(find.text('rozgrzewka'), findsNothing);
+    });
+
+    testWidgets('mieści się na małym ekranie z dużym tekstem', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      screen = const Size(320, 568);
+      settings = settings.withHeartRateZones(HeartRateZones.fromMax(190));
+      await openSession(tester);
+      await press(tester, find.text('Zacznij protokół'));
+      await wait(tester, 31);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      await wait(tester, 61);
+      await tester.pumpAndSettle();
+      await tapTooltip(tester, 'RPE 10: maksymalnie');
+      await tapText(tester, 'Zapisz wynik');
+      expect(find.textContaining(noBreak('RPE 10')), findsOneWidget);
+    });
+
+    testWidgets('podgląd pokazuje cały protokół', (tester) async {
+      await openApp(tester, plan: _plan([intervals]));
+      await tapText(tester, 'Bieganie');
+      expect(find.text('Bieżnia · 5%'), findsOneWidget);
+      expect(find.text('30 s Z2'), findsOneWidget);
+      expect(find.text('1 min 30 s'), findsOneWidget);
+    });
+  });
+
+  group('ustawienia', () {
+    testWidgets('granice stref można przepisać z zegarka', (tester) async {
+      settings = settings.withHeartRateZones(HeartRateZones.fromMax(190));
+      await openApp(tester);
+      await tapTooltip(tester, 'Ustawienia');
+      await scrollToText(tester, 'Strefy tętna');
+      expect(find.text('114–133 ud./min'), findsOneWidget);
+      await tapText(tester, 'Granice z zegarka');
+      Finder start(int zone) => find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) => widget is NumberField && widget.label == 'Z$zone od',
+        ),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(start(2), '95');
+      await tapText(tester, 'Zapisz');
+      expect(find.textContaining('Granice stref muszą rosnąć'), findsOneWidget);
+      await tester.enterText(start(2), '120');
+      await tapText(tester, 'Zapisz');
+      expect(savedSettings.value.heartRateZones?.rangeOf(2), '120–133');
+      expect(
+        find.textContaining('Maksymalne 190, Z2 to 120–133'),
+        findsOneWidget,
+      );
+
+      await tapText(tester, 'Strefy tętna');
+      await tapText(tester, 'Usuń strefy');
+      expect(savedSettings.value.heartRateZones, isNull);
+    });
+
+    testWidgets('schody wybiera się z listy', (tester) async {
+      await openApp(tester);
+      await tapTooltip(tester, 'Ustawienia');
+      await scrollToText(tester, 'Schody na siłowni');
+      await tapText(tester, StairMachine.technogymClimb.label);
+      expect(savedSettings.value.stairMachine, StairMachine.technogymClimb);
+      expect(find.text(StairMachine.technogymClimb.label), findsOneWidget);
+      await tapText(tester, 'Schody na siłowni');
+      await tapText(tester, 'Nie używam schodów');
+      expect(savedSettings.value.stairMachine, isNull);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/client_repository.dart';
 import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
+import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import 'clients_tab.dart';
@@ -75,15 +76,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final choice = await showWorkoutChoiceSheet(
       context,
       title: tr('Niedokończony trening', 'Unfinished workout'),
-      details: tr(
-        '${session.workout.name} · ${formatDateTime(session.startedAt)}\n'
-            'Zapisane serie: ${session.completedSets} '
-            'z ${session.workout.workingSets}.',
-        '${session.workout.name} · '
-            '${formatDateTime(session.startedAt)}\nSaved sets: '
-            '${session.completedSets} of '
-            '${session.workout.workingSets}.',
-      ),
+      details:
+          '${session.workout.name} · ${formatDateTime(session.startedAt)}\n'
+          '${describeProgress(session)}',
       choices: const [
         WorkoutChoice.resume,
         WorkoutChoice.save,
@@ -98,7 +93,13 @@ class _HomeScreenState extends State<HomeScreen> {
         await navigator.push(SessionScreen.resume(saved, history));
       case WorkoutChoice.save:
         // Wpis powstaje raz: strona podsumowania może się budować kilka razy.
-        final completed = session.finish(saved.savedAt);
+        final CompletedWorkout completed;
+        try {
+          completed = session.finish(saved.savedAt);
+        } on AppException catch (error) {
+          // Protokół przerwany w pierwszej sekundzie: nie ma czego zapisać.
+          return _showMessage(error.message);
+        }
         await navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => SummaryScreen(

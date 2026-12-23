@@ -15,6 +15,7 @@ import 'settings_controller.dart';
 import 'theme.dart';
 import 'widgets/confirm_dialog.dart';
 import 'widgets/countdown_ring.dart';
+import 'widgets/endurance_settings.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/author_dialog.dart';
 import 'widgets/large_title_bar.dart';
@@ -207,6 +208,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           _SectionTitle(tr('Szacunek 1RM', 'Estimated 1RM')),
           _EstimateSettings(current: current, onChanged: change),
+          _SectionTitle(tr('Wytrzymałość', 'Endurance')),
+          EnduranceSettings(current: current, onChanged: change),
           _SectionTitle(tr('Trener i podopieczni', 'Coach and clients')),
           GroupedCard(
             children: [

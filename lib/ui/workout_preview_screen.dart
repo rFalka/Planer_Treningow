@@ -17,6 +17,7 @@ import 'widgets/day_builder.dart';
 import 'widgets/grouped_card.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/lighter_week_note.dart';
+import 'widgets/protocol_overview.dart';
 
 /// Podgląd całego treningu przed rozpoczęciem.
 class WorkoutPreviewScreen extends StatefulWidget {
@@ -166,7 +167,9 @@ class _WorkoutPreviewScreenState extends State<WorkoutPreviewScreen> {
                   ),
                 ),
               for (final exercise in exercises.getRange(index, end))
-                _ExerciseRow(exercise),
+                exercise is EnduranceExercise
+                    ? _EnduranceRow(exercise)
+                    : _ExerciseRow(exercise),
             ],
           ),
         ),
@@ -204,6 +207,41 @@ class _PhaseTitle extends StatelessWidget {
   }
 }
 
+/// Trening wytrzymałościowy z całym protokołem, bo sama nazwa nic nie mówi.
+class _EnduranceRow extends StatelessWidget {
+  const _EnduranceRow(this.exercise);
+
+  final EnduranceExercise exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                exercise.equipmentLabel,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.tertiary,
+                ),
+              ),
+              Text(exercise.name, style: theme.textTheme.titleLarge),
+            ],
+          ),
+          ProtocolOverview(exercise.protocol),
+        ],
+      ),
+    );
+  }
+}
+
 class _ExerciseRow extends StatelessWidget {
   const _ExerciseRow(this.exercise);
 
@@ -224,7 +262,7 @@ class _ExerciseRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              '${exercise.sets} × ${exercise.target}',
+              exercise.prescription,
               textAlign: TextAlign.end,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

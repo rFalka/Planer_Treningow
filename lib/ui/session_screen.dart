@@ -8,6 +8,7 @@ import '../data/history_repository.dart';
 import '../domain/app_settings.dart';
 import '../domain/workout_origin.dart';
 import '../domain/completed_workout.dart';
+import '../domain/endurance_progress.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
 import '../domain/exercise.dart';
@@ -31,6 +32,7 @@ import 'summary_screen.dart';
 import 'theme.dart';
 import 'widgets/body_weight_sheet.dart';
 import 'widgets/circle_button.dart';
+import 'widgets/endurance_page.dart';
 import 'widgets/exercise_notes_sheet.dart';
 import 'widgets/exercise_page.dart';
 import 'widgets/leave_workout_sheet.dart';
@@ -249,6 +251,9 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Krzywa z modelu eksperymentalnego do podejść w teście.
   List<StrengthState?> _testCurves = const [];
 
+  /// Ostatnie wyniki protokołów wytrzymałościowych, według numeru kroku.
+  Map<int, EnduranceEntry> _previousEndurance = const {};
+
   WorkoutSession get _session => widget.session;
   List<WorkoutStep> get _steps => _session.workout.steps;
 
@@ -304,10 +309,16 @@ class _SessionScreenState extends State<SessionScreen> {
                 _ => null,
               },
           ];
+    final endurance = EnduranceHistory(workouts);
     setState(() {
       _previous = previous;
       _curves = curves;
       _testCurves = testCurves;
+      _previousEndurance = {
+        for (final (index, step) in _steps.indexed)
+          if (step.exercise case final EnduranceExercise exercise)
+            index: ?endurance.previousFor(exercise),
+      };
     });
     if (_session.workout.usesBodyweight && _session.bodyWeightKg == null) {
       await _askBodyWeight(past.latestBodyWeightKg, isStarting: true);
@@ -466,15 +477,15 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   /// Zapisuje postęp po każdej zmianie, żeby trening przetrwał zamknięcie
-  /// aplikacji. Trening bez żadnej serii nie ma czego chronić, więc usuwa
-  /// tylko swój wcześniejszy zapis, a cudzego nie rusza.
+  /// aplikacji. Trening bez żadnej serii i protokołu nie ma czego chronić,
+  /// więc usuwa tylko swój wcześniejszy zapis, a cudzego nie rusza.
   void _persist() {
     if (_session.isFinished) return;
-    final hasResults = _session.hasResults;
-    if (!hasResults && !_isSaved) return;
-    _isSaved = hasResults;
+    final hasProgress = _session.hasProgress;
+    if (!hasProgress && !_isSaved) return;
+    _isSaved = hasProgress;
     final history = widget.history;
-    final saving = hasResults
+    final saving = hasProgress
         ? history.saveUnfinished((
             session: _session,
             stepIndex: _current,
@@ -592,7 +603,16 @@ class _SessionScreenState extends State<SessionScreen> {
   );
 
   Future<void> _finish() async {
-    final completed = _session.finish(clock.now());
+    final CompletedWorkout completed;
+    try {
+      completed = _session.finish(clock.now());
+    } on AppException catch (error) {
+      // Np. protokół przerwany w pierwszej sekundzie: nie ma czego zapisać.
+      setState(() {});
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => SummaryScreen(
@@ -606,17 +626,14 @@ class _SessionScreenState extends State<SessionScreen> {
 
   /// Wyjście z treningu. Pyta tylko wtedy, gdy jest co stracić.
   Future<void> _leave() async {
-    final done = _session.completedSets;
-    final planned = _session.workout.workingSets;
-    if (!_session.hasResults) return Navigator.of(context).pop();
-    if (done == planned) return _finish();
+    if (!_session.hasProgress) return Navigator.of(context).pop();
+    if (_session.completedSets == _session.workout.workingSets) {
+      return _finish();
+    }
     final choice = await showWorkoutChoiceSheet(
       context,
       title: tr('Zakończyć trening?', 'Finish the workout?'),
-      details: tr(
-        'Zapisane serie: $done z $planned.',
-        'Saved sets: $done of $planned.',
-      ),
+      details: describeProgress(_session),
       choices: const [
         WorkoutChoice.save,
         WorkoutChoice.discard,
@@ -639,7 +656,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final rest = _rest;
     final showsRest = rest != null && _isRestExpanded;
     return PopScope(
-      canPop: !_session.hasResults && !showsRest,
+      canPop: !_session.hasProgress && !showsRest,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         showsRest ? setState(() => _isRestExpanded = false) : _leave();
@@ -741,16 +758,25 @@ class _SessionScreenState extends State<SessionScreen> {
           _persist();
         },
         itemCount: _steps.length,
-        itemBuilder: (_, index) => ExercisePage(
-          session: _session,
-          stepIndex: index,
-          previous: _previous.elementAtOrNull(index),
-          onChangeBodyWeight: () =>
-              _askBodyWeight(_session.bodyWeightKg, isStarting: false),
-          onChanged: _changed,
-          onSetSaved: _setSaved,
-          correctionFor: _correctsSets ? _correctionFor(index) : null,
-        ),
+        itemBuilder: (_, index) =>
+            _steps[index].exercise is EnduranceExercise &&
+                _steps[index].recordsResults
+            ? EndurancePage(
+                session: _session,
+                stepIndex: index,
+                previous: _previousEndurance[index],
+                onChanged: _changed,
+              )
+            : ExercisePage(
+                session: _session,
+                stepIndex: index,
+                previous: _previous.elementAtOrNull(index),
+                onChangeBodyWeight: () =>
+                    _askBodyWeight(_session.bodyWeightKg, isStarting: false),
+                onChanged: _changed,
+                onSetSaved: _setSaved,
+                correctionFor: _correctsSets ? _correctionFor(index) : null,
+              ),
       ),
       bottomNavigationBar: SafeArea(
         child: Column(

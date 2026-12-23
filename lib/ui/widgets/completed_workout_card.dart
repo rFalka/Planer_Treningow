@@ -52,12 +52,17 @@ class CompletedWorkoutCard extends StatelessWidget {
                   if (workout.origin?.week case final week?)
                     tr('tydzień $week', 'week $week'),
                 ].join(' · '),
-                tr(
-                  'Serie: ${workout.totalSets} · '
-                      'Czas: ${formatDuration(workout.duration)}',
-                  'Sets: ${workout.totalSets} · '
-                      'Time: ${formatDuration(workout.duration)}',
-                ),
+                [
+                  if (workout.totalSets > 0)
+                    tr(
+                      'Serie: ${workout.totalSets}',
+                      'Sets: ${workout.totalSets}',
+                    ),
+                  tr(
+                    'Czas: ${formatDuration(workout.duration)}',
+                    'Time: ${formatDuration(workout.duration)}',
+                  ),
+                ].join(' · '),
               ].join('\n'),
             ),
             childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 8),

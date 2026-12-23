@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/completed_workout.dart';
+import '../../domain/endurance_result.dart';
 import '../../domain/language.dart';
+import '../formatting.dart';
 
 /// Wyniki ukończonego treningu, ćwiczenie po ćwiczeniu.
 class CompletedWorkoutDetails extends StatelessWidget {
@@ -74,6 +76,8 @@ class ExerciseLogLines extends StatelessWidget {
         for (final (index, result) in log.results.indexed)
           Text(
             switch (result.side) {
+              // Protokół ma jeden wynik, więc numer serii nic nie mówi.
+              _ when result is EnduranceResult => keepItems(result.summary),
               final side? => tr(
                 'Seria ${log.setNumber(index)}, ${side.label}: '
                     '${result.summary}',

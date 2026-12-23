@@ -326,8 +326,8 @@ class _ExercisePageState extends State<ExercisePage>
         : planned == null
         ? tr('Ostatnio', 'Most recent')
         : tr(
-            'Ostatnio przy ${planned.sets} × ${planned.target}',
-            'Most recent at ${planned.sets} × ${planned.target}',
+            'Ostatnio przy ${planned.prescription}',
+            'Most recent at ${planned.prescription}',
           );
     final advice = previous.advice;
     final repTarget = result == null ? null : advice?.repTarget(result.value);
@@ -498,7 +498,7 @@ class _Heading extends StatelessWidget {
 
 /// Parametry w jednym wierszu, np. „3 × 12–15 powt. · RIR 1-1-0 · tempo 31x1”.
 String describeTargets(Exercise exercise) => [
-  '${exercise.sets} × ${exercise.target}',
+  exercise.prescription,
   if (exercise.reserveTargets.isNotEmpty)
     noBreak('${exercise.measure.reserveLabel} ${exercise.reserveText}'),
   if (exercise.pace case final pace?)

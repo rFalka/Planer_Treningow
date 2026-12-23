@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/language.dart';
+import '../../domain/workout_session.dart';
 
 /// Co zrobić z rozpoczętym treningiem.
 enum WorkoutChoice {
@@ -14,6 +15,28 @@ enum WorkoutChoice {
   final String _english;
 
   String get label => tr(_polish, _english);
+}
+
+/// Co już jest zapisane, np. „Zapisane serie: 5 z 12.”, i co się stanie
+/// z protokołem, którego wyniku jeszcze nie ma.
+String describeProgress(WorkoutSession session) {
+  final (:done, :planned) = session.setProgress;
+  return [
+    if (planned > 0)
+      tr('Zapisane serie: $done z $planned.', 'Saved sets: $done of $planned.'),
+    if (session.hasUnsavedRun)
+      tr(
+        'Protokół zapisze się z odcinkami, które już zrobiono.',
+        'The protocol will be saved with the intervals done so far.',
+      )
+    else if (planned == 0)
+      tr(
+        'Zapisane protokoły: ${session.completedSets} '
+            'z ${session.workout.workingSets}.',
+        'Saved protocols: ${session.completedSets} '
+            'of ${session.workout.workingSets}.',
+      ),
+  ].join('\n');
 }
 
 /// Pyta, co zrobić z treningiem, w którym są zapisane serie. Pierwsza
