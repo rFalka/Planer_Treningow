@@ -14,6 +14,7 @@ import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/file_exchange.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/summary_screen.dart';
 import 'package:planer_treningow/ui/widgets/heart_rate_chart.dart';
@@ -445,6 +446,7 @@ void main() {
       expect(find.byType(HeartRateChart), findsOneWidget);
       expect(find.text('Pełna analiza'), findsNothing);
       await press(tester, 'Wytrzymałość');
+      expect(find.text('Obciążenie'), findsNothing);
       await press(tester, 'VO2max');
       await press(tester, 'tętno średnie 148, maksymalne 182');
       expect(find.text('Interwały'), findsNothing);
@@ -643,12 +645,18 @@ void main() {
       expect(find.text('Interwał 12 · 22:00–23:00'), findsOneWidget);
     });
 
-    testApp('historia protokołu prowadzi do analizy', (tester) async {
+    testApp('historia protokołu prowadzi do analizy i ma obciążenie', (
+      tester,
+    ) async {
       await openClient(
         tester,
         client([measured(_start)], zones: HeartRateZones.fromMax(200)),
       );
       await press(tester, 'Wytrzymałość');
+      expect(find.textContaining(noBreak('RPE × minuty: 88')), findsOneWidget);
+      expect(find.textContaining(noBreak('TRIMP: 36')), findsOneWidget);
+      await press(tester, 'Obciążenie');
+      expect(find.text('88'), findsOneWidget);
       await press(tester, 'VO2max');
       await press(tester, 'tętno średnie 148, maksymalne 182');
       expect(find.text('Interwały'), findsOneWidget);

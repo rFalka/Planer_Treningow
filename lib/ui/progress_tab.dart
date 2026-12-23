@@ -201,6 +201,8 @@ class _ProgressTabState extends State<ProgressTab> {
                         history: endurance,
                         onOpen: (series) => _openSeries(series, endurance),
                         machine: _machine,
+                        showsLoad: _showsAnalysis,
+                        zones: _zones,
                       ),
                       _View.bodyWeight => BodyWeightView(past.bodyWeights),
                     },

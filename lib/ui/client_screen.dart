@@ -201,7 +201,12 @@ class _ClientScreenState extends State<ClientScreen> {
       if (!_endurance.isEmpty)
         (
           tr('Wytrzymałość', 'Endurance'),
-          EnduranceView(history: _endurance, onOpen: _openSeries),
+          EnduranceView(
+            history: _endurance,
+            onOpen: _openSeries,
+            showsLoad: true,
+            zones: _client.heartRateZones,
+          ),
         ),
       if (weights.isNotEmpty)
         (tr('Masa ciała', 'Body weight'), BodyWeightView(weights)),
