@@ -783,4 +783,84 @@ void main() {
       expect(savedSettings.value.stairMachine, isNull);
     });
   });
+
+  testWidgets('ekrany wytrzymałości mieszczą się na małym ekranie', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    screen = const Size(320, 568);
+    settings = settings
+        .withHeartRateZones(HeartRateZones.fromMax(190))
+        .withStairMachine(StairMachine.technogymClimb);
+    final stairs = endurance(
+      '40 min 70% HRmax',
+      name: 'Próg mleczanowy',
+      equipment: EnduranceEquipment.stairs,
+      weeks: {2: '4-6-8-6-4 min, 2 min Z1'},
+    );
+    final today = clock.now();
+    history.saved.addAll([
+      enduranceWorkout(stairs, today, output: 8, effort: 6),
+      enduranceWorkout(
+        endurance('6 × 2 min, 2 min Z1', incline: 18),
+        today.subtract(const Duration(days: 7)),
+        output: 5.5,
+        effort: 9,
+      ),
+    ]);
+    await openApp(tester, plan: _plan([stairs], weeks: 4));
+
+    await openTab(tester, 'Postępy');
+    await tapText(tester, 'Wytrzymałość');
+    await tapText(tester, 'Przewyższenie');
+    await scrollToText(tester, 'VO2max');
+    await tapTooltip(tester, 'Wstecz');
+
+    await openTab(tester, 'Narzędzia');
+    await scrollToText(tester, 'Minutnik interwałów');
+    await tapTooltip(tester, 'Wstecz');
+
+    await openTab(tester, 'Treningi');
+    await tapTooltip(tester, 'Edytuj: Mój plan');
+    await tapText(tester, 'Blok 1');
+    await tapText(tester, 'Bieganie');
+    await tapText(tester, 'Część główna (1)');
+    await tapText(tester, 'Próg mleczanowy');
+    await tapText(tester, 'Jak zapisać protokół');
+    await tapText(tester, 'Wklej protokół z PDF');
+    expect(find.text('Wczytaj'), findsOneWidget);
+  });
+
+  testWidgets('minutnik interwałów liczy rundy bez zapisu', (tester) async {
+    await openApp(tester);
+    await tapText(tester, 'Narzędzia');
+    await tapText(tester, 'Minutnik interwałów');
+    for (var tap = 0; tap < 6; tap++) {
+      await tapTooltip(tester, 'Rundy: mniej');
+    }
+    await tapTooltip(tester, 'Praca: mniej');
+    await tapTooltip(tester, 'Przerwa: więcej');
+    // 10 s przygotowania, 2 × 25 s pracy i 35 s przerwy.
+    expect(find.textContaining('Razem 1 min 35 s'), findsOneWidget);
+    await tester.tap(find.text('Start'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Przygotuj się'), findsOneWidget);
+    for (var second = 0; second < 10; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Interwał 1 z 2'), findsOneWidget);
+    await tester.tap(find.text('Zatrzymaj'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+
+    await tester.tap(find.text('Start'));
+    for (var second = 0; second < 96; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Gotowe'), findsOneWidget);
+    expect(find.text('Jeszcze raz'), findsOneWidget);
+    expect(history.saved, isEmpty);
+  });
 }

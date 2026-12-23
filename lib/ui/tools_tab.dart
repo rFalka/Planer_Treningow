@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/history_repository.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import 'interval_timer_screen.dart';
 import 'one_rep_max_screen.dart';
 import 'plate_calculator_screen.dart';
 import 'theme.dart';
@@ -47,6 +48,16 @@ class ToolsTab extends StatelessWidget {
               'Which plates to load for a given weight',
             ),
             open: (_) => const PlateCalculatorScreen(),
+          ),
+          const SizedBox(height: 12),
+          _ToolCard(
+            icon: Icons.timer_outlined,
+            title: tr('Minutnik interwałów', 'Interval timer'),
+            description: tr(
+              'Praca, przerwa i rundy z sygnałami, bez planu i bez zapisu',
+              'Work, rest and rounds with signals, without a plan or a record',
+            ),
+            open: (_) => const IntervalTimerScreen(),
           ),
         ],
       ),
