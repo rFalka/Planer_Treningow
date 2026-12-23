@@ -270,8 +270,8 @@ class PreviousPerformance {
   final DateTime date;
   final ExerciseLog log;
 
-  /// Czy poprzednio seria miała ten sam zapis: liczbę serii i cel. Tylko
-  /// wtedy aplikacja podpowiada ciężar.
+  /// Czy poprzednio seria miała ten sam cel, np. „8–10 powt.”. Tylko wtedy
+  /// aplikacja podpowiada ciężar.
   final bool isComparable;
 
   /// O ile podbić dziś ciężar; `null`, gdy poprzedni wynik nie daje do tego
@@ -290,11 +290,15 @@ class PreviousPerformance {
   );
 
   /// Wynik serii [setIndex] (licząc od zera) dla strony [side]; `null`,
-  /// gdy poprzednio tej serii nie było.
+  /// gdy poprzednio tej serii nie było. Przy tym samym celu, gdy plan ma dziś
+  /// więcej serii, dodatkowe porównuje się z ostatnią z poprzednich.
   SetResult? resultFor(int setIndex, {Side? side}) {
+    final number = isComparable
+        ? math.min(setIndex + 1, log.setCount)
+        : setIndex + 1;
     final inSet = [
       for (final (index, result) in log.results.indexed)
-        if (log.setNumber(index) == setIndex + 1) result,
+        if (log.setNumber(index) == number) result,
     ];
     if (inSet.isEmpty) return null;
     return inSet.firstWhere(
@@ -439,21 +443,14 @@ class TrainingHistory {
 
   final List<CompletedWorkout> _workouts;
 
-  /// Ostatni wynik [exercise] o tym samym zapisie serii, a gdy takiego nie
-  /// ma, po prostu ostatni; `null`, gdy ćwiczenia nie ma w historii.
+  /// Ostatni wynik [exercise] z tym samym celem serii, a gdy takiego nie ma,
+  /// po prostu ostatni; `null`, gdy ćwiczenia nie ma w historii.
   ///
   /// Podstawą porównania są zwykłe treningi, a w teście ([isTest])
   /// wcześniejsze testy. Lżejszy tydzień, taper i ulga po przerwie mają
   /// celowo mniejsze ciężary, więc trafiają tu dopiero, gdy nie ma niczego
   /// innego.
-  ///
-  /// [reshape] mówi, jak dziś zmieniono plan (np. mniej serii po przerwie):
-  /// tak samo zmienia się dawny plan, zanim porówna się zapisy serii.
-  PreviousPerformance? previousFor(
-    Exercise exercise, {
-    bool isTest = false,
-    Exercise Function(Exercise planned)? reshape,
-  }) {
+  PreviousPerformance? previousFor(Exercise exercise, {bool isTest = false}) {
     final key = exerciseKey(exercise.name);
     PreviousPerformance? latest;
     PreviousPerformance? latestVariant;
@@ -464,9 +461,7 @@ class TrainingHistory {
         final counts = isTest
             ? workout.variant == WorkoutVariant.test
             : workout.variant == null && !log.isRelieved;
-        if (counts &&
-            planned != null &&
-            _hasSameSets(planned, exercise, reshape)) {
+        if (counts && planned != null && planned.hasSameGoalAs(exercise)) {
           return PreviousPerformance(
             date: workout.startedAt,
             log: log,
@@ -489,31 +484,18 @@ class TrainingHistory {
     return latest ?? latestVariant;
   }
 
-  /// Wcześniejsze wykonania [exercise] o tym samym zapisie serii ze zwykłych
-  /// treningów, od najnowszego; [reshape] jak w [previousFor].
-  List<ExerciseLog> comparableLogs(
-    Exercise exercise, {
-    Exercise Function(Exercise planned)? reshape,
-  }) {
+  /// Wcześniejsze wykonania [exercise] z tym samym celem serii ze zwykłych
+  /// treningów, od najnowszego.
+  List<ExerciseLog> comparableLogs(Exercise exercise) {
     final key = exerciseKey(exercise.name);
     return [
       for (final workout in _workouts)
         if (workout.variant == null)
           for (final log in workout.logs)
             if (exerciseKey(log.exerciseName) == key && !log.isRelieved)
-              if (log.exercise case final planned?
-                  when _hasSameSets(planned, exercise, reshape))
-                log,
+              if (log.exercise?.hasSameGoalAs(exercise) ?? false) log,
     ];
   }
-
-  static bool _hasSameSets(
-    Exercise planned,
-    Exercise today,
-    Exercise Function(Exercise planned)? reshape,
-  ) =>
-      planned.hasSameSetsAs(today) ||
-      (reshape != null && reshape(planned).hasSameSetsAs(today));
 
   /// Skok ciężaru, gdy poprzednio wszystkie serie były na górnej granicy
   /// zakresu, z ciężarem i z zapasem nie mniejszym niż w planie.

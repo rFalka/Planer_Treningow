@@ -6,6 +6,7 @@ import 'package:planer_treningow/domain/strength_model.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/test_prediction.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 final _start = DateTime(2026, 11, 2, 18);
 

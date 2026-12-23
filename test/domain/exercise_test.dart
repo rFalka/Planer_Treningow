@@ -5,6 +5,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/tempo.dart';
+import 'package:planer_treningow/domain/week_change.dart';
 
 void main() {
   final press = StrengthExercise(
@@ -228,7 +229,7 @@ void main() {
     });
   });
 
-  test('ten sam zapis serii to ta sama liczba serii i ten sam cel', () {
+  test('wyniki porównuje się przy tym samym celu serii', () {
     StrengthExercise squat({int sets = 3, int max = 5, bool perSide = false}) =>
         StrengthExercise(
           name: 'Squat',
@@ -237,12 +238,109 @@ void main() {
           perSide: perSide,
           rest: Duration(seconds: sets * 10),
         );
-    // Przerwa i inne szczegóły nie mają znaczenia.
-    expect(squat().hasSameSetsAs(squat()), isTrue);
-    expect(squat().hasSameSetsAs(squat(sets: 4)), isFalse);
-    expect(squat().hasSameSetsAs(squat(max: 6)), isFalse);
-    expect(squat().hasSameSetsAs(squat(perSide: true)), isFalse);
+    expect(squat().hasSameGoalAs(squat()), isTrue);
+    // Liczba serii, przerwa i inne szczegóły nie mają znaczenia.
+    expect(squat().hasSameGoalAs(squat(sets: 4)), isTrue);
+    expect(squat().hasSameGoalAs(squat(max: 6)), isFalse);
+    expect(squat().hasSameGoalAs(squat(perSide: true)), isFalse);
     expect(squat().goalMax, 5);
+  });
+
+  group('zmiany w kolejnych tygodniach', () {
+    test('obowiązują od swojego tygodnia i sumują się', () {
+      final press = StrengthExercise(
+        name: 'Press',
+        reps: IntRange(8, 10),
+        sets: 2,
+        reserveTargets: const [2, 1],
+        rest: const Duration(minutes: 3),
+        changes: [
+          WeekChange(fromWeek: 5, range: IntRange(4, 6)),
+          WeekChange(
+            fromWeek: 3,
+            sets: 3,
+            reserveTargets: const [2, 1, 0],
+            amrapSets: const {2},
+          ),
+        ],
+      );
+      String inWeek(int week) {
+        final exercise = press.inWeek(week);
+        expect(exercise.changes, isEmpty);
+        expect(exercise.rest, press.rest);
+        return '${exercise.sets} × ${exercise.goal}, ${exercise.reserveText}';
+      }
+
+      expect(inWeek(1), '2 × 8–10 powt., 2-1');
+      expect(inWeek(2), inWeek(1));
+      expect(inWeek(3), '3 × 8–10 powt., 2-1-A');
+      expect(inWeek(8), '3 × 4–6 powt., 2-1-A');
+      expect(press.changes.map((change) => change.fromWeek), [3, 5]);
+      // Zmiany zostają przy innych zmianach ćwiczenia.
+      expect(press.withGroup('A').changes, hasLength(2));
+    });
+
+    test('w ćwiczeniu na czas i na dystans zmienia się ich cel', () {
+      final plank = TimedExercise(
+        name: 'Plank',
+        duration: const Duration(seconds: 20),
+        changes: [
+          WeekChange(fromWeek: 2, duration: const Duration(seconds: 30)),
+        ],
+      );
+      expect(plank.inWeek(1).goal, '20 s');
+      expect(plank.inWeek(2).goal, '30 s');
+      final walk = DistanceExercise(
+        name: 'Farmer Walk',
+        lengths: IntRange(2, 3),
+        lengthMeters: 10,
+        changes: [WeekChange(fromWeek: 2, range: IntRange.exactly(4))],
+      );
+      expect(walk.inWeek(2).suggestedValue, 4);
+    });
+
+    test('zmiana, po której zapis byłby niemożliwy, jest odrzucana', () {
+      StrengthExercise press(List<WeekChange> changes) => StrengthExercise(
+        name: 'Press',
+        reps: IntRange.exactly(8),
+        sets: 2,
+        reserveTargets: const [2, 1],
+        changes: changes,
+      );
+      for (final wrong in [
+        // Trzy serie, a RIR tylko dla dwóch.
+        [WeekChange(fromWeek: 3, sets: 3)],
+        [WeekChange(fromWeek: 3, duration: const Duration(seconds: 5))],
+        [
+          WeekChange(fromWeek: 3, range: IntRange.exactly(5)),
+          WeekChange(fromWeek: 3, range: IntRange.exactly(6)),
+        ],
+      ]) {
+        expect(() => press(wrong), throwsA(isA<ValidationException>()));
+      }
+      expect(() => WeekChange(fromWeek: 1, sets: 3), throwsA(anything));
+      expect(() => WeekChange(fromWeek: 2), throwsA(anything));
+    });
+
+    test('opis mówi, co się zmienia', () {
+      expect(
+        WeekChange(
+          fromWeek: 2,
+          sets: 3,
+          range: IntRange.exactly(4),
+          reserveTargets: const [4, 3, 3],
+        ).describe(),
+        '3 serie, 4 powt., RIR 4-3-3',
+      );
+      expect(
+        WeekChange(
+          fromWeek: 2,
+          duration: const Duration(seconds: 90),
+          reserveTargets: const [],
+        ).describe(),
+        '1 min 30 s, bez RIR',
+      );
+    });
   });
 
   test('wynik ćwiczenia jednostronnego musi mieć stronę', () {

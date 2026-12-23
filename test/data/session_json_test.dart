@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/session_json.dart';
-import 'package:planer_treningow/domain/assigned_workout.dart';
+import 'package:planer_treningow/domain/workout_origin.dart';
 import 'package:planer_treningow/domain/comeback.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
@@ -71,7 +71,7 @@ void main() {
       session: WorkoutSession(
         workout: _workout,
         startedAt: start,
-        assigned: const AssignedWorkout(
+        origin: const WorkoutOrigin(
           planId: 'plan-trenera',
           planName: 'OHP',
           workoutName: 'Poniedziałek',
@@ -89,13 +89,13 @@ void main() {
       savedAt: start,
     )).session;
 
-    expect(restored.assigned?.planId, 'plan-trenera');
-    expect(restored.assigned?.planName, 'OHP');
-    expect(restored.assigned?.workoutName, 'Poniedziałek');
-    expect(restored.assigned?.trainer, 'Jan');
+    expect(restored.origin?.planId, 'plan-trenera');
+    expect(restored.origin?.planName, 'OHP');
+    expect(restored.origin?.workoutName, 'Poniedziałek');
+    expect(restored.origin?.trainer, 'Jan');
     expect(restored.variant, WorkoutVariant.lighter);
     expect(restored.attemptTargets, {1: 120});
-    expect(plain.assigned, isNull);
+    expect(plain.origin, isNull);
     expect(plain.variant, isNull);
     expect(plain.attemptTargets, isEmpty);
   });

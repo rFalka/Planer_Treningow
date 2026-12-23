@@ -28,7 +28,7 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
     'stepIndex': saved.stepIndex,
     'bodyWeightKg': ?session.bodyWeightKg,
     if (!session.assistantEnabled) 'assistant': false,
-    'assigned': ?assignedToJson(session.assigned),
+    'assigned': ?originToJson(session.origin),
     'variant': ?session.variant?.name,
     if (session.attemptTargets.isNotEmpty)
       'attemptTargets': {
@@ -89,7 +89,7 @@ SavedSession sessionFromJson(Object? json) {
     workout: workout,
     startedAt: fields.dateTime('startedAt'),
     assistantEnabled: fields.optionalFlag('assistant') ?? true,
-    assigned: assignedFromFields(fields.optionalObject('assigned')),
+    origin: originFromFields(fields.optionalObject('assigned')),
     variant: variantFromJson(fields),
     attemptTargets: _attemptTargets(fields),
   );

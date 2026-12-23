@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/plan_share.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'formatting.dart';
 import 'settings_controller.dart';
 import 'text_sharing.dart';

@@ -197,6 +197,16 @@ void main() {
     );
   });
 
+  test('więcej serii niż ostatnio nie zatrzymuje progresji', () {
+    // Tygodnie 1–2 mają 2 serie, od tygodnia 3 są 3 z innym RIR.
+    final before = _exercise(sets: 2, reserve: const [2, 1]);
+    final previous = _previous(_exercise(reserve: const [2, 2, 1]), [
+      _done(7, before, [(10, 100, 2), (10, 100, 1)]),
+    ])!;
+    expect(previous.advice!.kind, AdviceKind.increase);
+    expect(previous.suggestedWeight(2), 102.5);
+  });
+
   group('ciężar do RIR', () {
     test('ciężar z szacunku 1RM, zaokrąglony w dół do skoku', () {
       final heavy = _exercise(reps: IntRange(5, 5));
@@ -437,9 +447,10 @@ void main() {
           previous.advice!.note,
           startsWith('−17,5% i mniej serii po 43 dniach przerwy'),
         );
-        // W drugim tygodniu 2 serie to już inny plan niż 3.
+        // Plan z mniejszą liczbą serii to nie skutek przerwy.
         final second = _previous(shorter, returned(7))!;
-        expect(second.isComparable, isFalse);
+        expect(second.isComparable, isTrue);
+        expect(second.advice!.note, startsWith('−12,5% po 43 dniach przerwy'));
       });
 
       test('taper i lżejszy tydzień po przerwie też mają ulgę', () {

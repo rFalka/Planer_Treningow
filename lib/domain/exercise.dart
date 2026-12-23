@@ -5,6 +5,7 @@ import 'language.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'tempo.dart';
+import 'week_change.dart';
 
 /// Nazwa ćwiczenia do porównywania, bez względu na wielkość liter
 /// i nadmiarowe spacje. Historia, testy i plan wskazują ćwiczenie nazwą,
@@ -35,9 +36,14 @@ sealed class Exercise {
     this.isIsolation = false,
     this.group,
     List<String> notes = const [],
+    List<WeekChange> changes = const [],
   }) : reserveTargets = List.unmodifiable(reserveTargets),
        amrapSets = Set.unmodifiable(amrapSets),
-       notes = List.unmodifiable(notes) {
+       notes = List.unmodifiable(notes),
+       changes = List.unmodifiable(
+         <WeekChange>[...changes]
+           ..sort((a, b) => a.fromWeek.compareTo(b.fromWeek)),
+       ) {
     if (name.trim().isEmpty) {
       throw ValidationException(
         tr('Ćwiczenie musi mieć nazwę.', 'The exercise must have a name.'),
@@ -121,6 +127,18 @@ sealed class Exercise {
         );
       }
     }
+    for (final (index, change) in this.changes.indexed) {
+      if (index > 0 && this.changes[index - 1].fromWeek == change.fromWeek) {
+        throw ValidationException(
+          tr(
+            '$name: dwie zmiany od tego samego tygodnia.',
+            '$name: two changes from the same week.',
+          ),
+        );
+      }
+      // Zgłosi błąd, gdy po zmianie zapis ćwiczenia byłby niemożliwy.
+      inWeek(change.fromWeek);
+    }
   }
 
   final String name;
@@ -174,6 +192,32 @@ sealed class Exercise {
   /// Uwagi trenera dotyczące techniki, każda jako osobny punkt.
   final List<String> notes;
 
+  /// Zmiany w kolejnych tygodniach bloku, od najwcześniejszej. Trening na
+  /// konkretny tydzień ([inWeek]) już ich nie ma.
+  final List<WeekChange> changes;
+
+  /// Ćwiczenie w postaci na tydzień [week] bloku, licząc od 1.
+  Exercise inWeek(int week) => changes.isEmpty
+      ? this
+      : changes
+            .takeWhile((change) => change.fromWeek <= week)
+            .fold(copyWith(changes: const []), _apply);
+
+  static Exercise _apply(Exercise exercise, WeekChange change) =>
+      exercise.changedBy(change);
+
+  /// To samo ćwiczenie po zmianie [change]. Klasa pochodna bierze z niej
+  /// pola, które ma, a resztę odrzuca z objaśnieniem.
+  Exercise changedBy(WeekChange change);
+
+  /// Błąd, gdy zmiana dotyczy pola, którego to ćwiczenie nie ma.
+  Never _wrongChange() => throw ValidationException(
+    tr(
+      '$name: zmiana tygodnia nie pasuje do rodzaju ćwiczenia.',
+      '$name: the weekly change does not fit this kind of exercise.',
+    ),
+  );
+
   /// Co się mierzy w serii.
   Measure get measure;
 
@@ -222,23 +266,23 @@ sealed class Exercise {
   bool get hasAmrap => amrapSets.isNotEmpty;
 
   /// RIR/SIR jak w planie, np. „2-2-A”.
-  String get reserveText => [
-    for (final (position, reserve) in reserveTargets.indexed)
-      amrapSets.contains(position) ? 'A' : '$reserve',
-  ].join('-');
+  String get reserveText => formatReserve(reserveTargets, amrapSets);
 
-  /// Czy seria ma ten sam zapis co w [other]: ta sama liczba serii i ten sam
-  /// cel. Tylko wtedy wyniki obu da się uczciwie porównać.
-  bool hasSameSetsAs(Exercise other) =>
-      measure == other.measure && sets == other.sets && target == other.target;
+  /// Czy seria ma ten sam cel co w [other], np. „8–10 powt.”. Tylko wtedy
+  /// wyniki obu da się uczciwie porównać. Liczba serii może być inna, bo plan
+  /// zmienia ją między tygodniami.
+  bool hasSameGoalAs(Exercise other) =>
+      measure == other.measure && target == other.target;
 
-  /// Kopia ze zmienioną liczbą serii, RIR, AMRAP albo blokiem; [group]
-  /// podaje się jako funkcję, bo `null` też jest wartością.
+  /// Kopia ze zmienioną liczbą serii, RIR, AMRAP, superserią albo zmianami
+  /// tygodniowymi; [group] podaje się jako funkcję, bo `null` też jest
+  /// wartością.
   Exercise copyWith({
     int? sets,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
+    List<WeekChange>? changes,
   });
 
   /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
@@ -322,6 +366,7 @@ class StrengthExercise extends Exercise {
     super.isIsolation,
     super.group,
     super.notes,
+    super.changes,
   }) {
     if (rampUp != null && !tracksWeight) {
       throw ValidationException(
@@ -376,14 +421,27 @@ class StrengthExercise extends Exercise {
   String? get paceDescription => tempo?.description;
 
   @override
+  StrengthExercise changedBy(WeekChange change) {
+    if (change.duration != null) _wrongChange();
+    return copyWith(
+      sets: change.sets,
+      reps: change.range,
+      reserveTargets: change.reserveTargets,
+      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+    );
+  }
+
+  @override
   StrengthExercise copyWith({
     int? sets,
+    IntRange? reps,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
+    List<WeekChange>? changes,
   }) => StrengthExercise(
     name: name,
-    reps: reps,
+    reps: reps ?? this.reps,
     tempo: tempo,
     rampUp: rampUp,
     progression: progression,
@@ -400,6 +458,7 @@ class StrengthExercise extends Exercise {
     isIsolation: isIsolation,
     group: group == null ? this.group : group(),
     notes: notes,
+    changes: changes ?? this.changes,
   );
 }
 
@@ -421,6 +480,7 @@ class TimedExercise extends Exercise {
     super.isIsolation,
     super.group,
     super.notes,
+    super.changes,
   }) {
     if (duration < const Duration(seconds: 1)) {
       throw ValidationException(
@@ -450,14 +510,27 @@ class TimedExercise extends Exercise {
   Duration? get countdown => duration;
 
   @override
+  TimedExercise changedBy(WeekChange change) {
+    if (change.range != null) _wrongChange();
+    return copyWith(
+      sets: change.sets,
+      duration: change.duration,
+      reserveTargets: change.reserveTargets,
+      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+    );
+  }
+
+  @override
   TimedExercise copyWith({
     int? sets,
+    Duration? duration,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
+    List<WeekChange>? changes,
   }) => TimedExercise(
     name: name,
-    duration: duration,
+    duration: duration ?? this.duration,
     sets: sets ?? this.sets,
     rest: rest,
     sideRest: sideRest,
@@ -471,6 +544,7 @@ class TimedExercise extends Exercise {
     isIsolation: isIsolation,
     group: group == null ? this.group : group(),
     notes: notes,
+    changes: changes ?? this.changes,
   );
 }
 
@@ -494,6 +568,7 @@ class DistanceExercise extends Exercise {
     super.isIsolation,
     super.group,
     super.notes,
+    super.changes,
   }) {
     if (lengthMeters < 1) {
       throw ValidationException(
@@ -535,14 +610,27 @@ class DistanceExercise extends Exercise {
   String? get pace => movement;
 
   @override
+  DistanceExercise changedBy(WeekChange change) {
+    if (change.duration != null) _wrongChange();
+    return copyWith(
+      sets: change.sets,
+      lengths: change.range,
+      reserveTargets: change.reserveTargets,
+      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+    );
+  }
+
+  @override
   DistanceExercise copyWith({
     int? sets,
+    IntRange? lengths,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
+    List<WeekChange>? changes,
   }) => DistanceExercise(
     name: name,
-    lengths: lengths,
+    lengths: lengths ?? this.lengths,
     lengthMeters: lengthMeters,
     movement: movement,
     sets: sets ?? this.sets,
@@ -558,5 +646,6 @@ class DistanceExercise extends Exercise {
     isIsolation: isIsolation,
     group: group == null ? this.group : group(),
     notes: notes,
+    changes: changes ?? this.changes,
   );
 }

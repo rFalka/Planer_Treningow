@@ -1,10 +1,22 @@
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/strength_test.dart';
+import '../domain/weekday.dart';
 import 'json_fields.dart';
 
 Map<String, Object?> testDayToJson(TestDay test) => {
   'date': _dateText(test.date),
+  ..._testToJson(test),
+};
+
+/// Test w tygodniu bloku, bez daty.
+Map<String, Object?> blockTestToJson(BlockTest test) => {
+  'week': test.week,
+  'day': test.day.name,
+  ..._testToJson(test),
+};
+
+Map<String, Object?> _testToJson(PlannedTest test) => {
   'taper': test.taper.name,
   'exercises': [
     for (final exercise in test.exercises)
@@ -31,18 +43,35 @@ TestDay? testDayFromFields(JsonFields fields) {
       ),
     );
   }
-  final exercises = [
-    for (final exercise in fields.objects('exercises')) ?_exercise(exercise),
-  ];
-  if (exercises.isEmpty) return null;
-  return TestDay(
-    date: date,
-    taper:
-        TaperMode.values.asNameMap()[fields.optionalText('taper')] ??
-        TaperMode.own,
-    exercises: exercises,
-  );
+  final exercises = _exercises(fields);
+  return exercises.isEmpty
+      ? null
+      : TestDay(date: date, taper: _taper(fields), exercises: exercises);
 }
+
+/// Test z bloku; `null` jak w [testDayFromFields].
+BlockTest? blockTestFromFields(JsonFields fields) {
+  final exercises = _exercises(fields);
+  return exercises.isEmpty
+      ? null
+      : BlockTest(
+          week: fields.number('week'),
+          day:
+              Weekday.values.asNameMap()[fields.text('day')] ??
+              (throw StorageException(
+                tr('Nieznany dzień testu.', 'Unknown test day.'),
+              )),
+          taper: _taper(fields),
+          exercises: exercises,
+        );
+}
+
+TaperMode _taper(JsonFields fields) =>
+    TaperMode.values.asNameMap()[fields.optionalText('taper')] ?? TaperMode.own;
+
+List<TestedExercise> _exercises(JsonFields fields) => [
+  for (final exercise in fields.objects('exercises')) ?_exercise(exercise),
+];
 
 TestedExercise? _exercise(JsonFields fields) {
   final kind = TestKind.values.asNameMap()[fields.optionalText('kind')];

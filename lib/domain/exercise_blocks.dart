@@ -47,10 +47,25 @@ extension ExerciseBlocks on List<Exercise> {
     return ordered;
   }
 
-  /// Opis superserii, w której liczba serii różni się o więcej niż 1;
-  /// `null`, gdy takiej nie ma. Przy większej różnicy jedno ćwiczenie
-  /// zostawałoby na koniec samo przez kilka serii.
+  /// Opis superserii, w której liczba serii różni się o więcej niż 1,
+  /// w pierwszym tygodniu albo po którejś ze zmian tygodniowych; `null`, gdy
+  /// takiej nie ma. Przy większej różnicy jedno ćwiczenie zostawałoby na
+  /// koniec samo przez kilka serii.
   String? get supersetSetsProblem {
+    final weeks = {
+      1,
+      for (final exercise in this)
+        for (final change in exercise.changes) change.fromWeek,
+    };
+    for (final week in weeks) {
+      final problem = [for (final exercise in this) exercise.inWeek(week)]
+          ._setsProblem;
+      if (problem != null) return problem;
+    }
+    return null;
+  }
+
+  String? get _setsProblem {
     var index = 0;
     while (index < length) {
       final block = blockAt(index);

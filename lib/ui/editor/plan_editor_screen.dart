@@ -6,6 +6,7 @@ import '../../domain/exercise.dart';
 import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
+import '../../domain/training_plan.dart';
 import '../formatting.dart';
 import '../widgets/circle_button.dart';
 import '../widgets/large_title_bar.dart';
@@ -57,20 +58,20 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     final test = await TestDayFormScreen.open(
       context,
       exercises: _testable,
-      initial: index == null ? null : _plan.tests[index],
+      initial: index == null ? null : _plan.fixedTests[index],
     );
     if (test == null) return;
-    final tests = [..._plan.tests];
+    final tests = [..._plan.fixedTests];
     if (index == null) {
       tests.add(test);
     } else {
       tests[index] = test;
     }
-    _update(_plan.copyWith(tests: tests));
+    _update(_plan.copyWith(fixedTests: tests));
   }
 
   void _removeTest(int index) {
-    _update(_plan.copyWith(tests: [..._plan.tests]..removeAt(index)));
+    _update(_plan.copyWith(fixedTests: [..._plan.fixedTests]..removeAt(index)));
   }
 
   /// Daty testu planu z taperem i przyciskiem dodania.
@@ -90,7 +91,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
             ),
           ),
         ),
-        for (final (index, test) in _plan.tests.indexed)
+        for (final (index, test) in _plan.fixedTests.indexed)
           ListTile(
             contentPadding: const EdgeInsets.only(left: 18, right: 4),
             title: Text(
@@ -143,8 +144,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     _save();
   }
 
-  void _setWorkouts(List<Workout> workouts) =>
-      _update(_plan.copyWith(workouts: workouts));
+  void _setWorkouts(List<Workout> workouts) => _update(
+    _plan.withBlock(0, _plan.blocks.first.copyWith(workouts: workouts)),
+  );
 
   Future<void> _save() async {
     try {
@@ -204,7 +206,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
       builder: (_) => WorkoutEditorScreen(
         workout: _plan.workouts[index],
         knownPlans: () => [_plan, ...widget.otherPlans],
-        onChanged: (workout) => _update(_plan.withWorkout(index, workout)),
+        onChanged: (workout) => _update(_plan.withWorkout(0, index, workout)),
       ),
     ),
   );

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/language.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/workout_cards.dart';

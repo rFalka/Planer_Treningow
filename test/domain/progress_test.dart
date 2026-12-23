@@ -73,7 +73,7 @@ void main() {
   });
 
   group('poprzedni wynik', () {
-    test('bierze ostatni trening z tym samym zapisem serii', () {
+    test('bierze ostatni trening z tym samym celem serii', () {
       final today = _pullUp();
       final history = TrainingHistory([
         _workout(_week1, [_set(4, 20)], exercise: _pullUp()),
@@ -90,6 +90,23 @@ void main() {
       expect(previous.isComparable, isTrue);
       expect(previous.date, _week1);
       expect(previous.resultFor(0)!.weightKg, 20);
+    });
+
+    test('gdy plan ma dziś więcej serii, dodatkowe idą za ostatnią', () {
+      // Tygodnie 1–2 miały 2 serie, od tygodnia 3 są 3.
+      final history = TrainingHistory([
+        _workout(_week1, [
+          _set(5, 20),
+          _set(5, 22.5),
+        ], exercise: _pullUp(sets: 2)),
+      ]);
+      final previous = history.previousFor(_pullUp())!;
+      expect(previous.isComparable, isTrue);
+      // Wszystkie serie z tamtego planu były na górze zakresu.
+      expect(previous.weightIncreaseKg, 1.25);
+      expect(previous.suggestedWeight(1), 23.75);
+      expect(previous.resultFor(2)!.weightKg, 22.5);
+      expect(previous.suggestedWeight(2), 23.75);
     });
 
     test('bez pasującego zapisu daje ostatni wynik, ale bez podpowiedzi', () {

@@ -1,4 +1,5 @@
 import 'exercise.dart';
+import 'training_plan.dart';
 import 'workout.dart';
 
 /// Ćwiczenia użyte już w planach, do ponownego wykorzystania.
@@ -8,12 +9,16 @@ import 'workout.dart';
 /// postępów.
 class ExerciseLibrary {
   /// Przy powtórzonej nazwie zostaje pierwsze wystąpienie, dlatego plany
-  /// podaje się od najważniejszego.
+  /// podaje się od najważniejszego. Zmian tygodniowych biblioteka nie
+  /// podpowiada, bo pasują tylko do bloku, w którym powstały.
   ExerciseLibrary(Iterable<TrainingPlan> plans, WorkoutPhase phase) {
     for (final plan in plans) {
       for (final workout in plan.workouts) {
         for (final exercise in workout.exercisesIn(phase)) {
-          _byName.putIfAbsent(exercise.name.toLowerCase(), () => exercise);
+          _byName.putIfAbsent(
+            exercise.name.toLowerCase(),
+            () => exercise.inWeek(1),
+          );
         }
       }
     }

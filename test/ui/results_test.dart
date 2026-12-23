@@ -100,7 +100,7 @@ void main() {
       final session = WorkoutSession(
         workout: Workout(name: 'C', mainExercises: [squat]),
         startedAt: _day(18),
-        assigned: plan.assign('C'),
+        origin: plan.originOf('C'),
       )..logSet(0, SetResult(measure: Measure.reps, value: 5, weightKg: 90));
       await history.saveUnfinished((
         session: session,
@@ -154,7 +154,7 @@ void main() {
       final session = WorkoutSession(
         workout: Workout(name: 'B', mainExercises: [squat]),
         startedAt: _day(16),
-        assigned: plan.assign('B'),
+        origin: plan.originOf('B'),
       )..logSet(0, SetResult(measure: Measure.reps, value: 5, weightKg: 90));
       await history.saveUnfinished((
         session: session,

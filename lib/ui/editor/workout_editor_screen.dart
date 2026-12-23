@@ -7,6 +7,7 @@ import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/list_editing.dart';
 import '../../domain/workout.dart';
+import '../../domain/training_plan.dart';
 import '../formatting.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';

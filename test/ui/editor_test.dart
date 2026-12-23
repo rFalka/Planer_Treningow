@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
@@ -483,7 +484,7 @@ void main() {
         _plan([
           Workout(name: 'A', mainExercises: [_exercise('OHP')]),
         ]).copyWith(
-          tests: [
+          fixedTests: [
             TestDay(
               date: DateTime(2030, 2),
               exercises: [

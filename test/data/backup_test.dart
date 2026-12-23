@@ -9,7 +9,7 @@ import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/training_week.dart';
-import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 import '../client_results.dart';
 import '../ui/fakes.dart';
@@ -71,7 +71,7 @@ void main() {
     );
     final read = decodeBackup(encodeBackup(copy, createdAt: created));
     expect(read.clients.single.name, 'Anna');
-    expect(read.clients.single.workouts.single.assigned?.workoutName, 'A');
+    expect(read.clients.single.workouts.single.origin?.workoutName, 'A');
     expect(read.sharing, _sharing);
   });
 

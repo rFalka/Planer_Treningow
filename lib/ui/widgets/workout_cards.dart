@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/history_repository.dart';
 import '../../domain/language.dart';
 import '../../domain/workout.dart';
+import '../../domain/training_plan.dart';
 import '../session_screen.dart';
 import '../theme.dart';
 import '../workout_preview_screen.dart';

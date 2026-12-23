@@ -9,10 +9,15 @@ import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/plan_block.dart';
+import 'package:planer_treningow/domain/plan_schedule.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
+import 'package:planer_treningow/domain/training_week.dart';
+import 'package:planer_treningow/domain/week_change.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 Map<String, Object?> _planWith(Map<String, Object?> exercise) => {
   'id': 'plan',
@@ -206,11 +211,123 @@ void main() {
     });
   });
 
+  group('tygodnie planu', () {
+    final plan = TrainingPlan(
+      id: 'plan',
+      name: 'Plan',
+      schedule: PlanSchedule(
+        start: TrainingWeek.of(DateTime(2026, 12, 7)),
+        repeated: [TrainingWeek.of(DateTime(2026, 12, 14))],
+        passed: [TrainingWeek.of(DateTime(2026, 12, 28))],
+      ),
+      blocks: [
+        PlanBlock(
+          name: 'Akumulacja',
+          weeks: 4,
+          workouts: [
+            Workout(
+              name: 'A',
+              mainExercises: [
+                StrengthExercise(
+                  name: 'Press',
+                  reps: IntRange(8, 10),
+                  sets: 2,
+                  changes: [
+                    WeekChange(
+                      fromWeek: 2,
+                      sets: 3,
+                      range: IntRange(4, 6),
+                      reserveTargets: const [2, 1, 0],
+                      amrapSets: const {2},
+                    ),
+                  ],
+                ),
+                TimedExercise(
+                  name: 'Plank',
+                  duration: const Duration(seconds: 20),
+                  reserveTargets: const [2],
+                  changes: [
+                    WeekChange(
+                      fromWeek: 3,
+                      duration: const Duration(seconds: 30),
+                      reserveTargets: const [],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+          tests: [
+            BlockTest(
+              week: 4,
+              day: Weekday.friday,
+              taper: TaperMode.own,
+              exercises: [
+                TestedExercise(name: 'Press', kind: TestKind.repMax, reps: 3),
+              ],
+            ),
+          ],
+        ),
+        PlanBlock(weeks: 1, isDeload: true),
+      ],
+    );
+
+    test('bloki, zmiany, testy i początek planu przechodzą przez zapis', () {
+      final json = jsonDecode(jsonEncode(planToJson(plan)));
+      final restored = planFromJson(json);
+      expect(json.containsKey('workouts'), isFalse);
+      expect(restored.schedule, plan.schedule);
+      final [block, deload] = restored.blocks;
+      expect(
+        (block.name, block.weeks, block.isDeload),
+        ('Akumulacja', 4, false),
+      );
+      expect((deload.name, deload.weeks, deload.isDeload), ('', 1, true));
+      final [press, plank] = block.workouts.single.exercisesIn(
+        WorkoutPhase.main,
+      );
+      expect(press.changes.single.fromWeek, 2);
+      final changed = press.inWeek(2);
+      expect(
+        (changed.sets, changed.goal, changed.reserveText),
+        (3, '4–6 powt.', '2-1-A'),
+      );
+      // Zmiana na „bez RIR” to nie to samo co brak zmiany.
+      expect(plank.inWeek(2).reserveText, '2');
+      expect(plank.inWeek(3).reserveText, isEmpty);
+      expect(plank.inWeek(3).goal, '30 s');
+      final test = block.tests.single;
+      expect(
+        (test.week, test.day, test.taper),
+        (4, Weekday.friday, TaperMode.own),
+      );
+      expect(test.exercises.single.label, '3RM');
+    });
+
+    test('plan bez tygodni zapisuje się jak przed 0.3.4', () {
+      final json = planToJson(
+        TrainingPlan(
+          id: 'a',
+          name: 'A',
+          workouts: [Workout(name: 'A')],
+        ),
+      );
+      expect(json.keys, ['id', 'name', 'workouts']);
+      expect(planFromJson(json).hasWeeks, isFalse);
+    });
+
+    test('zła data początku to uszkodzony plik', () {
+      final json = planToJson(plan);
+      json['schedule'] = {'start': 'wczoraj'};
+      expect(() => planFromJson(json), throwsA(isA<StorageException>()));
+    });
+  });
+
   group('daty testu', () {
     final plan = TrainingPlan(
       id: 'plan',
       name: 'Plan',
-      tests: [
+      fixedTests: [
         TestDay(
           date: DateTime(2027, 2, 15),
           taper: TaperMode.days14,

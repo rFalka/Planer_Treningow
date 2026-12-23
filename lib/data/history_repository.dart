@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../domain/assigned_workout.dart';
+import '../domain/workout_origin.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
@@ -118,7 +118,7 @@ Map<String, Object?> completedWorkoutToJson(
   'finishedAt': workout.finishedAt.toUtc().toIso8601String(),
   'bodyWeightKg': ?workout.bodyWeightKg,
   'variant': ?workout.variant?.name,
-  'assigned': ?assignedToJson(workout.assigned),
+  'assigned': ?originToJson(workout.origin),
   if (workout.comment.isNotEmpty) 'comment': workout.comment,
   'logs': [
     for (final log in workout.logs)
@@ -137,23 +137,28 @@ Map<String, Object?> completedWorkoutToJson(
   ],
 };
 
-Map<String, Object?>? assignedToJson(AssignedWorkout? assigned) =>
-    switch (assigned) {
-      final assigned? => {
-        'planId': assigned.planId,
-        'planName': assigned.planName,
-        'workout': assigned.workoutName,
-        if (assigned.trainer.isNotEmpty) 'trainer': assigned.trainer,
-      },
-      null => null,
-    };
+Map<String, Object?>? originToJson(WorkoutOrigin? origin) => switch (origin) {
+  final origin? => {
+    'planId': origin.planId,
+    'planName': origin.planName,
+    'workout': origin.workoutName,
+    if (origin.trainer == null)
+      'own': true
+    else if (origin.trainer!.isNotEmpty)
+      'trainer': origin.trainer,
+    'week': ?origin.week,
+  },
+  null => null,
+};
 
-AssignedWorkout? assignedFromFields(JsonFields? fields) => switch (fields) {
-  final fields? => AssignedWorkout(
+WorkoutOrigin? originFromFields(JsonFields? fields) => switch (fields) {
+  final fields? => WorkoutOrigin(
     planId: fields.text('planId'),
     planName: fields.text('planName'),
     workoutName: fields.text('workout'),
-    trainer: fields.optionalText('trainer') ?? '',
+    // Do wersji 0.3.3 zapisywały się tylko treningi z planów trenera.
+    trainer: fields.flag('own') ? null : fields.optionalText('trainer') ?? '',
+    week: fields.optionalNumber('week'),
   ),
   null => null,
 };
@@ -175,7 +180,7 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
     finishedAt: fields.dateTime('finishedAt'),
     bodyWeightKg: fields.optionalDecimal('bodyWeightKg'),
     variant: variantFromJson(fields),
-    assigned: assignedFromFields(fields.optionalObject('assigned')),
+    origin: originFromFields(fields.optionalObject('assigned')),
     comment: fields.optionalText('comment') ?? '',
     logs: [
       for (final log in fields.objects('logs'))

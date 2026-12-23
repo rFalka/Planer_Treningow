@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../domain/errors.dart';
 import '../domain/language.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'json_store.dart';
 import 'plan_json.dart';
 

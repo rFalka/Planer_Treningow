@@ -1,4 +1,4 @@
-import 'package:planer_treningow/domain/assigned_workout.dart';
+import 'package:planer_treningow/domain/workout_origin.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -6,6 +6,7 @@ import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 // Wspólne dane do testów wysyłania wyników trenerowi.
 
@@ -41,7 +42,7 @@ TrainingPlan receivedPlan({
         _workout('B', days ? Weekday.wednesday : null),
         _workout('C', days ? Weekday.friday : null),
       ],
-  tests: tests,
+  fixedTests: tests,
   source: PlanSource(
     originId: id,
     sharedAt: sharedAt ?? DateTime(2026, 12, 6, 20),
@@ -63,7 +64,7 @@ CompletedWorkout workoutFrom(
   finishedAt: start.add(const Duration(hours: 1)),
   bodyWeightKg: bodyWeightKg,
   comment: comment,
-  assigned: plan.assign(name),
+  origin: plan.originOf(name),
   logs: [
     ExerciseLog(
       exerciseName: 'Squat',
@@ -92,7 +93,7 @@ CompletedWorkout testFrom(TrainingPlan plan, DateTime start) =>
       workoutName: 'Test · ${plan.name}',
       startedAt: start,
       finishedAt: start.add(const Duration(hours: 1)),
-      assigned: plan.assign(AssignedWorkout.testName),
+      origin: plan.originOf(WorkoutOrigin.testName),
       logs: [
         ExerciseLog(
           exerciseName: 'Squat',

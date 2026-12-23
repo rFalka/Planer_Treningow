@@ -1,11 +1,7 @@
-import 'assigned_workout.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'exercise_blocks.dart';
-import 'identifier.dart';
 import 'language.dart';
-import 'strength_test.dart';
-import 'training_week.dart';
 import 'weekday.dart';
 
 enum WorkoutPhase {
@@ -101,6 +97,15 @@ class Workout {
   bool get usesBodyweight =>
       steps.any((step) => step.recordsResults && step.exercise.usesBodyweight);
 
+  /// Trening w postaci na tydzień [week] bloku, licząc od 1.
+  Workout inWeek(int week) =>
+      steps.every((step) => step.exercise.changes.isEmpty)
+      ? this
+      : withExercises(WorkoutPhase.main, [
+          for (final exercise in exercisesIn(WorkoutPhase.main))
+            exercise.inWeek(week),
+        ]);
+
   /// Kopia ze zmianami; [day] podaje się jako funkcję, bo `null` też jest
   /// wartością.
   Workout copyWith({
@@ -128,193 +133,4 @@ class Workout {
             ? exercises
             : exercisesIn(WorkoutPhase.main),
       );
-}
-
-/// Co plan przewiduje w danym tygodniu: trening albo test. [day] to dzień
-/// treningu, a trening bez dnia ([isFlexible]) można zrobić do niedzieli.
-typedef PlannedSession = ({String name, DateTime day, bool isFlexible});
-
-/// Skąd pochodzi plan udostępniony przez trenera.
-class PlanSource {
-  const PlanSource({
-    required this.originId,
-    required this.sharedAt,
-    this.author = '',
-  });
-
-  /// Identyfikator planu u trenera. Po nim kolejna wersja zastępuje
-  /// poprzednią.
-  final String originId;
-
-  /// Kiedy trener utworzył kod; nowszy kod to nowsza wersja planu.
-  final DateTime sharedAt;
-
-  /// Podpis trenera, np. „Jan Kubasiak”; pusty, gdy się nie podpisał.
-  final String author;
-}
-
-/// Plan treningowy, czyli zestaw jednostek dla jednej osoby lub celu.
-class TrainingPlan {
-  TrainingPlan({
-    required this.id,
-    required this.name,
-    this.description = '',
-    List<Workout> workouts = const [],
-    this.source,
-    this.assistantEnabled = true,
-    List<TestDay> tests = const [],
-  }) : workouts = List.unmodifiable(workouts),
-       tests = List.unmodifiable(
-         <TestDay>[...tests]
-           ..sort((TestDay a, TestDay b) => a.date.compareTo(b.date)),
-       ) {
-    if (!isIdentifier(id)) {
-      throw ValidationException(
-        tr(
-          'Nieprawidłowy identyfikator planu „$id”.',
-          'Invalid plan identifier “$id”.',
-        ),
-      );
-    }
-    if (name.trim().isEmpty) {
-      throw ValidationException(
-        tr('Plan musi mieć nazwę.', 'The plan must have a name.'),
-      );
-    }
-  }
-
-  final String id;
-  final String name;
-  final String description;
-  final List<Workout> workouts;
-
-  /// Trener, od którego pochodzi plan; `null` dla własnych planów.
-  /// Planu od trenera nie edytuje się, ale można zrobić jego własną kopię.
-  final PlanSource? source;
-
-  bool get isFromTrainer => source != null;
-
-  /// Czy asystent progresji podpowiada zmiany w treningach tego planu.
-  /// Trener wyłącza go, gdy plan ma być wykonywany dokładnie tak, jak jest
-  /// napisany, także u podopiecznych.
-  final bool assistantEnabled;
-
-  /// Daty testu, od najwcześniejszej. Taper przed testem nie zależy od
-  /// [assistantEnabled]: trener wybiera go przy dacie.
-  final List<TestDay> tests;
-
-  /// Najbliższy test, który jeszcze się nie odbył.
-  TestDay? nextTestAt(DateTime now) => nextTest(tests, now);
-
-  /// Faza przygotowania do najbliższego testu w dniu [now].
-  TaperPhase? taperPhaseAt(DateTime now) => nextTestAt(now)?.phaseAt(now);
-
-  /// Oznaczenie treningu [workoutName] do wyników dla trenera; `null` dla
-  /// własnego planu.
-  AssignedWorkout? assign(String workoutName) => switch (source) {
-    final source? => AssignedWorkout(
-      planId: source.originId,
-      planName: name,
-      workoutName: workoutName,
-      trainer: source.author,
-    ),
-    null => null,
-  };
-
-  /// Treningi i testy przewidziane w tygodniu [week].
-  List<PlannedSession> sessionsIn(TrainingWeek week) => [
-    for (final workout in workouts)
-      if (workout.canStart)
-        if (week.dateOf(workout.day ?? Weekday.sunday) case final day
-            when !_isTestTime(day))
-          (name: workout.name, day: day, isFlexible: workout.day == null),
-    for (final test in tests)
-      if (week.contains(test.date))
-        (name: AssignedWorkout.testName, day: test.date, isFlexible: false),
-  ];
-
-  /// Czy dnia [day] zamiast treningu jest test albo odpoczynek przed nim
-  /// i po nim, do końca tygodnia testu.
-  bool _isTestTime(DateTime day) => tests.any(
-    (test) => switch (test.phaseAt(day)) {
-      TaperPhase.testDay || TaperPhase.finalDays => true,
-      TaperPhase.taper => false,
-      null =>
-        day.isAfter(test.date) && TrainingWeek.of(day).contains(test.date),
-    },
-  );
-
-  /// Ćwiczenie siłowe o nazwie [name] z treningów planu; `null`, gdy go nie
-  /// ma.
-  StrengthExercise? strengthExerciseNamed(String name) {
-    final key = exerciseKey(name);
-    for (final workout in workouts) {
-      for (final step in workout.steps) {
-        final exercise = step.exercise;
-        if (step.recordsResults &&
-            exercise is StrengthExercise &&
-            exerciseKey(exercise.name) == key) {
-          return exercise;
-        }
-      }
-    }
-    return null;
-  }
-
-  /// Plan z treningiem [index] po zmianach w kreatorze.
-  ///
-  /// Test wskazuje ćwiczenie nazwą. Gdy zmiana była zmianą nazwy, a starej
-  /// nie ma już w żadnym treningu, testy przechodzą na nową nazwę.
-  TrainingPlan withWorkout(int index, Workout changed) {
-    final before = workouts[index].exercisesIn(WorkoutPhase.main);
-    final after = changed.exercisesIn(WorkoutPhase.main);
-    final updated = copyWith(workouts: [...workouts]..[index] = changed);
-    if (before.length != after.length) return updated;
-    Iterable<Exercise> missingIn(List<Exercise> all, List<Exercise> from) {
-      final keys = {for (final exercise in all) exerciseKey(exercise.name)};
-      return from.where((item) => !keys.contains(exerciseKey(item.name)));
-    }
-
-    final old = missingIn(after, before).toList();
-    final fresh = missingIn(before, after).toList();
-    if (old.length != 1 || fresh.length != 1) return updated;
-    if (updated.strengthExerciseNamed(old.single.name) != null) return updated;
-    return updated.copyWith(
-      tests: [
-        for (final test in tests)
-          test.withRenamed(old.single.name, fresh.single.name),
-      ],
-    );
-  }
-
-  /// Kopia ze zmianami. Z nowym [id] powstaje osobny plan. [source] podaje
-  /// się jako funkcję, bo `null` też jest wartością.
-  ///
-  /// Wszystkie kopie planu powstają tutaj, żeby nowe pole nie zginęło po
-  /// drodze, np. przy dodawaniu planu z kodu.
-  TrainingPlan copyWith({
-    String? id,
-    String? name,
-    String? description,
-    List<Workout>? workouts,
-    bool? assistantEnabled,
-    List<TestDay>? tests,
-    PlanSource? Function()? source,
-  }) => TrainingPlan(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    description: description ?? this.description,
-    workouts: workouts ?? this.workouts,
-    source: source == null ? this.source : source(),
-    assistantEnabled: assistantEnabled ?? this.assistantEnabled,
-    tests: tests ?? this.tests,
-  );
-
-  /// Własna kopia, którą można dowolnie zmieniać, także planu od trenera.
-  TrainingPlan ownCopy({required String id, required String name}) =>
-      copyWith(id: id, name: name, source: () => null);
-
-  /// Plan otrzymany z kodu, z informacją o trenerze w [source].
-  TrainingPlan receivedFrom(PlanSource source, {required String id}) =>
-      copyWith(id: id, source: () => source);
 }

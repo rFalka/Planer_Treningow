@@ -5,6 +5,9 @@ enum WorkoutVariant {
   /// Lżejszy tydzień: mniej serii, RIR o 2 wyżej, bez izolacji.
   lighter('lżejszy tydzień', 'deload week'),
 
+  /// Deload rozpisany w planie jako osobny blok.
+  deload('deload', 'planned deload'),
+
   /// Taper przed testem: mniej serii, te same powtórzenia i RIR.
   taper('taper', 'taper'),
 

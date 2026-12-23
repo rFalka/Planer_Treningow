@@ -17,7 +17,7 @@ class ProgressionAdvisor {
 
   /// Podpowiedź dla [exercise] z dzisiejszego planu.
   ///
-  /// [comparable] to wcześniejsze wykonania o tym samym zapisie serii, od
+  /// [comparable] to wcześniejsze wykonania z tym samym celem serii, od
   /// najnowszego, [samples] historia ćwiczenia od najstarszego, a
   /// [bodyWeightKg] ostatnia znana masa ciała. [comeback] to powrót po
   /// przerwie, od której ćwiczenie nie miało jeszcze pełnego ciężaru:
@@ -44,7 +44,9 @@ class ProgressionAdvisor {
     final reliefText = reduction > 0
         ? comeback!.describe(
             today,
-            fewerSets: (latest?.exercise?.sets ?? 0) > exercise.sets,
+            fewerSets:
+                comeback.hasFewerSetsAt(today) &&
+                (latest?.exercise?.sets ?? 0) > exercise.sets,
           )
         : null;
 
@@ -179,11 +181,7 @@ class ProgressionAdvisor {
     WorkoutVariant? variant,
   }) {
     final comeback = history.comebackAt(today);
-    final reshape =
-        variant == null && (comeback?.hasFewerSetsAt(today) ?? false)
-        ? Comeback.trimExercise
-        : null;
-    final previous = history.previousFor(exercise, reshape: reshape);
+    final previous = history.previousFor(exercise);
     if (previous == null ||
         exercise is! StrengthExercise ||
         !exercise.tracksWeight) {
@@ -198,7 +196,7 @@ class ProgressionAdvisor {
     return previous.withAdvice(
       adviseFor(
         exercise,
-        comparable: history.comparableLogs(exercise, reshape: reshape),
+        comparable: history.comparableLogs(exercise),
         samples: summary == null
             ? const []
             : StrengthSample.fromSummary(summary),
@@ -214,24 +212,27 @@ class ProgressionAdvisor {
   static double _floorToStep(double kg, double step) =>
       ((kg + 1e-9) / step).floorToDouble() * step;
 
-  /// Wszystkie serie zrobione, na górnej granicy i z RIR nie niższym niż
-  /// w planie.
+  /// Wszystkie serie z planu na tamten dzień zrobione, na górnej granicy
+  /// i z RIR nie niższym niż w tamtym planie.
   static bool _allAtTop(ExerciseLog log, StrengthExercise exercise) {
-    final expected = exercise.sets * (exercise.perSide ? 2 : 1);
+    final planned = log.exercise ?? exercise;
+    final expected = planned.sets * (planned.perSide ? 2 : 1);
     if (log.results.length < expected) return false;
     for (final (index, result) in log.results.indexed) {
       if (result.value < exercise.reps.max) return false;
-      final target = exercise.reserveForSet(log.setNumber(index) - 1);
+      final target = planned.reserveForSet(log.setNumber(index) - 1);
       if (target != null && (result.reserve ?? -1) < target) return false;
     }
     return true;
   }
 
-  /// Któraś seria poniżej dolnej granicy przy RIR nie wyższym niż w planie.
+  /// Któraś seria poniżej dolnej granicy przy RIR nie wyższym niż w planie
+  /// na tamten dzień.
   static bool _belowBottom(ExerciseLog log, StrengthExercise exercise) {
+    final planned = log.exercise ?? exercise;
     for (final (index, result) in log.results.indexed) {
       if (result.value >= exercise.reps.min) continue;
-      final target = exercise.reserveForSet(log.setNumber(index) - 1);
+      final target = planned.reserveForSet(log.setNumber(index) - 1);
       if (target == null || (result.reserve ?? 0) <= target) return true;
     }
     return false;

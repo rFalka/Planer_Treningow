@@ -182,7 +182,7 @@ void main() {
     final loaded = (await repository.loadAll()).single;
     expect(loaded.bodyWeightKg, 80.5);
     final planned = loaded.logs.single.exercise!;
-    expect(planned.hasSameSetsAs(pullUp), isTrue);
+    expect(planned.hasSameGoalAs(pullUp), isTrue);
     expect(planned.weightStepKg, 1.25);
     expect(planned.reserveTargets, [2, 2, 2, 1, 1]);
   });
@@ -303,11 +303,11 @@ void main() {
       DateTime(2026, 12, 16, 18),
     );
     await repository.add(workout);
-    final assigned = (await repository.loadAll()).single.assigned!;
-    expect(assigned.planId, 'plan-trenera');
-    expect(assigned.planName, 'Siła');
-    expect(assigned.workoutName, 'B');
-    expect(assigned.trainer, 'Jan Kubasiak');
+    final origin = (await repository.loadAll()).single.origin!;
+    expect(origin.planId, 'plan-trenera');
+    expect(origin.planName, 'Siła');
+    expect(origin.workoutName, 'B');
+    expect(origin.trainer, 'Jan Kubasiak');
   });
 
   group('uszkodzony plik', () {

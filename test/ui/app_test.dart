@@ -10,6 +10,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout_session.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
@@ -583,7 +584,7 @@ void main() {
         workouts: [
           Workout(name: 'Nogi', mainExercises: [squat, curl]),
         ],
-        tests: [
+        fixedTests: [
           TestDay(
             date: DateTime(now.year, now.month, now.day + daysToTest),
             taper: taper,

@@ -9,6 +9,7 @@ import '../domain/progress.dart';
 import '../domain/todays_workout.dart';
 import '../domain/workout.dart';
 import '../domain/workout_variant.dart';
+import '../domain/training_plan.dart';
 import 'session_screen.dart';
 import 'settings_controller.dart';
 import 'theme.dart';

@@ -4,8 +4,11 @@ import 'package:planer_treningow/data/plan_share.dart';
 import 'package:planer_treningow/domain/errors.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/plan_block.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
+import 'package:planer_treningow/domain/training_week.dart';
 
 final _sharedAt = DateTime(2026, 12, 20, 16, 45);
 
@@ -20,7 +23,7 @@ TrainingPlan _plan({
   description: 'Blok 1, 6 tygodni',
   source: source,
   assistantEnabled: assistantEnabled,
-  tests: tests,
+  fixedTests: tests,
   workouts: [
     Workout(
       name: 'Poniedziałek',
@@ -133,7 +136,7 @@ void main() {
         () => decodePlanCode('Hej, jutro trening?'),
         _fails('nie ma kodu'),
       );
-      expect(() => decodePlanCode('PLANER2.abc.'), _fails('nowszej wersji'));
+      expect(() => decodePlanCode('PLANER3.abc.'), _fails('nowszej wersji'));
     });
 
     test('ogromny numer wersji jest nowszą wersją, a nie awarią', () {
@@ -143,6 +146,40 @@ void main() {
         () => decodePlanCode('PLANER${'9' * 30}$body'),
         _fails('nowszej wersji'),
       );
+    });
+
+    test('plan z tygodniami ma nowszy format i idzie bez początku', () {
+      final started = _plan()
+          .copyWith(blocks: [PlanBlock(weeks: 4, workouts: _plan().workouts)])
+          .startingIn(TrainingWeek.of(_sharedAt), now: _sharedAt);
+      final code = encodePlanCode(started, sharedAt: _sharedAt);
+      expect(code, startsWith('PLANER2.'));
+      expect(
+        encodePlanCode(_plan(), sharedAt: _sharedAt),
+        startsWith('PLANER1.'),
+      );
+      final read = decodePlanCode(code).plan;
+      expect(read.weekCount, 4);
+      expect(read.schedule, isNull);
+
+      // Nowsza wersja planu nie cofa podopiecznego do początku.
+      final own = PlanImport.of(
+        decodePlanCode(code),
+        ownPlans: const [],
+        newId: 'u-klienta',
+      ).plan.startingIn(TrainingWeek.of(_sharedAt), now: _sharedAt);
+      final updated = PlanImport.of(
+        decodePlanCode(
+          encodePlanCode(
+            started,
+            sharedAt: _sharedAt.add(const Duration(days: 1)),
+          ),
+        ),
+        ownPlans: [own],
+        newId: 'inny',
+      );
+      expect(updated.kind, PlanImportKind.updated);
+      expect(updated.plan.schedule, own.schedule);
     });
 
     test('plan od trenera udostępnia się bez starego źródła', () {

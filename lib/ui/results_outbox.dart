@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
@@ -5,7 +6,7 @@ import '../data/plan_repository.dart';
 import '../domain/completed_workout.dart';
 import '../domain/result_sharing.dart';
 import '../domain/trainer_results.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'text_sharing.dart';
 
 /// Plany i historia, z których powstają wyniki dla trenera.
@@ -27,8 +28,18 @@ class ResultsOutbox {
   final HistoryRepository history;
   final TextSharing sharing;
 
-  Future<ResultsSource> load() async =>
-      (plans: await plans.loadAll(), history: await history.loadAll());
+  /// Plan, który właśnie zaczął pierwszy trening, dostaje tu od razu swój
+  /// początek. Bez niego tydzień nie miałby przewidzianych treningów.
+  Future<ResultsSource> load() async {
+    final done = await history.loadAll();
+    final now = clock.now();
+    return (
+      plans: [
+        for (final plan in await plans.loadAll()) plan.startedBy(done, now),
+      ],
+      history: done,
+    );
+  }
 }
 
 extension ResultsSourceTrainers on ResultsSource {

@@ -50,3 +50,31 @@ String formatSignedWeight(double kilograms) {
       : '';
   return '$sign${formatWeight(rounded.abs())} kg';
 }
+
+/// Liczba z rzeczownikiem w dobrej formie, np. „1 trening”, „3 treningi”,
+/// „5 treningów”. Po angielsku [few] i [many] są takie same.
+String countOf(int count, String one, String few, String many) {
+  final tens = count % 100;
+  final units = count % 10;
+  final word = count == 1
+      ? one
+      : units >= 2 && units <= 4 && (tens < 12 || tens > 14)
+      ? few
+      : many;
+  return '$count $word';
+}
+
+/// Liczba tygodni, np. „10 tygodni”.
+String formatWeekCount(int weeks) => countOf(
+  weeks,
+  tr('tydzień', 'week'),
+  tr('tygodnie', 'weeks'),
+  tr('tygodni', 'weeks'),
+);
+
+/// RIR/SIR kolejnych serii jak w planie, np. „2-2-A”; [amrapSets] to pozycje
+/// serii do upadku.
+String formatReserve(List<int> targets, Set<int> amrapSets) => [
+  for (final (position, reserve) in targets.indexed)
+    amrapSets.contains(position) ? 'A' : '$reserve',
+].join('-');

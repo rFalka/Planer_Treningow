@@ -5,7 +5,8 @@ import 'result_sharing.dart';
 import 'skipped_workout.dart';
 import 'training_week.dart';
 import 'week_results.dart';
-import 'workout.dart';
+import 'training_plan.dart';
+import 'workout_origin.dart';
 
 /// Wyniki z planów jednego trenera, ułożone w tygodnie: co zrobiono, czego
 /// zabrakło i czego trener jeszcze nie dostał.
@@ -44,10 +45,10 @@ class TrainerResults {
       groupOf(plan.source!.author).plans.add(plan);
     }
     for (final workout in history) {
-      if (workout.assigned case final assigned?) {
+      if (workout.origin case WorkoutOrigin(:final trainer?, :final planId)) {
         // Trener mógł zmienić podpis w nowej wersji planu.
-        final plan = received[assigned.planId];
-        groupOf(plan?.source?.author ?? assigned.trainer).done.add(workout);
+        final plan = received[planId];
+        groupOf(plan?.source?.author ?? trainer).done.add(workout);
       }
     }
     return [
@@ -76,7 +77,7 @@ class TrainerResults {
   /// usunął.
   Set<String> get planIds => {
     for (final plan in _plans) ?plan.source?.originId,
-    for (final workout in _workouts) ?workout.assigned?.planId,
+    for (final workout in _workouts) ?workout.origin?.planId,
   };
 
   /// Wszystkie tygodnie od pierwszego treningu do [now], od najstarszego.
@@ -129,7 +130,7 @@ class TrainerResults {
         idle = 0;
         active = [
           for (final plan in _plans)
-            if (done.any((workout) => _isFrom(plan, workout))) plan,
+            if (done.any(plan.isSourceOf)) plan,
         ];
       }
       if (idle <= maxIdleWeeks) {
@@ -147,9 +148,6 @@ class TrainerResults {
     return weeks;
   }
 }
-
-bool _isFrom(TrainingPlan plan, CompletedWorkout workout) =>
-    plan.source != null && workout.assigned?.planId == plan.source!.originId;
 
 /// Tydzień z tym, co przewidują ćwiczone w nim plany.
 class _PlannedWeek {
@@ -173,9 +171,7 @@ class _PlannedWeek {
   /// Czy trener dostał ten tydzień w całości.
   bool wasSent(ResultSharing sharing) =>
       done.every(sharing.wasSent) &&
-      plans.every(
-        (plan) => sharing.sent[plan.source!.originId]?.closes(week) ?? false,
-      );
+      plans.every((plan) => sharing.sent[plan.originId]?.closes(week) ?? false);
 
   WeekResults resultsAt(DateTime now, ResultSharing sharing) => WeekResults(
     week: week,
@@ -188,7 +184,7 @@ class _PlannedWeek {
             sharing.explained(
               SkippedWorkout(
                 week: week,
-                planId: plan.source!.originId,
+                planId: plan.originId,
                 workoutName: session.name,
               ),
             ),
@@ -228,7 +224,7 @@ class _PlannedWeek {
     final sentOn = _dayOf(plan.source!.sharedAt);
     final known = {
       for (final workout in [...before, ...done])
-        if (_isFrom(plan, workout)) workout.assigned!.workoutName,
+        if (plan.isSourceOf(workout)) workout.origin!.workoutName,
     };
     return [
       for (final session in plan.sessionsIn(week))
@@ -241,7 +237,7 @@ class _PlannedWeek {
   List<PlannedSession> _left(TrainingPlan plan) {
     final names = [
       for (final workout in done)
-        if (_isFrom(plan, workout)) workout.assigned!.workoutName,
+        if (plan.isSourceOf(workout)) workout.origin!.workoutName,
     ];
     return [
       for (final session in _sessions(plan))
@@ -251,7 +247,8 @@ class _PlannedWeek {
 
   int _countIn(TrainingPlan plan, TrainingWeek week) => [...before, ...done]
       .where(
-        (workout) => _isFrom(plan, workout) && week.contains(workout.startedAt),
+        (workout) =>
+            plan.isSourceOf(workout) && week.contains(workout.startedAt),
       )
       .length;
 }

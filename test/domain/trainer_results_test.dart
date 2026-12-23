@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
+import 'package:planer_treningow/domain/plan_block.dart';
+import 'package:planer_treningow/domain/plan_schedule.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
@@ -8,6 +10,7 @@ import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/weekday.dart';
 import 'package:planer_treningow/domain/week_results.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 import '../client_results.dart';
 
@@ -29,7 +32,7 @@ TrainerResults _results(
 String _describe(WeekResults week) => [
   '${week.week.monday.day}:',
   if (week.done.isNotEmpty)
-    week.done.map((workout) => workout.assigned!.workoutName).join(' ')
+    week.done.map((workout) => workout.origin!.workoutName).join(' ')
   else
     '-',
   if (week.skipped.isNotEmpty)
@@ -131,7 +134,7 @@ void main() {
         workoutName: 'C · taper',
         startedAt: _day(18),
         finishedAt: _day(18, 19),
-        assigned: _plan.assign('C'),
+        origin: _plan.originOf('C'),
         logs: _done('C', 18).logs,
       );
       final history = [_done('A', 14), _done('B', 16), tapered];
@@ -209,6 +212,65 @@ void main() {
         results.readyAt(_day(18)).single.skipped.single.reason?.cause,
         SkipCause.illness,
       );
+    });
+  });
+
+  group('plan podzielony na tygodnie', () {
+    final start = TrainingWeek.of(_day(7));
+
+    /// Zwykły tydzień, a po nim deload bez środowego treningu.
+    TrainingPlan weekly({List<TrainingWeek> repeated = const []}) {
+      final base = receivedPlan();
+      final [a, _, c] = base.workouts;
+      return base.copyWith(
+        blocks: [
+          PlanBlock(weeks: 1, workouts: base.workouts),
+          PlanBlock(weeks: 1, isDeload: true, workouts: [a, c]),
+        ],
+        schedule: () => PlanSchedule(start: start, repeated: repeated),
+      );
+    }
+
+    test('tydzień wymaga tylko treningów ze swojego bloku', () {
+      final plan = weekly();
+      final results = _results(
+        [
+          for (final (name, day) in [
+            ('A', 7),
+            ('B', 9),
+            ('C', 11),
+            ('A', 14),
+            ('C', 18),
+          ])
+            _done(name, day, plan: plan),
+        ],
+        plans: [plan],
+      );
+      expect(_ready(results, _day(18, 19)), ['7: A B C', '14: A C']);
+      // Po końcu planu nic już nie jest przewidziane.
+      expect(_ready(results, _day(28)), ['7: A B C', '14: A C']);
+    });
+
+    test('opuszczony i powtórzony tydzień ma swoje powody', () {
+      final plan = weekly(repeated: [start.next]);
+      final results = _results(
+        [
+          for (final (name, day) in [
+            ('A', 7),
+            ('B', 9),
+            ('C', 11),
+            ('A', 21),
+            ('C', 25),
+          ])
+            _done(name, day, plan: plan),
+        ],
+        plans: [plan],
+      );
+      expect(_ready(results, _day(25, 19)), [
+        '7: A B C',
+        '14: - bez A C',
+        '21: A C',
+      ]);
     });
   });
 
@@ -321,7 +383,7 @@ void main() {
         workoutName: 'C',
         startedAt: DateTime(2026, 12, 20, 23, 30),
         finishedAt: DateTime(2026, 12, 21, 0, 30),
-        assigned: _plan.assign('C'),
+        origin: _plan.originOf('C'),
         logs: week.first.logs,
       );
       final history = [week[0], week[1], late];

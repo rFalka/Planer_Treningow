@@ -6,7 +6,7 @@ import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/result_sharing.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'client_repository.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';

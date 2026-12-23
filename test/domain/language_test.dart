@@ -13,6 +13,7 @@ import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_model.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout_variant.dart';
 import 'package:planer_treningow/ui/formatting.dart';
 

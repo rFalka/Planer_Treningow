@@ -2,28 +2,50 @@ import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
 import '../domain/language.dart';
+import '../domain/plan_block.dart';
 import '../domain/ramp_up.dart';
 import '../domain/set_result.dart';
 import '../domain/tempo.dart';
+import '../domain/week_change.dart';
 import '../domain/weekday.dart';
 import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'json_fields.dart';
 import 'test_json.dart';
+import 'week_json.dart';
 
 Map<String, Object?> planToJson(TrainingPlan plan) => {
   'id': plan.id,
   'name': plan.name,
   if (plan.description.isNotEmpty) 'description': plan.description,
-  'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
+  // Plan bez tygodni zapisuje się tak jak przed 0.3.4, więc odczyta go też
+  // starsza wersja aplikacji.
+  if (plan.hasWeeks)
+    'blocks': [for (final block in plan.blocks) _blockToJson(block)]
+  else
+    'workouts': [for (final workout in plan.workouts) workoutToJson(workout)],
   if (!plan.assistantEnabled) 'assistant': false,
-  if (plan.tests.isNotEmpty)
-    'tests': [for (final test in plan.tests) testDayToJson(test)],
+  if (plan.fixedTests.isNotEmpty)
+    'tests': [for (final test in plan.fixedTests) testDayToJson(test)],
   if (plan.source case final source?)
     'source': {
       'originId': source.originId,
       'sharedAt': source.sharedAt.toUtc().toIso8601String(),
       if (source.author.isNotEmpty) 'author': source.author,
     },
+  if (plan.schedule case final schedule?) 'schedule': scheduleToJson(schedule),
+};
+
+/// Czy plan ma coś, czego nie odczyta aplikacja sprzed 0.3.4.
+bool usesWeeks(TrainingPlan plan) => plan.hasWeeks;
+
+Map<String, Object?> _blockToJson(PlanBlock block) => {
+  if (block.name.isNotEmpty) 'name': block.name,
+  'weeks': block.weeks,
+  if (block.isDeload) 'deload': true,
+  'workouts': [for (final workout in block.workouts) workoutToJson(workout)],
+  if (block.tests.isNotEmpty)
+    'tests': [for (final test in block.tests) blockTestToJson(test)],
 };
 
 Map<String, Object?> workoutToJson(Workout workout) => {
@@ -87,7 +109,33 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
   if (exercise.isIsolation) 'isolation': true,
   'group': ?exercise.group,
   if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
+  if (exercise.changes.isNotEmpty)
+    'changes': [for (final change in exercise.changes) _changeToJson(change)],
 };
+
+Map<String, Object?> _changeToJson(WeekChange change) => {
+  'fromWeek': change.fromWeek,
+  'sets': ?change.sets,
+  if (change.range case final range?) 'range': _rangeToText(range),
+  'seconds': ?change.duration?.inSeconds,
+  'reserve': ?change.reserveTargets,
+  if (change.amrapSets.isNotEmpty) 'amrap': change.amrapSets.toList()..sort(),
+};
+
+WeekChange _changeFromFields(JsonFields fields) => WeekChange(
+  fromWeek: fields.number('fromWeek'),
+  sets: fields.optionalNumber('sets'),
+  range: switch (fields.optionalText('range')) {
+    final text? => IntRange.parse(text),
+    null => null,
+  },
+  duration: switch (fields.optionalNumber('seconds')) {
+    final seconds? => Duration(seconds: seconds),
+    null => null,
+  },
+  reserveTargets: fields.has('reserve') ? fields.list<int>('reserve') : null,
+  amrapSets: fields.list<int>('amrap').toSet(),
+);
 
 /// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
 Side? sideFromJson(String? name) {
@@ -108,9 +156,11 @@ TrainingPlan planFromFields(JsonFields fields) {
     id: fields.text('id'),
     name: fields.text('name'),
     description: fields.optionalText('description') ?? '',
-    workouts: fields.objects('workouts').map(workoutFromFields).toList(),
+    blocks: fields.has('blocks')
+        ? fields.objects('blocks').map(_blockFromFields).toList()
+        : [PlanBlock(workouts: _workoutsFrom(fields))],
     assistantEnabled: fields.optionalFlag('assistant') ?? true,
-    tests: [
+    fixedTests: [
       for (final test in fields.objects('tests')) ?testDayFromFields(test),
     ],
     source: switch (fields.optionalObject('source')) {
@@ -121,8 +171,25 @@ TrainingPlan planFromFields(JsonFields fields) {
       ),
       null => null,
     },
+    schedule: switch (fields.optionalObject('schedule')) {
+      final schedule? => scheduleFromFields(schedule),
+      null => null,
+    },
   );
 }
+
+PlanBlock _blockFromFields(JsonFields fields) => PlanBlock(
+  name: fields.optionalText('name') ?? '',
+  weeks: fields.number('weeks'),
+  isDeload: fields.flag('deload'),
+  workouts: _workoutsFrom(fields),
+  tests: [
+    for (final test in fields.objects('tests')) ?blockTestFromFields(test),
+  ],
+);
+
+List<Workout> _workoutsFrom(JsonFields fields) =>
+    fields.objects('workouts').map(workoutFromFields).toList();
 
 Workout workoutFromFields(JsonFields fields) {
   final name = fields.text('name');
@@ -160,6 +227,7 @@ Exercise exerciseFromFields(JsonFields fields) {
   final isIsolation = fields.flag('isolation');
   final group = fields.optionalText('group');
   final notes = fields.list<String>('notes');
+  final changes = fields.objects('changes').map(_changeFromFields).toList();
 
   switch (fields.text('type')) {
     case 'strength':
@@ -191,6 +259,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         isIsolation: isIsolation,
         group: group,
         notes: notes,
+        changes: changes,
       );
     case 'timed':
       return TimedExercise(
@@ -209,6 +278,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         isIsolation: isIsolation,
         group: group,
         notes: notes,
+        changes: changes,
       );
     case 'distance':
       return DistanceExercise(
@@ -229,6 +299,7 @@ Exercise exerciseFromFields(JsonFields fields) {
         isIsolation: isIsolation,
         group: group,
         notes: notes,
+        changes: changes,
       );
     case final type:
       throw StorageException(

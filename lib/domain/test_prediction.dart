@@ -11,6 +11,7 @@ import 'set_result.dart';
 import 'strength_model.dart';
 import 'strength_test.dart';
 import 'workout.dart';
+import 'training_plan.dart';
 
 /// Wynik spodziewany w teście: ciężar albo powtórzenia z przedziałem 80%.
 class TestPrediction {

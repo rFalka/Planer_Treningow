@@ -233,8 +233,8 @@ class Client {
     ];
     bool isDone(SkippedWorkout skipped) => onlyOlder.any(
       (workout) =>
-          workout.assigned?.planId == skipped.planId &&
-          workout.assigned?.workoutName == skipped.workoutName &&
+          workout.origin?.planId == skipped.planId &&
+          workout.origin?.workoutName == skipped.workoutName &&
           skipped.week.contains(workout.startedAt),
     );
     return [

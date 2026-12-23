@@ -13,7 +13,7 @@ import '../domain/progress.dart';
 import '../domain/skipped_workout.dart';
 import '../domain/test_prediction.dart';
 import '../domain/week_results.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'editor/name_dialog.dart';
 import 'exercise_progress_screen.dart';
 import 'settings_controller.dart';
@@ -111,7 +111,7 @@ class _ClientScreenState extends State<ClientScreen> {
     final settings =
         SettingsScope.maybeOf(context)?.current ?? const AppSettings();
     final assigned = {
-      for (final workout in _client.workouts) ?workout.assigned?.planId,
+      for (final workout in _client.workouts) ?workout.origin?.planId,
     };
     TestOutlook? outlook;
     try {

@@ -22,8 +22,12 @@ abstract class ShareCode<T> {
   /// Znacznik na początku kodu, wielkimi literami.
   String get marker;
 
-  /// Wersja formatu, którą zna ta aplikacja.
+  /// Najnowsza wersja formatu, którą zna ta aplikacja.
   int get version;
+
+  /// Najstarsza wersja, która wystarczy na [content]. Kod bez nowości
+  /// przeczyta wtedy także starsza aplikacja.
+  int versionFor(T content) => version;
 
   /// Komunikat, gdy w tekście nie ma takiego kodu.
   String get missingMessage;
@@ -55,7 +59,7 @@ abstract class ShareCode<T> {
       level: 9,
     );
     final data = base64Url.encode(compressed).replaceAll('=', '');
-    return '$marker$version.$data$_end';
+    return '$marker${versionFor(content)}.$data$_end';
   }
 
   /// Odczytuje kod z dowolnego tekstu, np. z całej wklejonej wiadomości.

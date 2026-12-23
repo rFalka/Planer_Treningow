@@ -75,7 +75,7 @@ class ResultSharing {
 
   /// Czy trener dostał już [workout].
   bool wasSent(CompletedWorkout workout) =>
-      sent[workout.assigned?.planId]?.includes(workout) ?? false;
+      sent[workout.origin?.planId]?.includes(workout) ?? false;
 
   /// [workout] z zapamiętanym powodem.
   SkippedWorkout explained(SkippedWorkout workout) =>

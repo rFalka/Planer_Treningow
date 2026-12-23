@@ -15,6 +15,7 @@ import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
@@ -72,7 +73,7 @@ final _plan = TrainingPlan(
       ],
     ),
   ],
-  tests: [
+  fixedTests: [
     TestDay(
       date: DateTime(2026, 12, 30),
       taper: TaperMode.days7,

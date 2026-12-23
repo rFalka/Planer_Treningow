@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/history_repository.dart';
 import '../domain/app_settings.dart';
-import '../domain/assigned_workout.dart';
+import '../domain/workout_origin.dart';
 import '../domain/completed_workout.dart';
 import '../domain/errors.dart';
 import '../domain/formatting.dart';
@@ -22,6 +22,7 @@ import '../domain/set_correction.dart';
 import '../domain/set_result.dart';
 import '../domain/strength_model.dart';
 import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import '../domain/workout_session.dart';
 import 'countdown_controller.dart';
 import 'screen_awake.dart';
@@ -119,7 +120,7 @@ class SessionScreen extends StatefulWidget {
       workout: today.workout,
       startedAt: now,
       assistantEnabled: plan.assistantEnabled,
-      assigned: plan.assign(workout.name),
+      origin: plan.originOf(workout.name, now: now),
       variant: today.variant,
     );
     return MaterialPageRoute(
@@ -162,10 +163,11 @@ class SessionScreen extends StatefulWidget {
         firstWeights[index] = load;
       }
     }
+    final now = clock.now();
     final session = WorkoutSession(
       workout: workout,
-      startedAt: clock.now(),
-      assigned: plan.assign(AssignedWorkout.testName),
+      startedAt: now,
+      origin: plan.originOf(WorkoutOrigin.testName, now: now),
       assistantEnabled: plan.assistantEnabled,
       variant: WorkoutVariant.test,
       attemptTargets: targets,

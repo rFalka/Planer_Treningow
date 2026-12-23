@@ -2,6 +2,7 @@ import 'errors.dart';
 import 'exercise.dart';
 import 'formatting.dart';
 import 'language.dart';
+import 'weekday.dart';
 
 /// Rodzaj testu jednego ćwiczenia.
 enum TestKind {
@@ -192,14 +193,11 @@ enum TaperPhase {
   String get label => tr(_polish, _english);
 }
 
-/// Dzień testu w planie: data, ćwiczenia z rodzajem testu i taper.
-class TestDay {
-  TestDay({
-    required DateTime date,
-    this.taper = TaperMode.days7,
-    required List<TestedExercise> exercises,
-  }) : date = DateTime(date.year, date.month, date.day),
-       exercises = List.unmodifiable(exercises) {
+/// Test w planie: ćwiczenia z rodzajem testu i taper, bez terminu. Termin
+/// podają klasy pochodne: data albo dzień w tygodniu planu.
+sealed class PlannedTest {
+  PlannedTest({required this.taper, required List<TestedExercise> exercises})
+    : exercises = List.unmodifiable(exercises) {
     if (exercises.isEmpty) {
       throw ValidationException(
         tr(
@@ -221,11 +219,6 @@ class TestDay {
     }
   }
 
-  /// Ostatnie dni przed testem, w które najlepiej odpocząć.
-  static const finalDays = 2;
-
-  /// Sam dzień, bez godziny.
-  final DateTime date;
   final TaperMode taper;
   final List<TestedExercise> exercises;
 
@@ -239,27 +232,83 @@ class TestDay {
   }
 
   /// Ten sam test po zmianie nazwy ćwiczenia w planie z [from] na [to].
-  /// Gdy [to] już jest w teście, zostaje jedno.
-  TestDay withRenamed(String from, String to) {
+  PlannedTest withRenamed(String from, String to);
+
+  /// Ćwiczenia po zmianie nazwy z [from] na [to]. Gdy [to] już jest
+  /// w teście, zostaje jedno.
+  List<TestedExercise> _renamed(String from, String to) {
     final renamed = exerciseNamed(from);
-    if (renamed == null) return this;
+    if (renamed == null) return exercises;
     final isTaken =
         exerciseKey(from) != exerciseKey(to) && exerciseNamed(to) != null;
-    return copyWith(
-      exercises: [
-        for (final exercise in exercises)
-          if (exercise != renamed)
-            exercise
-          else if (!isTaken)
-            TestedExercise(
-              name: to,
-              kind: exercise.kind,
-              reps: exercise.reps,
-              load: exercise.load,
-            ),
-      ],
-    );
+    return [
+      for (final exercise in exercises)
+        if (exercise != renamed)
+          exercise
+        else if (!isTaken)
+          TestedExercise(
+            name: to,
+            kind: exercise.kind,
+            reps: exercise.reps,
+            load: exercise.load,
+          ),
+    ];
   }
+}
+
+/// Test w tygodniu planu, np. „tydzień 2 bloku, piątek”. Przesuwa się razem
+/// z planem, a datę dostaje, gdy ćwiczący wybierze początek planu.
+class BlockTest extends PlannedTest {
+  BlockTest({
+    required this.week,
+    required this.day,
+    super.taper = TaperMode.days7,
+    required super.exercises,
+  }) {
+    if (week < 1) {
+      throw ValidationException(
+        tr(
+          'Test: tydzień bloku liczy się od 1.',
+          'Test: block weeks start at 1.',
+        ),
+      );
+    }
+  }
+
+  /// Tydzień bloku, od 1.
+  final int week;
+  final Weekday day;
+
+  /// Ten test z datą [date].
+  TestDay on(DateTime date) =>
+      TestDay(date: date, taper: taper, exercises: exercises);
+
+  @override
+  BlockTest withRenamed(String from, String to) => BlockTest(
+    week: week,
+    day: day,
+    taper: taper,
+    exercises: _renamed(from, to),
+  );
+}
+
+/// Dzień testu z datą, np. zawody: data, ćwiczenia z rodzajem testu i taper.
+class TestDay extends PlannedTest {
+  TestDay({
+    required DateTime date,
+    super.taper = TaperMode.days7,
+    required super.exercises,
+  }) : date = DateTime(date.year, date.month, date.day);
+
+  /// Ostatnie dni przed testem, w które najlepiej odpocząć.
+  static const finalDays = 2;
+
+  /// Sam dzień, bez godziny.
+  final DateTime date;
+
+  @override
+  TestDay withRenamed(String from, String to) =>
+      copyWith(exercises: _renamed(from, to));
 
   /// Dni kalendarzowe od [now] do testu; ujemne po teście.
   int daysUntil(DateTime now) => DateTime.utc(

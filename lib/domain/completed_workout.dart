@@ -1,4 +1,4 @@
-import 'assigned_workout.dart';
+import 'workout_origin.dart';
 import 'errors.dart';
 import 'exercise.dart';
 import 'language.dart';
@@ -85,7 +85,7 @@ class CompletedWorkout {
     required List<ExerciseLog> logs,
     this.bodyWeightKg,
     this.variant,
-    this.assigned,
+    this.origin,
     this.comment = '',
   }) : logs = List.unmodifiable(logs) {
     if (bodyWeightKg case final weight?) checkBodyWeight(weight);
@@ -125,9 +125,9 @@ class CompletedWorkout {
   /// zwykłego treningu.
   final WorkoutVariant? variant;
 
-  /// Trening z planu trenera, który to był; `null` dla własnych planów.
-  /// Tylko treningi od trenera można mu wysłać.
-  final AssignedWorkout? assigned;
+  /// Z którego planu i treningu to był wynik; `null` we wpisach sprzed
+  /// wersji 0.3.3.
+  final WorkoutOrigin? origin;
 
   /// Komentarz ćwiczącego, np. „Bark bolał w ostatniej serii”; pusty, gdy go
   /// nie ma. Trener widzi go w podsumowaniu tygodnia.
@@ -158,7 +158,7 @@ class CompletedWorkout {
         logs: logs,
         bodyWeightKg: keepsBodyWeight ? bodyWeightKg : null,
         variant: variant,
-        assigned: assigned,
+        origin: origin,
         comment: comment ?? this.comment,
       );
 }

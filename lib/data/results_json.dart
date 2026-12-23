@@ -1,24 +1,7 @@
-import '../domain/errors.dart';
-import '../domain/language.dart';
 import '../domain/result_sharing.dart';
 import '../domain/skipped_workout.dart';
-import '../domain/training_week.dart';
 import 'json_fields.dart';
-
-/// Tydzień zapisuje się datą poniedziałku, bez godziny, żeby w innej strefie
-/// czasowej był tym samym tygodniem.
-String weekToText(TrainingWeek week) =>
-    week.monday.toIso8601String().substring(0, 10);
-
-TrainingWeek weekFromFields(JsonFields fields, String key) {
-  final date = DateTime.tryParse(fields.text(key));
-  if (date == null) {
-    throw StorageException(
-      tr('Pole „$key” nie jest datą.', 'The field “$key” is not a date.'),
-    );
-  }
-  return TrainingWeek.of(date);
-}
+import 'week_json.dart';
 
 Map<String, Object?> skippedToJson(SkippedWorkout workout) => {
   'week': weekToText(workout.week),

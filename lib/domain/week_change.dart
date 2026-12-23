@@ -1,0 +1,107 @@
+import 'errors.dart';
+import 'formatting.dart';
+import 'int_range.dart';
+import 'language.dart';
+import 'set_result.dart';
+
+/// Zmiana ćwiczenia od wybranego tygodnia bloku, np. „od tygodnia 3: 3
+/// serie”. Obowiązuje do końca bloku albo do następnej zmiany tego samego
+/// pola; pola, których nie podaje, zostają jak wcześniej.
+class WeekChange {
+  WeekChange({
+    required this.fromWeek,
+    this.sets,
+    this.range,
+    this.duration,
+    List<int>? reserveTargets,
+    Set<int> amrapSets = const {},
+  }) : reserveTargets = reserveTargets == null
+           ? null
+           : List.unmodifiable(reserveTargets),
+       amrapSets = Set.unmodifiable(amrapSets) {
+    if (fromWeek < 2) {
+      throw ValidationException(
+        tr(
+          'Zmiana może zaczynać się najwcześniej w 2. tygodniu bloku.',
+          'A change can start in week 2 of the block at the earliest.',
+        ),
+      );
+    }
+    if (isEmpty) {
+      throw ValidationException(
+        tr(
+          'Zmiana tygodnia niczego nie zmienia.',
+          'The weekly change changes nothing.',
+        ),
+      );
+    }
+  }
+
+  /// Tydzień bloku, od którego obowiązuje; pierwszy tydzień bloku to 1.
+  final int fromWeek;
+
+  final int? sets;
+
+  /// Powtórzenia, a w ćwiczeniu na dystans długości toru.
+  final IntRange? range;
+
+  /// Czas serii w ćwiczeniu na czas.
+  final Duration? duration;
+
+  /// RIR/SIR jak w ćwiczeniu; `null` zostawia dotychczasowy.
+  final List<int>? reserveTargets;
+
+  /// Serie AMRAP z [reserveTargets].
+  final Set<int> amrapSets;
+
+  bool get isEmpty =>
+      sets == null &&
+      range == null &&
+      duration == null &&
+      reserveTargets == null;
+
+  /// RIR/SIR jak w planie, np. „4-3”.
+  String? get reserveText => switch (reserveTargets) {
+    final targets? => formatReserve(targets, amrapSets),
+    null => null,
+  };
+
+  /// Co się zmienia, np. „3 serie, 4 powt., RIR 4-3”. [measure] mówi, czy
+  /// zakres to powtórzenia, czy długości toru, i jak nazywa się zapas.
+  String describe({Measure measure = Measure.reps}) => [
+    if (sets case final sets?)
+      countOf(
+        sets,
+        tr('seria', 'set'),
+        tr('serie', 'sets'),
+        tr('serii', 'sets'),
+      ),
+    if (range case final range?) measure.formatRange(range),
+    if (duration case final duration?) formatDuration(duration),
+    if (reserveText case final text?)
+      text.isEmpty
+          ? tr('bez ${measure.reserveLabel}', 'no ${measure.reserveLabel}')
+          : '${measure.reserveLabel} $text',
+  ].join(', ');
+
+  /// Ta sama zmiana bez powtórzeń, czasu i długości, gdy ćwiczenie zmienia
+  /// rodzaj; `null`, gdy nic więcej nie zmieniała.
+  WeekChange? withoutAmount() => sets == null && reserveTargets == null
+      ? null
+      : WeekChange(
+          fromWeek: fromWeek,
+          sets: sets,
+          reserveTargets: reserveTargets,
+          amrapSets: amrapSets,
+        );
+
+  /// Ta sama zmiana od innego tygodnia.
+  WeekChange startingAt(int week) => WeekChange(
+    fromWeek: week,
+    sets: sets,
+    range: range,
+    duration: duration,
+    reserveTargets: reserveTargets,
+    amrapSets: amrapSets,
+  );
+}

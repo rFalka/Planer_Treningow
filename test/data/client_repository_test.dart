@@ -54,7 +54,7 @@ void main() {
     expect(anna.senderIds, {'telefon-1', 'tablet-1'});
     expect(anna.lastReportAt, DateTime(2026, 12, 20, 20, 15));
     expect(anna.workouts.single.comment, 'Dobrze poszło');
-    expect(anna.workouts.single.assigned?.workoutName, 'A');
+    expect(anna.workouts.single.origin?.workoutName, 'A');
     expect(anna.skipped, _client('1', 'Anna').skipped);
   });
 

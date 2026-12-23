@@ -1,5 +1,5 @@
 import '../domain/language.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'json_fields.dart';
 import 'plan_json.dart';
 import 'share_code.dart';
@@ -14,8 +14,12 @@ class PlanCode extends ShareCode<SharedPlan> {
   @override
   String get marker => 'PLANER';
 
+  /// Wersja 2 z aplikacji 0.3.4 dodała tygodnie i trening wytrzymałościowy.
   @override
-  int get version => 1;
+  int get version => 2;
+
+  @override
+  int versionFor(SharedPlan content) => usesWeeks(content.plan) ? 2 : 1;
 
   @override
   String get missingMessage => tr(
@@ -126,7 +130,11 @@ class PlanImport {
         .where((plan) => plan.source?.originId == shared.source.originId)
         .firstOrNull;
     return PlanImport._(
-      plan: shared.plan.receivedFrom(shared.source, id: existing?.id ?? newId),
+      plan: shared.plan.receivedFrom(
+        shared.source,
+        id: existing?.id ?? newId,
+        schedule: existing?.schedule,
+      ),
       existing: existing,
     );
   }

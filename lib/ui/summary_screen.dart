@@ -47,6 +47,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
   /// Zapisany trening, także z dopisanym komentarzem.
   late CompletedWorkout _workout = widget.workout;
 
+  bool get _isFromTrainer => _workout.origin?.isFromTrainer ?? false;
+
   Future<void> _comment() async {
     final changed = await editWorkoutComment(context, _workout, widget.history);
     if (changed != null && mounted) setState(() => _workout = changed);
@@ -90,9 +92,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
       final all = TrainingHistory(await widget.history.loadAll());
       return SignalFinder(
         reserveCorrection: settings.reserveCorrection,
-        reader: widget.workout.assigned == null
-            ? SignalReader.athlete
-            : SignalReader.client,
+        reader: _isFromTrainer ? SignalReader.client : SignalReader.athlete,
       ).after(widget.workout, all);
     } on Exception {
       return const [];
@@ -142,23 +142,20 @@ class _SummaryScreenState extends State<SummaryScreen> {
         Card(
           child: WorkoutComment(
             _workout.comment,
-            hint: _workout.assigned == null
-                ? null
-                : tr(
+            hint: _isFromTrainer
+                ? tr(
                     'Trener zobaczy go w podsumowaniu tygodnia.',
                     'Your coach will see it in the weekly summary.',
-                  ),
+                  )
+                : null,
             onEdit: _comment,
           ),
         ),
-        if ((_workout.assigned, OutboxScope.maybeOf(context)) case (
-          final assigned?,
-          final outbox?,
-        ))
+        if (OutboxScope.maybeOf(context) case final outbox? when _isFromTrainer)
           WeekReadyCards(
             outbox: outbox,
             now: clock.now(),
-            planId: assigned.planId,
+            planId: _workout.origin!.planId,
             padding: const EdgeInsets.only(top: 10),
           ),
         for (final kind in SignalKind.values)

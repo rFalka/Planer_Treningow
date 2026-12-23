@@ -4,6 +4,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 final _testDate = DateTime(2027, 2, 15);
 
@@ -145,7 +146,7 @@ void main() {
       workouts: [
         Workout(name: 'A', mainExercises: [squat]),
       ],
-      tests: [
+      fixedTests: [
         TestDay(
           date: DateTime(2027, 3, 20),
           exercises: [

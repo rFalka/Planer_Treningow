@@ -9,7 +9,7 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
-import '../domain/workout.dart';
+import '../domain/training_plan.dart';
 import 'browser.dart';
 import 'settings_controller.dart';
 import 'settings_screen.dart';

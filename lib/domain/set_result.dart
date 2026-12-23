@@ -1,5 +1,6 @@
 import 'errors.dart';
 import 'formatting.dart';
+import 'int_range.dart';
 import 'language.dart';
 
 /// To, co się liczy w serii: powtórzenia, czas albo długości toru.
@@ -29,6 +30,16 @@ enum Measure {
       value == 1
           ? tr('1 długość', '1 length')
           : tr('$value długości', '$value lengths'),
+  };
+
+  /// Zakres celu, np. „8-10 powt.”.
+  String formatRange(IntRange range) => switch (this) {
+    reps => formatReps(range),
+    lengths when range.min != range.max => tr(
+      '$range długości',
+      '$range lengths',
+    ),
+    _ => format(range.max),
   };
 }
 

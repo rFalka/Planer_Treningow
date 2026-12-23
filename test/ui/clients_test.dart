@@ -279,7 +279,7 @@ void main() {
         receivedPlan().copyWith(
           id: 'plan-trenera',
           source: () => null,
-          tests: [
+          fixedTests: [
             TestDay(
               date: DateTime(2027, 1, 4),
               exercises: [

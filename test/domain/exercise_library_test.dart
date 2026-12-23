@@ -3,6 +3,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 StrengthExercise _exercise(String name, {int reps = 5}) =>
     StrengthExercise(name: name, reps: IntRange.exactly(reps));

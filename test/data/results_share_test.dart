@@ -82,9 +82,9 @@ void main() {
     expect(first.startedAt, DateTime(2026, 12, 14, 18, 5));
     expect(first.bodyWeightKg, 80.5);
     expect(first.comment, 'Bark bolał\nw 2. serii');
-    expect(first.assigned?.planId, 'plan-trenera');
-    expect(first.assigned?.planName, 'Siła');
-    expect(first.assigned?.workoutName, 'A');
+    expect(first.origin?.planId, 'plan-trenera');
+    expect(first.origin?.planName, 'Siła');
+    expect(first.origin?.workoutName, 'A');
     expect(first.logs.single.results.first.weightKg, 100);
     expect(first.logs.single.results.last.reserve, 1);
     expect(first.logs.single.exercise?.reserveTargets, [2]);
@@ -105,7 +105,7 @@ void main() {
       startedAt: base.startedAt,
       finishedAt: base.finishedAt,
       variant: WorkoutVariant.taper,
-      assigned: base.assigned,
+      origin: base.origin,
       logs: [
         ExerciseLog(
           exerciseName: 'Squat',

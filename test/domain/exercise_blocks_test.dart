@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 
 /// Lista zapisana skrótem: „A B:s C:s” to A samodzielnie oraz B i C w bloku s.
 List<Exercise> _list(String text) => [

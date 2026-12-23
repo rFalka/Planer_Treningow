@@ -4,13 +4,15 @@ import 'lighter_week.dart';
 import 'strength_test.dart';
 import 'taper.dart';
 import 'workout.dart';
+import 'training_plan.dart';
 import 'workout_variant.dart';
 
-/// Trening z planu w postaci na dziś: zwykły, w taperze, w lżejszym tygodniu
-/// albo po przerwie. Podgląd i sam trening pytają o to samo, więc zawsze
-/// pokazują to samo.
+/// Trening z planu w postaci na dziś: zwykły, w deloadzie, w taperze,
+/// w lżejszym tygodniu albo po przerwie. Podgląd i sam trening pytają o to
+/// samo, więc zawsze pokazują to samo.
 ///
-/// Taper przed testem nie zależy od asystenta i ma pierwszeństwo przed
+/// W bloku deloadu trening zostaje dokładnie taki, jak go rozpisano: jest już
+/// lżejszy, więc nic więcej z niego nie ubywa. Taper przed testem nie zależy od asystenta i ma pierwszeństwo przed
 /// lżejszym tygodniem. W lżejszym tygodniu trening z własnego planu
 /// z włączonym asystentem ma mniej serii i wyższy RIR; plan od trenera
 /// zostaje taki, jak go napisał. Tak samo w pierwszym tygodniu po dłuższej
@@ -31,6 +33,13 @@ class TodaysWorkout {
     AppSettings settings = const AppSettings(),
     Comeback? comeback,
   }) {
+    if (plan.weekAt(now)?.isDeload ?? false) {
+      const variant = WorkoutVariant.deload;
+      return TodaysWorkout._(
+        workout.copyWith(name: '${workout.name} · ${variant.label}'),
+        variant: variant,
+      );
+    }
     final phase = plan.taperPhaseAt(now);
     if (phase != null) {
       if (Taper.variantFor(phase) case final variant?) {

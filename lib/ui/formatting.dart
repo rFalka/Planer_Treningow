@@ -3,6 +3,8 @@ import 'package:clock/clock.dart';
 import '../domain/language.dart';
 import '../domain/training_week.dart';
 
+export '../domain/formatting.dart' show countOf, formatWeekCount;
+
 /// Czas na tarczy odliczania, np. „1:05”.
 ///
 /// Zaokrągla w górę, żeby zero pojawiło się dopiero na koniec odliczania.
@@ -50,19 +52,6 @@ List<String> get _months => tr(
   'sty lut mar kwi maj cze lip sie wrz paź lis gru',
   'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
 ).split(' ');
-
-/// Liczba z rzeczownikiem w dobrej formie, np. „1 trening”, „3 treningi”,
-/// „5 treningów”. Po angielsku [few] i [many] są takie same.
-String countOf(int count, String one, String few, String many) {
-  final tens = count % 100;
-  final units = count % 10;
-  final word = count == 1
-      ? one
-      : units >= 2 && units <= 4 && (tens < 12 || tens > 14)
-      ? few
-      : many;
-  return '$count $word';
-}
 
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
 String noBreak(String text) => text.replaceAll(' ', '\u00A0');

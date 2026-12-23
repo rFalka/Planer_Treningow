@@ -12,6 +12,7 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/session_screen.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
@@ -43,7 +44,7 @@ TrainingPlan _plan(
   workouts: [
     Workout(name: 'Trening A', mainExercises: [exercise]),
   ],
-  tests: [
+  fixedTests: [
     TestDay(date: testDate, exercises: [tested]),
   ],
 );
