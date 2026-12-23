@@ -5,9 +5,11 @@ import 'package:planer_treningow/data/settings_repository.dart';
 import 'package:planer_treningow/data/json_file_store.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/skipped_workout.dart';
+import 'package:planer_treningow/domain/stair_machine.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 
 void main() {
@@ -45,6 +47,8 @@ void main() {
       missingPlates: {25, 1.25},
       language: Language.english,
       showsClients: true,
+      heartRateZones: HeartRateZones(190, const [95, 120, 133, 152, 171]),
+      stairMachine: StairMachine.technogymClimb,
       resultSharing: ResultSharing(
         senderId: 'telefon',
         includesBodyWeight: true,
@@ -121,6 +125,23 @@ void main() {
     expect(settings.preparationFor('Plank'), const Duration(seconds: 10));
     expect(settings.missingPlates, isEmpty);
     expect(settings.language, isNull);
+  });
+
+  test('błędne strefy tętna nie zabierają ze sobą reszty ustawień', () {
+    for (final zones in [
+      [120, 95, 133, 152, 171],
+      [95, 114],
+      <int>[],
+    ]) {
+      final settings = settingsFromJson({
+        'heartRate': {'max': 190, 'zones': zones},
+        'stairMachine': 'schody-z-przyszłości',
+        'authorName': 'Jan',
+      });
+      expect(settings.heartRateZones, isNull);
+      expect(settings.stairMachine, isNull);
+      expect(settings.authorName, 'Jan');
+    }
   });
 
   test('przygotowanie spoza zakresu wraca do granicy', () {

@@ -1,5 +1,7 @@
+import 'heart_rate_zones.dart';
 import 'language.dart';
 import 'result_sharing.dart';
+import 'stair_machine.dart';
 import 'strength_model.dart';
 
 /// Motyw, czyli kolory tła, kart i tekstu.
@@ -81,6 +83,8 @@ class AppSettings {
     this.language,
     this.showsClients = false,
     this.resultSharing = const ResultSharing.none(),
+    this.heartRateZones,
+    this.stairMachine,
   });
 
   /// Czas na wejście w pozycję przed ćwiczeniem na czas, dopóki użytkownik
@@ -157,6 +161,14 @@ class AppSettings {
   /// Wysyłanie wyników trenerowi: zgody i to, co już poszło.
   final ResultSharing resultSharing;
 
+  /// Strefy tętna ćwiczącego; `null`, dopóki ich nie poda. Plan mówi wtedy
+  /// tylko „Z2”, bez zakresu tętna.
+  final HeartRateZones? heartRateZones;
+
+  /// Schody z siłowni użytkownika; `null`, gdy ich nie wybrał. Bez nich nie
+  /// da się policzyć przewyższenia.
+  final StairMachine? stairMachine;
+
   /// Język aplikacji na telefonie ustawionym na [systemCode], np. „pl”.
   Language languageFor(String systemCode) =>
       language ?? Language.forSystem(systemCode);
@@ -225,6 +237,12 @@ class AppSettings {
   AppSettings withResultSharing(ResultSharing sharing) =>
       _copy(resultSharing: sharing);
 
+  AppSettings withHeartRateZones(HeartRateZones? zones) =>
+      _copy(heartRateZones: () => zones);
+
+  AppSettings withStairMachine(StairMachine? machine) =>
+      _copy(stairMachine: () => machine);
+
   /// Przygotowanie dla [exerciseName], ograniczone do 0–60 s. Domyślnego nie
   /// zapisuje, żeby lista miała tylko zmienione ćwiczenia.
   AppSettings withPreparationFor(String exerciseName, Duration preparation) {
@@ -267,10 +285,12 @@ class AppSettings {
     language: language,
     showsClients: showsClients,
     resultSharing: resultSharing,
+    heartRateZones: heartRateZones,
+    stairMachine: stairMachine,
   );
 
-  /// Motyw, język i początek lżejszego tygodnia przychodzą jako funkcje, bo `null`
-  /// też jest wyborem.
+  /// Pola, w których `null` też jest wyborem, np. motyw i język, przychodzą
+  /// jako funkcje.
   AppSettings _copy({
     AppStyle? Function()? style,
     AccentColor? actions,
@@ -288,6 +308,8 @@ class AppSettings {
     Language? Function()? language,
     bool? showsClients,
     ResultSharing? resultSharing,
+    HeartRateZones? Function()? heartRateZones,
+    StairMachine? Function()? stairMachine,
   }) => AppSettings(
     style: style == null ? this.style : style(),
     actions: actions ?? this.actions,
@@ -307,6 +329,10 @@ class AppSettings {
     language: language == null ? this.language : language(),
     showsClients: showsClients ?? this.showsClients,
     resultSharing: resultSharing ?? this.resultSharing,
+    heartRateZones: heartRateZones == null
+        ? this.heartRateZones
+        : heartRateZones(),
+    stairMachine: stairMachine == null ? this.stairMachine : stairMachine(),
   );
 
   @override
@@ -328,7 +354,9 @@ class AppSettings {
       other.missingPlates.containsAll(missingPlates) &&
       other.language == language &&
       other.showsClients == showsClients &&
-      other.resultSharing == resultSharing;
+      other.resultSharing == resultSharing &&
+      other.heartRateZones == heartRateZones &&
+      other.stairMachine == stairMachine;
 
   static bool _sameEntries(
     Map<String, Duration> first,
@@ -355,5 +383,7 @@ class AppSettings {
     language,
     showsClients,
     resultSharing,
+    heartRateZones,
+    stairMachine,
   );
 }

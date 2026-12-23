@@ -5,6 +5,8 @@ import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 
+import '../endurance.dart';
+
 StrengthExercise _exercise(String name, {int reps = 5}) =>
     StrengthExercise(name: name, reps: IntRange.exactly(reps));
 
@@ -48,6 +50,27 @@ void main() {
   test('pusty lub nieznany tekst nic nie znajduje', () {
     expect(names('  '), isEmpty);
     expect(names('squat'), isEmpty);
+  });
+
+  test('protokoły są osobno, bo mają inny formularz', () {
+    final plans = [
+      _plan('a', [
+        _exercise('Bieg z obciążeniem'),
+        endurance('10 min', name: 'Bieg ciągły', weeks: {2: '20 min'}),
+      ]),
+    ];
+    final strength = ExerciseLibrary(plans, WorkoutPhase.main);
+    expect(strength.search('bieg').single.name, 'Bieg z obciążeniem');
+    final protocols = ExerciseLibrary(
+      plans,
+      WorkoutPhase.main,
+      isEndurance: true,
+    );
+    final found = protocols.search('bieg').single;
+    expect(found.name, 'Bieg ciągły');
+    // Zmiany tygodniowe pasują tylko do bloku, w którym powstały.
+    expect(found.changes, isEmpty);
+    expect(found.goal, '10 min');
   });
 
   test('podpowiada najwyżej 6 ćwiczeń', () {

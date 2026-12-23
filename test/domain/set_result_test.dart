@@ -88,4 +88,11 @@ void main() {
     expect(formatWeight(3 * 0.1), '0,3');
     expect(formatWeight(-0.0001), '0');
   });
+
+  test('formatowanie dystansu', () {
+    expect(formatDistance(999.4), '999 m');
+    expect(formatDistance(999.5), '1 km');
+    expect(formatDistance(4850), '4,85 km');
+    expect(formatDistance(12345), '12,35 km');
+  });
 }

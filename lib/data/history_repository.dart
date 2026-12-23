@@ -2,9 +2,11 @@ import 'dart:async';
 
 import '../domain/workout_origin.dart';
 import '../domain/completed_workout.dart';
+import '../domain/endurance_result.dart';
 import '../domain/errors.dart';
 import '../domain/language.dart';
 import '../domain/set_result.dart';
+import 'endurance_json.dart';
 import 'json_fields.dart';
 import 'json_store.dart';
 import 'plan_json.dart';
@@ -170,6 +172,7 @@ Map<String, Object?> setResultToJson(SetResult result) => {
   if (result.reserve != null) 'reserve': result.reserve,
   if (result.toFailure) 'amrap': true,
   'side': ?result.side?.name,
+  if (result is EnduranceResult) 'endurance': enduranceResultToJson(result),
 };
 
 CompletedWorkout completedWorkoutFromJson(Object? json) {
@@ -198,6 +201,9 @@ CompletedWorkout completedWorkoutFromJson(Object? json) {
 }
 
 SetResult setResultFrom(JsonFields fields) {
+  if (fields.optionalObject('endurance') case final endurance?) {
+    return enduranceResultFrom(endurance);
+  }
   final name = fields.text('measure');
   final measure = Measure.values.asNameMap()[name];
   if (measure == null) {

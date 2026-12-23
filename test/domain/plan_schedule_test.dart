@@ -41,6 +41,9 @@ void main() {
       expect(repeated.repeated, {_week(14)});
       expect(repeated, isNot(schedule));
       expect(repeated, schedule.withRepeated([_week(14)]));
+      // Tydzień sprzed startu niczego już nie przesuwa.
+      final later = PlanSchedule(start: _week(14), repeated: [_week(7)]);
+      expect(later.numberIn(_week(14)), 1);
     });
 
     test('kto podaje dawniejszy początek, nie jest pytany o minione', () {
@@ -111,6 +114,19 @@ void main() {
       expect(IdleWeeks.of(receivedPlan(), const [], _day(28)), isNull);
       expect(IdleWeeks.of(_planned(), const [], _day(28)), isNull);
     });
+
+    test('tydzień wolny w planie nie jest opuszczony', () {
+      final workouts = receivedPlan().workouts;
+      final withBreak = plan.copyWith(
+        blocks: [
+          PlanBlock(weeks: 1, workouts: workouts),
+          PlanBlock(name: 'Wolne', weeks: 1, workouts: const []),
+          PlanBlock(weeks: 2, workouts: workouts),
+        ],
+      );
+      expect(IdleWeeks.of(withBreak, [done(7)], _day(21)), isNull);
+      expect(IdleWeeks.of(withBreak, [done(7)], _day(28))!.weeks, [_week(21)]);
+    });
   });
 
   group('treningi na dziś', () {
@@ -139,6 +155,15 @@ void main() {
         workoutFrom(plan, 'B', _day(16, 8)),
       ];
       expect(agenda(plan, _day(16), history), ['A 14', 'B 16', 'C']);
+      // Powtórzony w tym samym tygodniu ma datę ostatniego razu, niezależnie
+      // od kolejności historii.
+      final again = workoutFrom(plan, 'A', _day(17));
+      for (final all in [
+        [...history, again],
+        [again, ...history],
+      ]) {
+        expect(agenda(plan, _day(17), all), ['A 17', 'B 16', 'C']);
+      }
     });
 
     test('przed startem planu nic nie jest na dziś', () {

@@ -1,3 +1,4 @@
+import 'endurance_protocol.dart';
 import 'errors.dart';
 import 'formatting.dart';
 import 'int_range.dart';
@@ -7,6 +8,8 @@ import 'set_result.dart';
 /// Zmiana ćwiczenia od wybranego tygodnia bloku, np. „od tygodnia 3: 3
 /// serie”. Obowiązuje do końca bloku albo do następnej zmiany tego samego
 /// pola; pola, których nie podaje, zostają jak wcześniej.
+///
+/// W treningu wytrzymałościowym zmienia się tylko część główna protokołu.
 class WeekChange {
   WeekChange({
     required this.fromWeek,
@@ -15,10 +18,12 @@ class WeekChange {
     this.duration,
     List<int>? reserveTargets,
     Set<int> amrapSets = const {},
+    List<ProtocolPart>? intervals,
   }) : reserveTargets = reserveTargets == null
            ? null
            : List.unmodifiable(reserveTargets),
-       amrapSets = Set.unmodifiable(amrapSets) {
+       amrapSets = Set.unmodifiable(amrapSets),
+       intervals = intervals == null ? null : List.unmodifiable(intervals) {
     if (fromWeek < 2) {
       throw ValidationException(
         tr(
@@ -54,11 +59,15 @@ class WeekChange {
   /// Serie AMRAP z [reserveTargets].
   final Set<int> amrapSets;
 
+  /// Część główna protokołu w treningu wytrzymałościowym.
+  final List<ProtocolPart>? intervals;
+
   bool get isEmpty =>
       sets == null &&
       range == null &&
       duration == null &&
-      reserveTargets == null;
+      reserveTargets == null &&
+      intervals == null;
 
   /// RIR/SIR jak w planie, np. „4-3”.
   String? get reserveText => switch (reserveTargets) {
@@ -82,6 +91,7 @@ class WeekChange {
       text.isEmpty
           ? tr('bez ${measure.reserveLabel}', 'no ${measure.reserveLabel}')
           : '${measure.reserveLabel} $text',
+    if (intervals case final intervals?) formatParts(intervals, isMain: true),
   ].join(', ');
 
   /// Ta sama zmiana bez powtórzeń, czasu i długości, gdy ćwiczenie zmienia
@@ -103,5 +113,6 @@ class WeekChange {
     duration: duration,
     reserveTargets: reserveTargets,
     amrapSets: amrapSets,
+    intervals: intervals,
   );
 }

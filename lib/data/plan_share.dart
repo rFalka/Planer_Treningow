@@ -19,7 +19,7 @@ class PlanCode extends ShareCode<SharedPlan> {
   int get version => 2;
 
   @override
-  int versionFor(SharedPlan content) => usesWeeks(content.plan) ? 2 : 1;
+  int versionFor(SharedPlan content) => needsNewerApp(content.plan) ? 2 : 1;
 
   @override
   String get missingMessage => tr(

@@ -1,8 +1,10 @@
 import '../domain/comeback.dart';
 import '../domain/errors.dart';
+import '../domain/exercise.dart';
 import '../domain/language.dart';
 import '../domain/workout.dart';
 import '../domain/workout_session.dart';
+import 'endurance_json.dart';
 import 'history_repository.dart';
 import 'json_fields.dart';
 import 'plan_json.dart';
@@ -43,6 +45,10 @@ Map<String, Object?> sessionToJson(SavedSession saved) {
               setResultToJson(result),
           ],
           'targetWeightKg': ?session.targetWeightFor(index),
+          // Po zapisaniu wyniku przebieg protokołu jest już w nim.
+          if (session.runFor(index) case final run?
+              when session.resultsFor(index).isEmpty)
+            'run': protocolRunToJson(run),
           if (session.reliefFor(index) case final relief?)
             'relief': {
               'reduction': relief.reduction,
@@ -123,6 +129,12 @@ SavedSession sessionFromJson(Object? json) {
     }
     for (final result in step.objects('results')) {
       session.logSet(index, setResultFrom(result));
+    }
+    if ((step.optionalObject('run'), workout.steps[index].exercise) case (
+      final run?,
+      final EnduranceExercise exercise,
+    )) {
+      session.restoreRun(index, protocolRunFrom(run, exercise));
     }
   }
   return (

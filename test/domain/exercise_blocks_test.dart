@@ -9,6 +9,8 @@ import 'package:planer_treningow/domain/tempo.dart';
 import 'package:planer_treningow/domain/workout.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 
+import '../endurance.dart';
+
 /// Lista zapisana skrótem: „A B:s C:s” to A samodzielnie oraz B i C w bloku s.
 List<Exercise> _list(String text) => [
   for (final item in text.split(' '))
@@ -80,6 +82,13 @@ void main() {
 
     test('jedyne ćwiczenie bloku zachowuje jego nazwę', () {
       expect(move('A:s B C', 0, 2), 'B C A:s');
+    });
+
+    test('protokół upuszczony w środku bloku staje za nim', () {
+      final list = [endurance('10 min', name: 'X'), ..._list('B:s C:s D:s E')];
+      expect(_text(list.withMovedAmongBlocks(0, 1)), 'B:s C:s D:s X E');
+      expect(_text(list.withMovedAmongBlocks(0, 2)), 'B:s C:s D:s X E');
+      expect(_text(list.withMovedAmongBlocks(0, 3)), 'B:s C:s D:s X E');
     });
   });
 

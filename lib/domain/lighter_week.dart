@@ -68,8 +68,10 @@ abstract final class LighterWeek {
   }
 
   /// Ćwiczenie na lżejszy tydzień. RIR podnosi się tylko w ćwiczeniach na
-  /// powtórzenia; w ćwiczeniach na czas i dystans zmienia się liczba serii.
+  /// powtórzenia; w ćwiczeniach na czas i dystans zmienia się liczba serii,
+  /// a trening wytrzymałościowy ma około połowy odcinków albo czasu.
   static Exercise lighten(Exercise exercise) {
+    if (exercise is EnduranceExercise) return exercise.halved;
     final sets = setsFor(exercise.sets);
     final targets = exercise.reserveTargets;
     final List<int> reserve;

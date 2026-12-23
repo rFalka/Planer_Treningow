@@ -39,8 +39,10 @@ abstract final class Taper {
     TaperPhase.testDay => null,
   };
 
-  /// Mniej serii, te same powtórzenia i RIR.
+  /// Mniej serii, te same powtórzenia i RIR. Trening wytrzymałościowy też
+  /// traci około połowy pracy, a zachowuje intensywność.
   static Exercise taper(Exercise exercise) {
+    if (exercise is EnduranceExercise) return exercise.halved;
     final sets = LighterWeek.setsFor(exercise.sets);
     return exercise.copyWith(
       sets: sets,

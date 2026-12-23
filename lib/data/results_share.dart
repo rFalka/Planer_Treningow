@@ -1,4 +1,5 @@
 import '../domain/client.dart';
+import '../domain/endurance_progress.dart';
 import '../domain/language.dart';
 import '../domain/training_week.dart';
 import 'history_repository.dart';
@@ -13,8 +14,13 @@ class ResultsCode extends ShareCode<ClientReport> {
   @override
   String get marker => 'WYNIKI';
 
+  /// Wersja 2 z aplikacji 0.3.4 dodała wyniki treningu wytrzymałościowego.
   @override
-  int get version => 1;
+  int get version => 2;
+
+  @override
+  int versionFor(ClientReport content) =>
+      EnduranceHistory(content.workouts).isEmpty ? 1 : 2;
 
   @override
   String get missingMessage => tr(

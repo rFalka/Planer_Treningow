@@ -142,7 +142,11 @@ class CompletedWorkout {
 
   Duration get duration => finishedAt.difference(startedAt);
 
-  int get totalSets => logs.fold(0, (sum, log) => sum + log.setCount);
+  /// Liczba serii w zwykłych ćwiczeniach. Protokół wytrzymałościowy nie jest
+  /// serią, tylko całym treningiem.
+  int get totalSets => logs
+      .where((log) => log.exercise is! EnduranceExercise)
+      .fold(0, (sum, log) => sum + log.setCount);
 
   CompletedWorkout withComment(String comment) =>
       _copy(comment: comment.trim());

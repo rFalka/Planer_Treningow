@@ -427,6 +427,12 @@ class ExerciseSummary {
 
   ExerciseEntry get latest => entries.first;
 
+  /// Trening wytrzymałościowy; `null` w zwykłym ćwiczeniu. Ma własne wykresy.
+  EnduranceExercise? get endurance => switch (latest.log.exercise) {
+    final EnduranceExercise exercise => exercise,
+    _ => null,
+  };
+
   /// Czy jest choć jedna seria z ciężarem, czyli jest co pokazać na
   /// wykresie.
   bool get hasWeights => entries.any((entry) => entry.heaviestKg != null);

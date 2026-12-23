@@ -41,6 +41,9 @@ enum _Kind {
     StrengthExercise() => strength,
     TimedExercise() => timed,
     DistanceExercise() => distance,
+    EnduranceExercise() => throw ArgumentError(
+      'Trening wytrzymałościowy ma osobny formularz.',
+    ),
   };
 
   Measure get measure => switch (this) {
@@ -258,6 +261,9 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
       case DistanceExercise(:final lengths, :final lengthMeters):
         _amount.text = lengths.toString();
         _lengthMeters.text = '$lengthMeters';
+      case EnduranceExercise():
+        // [_Kind.of] już go odrzucił.
+        break;
     }
   }
 

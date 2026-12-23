@@ -3,6 +3,7 @@ import '../domain/exercise.dart';
 import '../domain/int_range.dart';
 import '../domain/language.dart';
 import '../domain/plan_block.dart';
+import '../domain/protocol_notation.dart';
 import '../domain/ramp_up.dart';
 import '../domain/set_result.dart';
 import '../domain/tempo.dart';
@@ -10,6 +11,7 @@ import '../domain/week_change.dart';
 import '../domain/weekday.dart';
 import '../domain/workout.dart';
 import '../domain/training_plan.dart';
+import 'endurance_json.dart';
 import 'json_fields.dart';
 import 'test_json.dart';
 import 'week_json.dart';
@@ -36,8 +38,14 @@ Map<String, Object?> planToJson(TrainingPlan plan) => {
   if (plan.schedule case final schedule?) 'schedule': scheduleToJson(schedule),
 };
 
-/// Czy plan ma coś, czego nie odczyta aplikacja sprzed 0.3.4.
-bool usesWeeks(TrainingPlan plan) => plan.hasWeeks;
+/// Czy plan ma coś, czego nie odczyta aplikacja sprzed 0.3.4: tygodnie albo
+/// trening wytrzymałościowy.
+bool needsNewerApp(TrainingPlan plan) =>
+    plan.hasWeeks ||
+    plan.workouts.any(
+      (workout) =>
+          workout.steps.any((step) => step.exercise is EnduranceExercise),
+    );
 
 Map<String, Object?> _blockToJson(PlanBlock block) => {
   if (block.name.isNotEmpty) 'name': block.name,
@@ -92,6 +100,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
       'lengthMeters': lengthMeters,
       'movement': ?movement,
     },
+    EnduranceExercise() => enduranceToJson(exercise),
   },
   'name': exercise.name,
   'sets': exercise.sets,
@@ -120,6 +129,8 @@ Map<String, Object?> _changeToJson(WeekChange change) => {
   'seconds': ?change.duration?.inSeconds,
   'reserve': ?change.reserveTargets,
   if (change.amrapSets.isNotEmpty) 'amrap': change.amrapSets.toList()..sort(),
+  if (change.intervals case final intervals?)
+    'main': partsToText(intervals, isMain: true),
 };
 
 WeekChange _changeFromFields(JsonFields fields) => WeekChange(
@@ -135,6 +146,10 @@ WeekChange _changeFromFields(JsonFields fields) => WeekChange(
   },
   reserveTargets: fields.has('reserve') ? fields.list<int>('reserve') : null,
   amrapSets: fields.list<int>('amrap').toSet(),
+  intervals: switch (fields.optionalText('main')) {
+    final text? => parseProtocolParts(text, isMain: true),
+    null => null,
+  },
 );
 
 /// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
@@ -298,6 +313,13 @@ Exercise exerciseFromFields(JsonFields fields) {
         amrapSets: amrapSets,
         isIsolation: isIsolation,
         group: group,
+        notes: notes,
+        changes: changes,
+      );
+    case 'endurance':
+      return enduranceFromFields(
+        fields,
+        name: name,
         notes: notes,
         changes: changes,
       );

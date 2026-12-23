@@ -1,3 +1,6 @@
+import 'endurance_equipment.dart';
+import 'endurance_protocol.dart';
+import 'endurance_result.dart';
 import 'errors.dart';
 import 'formatting.dart';
 import 'int_range.dart';
@@ -6,6 +9,8 @@ import 'ramp_up.dart';
 import 'set_result.dart';
 import 'tempo.dart';
 import 'week_change.dart';
+
+part 'endurance_exercise.dart';
 
 /// Nazwa ćwiczenia do porównywania, bez względu na wielkość liter
 /// i nadmiarowe spacje. Historia, testy i plan wskazują ćwiczenie nazwą,
@@ -246,6 +251,9 @@ sealed class Exercise {
   /// Pełny cel serii, np. „10 powt. na stronę”.
   String get target => perSide ? tr('$goal na stronę', '$goal per side') : goal;
 
+  /// Serie z celem, np. „3 × 8–10 powt.”.
+  String get prescription => '$sets × $target';
+
   bool get hasRest => rest > Duration.zero;
   bool get hasSideRest => sideRest > Duration.zero;
 
@@ -284,6 +292,9 @@ sealed class Exercise {
     String? Function()? group,
     List<WeekChange>? changes,
   });
+
+  /// Czy ćwiczenie może być w superserii albo bloku rozgrzewki.
+  bool get canBeGrouped => true;
 
   /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
   Exercise withGroup(String? group) => copyWith(group: () => group);
@@ -422,7 +433,7 @@ class StrengthExercise extends Exercise {
 
   @override
   StrengthExercise changedBy(WeekChange change) {
-    if (change.duration != null) _wrongChange();
+    if (change.duration != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
       reps: change.range,
@@ -511,7 +522,7 @@ class TimedExercise extends Exercise {
 
   @override
   TimedExercise changedBy(WeekChange change) {
-    if (change.range != null) _wrongChange();
+    if (change.range != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
       duration: change.duration,
@@ -611,7 +622,7 @@ class DistanceExercise extends Exercise {
 
   @override
   DistanceExercise changedBy(WeekChange change) {
-    if (change.duration != null) _wrongChange();
+    if (change.duration != null || change.intervals != null) _wrongChange();
     return copyWith(
       sets: change.sets,
       lengths: change.range,

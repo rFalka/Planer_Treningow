@@ -83,11 +83,11 @@ class SetResult {
         ),
       );
     }
-    if (value < 0 || value > _maxValue) {
+    if (value < 0 || value > maxValue) {
       throw ValidationException(
         tr(
-          '${measure.label}: podaj liczbę od 0 do $_maxValue.',
-          '${measure.label}: enter a number from 0 to $_maxValue.',
+          '${measure.label}: podaj liczbę od 0 do $maxValue.',
+          '${measure.label}: enter a number from 0 to $maxValue.',
         ),
       );
     }
@@ -111,7 +111,9 @@ class SetResult {
     }
   }
 
-  static const _maxValue = 9999;
+  /// Największa sensowna wartość; większa to pomyłka przy wpisywaniu.
+  int get maxValue => 9999;
+
   static const _maxWeightKg = 1000;
   static const _maxReserve = 99;
 

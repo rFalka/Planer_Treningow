@@ -28,12 +28,22 @@ String formatReps(Object reps) =>
     tr('$reps powt.', '$reps' == '1' ? '1 rep' : '$reps reps');
 
 /// Ciężar bez zbędnego zera: „60”, „62,5”.
-String formatWeight(double kilograms) {
-  final rounded = roundWeight(kilograms);
-  final text = rounded == rounded.roundToDouble()
-      ? rounded.toStringAsFixed(0)
-      : rounded.toString();
+String formatWeight(double kilograms) => formatNumber(roundWeight(kilograms));
+
+/// Liczba bez zbędnego zera i ze znakiem ułamka z bieżącego języka.
+String formatNumber(double value) {
+  final text = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
   return text.replaceFirst('.', decimalSeparator);
+}
+
+/// Dystans, np. „800 m”, „5 km” albo „4,85 km”.
+String formatDistance(num meters) {
+  final rounded = meters.round();
+  return rounded < 1000
+      ? '$rounded m'
+      : '${formatNumber((rounded / 10).round() / 100)} km';
 }
 
 /// Ciężar wyliczony, zaokrąglony do 0,5 kg, np. szacowany 1RM: „116,5”.
@@ -53,15 +63,15 @@ String formatSignedWeight(double kilograms) {
 
 /// Liczba z rzeczownikiem w dobrej formie, np. „1 trening”, „3 treningi”,
 /// „5 treningów”. Po angielsku [few] i [many] są takie same.
-String countOf(int count, String one, String few, String many) {
+String countOf(int count, String one, String few, String many) =>
+    '$count ${nounFor(count, one, few, many)}';
+
+/// Sam rzeczownik w formie pasującej do liczby [count], np. „treningi”.
+String nounFor(int count, String one, String few, String many) {
   final tens = count % 100;
   final units = count % 10;
-  final word = count == 1
-      ? one
-      : units >= 2 && units <= 4 && (tens < 12 || tens > 14)
-      ? few
-      : many;
-  return '$count $word';
+  if (count == 1) return one;
+  return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
 }
 
 /// Liczba tygodni, np. „10 tygodni”.

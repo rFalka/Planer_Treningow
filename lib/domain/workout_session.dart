@@ -1,9 +1,12 @@
 import 'workout_origin.dart';
 import 'comeback.dart';
 import 'completed_workout.dart';
+import 'endurance_result.dart';
 import 'errors.dart';
+import 'exercise.dart';
 import 'formatting.dart';
 import 'language.dart';
+import 'protocol_run.dart';
 import 'ramp_up.dart';
 import 'set_result.dart';
 import 'workout.dart';
@@ -61,6 +64,9 @@ class WorkoutSession {
   final Map<int, double> _targetWeights = {};
   final Map<int, Set<int>> _doneRampSets = {};
   final Map<int, Relief> _reliefs = {};
+
+  /// Protokoły wytrzymałościowe rozpoczęte w kolejnych krokach.
+  final Map<int, ProtocolRun> _runs = {};
   bool _isFinished = false;
   double? _bodyWeightKg;
 
@@ -91,8 +97,66 @@ class WorkoutSession {
     return sets;
   }
 
+  /// Zapisane i zaplanowane serie bez protokołów wytrzymałościowych, które
+  /// nie są seriami.
+  ({int done, int planned}) get setProgress {
+    var done = 0, planned = 0;
+    for (final (index, step) in workout.steps.indexed) {
+      if (!step.recordsResults || step.exercise is EnduranceExercise) continue;
+      done += setsDoneIn(index);
+      planned += step.exercise.sets;
+    }
+    return (done: done, planned: planned);
+  }
+
   /// Czy jest choć jeden wynik, także samej pierwszej strony.
   bool get hasResults => _results.any((results) => results.isNotEmpty);
+
+  /// Czy jest co stracić: wynik albo trwający protokół.
+  bool get hasProgress => hasResults || _runs.isNotEmpty;
+
+  /// Czy jest protokół, którego wyniku jeszcze nie zapisano.
+  bool get hasUnsavedRun =>
+      _runs.keys.any((stepIndex) => _results[stepIndex].isEmpty);
+
+  /// Przebieg protokołu w kroku [stepIndex]; `null`, dopóki się nie zacznie.
+  ProtocolRun? runFor(int stepIndex) => _runs[_checkedIndex(stepIndex)];
+
+  /// Zaczyna protokół wytrzymałościowy w kroku [stepIndex].
+  ProtocolRun startRun(int stepIndex, DateTime now) {
+    _requireActive();
+    final exercise = _enduranceAt(stepIndex);
+    return _runs[stepIndex] ??= ProtocolRun(
+      exercise.protocol.steps,
+      startedAt: now,
+    );
+  }
+
+  /// Wstawia przebieg odtworzony z zapisu.
+  void restoreRun(int stepIndex, ProtocolRun run) {
+    _requireActive();
+    _enduranceAt(stepIndex);
+    _runs[stepIndex] = run;
+  }
+
+  /// Usuwa przebieg, np. żeby zacząć protokół od nowa.
+  void discardRun(int stepIndex) {
+    _requireActive();
+    _runs.remove(_checkedIndex(stepIndex));
+  }
+
+  EnduranceExercise _enduranceAt(int stepIndex) {
+    final step = workout.steps[_checkedIndex(stepIndex)];
+    final exercise = step.exercise;
+    return exercise is EnduranceExercise && step.recordsResults
+        ? exercise
+        : throw SessionStateException(
+            tr(
+              '${exercise.name}: to nie jest trening wytrzymałościowy.',
+              '${exercise.name}: this is not an endurance workout.',
+            ),
+          );
+  }
 
   /// Pełne serie w kroku [stepIndex].
   int setsDoneIn(int stepIndex) {
@@ -216,7 +280,16 @@ class WorkoutSession {
         tr('Nie ma serii do cofnięcia.', 'There is no set to undo.'),
       );
     }
-    return results.removeLast();
+    final removed = results.removeLast();
+    if (removed is EnduranceResult) {
+      // Odcinki są zrobione, poprawia się tylko to, co wpisano na koniec.
+      _runs[stepIndex] = ProtocolRun.restored(
+        _enduranceAt(stepIndex).protocol.steps,
+        startedAt: removed.startedAt,
+        laps: removed.laps,
+      );
+    }
+    return removed;
   }
 
   /// Ciężar docelowy podany przez użytkownika; `null`, gdy go nie podał.
@@ -274,8 +347,12 @@ class WorkoutSession {
   ///
   /// Zegar telefonu może się w trakcie cofnąć, np. po zmianie strefy albo
   /// ręcznym ustawieniu. Trening ma wtedy czas zero, ale daje się zapisać.
+  ///
+  /// Protokół, którego wyniku ćwiczący nie zapisał, trafia do wpisu
+  /// z samymi odcinkami, bez prędkości i RPE.
   CompletedWorkout finish(DateTime finishedAt) {
     _requireActive();
+    _logUnsavedRuns(finishedAt);
     if (!hasResults) {
       throw SessionStateException(
         tr(
@@ -307,6 +384,17 @@ class WorkoutSession {
     );
     _isFinished = true;
     return completed;
+  }
+
+  void _logUnsavedRuns(DateTime now) {
+    for (final MapEntry(key: index, value: run) in _runs.entries) {
+      if (_results[index].isNotEmpty) continue;
+      run.finish(now);
+      if (run.laps.isEmpty) continue;
+      _results[index].add(
+        EnduranceResult(startedAt: run.startedAt, laps: run.laps),
+      );
+    }
   }
 
   void _requireActive() {

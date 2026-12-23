@@ -122,6 +122,7 @@ extension ExerciseBlocks on List<Exercise> {
 
   /// Przenosi ćwiczenie i dopasowuje jego blok do nowego miejsca: upuszczone
   /// w środku bloku dołącza do niego, a odstawione z dala go opuszcza.
+  /// Ćwiczenie, które nie może być w bloku, staje tuż za nim.
   List<Exercise> withMovedAmongBlocks(int from, int to) {
     final wasAlone = blockAt(from).end - blockAt(from).start == 1;
     final moved = withMoved(from, to);
@@ -129,6 +130,9 @@ extension ExerciseBlocks on List<Exercise> {
     final after = to < length - 1 ? moved[to + 1].group : null;
     final group = moved[to].group;
     if (before != null && before == after) {
+      if (!moved[to].canBeGrouped) {
+        return moved.withMoved(to, moved.blockAt(to + 1).end - 1);
+      }
       return moved.withReplaced(to, moved[to].withGroup(before));
     }
     final isNextToOwnBlock = group == before || group == after;

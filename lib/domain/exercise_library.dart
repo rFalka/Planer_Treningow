@@ -11,10 +11,18 @@ class ExerciseLibrary {
   /// Przy powtórzonej nazwie zostaje pierwsze wystąpienie, dlatego plany
   /// podaje się od najważniejszego. Zmian tygodniowych biblioteka nie
   /// podpowiada, bo pasują tylko do bloku, w którym powstały.
-  ExerciseLibrary(Iterable<TrainingPlan> plans, WorkoutPhase phase) {
+  ///
+  /// Trening wytrzymałościowy ma osobny formularz, więc [isEndurance] wybiera
+  /// albo same protokoły, albo wszystko poza nimi.
+  ExerciseLibrary(
+    Iterable<TrainingPlan> plans,
+    WorkoutPhase phase, {
+    bool isEndurance = false,
+  }) {
     for (final plan in plans) {
       for (final workout in plan.workouts) {
         for (final exercise in workout.exercisesIn(phase)) {
+          if ((exercise is EnduranceExercise) != isEndurance) continue;
           _byName.putIfAbsent(
             exercise.name.toLowerCase(),
             () => exercise.inWeek(1),
