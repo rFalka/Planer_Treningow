@@ -6,6 +6,7 @@ import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/recording/activity.dart';
 import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/time_range.dart';
+import 'package:planer_treningow/ui/recording/efficiency_card.dart';
 import 'package:planer_treningow/ui/recording/effort_scatter.dart';
 import 'package:planer_treningow/ui/recording/terrain_cards.dart';
 import 'package:planer_treningow/ui/widgets/time_chart.dart';
@@ -25,9 +26,18 @@ void main() {
       final tool = await RecordingTool.showing(tester, intervals);
       await tool.tapText('Wskaźniki');
       expect(find.text('Tętno względem tempa'), findsOneWidget);
+      expect(find.text('Droga na uderzenie'), findsOneWidget);
       expect(find.text('Zmiana od 2. interwału'), findsOneWidget);
       // Tempo było stałe, więc punkty leżałyby jeden na drugim.
       expect(find.byType(EffortScatter), findsNothing);
+      // Bez uwag nie ma też pustego wiersza pod kartą.
+      expect(
+        find.descendant(
+          of: find.byType(EfficiencyCard),
+          matching: find.text(''),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('w ciągłym biegu porównują połowy i pokazują technikę', (
@@ -119,6 +129,7 @@ void main() {
       await tool.tapText('Przytnij do zaznaczenia');
       expect(find.text('Zapis jest przycięty'), findsOneWidget);
       expect(find.textContaining('· 50:00'), findsNothing);
+      expect(find.textContaining('Zaznaczenie · '), findsNothing);
       await tool.tapText('Cofnij');
       expect(find.text('Zapis jest przycięty'), findsNothing);
       expect(find.textContaining('· 50:00'), findsOneWidget);

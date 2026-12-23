@@ -36,6 +36,13 @@ class EfficiencyCard extends StatelessWidget {
     _ => tr('Tętno względem prędkości', 'Heart rate against speed'),
   };
 
+  /// Co przypada na uderzenie serca, bo sama jednostka tego nie mówi.
+  String get _perBeatLabel => switch (_efficiency.channel) {
+    Channel.power => tr('Energia na uderzenie', 'Energy per beat'),
+    Channel.cadence => tr('W górę na uderzenie', 'Climb per beat'),
+    _ => tr('Droga na uderzenie', 'Distance per beat'),
+  };
+
   String? get _note {
     final notes = [
       if (_efficiency.isFlattened)
@@ -69,10 +76,7 @@ class EfficiencyCard extends StatelessWidget {
           spacing: 26,
           runSpacing: 10,
           children: [
-            StatTile(
-              label: tr('Na uderzenie serca', 'Per heartbeat'),
-              value: _efficiency.perBeat.label,
-            ),
+            StatTile(label: _perBeatLabel, value: _efficiency.perBeat.label),
             if (change != null)
               StatTile(
                 label: _isIntervals

@@ -44,13 +44,15 @@ class RecordingStartView extends StatelessWidget {
                   tr(
                     'Plik zostaje na tym urządzeniu i nigdzie się nie zapisuje. '
                         'Po zamknięciu narzędzia analiza znika.\n\n'
-                        'Z Garmin Connect na komputerze: otwórz trening, '
-                        'a potem „Eksportuj oryginał”. Może zostać w archiwum '
+                        'Plik weźmiesz ze strony connect.garmin.com, nie '
+                        'z aplikacji Garmina: wejdź w trening i z jego menu '
+                        'wyeksportuj oryginalny plik. Może zostać w archiwum '
                         'ZIP.',
                     'The file stays on this device and is not saved anywhere. '
                         'The analysis disappears when you close the tool.\n\n'
-                        'From Garmin Connect on a computer: open the workout, '
-                        'then “Export Original”. It can stay in the ZIP '
+                        'You get the file from connect.garmin.com, not from '
+                        'the Garmin app: open the workout and export the '
+                        'original file from its menu. It can stay in the ZIP '
                         'archive.',
                   ),
                   style: theme.textTheme.bodyMedium?.copyWith(
