@@ -5,6 +5,9 @@ import 'endurance_equipment.dart';
 import 'endurance_protocol.dart';
 import 'endurance_result.dart';
 import 'exercise.dart';
+import 'heart_rate_analysis.dart';
+import 'heart_rate_track.dart';
+import 'heart_rate_zones.dart';
 import 'stair_machine.dart';
 import 'training_week.dart';
 
@@ -19,7 +22,23 @@ class EnduranceEntry {
     required this.exercise,
     required this.result,
     this.isReduced = false,
+    this.heartRate,
   });
+
+  /// Protokoły zapisane w [workout] jako [log].
+  static List<EnduranceEntry> from(CompletedWorkout workout, ExerciseLog log) =>
+      [
+        if (log.exercise case final EnduranceExercise exercise)
+          for (final result in log.results)
+            if (result is EnduranceResult)
+              EnduranceEntry(
+                date: workout.startedAt,
+                exercise: exercise,
+                result: result,
+                isReduced: workout.isReduced,
+                heartRate: workout.heartRate,
+              ),
+      ];
 
   final DateTime date;
   final EnduranceExercise exercise;
@@ -27,6 +46,15 @@ class EnduranceEntry {
 
   /// Wpis z lżejszego tygodnia, deloadu albo taperu.
   final bool isReduced;
+
+  /// Tętno dołączone do treningu; `null`, gdy go nie ma.
+  final HeartRateTrack? heartRate;
+
+  /// Obciążenie sesji: RPE razy minuty całego protokołu; `null` bez RPE.
+  double? get effortLoad => switch (result.effort) {
+    final effort? => effort * result.time.inSeconds / 60,
+    null => null,
+  };
 
   Iterable<({ProtocolStep step, Duration duration})> get _laps sync* {
     final steps = exercise.protocol.steps;
@@ -158,6 +186,16 @@ class EnduranceWeek {
   Duration get hardTime => _sum((entry) => entry.hardTime);
   Duration get easyTime => _sum((entry) => entry.easyTime);
 
+  /// Suma RPE × minuty; `null`, gdy przy żadnym treningu nie podano RPE.
+  double? get effortLoad =>
+      _total([for (final entry in entries) entry.effortLoad]);
+
+  /// Suma TRIMP z treningów z tętnem; `null`, gdy nie ma żadnego.
+  double? trimpIn(HeartRateZones zones) => _total([
+    for (final entry in entries)
+      HeartRateAnalysis.of(entry, zones: zones)?.trimp,
+  ]);
+
   /// Dystans i przewyższenie na kolejnych sprzętach; [fallback] to schody
   /// dla wyników, które nie mają zapisanej maszyny.
   List<EquipmentWeek> byEquipment({StairMachine? fallback}) => [
@@ -204,15 +242,7 @@ class EnduranceHistory {
         <EnduranceEntry>[
           for (final workout in workouts)
             for (final log in workout.logs)
-              if (log.exercise case final EnduranceExercise exercise)
-                for (final result in log.results)
-                  if (result is EnduranceResult)
-                    EnduranceEntry(
-                      date: workout.startedAt,
-                      exercise: exercise,
-                      result: result,
-                      isReduced: workout.isReduced,
-                    ),
+              ...EnduranceEntry.from(workout, log),
         ]..sort((a, b) => b.date.compareTo(a.date)),
       );
 
@@ -227,6 +257,20 @@ class EnduranceHistory {
     final key = _keyOf(exercise);
     final same = entries.where((entry) => _keyOf(entry.exercise) == key);
     return same.where((entry) => !entry.isReduced).firstOrNull ??
+        same.firstOrNull;
+  }
+
+  /// Poprzedni trening tego samego protokołu co [entry], do którego też
+  /// dołączono tętno. Lżejszy tydzień liczy się tylko, gdy nie ma innego.
+  EnduranceEntry? previousMeasured(EnduranceEntry entry) {
+    final key = _keyOf(entry.exercise);
+    final same = entries.where(
+      (other) =>
+          other.heartRate != null &&
+          other.date.isBefore(entry.date) &&
+          _keyOf(other.exercise) == key,
+    );
+    return same.where((other) => !other.isReduced).firstOrNull ??
         same.firstOrNull;
   }
 

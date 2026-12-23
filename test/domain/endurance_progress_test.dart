@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/endurance_equipment.dart';
 import 'package:planer_treningow/domain/endurance_progress.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/stair_machine.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/workout_variant.dart';
 
 import '../endurance.dart';
+import '../heart_rate.dart';
 
 final _monday = DateTime(2026, 12, 21, 18);
 
@@ -200,6 +203,68 @@ void main() {
       ]);
       expect(onlyDeload.previousFor(vo2max)?.result.output, 9);
       expect(earlier.previousFor(endurance('5 min', name: 'MLSS')), isNull);
+    });
+
+    test('do porównania tętna bierze ostatni taki trening z tętnem', () {
+      final track = trackOf(_monday, [(60, 150)]);
+      final workouts = [
+        enduranceWorkout(vo2max, _day(-21)).withHeartRate(track),
+        enduranceWorkout(vo2max, _day(-14)).withHeartRate(track),
+        enduranceWorkout(
+          vo2max,
+          _day(-7),
+          variant: WorkoutVariant.deload,
+        ).withHeartRate(track),
+        enduranceWorkout(vo2max, _day(-3)),
+        enduranceWorkout(
+          endurance('5 min', name: 'MLSS'),
+          _day(-2),
+        ).withHeartRate(track),
+        enduranceWorkout(vo2max, _day(0)).withHeartRate(track),
+        enduranceWorkout(vo2max, _day(1)).withHeartRate(track),
+      ];
+      EnduranceEntry? previousIn(List<CompletedWorkout> workouts) {
+        final history = EnduranceHistory(workouts);
+        return history.previousMeasured(
+          history.entries.firstWhere((entry) => entry.date == _day(0)),
+        );
+      }
+
+      expect(previousIn(workouts)!.date, _day(-14));
+      // Bez zwykłego tygodnia lepszy deload niż nic.
+      expect(previousIn(workouts.sublist(2))!.date, _day(-7));
+      expect(previousIn(workouts.sublist(3)), isNull);
+    });
+
+    test('obciążenie tygodnia sumuje RPE × minuty i TRIMP', () {
+      final easy = endurance('30 min Z2', warmUp: '', coolDown: '');
+      final hard = endurance(
+        '20 min Z4',
+        name: 'MLSS',
+        warmUp: '',
+        coolDown: '',
+      );
+      final week = EnduranceHistory([
+        enduranceWorkout(
+          easy,
+          _day(0),
+          effort: 3,
+        ).withHeartRate(trackOf(_day(0), [(1800, 130)])),
+        enduranceWorkout(
+          hard,
+          _day(1),
+          effort: 8,
+        ).withHeartRate(trackOf(_day(1), [(1200, 170)])),
+        enduranceWorkout(hard, _day(2)),
+      ]).weeksUntil(_day(3)).single;
+      expect(week.effortLoad, 3 * 30 + 8 * 20);
+      // Przy tętnie maksymalnym 200 to 30 min w Z2 i 20 min w Z4.
+      expect(week.trimpIn(HeartRateZones.fromMax(200)), 30 * 2 + 20 * 4);
+      final bare = EnduranceHistory([enduranceWorkout(hard, _day(2))])
+          .weeksUntil(_day(3))
+          .single;
+      expect(bare.effortLoad, isNull);
+      expect(bare.trimpIn(HeartRateZones.fromMax(200)), isNull);
     });
 
     test('tygodnie idą po kolei, także te puste', () {

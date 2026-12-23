@@ -67,6 +67,9 @@ class HeartRateZones {
     return false;
   }
 
+  /// Strefa, w której jest tętno [beats]; 0 poniżej Z1.
+  int zoneOf(int beats) => starts.where((start) => beats >= start).length;
+
   /// Zakres tętna w strefie [zone], np. „114–133” dla Z2 przy 190.
   String rangeOf(int zone) =>
       '${starts[zone - 1]}–${zone == count ? max : starts[zone]}';
