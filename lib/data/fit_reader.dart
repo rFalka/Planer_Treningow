@@ -328,7 +328,12 @@ class _FitReader {
   static const _timestampField = 253;
   static const _transition = 3;
   static const _zoneLimitsField = 6;
+  static const _zoneKindField = 10;
   static const _maxBeatsField = 11;
+  static const _thresholdField = 13;
+
+  /// Strefy jako procent progu mleczanowego.
+  static const _fromThreshold = 3;
 
   /// Zero czasu w plikach .fit.
   static final _epoch = DateTime.utc(1989, 12, 31);
@@ -588,7 +593,13 @@ class _FitReader {
       case _Message.session:
         _addSession(values);
       case _Message.timeInZone:
-        _zones ??= _zonesFrom(limits, max: values[_maxBeatsField]?.round());
+        _zones ??= _zonesFrom(
+          limits,
+          max: values[_maxBeatsField]?.round(),
+          threshold: values[_zoneKindField] == _fromThreshold
+              ? values[_thresholdField]?.round()
+              : null,
+        );
       case _Message.fieldDescription:
         _describeField(values, name: name, units: units);
     }
@@ -632,13 +643,21 @@ class _FitReader {
 
   /// Strefy z górnych granic zapisanych w zegarku, od tej poniżej Z1. `null`,
   /// gdy zegarek ma inny układ stref niż aplikacja.
-  static HeartRateZones? _zonesFrom(List<int> limits, {required int? max}) {
+  static HeartRateZones? _zonesFrom(
+    List<int> limits, {
+    required int? max,
+    required int? threshold,
+  }) {
     const count = HeartRateZones.count;
     if (limits.length <= count || limits.take(count + 1).contains(0xFF)) {
       return null;
     }
     try {
-      return HeartRateZones(max ?? limits[count], limits.sublist(0, count));
+      return HeartRateZones(
+        max ?? limits[count],
+        limits.sublist(0, count),
+        threshold: threshold,
+      );
     } on ValidationException {
       return null;
     }

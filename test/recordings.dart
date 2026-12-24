@@ -238,7 +238,7 @@ Uint8List fitFileWith(List<Recording> recordings) {
     ..define(
       2,
       message: 216,
-      fields: const [(253, 4), (6, 6), (11, 1)],
+      fields: const [(253, 4), (6, 6), (11, 1), (10, 1), (13, 1)],
       types: const {6: 0x02},
     );
   for (final recording in recordings) {
@@ -298,6 +298,9 @@ Uint8List fitFileWith(List<Recording> recordings) {
         ...zones.starts,
         zones.max,
         zones.max,
+        // Procent progu mleczanowego albo tętna maksymalnego.
+        zones.threshold == null ? 1 : 3,
+        zones.threshold ?? 0,
       ]);
     }
   }

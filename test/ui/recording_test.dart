@@ -238,6 +238,26 @@ void main() {
       expect(find.text('Moje strefy, maks. 180'), findsOneWidget);
     });
 
+    testWidgets('mówią, gdy zegarek liczy je od progu', (tester) async {
+      await RecordingTool.showing(
+        tester,
+        recordingOf(
+          const [(1500, 0.7)],
+          zones: HeartRateZones(200, const [
+            120,
+            150,
+            160,
+            170,
+            180,
+          ], threshold: 180),
+        ),
+      );
+      expect(
+        find.textContaining('od progu mleczanowego: 180, czyli 90%'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('własne, gdy tętno maksymalne jest to samo', (tester) async {
       final tool = await RecordingTool.showing(
         tester,

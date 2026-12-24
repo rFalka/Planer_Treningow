@@ -7,7 +7,7 @@ import 'language.dart';
 /// Granice liczą się od tętna maksymalnego (50, 60, 70, 80 i 90%) albo są
 /// przepisane z zegarka, bo ten bywa ustawiony inaczej.
 class HeartRateZones {
-  HeartRateZones(this.max, List<int> starts)
+  HeartRateZones(this.max, List<int> starts, {this.threshold})
     : starts = List.unmodifiable(starts) {
     if (max < minMax || max > maxMax) {
       throw ValidationException(
@@ -63,6 +63,11 @@ class HeartRateZones {
   /// Dolne granice stref od Z1 do Z5.
   final List<int> starts;
 
+  /// Próg mleczanowy, od którego zegarek policzył granice; `null`, gdy liczą
+  /// się od tętna maksymalnego. Czas w jednych i drugich strefach to nie to
+  /// samo.
+  final int? threshold;
+
   /// Czy granice są przepisane z zegarka, a nie policzone.
   bool get isCustom {
     final computed = startsFor(max);
@@ -94,10 +99,11 @@ class HeartRateZones {
   bool operator ==(Object other) =>
       other is HeartRateZones &&
       other.max == max &&
+      other.threshold == threshold &&
       other.starts.join(',') == starts.join(',');
 
   @override
-  int get hashCode => Object.hash(max, Object.hashAll(starts));
+  int get hashCode => Object.hash(max, threshold, Object.hashAll(starts));
 }
 
 /// Tętno z jednostką, np. „114–133 ud./min”.

@@ -444,6 +444,28 @@ void main() {
     expect(readRecordings(fitFileOf(recording)).single.zones, zones);
   });
 
+  test('strefy liczone od progu mleczanowego pamiętają go', () {
+    HeartRateZones? zones({required int kind}) => _read(
+      FitFile()
+        ..define(0)
+        ..heartRate(_start, 120)
+        ..heartRate(_start.add(const Duration(seconds: 1)), 121)
+        ..define(
+          1,
+          message: 216,
+          fields: const [(6, 6), (10, 1), (11, 1), (13, 1)],
+          types: const {6: 0x02},
+        )
+        ..addBytes(1, [120, 150, 160, 170, 180, 200, kind, 200, 180]),
+    ).zones;
+    expect(
+      zones(kind: 3),
+      HeartRateZones(200, const [120, 150, 160, 170, 180], threshold: 180),
+    );
+    // Przy strefach od tętna maksymalnego próg nic o nich nie mówi.
+    expect(zones(kind: 1)!.threshold, isNull);
+  });
+
   test('strefy w innym układzie niż w aplikacji są pomijane', () {
     final file = FitFile()
       ..define(0)
