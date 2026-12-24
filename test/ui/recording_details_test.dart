@@ -189,6 +189,25 @@ void main() {
       expect(find.text('230'), findsNWidgets(2));
     });
 
+    testWidgets('długie skoki liczy w minutach', (tester) async {
+      await RecordingTool.showing(
+        tester,
+        Recording(
+          activity: Activity.treadmill,
+          start: DateTime.utc(2026, 12, 21, 17),
+          channels: {
+            Channel.speed: List.filled(2400, 3),
+            // Co 200 s przez 10 s.
+            Channel.heartRate: [
+              for (var second = 0; second < 2400; second++)
+                second >= 200 && second % 200 < 10 ? 230 : 150,
+            ],
+          },
+        ),
+      );
+      expect(find.textContaining('11 skoków, razem 1:50 min'), findsOneWidget);
+    });
+
     testWidgets('przy złym pasie można wziąć tętno z nadgarstka', (
       tester,
     ) async {

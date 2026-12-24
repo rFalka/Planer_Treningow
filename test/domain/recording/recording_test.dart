@@ -215,6 +215,23 @@ void main() {
     });
   });
 
+  test('zaokrąglona wartość ma dokładność tego, co widać', () {
+    const activity = Activity.cycling;
+    for (final (channel, value, shown) in const [
+      (Channel.heartRate, 171.6, 172.0),
+      (Channel.oscillation, 6.34, 6.3),
+      (Channel.stepLength, 1.236, 1.24),
+      // 30,04 km/h widać jako 30,0.
+      (Channel.speed, 30.04 / 3.6, 30 / 3.6),
+    ]) {
+      expect(channel.shown(value), closeTo(shown, 1e-9), reason: channel.name);
+      expect(
+        channel.plain(channel.shown(value), activity),
+        channel.plain(value, activity),
+      );
+    }
+  });
+
   test('jednostka kadencji zależy od dyscypliny', () {
     expect(Channel.cadence.format(105, Activity.stairs), '105 kroków/min');
     expect(Channel.cadence.format(90, Activity.cycling), '90 obr./min');
