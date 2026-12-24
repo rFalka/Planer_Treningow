@@ -4,7 +4,10 @@ import '../../data/plan_repository.dart';
 import '../../domain/errors.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/workout_scheme.dart';
+import '../formatting.dart';
 import '../settings_controller.dart';
+import '../widgets/option_card.dart';
+import '../widgets/option_sheet.dart';
 
 /// Pyta, który schemat położyć na zapisie: własny, z planu albo gotowy.
 /// `null`, gdy użytkownik zamknął okno.
@@ -19,13 +22,7 @@ Future<WorkoutScheme?> chooseScheme(
     // Bez planów zostają gotowe i własne schematy.
   }
   if (!context.mounted) return null;
-  return showModalBottomSheet<WorkoutScheme>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => _SchemeSheet(fromPlans: fromPlans),
-  );
+  return showOptionSheet(context, (_) => _SchemeSheet(fromPlans: fromPlans));
 }
 
 class _SchemeSheet extends StatelessWidget {
@@ -51,21 +48,13 @@ class _SchemeSheet extends StatelessWidget {
         isOwn: false,
       ),
     ];
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 16),
+    return OptionList(
+      title: tr('Wybierz schemat', 'Choose a scheme'),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            tr('Wybierz schemat', 'Choose a scheme'),
-            style: theme.textTheme.titleLarge,
-          ),
-        ),
         for (final (:title, :schemes, :isOwn) in sections)
           if (schemes.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
               child: Text(
                 title,
                 style: theme.textTheme.titleSmall?.copyWith(
@@ -74,10 +63,9 @@ class _SchemeSheet extends StatelessWidget {
               ),
             ),
             for (final scheme in schemes)
-              ListTile(
-                contentPadding: const EdgeInsets.only(left: 24, right: 12),
-                title: Text(scheme.name),
-                subtitle: Text(scheme.protocol.outline),
+              OptionCard(
+                title: scheme.name,
+                description: keepUnits(scheme.protocol.outline),
                 trailing: isOwn
                     ? IconButton(
                         icon: const Icon(Icons.delete_outline_rounded),
@@ -89,7 +77,7 @@ class _SchemeSheet extends StatelessWidget {
                           settings.current.withoutScheme(scheme),
                         ),
                       )
-                    : null,
+                    : const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).pop(scheme),
               ),
           ],

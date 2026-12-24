@@ -119,6 +119,7 @@ class _ToolCard extends StatelessWidget {
     icon: icon,
     title: title,
     description: description,
+    isSpacious: true,
     onTap: () =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: open)),
   );

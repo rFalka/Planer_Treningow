@@ -13,6 +13,9 @@ const _font = 'Inter';
 const cardRadius = 24.0;
 const fieldRadius = 16.0;
 
+/// Zaokrąglenie okna wysuwanego od dołu.
+const sheetBorderRadius = BorderRadius.vertical(top: Radius.circular(28));
+
 /// Margines treści od krawędzi ekranu.
 const screenPadding = 16.0;
 
@@ -164,9 +167,7 @@ ThemeData buildTheme(
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.surfaceContainer,
       dragHandleColor: colors.outline,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: sheetBorderRadius),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
