@@ -3,18 +3,26 @@
 Narzędzie „Analiza pliku .fit” otwiera dowolny plik z zegarka, bez planu
 i bez zapisywania. Plik zostaje na urządzeniu, a po wyjściu z ekranu analiza
 znika. Tętno liczy ta sama klasa co po treningu z aplikacji, więc jej opis
-jest w [analiza-tetna.md](analiza-tetna.md). Tutaj jest reszta.
+jest w [analiza-tetna.md](analiza-tetna.md). Badania, z których wynikają
+wskaźniki tętna i wydolności, zebrałem w
+[tetno-przeglad-badan.md](tetno-przeglad-badan.md). Tutaj jest reszta.
 
 ## Odczyt pliku
 
 - Kanały: tętno, prędkość, moc, kadencja, kontakt z podłożem, oscylacja,
   długość kroku, oddechy, wysokość, dystans i położenie. Moc z czujników
   zapisujących pola producenta (np. Stryd) też jest czytana.
-- Jedna wartość na sekundę. Przerwy do 15 s wypełnia prosta, dłuższe są
-  pauzą i zostają puste.
+- Jedna wartość na sekundę. Przerwy do 15 s wypełnia prosta.
+- Zegarek w trybie oszczędnym nie zapisuje nic, dopóki nic się nie zmienia,
+  nawet przez kilkadziesiąt sekund. Gdy stoper wtedy działał, prosta wypełnia
+  przerwy do minuty. Dłuższe i te z zatrzymanym stoperem zostają puste.
 - Wartości, których człowiek nie osiągnie, odpadają. Plik z kilkoma
-  dyscyplinami daje kilka treningów do wyboru.
-- Strefy tętna są z zegarka, jeśli plik je ma.
+  dyscyplinami daje kilka treningów do wyboru, tak samo jak kilka plików naraz
+  i archiwum ZIP, także z kolejnymi archiwami w środku.
+- Strefy tętna są z zegarka, jeśli plik je ma. Gdy zegarek liczy je od progu
+  mleczanowego, a nie od tętna maksymalnego, ekran o tym mówi.
+- Przy pasie na klatce nowsze zegarki dopisują też tętno z nadgarstka
+  (pole 136, nieopisane przez producenta). Służy tylko do sprawdzenia pasa.
 
 Kadencja w biegu, marszu i na schodach to kroki obu nóg.
 
@@ -38,14 +46,27 @@ Kadencja w biegu, marszu i na schodach to kroki obu nóg.
 
 Podział, który nie spełnia warunków, daje pustą listę: różnica między pracą
 a przerwą co najmniej 0,25, rozrzut pracy najwyżej połowa tej różnicy,
-odcinki średnio do 30 minut i dość przerw. Wtedy program szuka jednego
-najmocniejszego ciągłego wysiłku od 8 minut.
+odcinki średnio do 30 minut, przerwy do 15 minut i dość przerw. Wtedy program
+szuka jednego najmocniejszego ciągłego wysiłku od 8 minut.
 
-**Wpisany protokół** przesuwa się po zapisie do miejsca, w którym praca
-najbardziej różni się od przerw, a potem jego granice dociągają się do
-wykresu. Skrajne lekkie odcinki, zwykle rozgrzewka i rozchodzenie, zostają tak
-długie jak w protokole, bo na wykresie nie widać, gdzie się zaczęły. Gdy
-różnica jest mała, ekran ostrzega, że protokół słabo pasuje.
+## Narzucony schemat
+
+Zamiast zgadywać, można powiedzieć programowi, co było rozgrzewką, wysiłkiem,
+przerwą i rozchodzeniem: wybrać gotowy schemat, własny, protokół z planu albo
+wpisać inny. Skąd są gotowe, mówi
+[przegląd badań](tetno-przeglad-badan.md#skąd-są-gotowe-schematy).
+
+- Schemat przesuwa się po zapisie do miejsca, w którym wysiłek najbardziej
+  różni się od przerw. Może wystawać poza zapis, bo zegarek rusza czasem
+  w trakcie rozgrzewki, ale im mniej go zapis obejmuje, tym gorsza ocena
+  (różnica razy kwadrat objętej części).
+- Potem granice dociągają się do zmian na wykresie. Można to wyłączyć i wtedy
+  odcinki trwają co do sekundy tyle, ile w schemacie. Skrajne lekkie odcinki
+  zostają tak długie jak w schemacie, bo na wykresie nie widać, gdzie się
+  zaczęły.
+- Gdy różnica między wysiłkiem a przerwami jest mniejsza niż 0,5, ekran
+  ostrzega, że schemat nie pasuje. Na prawdziwych treningach dobre schematy
+  dawały 0,58–0,75, a złe najwyżej 0,48.
 
 ## Wskaźniki
 
@@ -57,6 +78,11 @@ różnica jest mała, ekran ostrzega, że protokół słabo pasuje.
 | O ile tętno wyższe | tętno pod koniec minus tętno z początku razy stosunek pracy | przyjęte |
 | Moc znormalizowana | średnia krocząca z 30 s, czwarta potęga, średnia, czwarty pierwiastek | [4] |
 | Zmienność | moc znormalizowana do średniej | [4] |
+| Tętno wysiłku | średnia z ostatnich 30 s interwałów, w ciągłym wysiłku z całego | [10] |
+| Tętno przy tej samej pracy | 60 + (tętno wysiłku − 60) × praca odniesienia / praca; do 15% różnicy pracy | przyjęte, za [11] |
+| Koniec rozgrzewki | średnie tętno z jej ostatniej minuty, od 3 min rozgrzewki | przyjęte, za [10] |
+| Koszt tej samej pracy | tętno podzielone przez pracę z 10 min względem minut 10–20 wysiłku | za [3] |
+| Szacowany VO2max | (metry w górę na minutę × 2) / zajęta część zakresu tętna + 3,5 | [11], [12] |
 | Najlepsze odcinki | najwyższa średnia z 15 s do 2 h, pauza liczy się jako zero | – |
 | Najszybsze odcinki | najkrótszy czas na 400 m, 1 km, 5 km itd., z ułamkiem ostatniej sekundy | – |
 | Technika | średnio, w pierwszej i ostatniej ćwiartce albo w pierwszym i ostatnim interwale | [5] |
@@ -70,12 +96,105 @@ z pracy Minettiego [7], podany też w [9]:
 i −45% daje wartości w granicach odchylenia, które podaje streszczenie [7].
 Nachylenie jest obcięte do ±45%, bo dalej autorzy nie mierzyli.
 
+## Długi wysiłek
+
+„Koszt tej samej pracy” pokazuje się w ciągłym wysiłku od 40 minut. Punkt
+odniesienia to 10 minut po 10 minutach rozgrzania. Każdy następny punkt to
+średnia z 10 minut, a liczą się tylko te, w których praca różniła się od
+początku najwyżej o 15%. Początkiem zmęczenia jest chwila, od której koszt
+wynosi co najmniej +5% i nie wraca już poniżej +3%. Próg 5% jest przyjęty; to
+ten sam, którego trenerzy używają przy porównaniu połówek [2].
+
+Dryf tętna z ciągłego wysiłku liczy się tylko wtedy, gdy średnie z kolejnych
+minut leżą równo, najwyżej ok. 5 uderzeń od prostej. W sprawdzonych treningach
+równe wysiłki miały 0,3–3,9, a wędrówki, basen i miasto 6–22.
+
+## Wędrówki i trasa w terenie
+
+Od 100 m przewyższenia trasa dzieli się na podejścia i zejścia (nachylenie od
+5%), odcinki płaskie i postoje. Każda część ma czas, tętno, metry i metry na
+godzinę ruchu.
+
+- **Postój** to pauza zegarka albo ruch wolniejszy niż 0,2 m/s, chyba że
+  wysokość rośnie szybciej niż 180 m na godzinę: na stromym szlaku prawie nie
+  widać ruchu do przodu. Szybciej niż 0,5 m/s w górę w miejscu jedzie się
+  windą.
+- **Podejście** ma co najmniej 40 m i 4 min ruchu. Nie przerywa go postój,
+  wypłaszczenie do 5 min ani zejście do 15 m.
+- **Podobne podejścia** to pierwsze i ostatnie od 100 m, których nachylenie
+  różni się najwyżej o jedną trzecią. Porównanie mówi, ile metrów w górę
+  przypadło na uderzenie serca na początku i na końcu dnia.
+
+Wydajności z prędkości na wędrówce i na nartach nie ma, bo tam decyduje teren.
+
+## Szacowany VO2max
+
+Tylko na schodach, bo z biegu i z roweru liczy go sam zegarek. Metr w górę
+kosztuje ok. 2 ml tlenu na kilogram [12], a procent zakresu tętna odpowiada
+procentowi zakresu zużycia tlenu [11].
+
+- Liczą się wysiłki od 3 minut, w których tętno doszło do 80% maksymalnego:
+  kroki z całego odcinka i tętno z ostatniej minuty, a w dłuższych
+  z 10. minuty, bo później rośnie ono samo.
+- Spoczynkowego plik nie podaje, więc przyjęte jest 60. Przy tętnie od 85%
+  maksymalnego 10 uderzeń różnicy zmienia wynik o ok. 2%.
+- Przedział ±20% bierze się z błędu podobnych testów i szacunków z zegarków
+  ([przegląd](tetno-przeglad-badan.md#wydolność)).
+
+Na prawdziwych treningach interwały 4-minutowe dawały wynik w granicach 5% od
+tego, który zegarek podawał z innych dyscyplin, a odcinki 10–20 min o 8–15%
+niższy. Dlatego porównywać można tylko takie same treningi.
+
+## Seria treningów
+
+Kilka plików wybranych naraz tworzy serię. Wszystkie treningi dzieli ten sam
+schemat albo to samo szukanie interwałów i wszystkie mają te same strefy.
+
+- **Poza serią** zostają treningi bez daty, z innej dyscypliny, z inną liczbą
+  albo długością interwałów, z niepasującym schematem i z pracą różną
+  o połowę. Ekran mówi, które i dlaczego.
+- **Kierunek zmian** to prosta dopasowana metodą najmniejszych kwadratów do
+  wszystkich treningów, z prawdziwymi odstępami w czasie. Potrzeba co
+  najmniej trzech.
+- **Zmiana jest wyraźna**, gdy przekracza dwa błędy standardowe, czyli
+  z samych wahań wyszłaby rzadziej niż raz na 20 serii. Wahania to rozrzut
+  wokół prostej, ale nie mniej niż zwykły błąd pomiaru, bo z trzech treningów
+  rozrzut wychodzi czasem za mały.
+
+| Wskaźnik | Przyjęty błąd jednego pomiaru | Skąd |
+|---|---|---|
+| Tętno | 3 uderzenia | [10] |
+| Szacowany VO2max | 2%, czyli te same 3 uderzenia | [10] |
+| Praca | 1% | przyjęte |
+| Spadek po 60 s i 2 min | 25%, podzielone przez pierwiastek z liczby interwałów | 25% z [10], reszta przyjęta |
+| Czas od 90% | 1 min | przyjęte |
+| Zmiana w trakcie | 2 punkty procentowe | przyjęte |
+| TRIMP | 5% | przyjęte |
+
+Gdy rosła też praca, a tętno było już powyżej 95% maksymalnego, wniosek
+dopisuje zastrzeżenie: serce nie nadąża wtedy za pracą, więc przeliczone tętno
+maleje także od samego mocniejszego wysiłku.
+
+## Niepewny pomiar tętna
+
+Program mówi o tym sam, zanim ktoś wyciągnie wnioski:
+
+- **Pas i nadgarstek się nie zgadzają**: średnie z 30 s różnią się o ponad
+  10 uderzeń przez co najmniej 5% czasu i minutę. Przy sprawnym pasie było to
+  najwyżej 1,6% czasu. Można wtedy wziąć tętno z nadgarstka.
+- **Rytm kroków zamiast tętna**: przez co najmniej 2 min tętno równa się
+  krokom co do 3, a na początku albo na końcu przeskakuje o 15 w 10 s.
+- **Brakuje pomiaru** przez co najmniej 5% czasu bez pauz.
+- **Tętno ponad maksymalnym** ze stref (średnia z 5 s).
+
 ## Poprawki zapisu
 
 - **Podwójne kroki na schodach.** Zegarek liczy kroki po wstrząsach i na
-  schodach czasem bierze jeden za dwa. Odczyt jest dzielony na pół, gdy obok
-  jest dużo odczytów dwa razy mniejszych albo gdy tempo od 85 kroków na
-  minutę trwa przy tętnie poniżej 78% maksymalnego. Według równania ACSM
+  schodach czasem bierze jeden za dwa. Odczyt jest dzielony na pół, gdy
+  w ciągu 2 min tempo co najmniej 5 razy przeskakuje na dwa razy niższe albo
+  gdy tempo od 85 kroków na minutę trwa przy tętnie poniżej 78% maksymalnego.
+  Same odczyty dwa razy niższe nie wystarczą, bo taka bywa zwykła przerwa
+  między interwałami. Według równania ACSM
   dla stopni [8] 85 kroków po 20 cm to ok. 50 ml tlenu na kilogram na minutę,
   a tak ciężkiej pracy nie da się robić przy niskim tętnie. Równanie
   sprawdzano przy 20 i 25 krokach na minutę, więc to tylko szacunek i całą
@@ -91,10 +210,12 @@ Oryginał zostaje nietknięty, więc każdą poprawkę da się cofnąć.
 
 - Starszy trening jest zawsze pierwszy, a różnica to nowszy minus starszy.
 - Strefy i sposób podziału są te same dla obu.
-- Wniosek na górze mówi o tętnie dopiero, gdy różnica na uderzenie serca
-  przekracza 3%, bo tyle wynoszą zwykłe wahania z dnia na dzień
-  ([analiza-tetna.md](analiza-tetna.md)). Gdy sama praca różniła się o ponad
-  3%, ekran to dopisuje, bo przy większym wysiłku ta liczba rośnie sama.
+- Wniosek na górze porównuje tętno przy tej samej pracy, liczone tak jak
+  w serii. Różnicę poniżej 3% nazywa zwykłymi wahaniami z dnia na dzień
+  ([analiza-tetna.md](analiza-tetna.md)). Gdy praca różniła się o ponad 15%,
+  nie ocenia wcale.
+- Części treningu (rozgrzewka, wysiłek, przerwy, rozchodzenie) mają własną
+  tabelę.
 - Bieg i rower porównuje się tylko po tętnie.
 
 ## Sprawdzenie na prawdziwych plikach
@@ -106,9 +227,11 @@ Pliki nie są w repozytorium, a testy budują własne.
 | Odczyt | na plikach testowych biblioteki python-fitparse liczba pomiarów, średnia, najniższa i najwyższa wartość każdego kanału takie same |
 | Moc znormalizowana | taka sama jak w liczniku: 301 i 228 W |
 | Najlepsze odcinki | takie same jak w osobnym rachunku w Pythonie, od 15 s do 1 h i od 1 do 40 km |
-| Przewyższenie | średnio 9% różnicy od sumy podanej przez zegarki (połowa porównań do 7%); najgorzej tam, gdzie barometr pływał na postoju |
-| Interwały | z 12 treningów na schodach znalezione we wszystkich 10 interwałowych i w żadnym z dwóch ciągłych; w zwykłych biegach i jazdach rzadko, np. przy długim postoju w środku |
+| Przewyższenie | średnio 9% różnicy od sumy podanej przez zegarki (połowa porównań do 7%); na wędrówkach autora 3,4% |
+| Interwały | z 12 treningów na schodach znalezione we wszystkich 10 interwałowych i w żadnym z dwóch ciągłych; w zwykłych biegach i jazdach rzadko |
 | Granice z samego tętna | w większości do 15 s od tych z kroków |
+| Uzupełnianie ciszy | w plikach z wioślarza brakowało 11–34% tętna, teraz do 2%, więc TRIMP z nich był wcześniej za niski |
+| 41 losowych treningów autora | wędrówki, schody, bieżnia, wioślarz, basen, rower i narty; wszystkie się otwierają, a znalezione na nich błędy opisuje wersja 0.3.8 w [planie wersji](docelowa-funkcjonalnosc.md) |
 
 ## Czego nie traktować jako pewnik
 
@@ -130,8 +253,9 @@ Pliki nie są w repozytorium, a testy budują własne.
 
 ## Źródła
 
-Prace [1], [3], [5], [7] i [8] znam ze streszczeń (PubMed i strona uczelni),
-z [9] sam fragment ze wzorem, a strony [2], [4] i [6] czytałem bezpośrednio.
+Prace [1], [5], [7], [8] i [11] znam ze streszczeń (PubMed i strona uczelni),
+z [9] sam fragment ze wzorem, a [3], [10], [12] oraz strony [2], [4] i [6]
+czytałem w całości.
 
 1. Killick R, Fearnhead P, Eckley IA. Optimal detection of changepoints with
    a linear computational cost. J Am Stat Assoc 2012.
@@ -162,3 +286,11 @@ z [9] sam fragment ze wzorem, a strony [2], [4] i [6] czytałem bezpośrednio.
 9. Minetti AE, Pavei G. Update and extension of the ‘equivalent slope’ of
    speed-changing level locomotion in humans. J Exp Biol 2018.
    <https://doi.org/10.1242/jeb.182303>
+10. Buchheit M. Monitoring training status with HR measures: do all roads lead
+    to Rome? Front Physiol 2014. <https://doi.org/10.3389/fphys.2014.00073>
+11. Swain DP, Leutholtz BC. Heart rate reserve is equivalent to %VO2 reserve,
+    not to %VO2max. Med Sci Sports Exerc 1997.
+    <https://doi.org/10.1097/00005768-199703000-00018>
+12. von Schaumburg L i in. Submaximal testing to estimate aerobic capacity
+    using a Matrix C5x stepmill. J Hum Kinet 2022. Wzór jest z pracy Hollanda
+    z 1990 r. <https://doi.org/10.2478/hukin-2022-0055>

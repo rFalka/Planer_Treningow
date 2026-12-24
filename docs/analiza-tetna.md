@@ -31,11 +31,14 @@ się zaczął.
 |---|---|---|
 | Średnie i maksymalne w interwale | od początku do końca odcinka wysiłku | – |
 | Spadek po 60 s | średnia z ostatnich 5 s interwału minus średnia z 5 s wokół 60. sekundy przerwy; gdy większość przerw jest krótsza niż minuta, po 30 s; przy przerwach krótszych niż 30 s wcale | [1], [2] |
+| Spadek po 2 min | tak samo, gdy co najmniej połowa przerw trwa 2 min | [9] |
+| Koniec interwału | średnia z ostatnich 30 s (w odcinkach krótszych niż minuta z drugiej połowy) | okno 30 s z [1] |
+| Dojście do 90% | po ilu sekundach interwału tętno osiąga 90% maksymalnego | – |
 | Najniższe w przerwie | najniższa wartość do początku następnego interwału | – |
-| Dryf, ciągły wysiłek | druga połowa do pierwszej, licząc od 10. minuty; od 20 min wysiłku | [3], [4] |
+| Dryf, ciągły wysiłek | druga połowa do pierwszej, licząc od 10. minuty; od 20 min równego wysiłku | [3], [4] |
 | Dryf, interwały | ostatnie 30 s ostatniego interwału do ostatnich 30 s drugiego (w odcinkach krótszych niż minuta druga połowa); od trzech takich samych | przyjęte, okno 30 s z [1] |
-| Powyżej 90% | czas z tętnem od 90% maksymalnego | [5] |
-| TRIMP | minuty w Z1 × 1, Z2 × 2, …, Z5 × 5 | Edwards, za [6] |
+| Powyżej 90% | czas z tętnem od 90% maksymalnego, w całości i w samych interwałach | [5] |
+| TRIMP | minuty w strefach co 10% tętna maksymalnego: Z1 × 1, Z2 × 2, …, Z5 × 5 | Edwards, za [6] |
 | RPE × minuty | RPE całego treningu razy jego czas | [6] |
 | Na jedno uderzenie serca | droga, praca (J) albo przewyższenie na minutę wysiłku podzielone przez średnie tętno wysiłku | za [4] |
 | W zaplanowanej strefie | jaka część wysiłku zaplanowanego w Z1–Z5 była w tej strefie | – |
@@ -61,9 +64,10 @@ się nie liczy. Interwał skończony wyraźnie przed czasem nie wchodzi do dryfu
   VO₂max, o którym mówią zalecenia do interwałów [5]. Tętno dogania wysiłek
   z opóźnieniem, więc w krótkich odcinkach pokazuje za mało.
 - **TRIMP Edwardsa** ma umowne współczynniki. Zgadza się z innymi miarami
-  obciążenia, ale nie sprawdzono go z miarą fizjologiczną [6]. Zakłada
-  granice stref od 50, 60, 70, 80 i 90% tętna maksymalnego; przy granicach
-  przepisanych z zegarka liczby wyjdą inne.
+  obciążenia, ale nie sprawdzono go z miarą fizjologiczną [6]. Liczy się
+  zawsze ze stref co 10% tętna maksymalnego, nawet gdy na ekranie są inne. Do
+  wersji 0.3.7 brał granice z zegarka i po przestawieniu go na próg mleczanowy
+  ten sam trening dostawał o jedną piątą mniej.
 - **Pomiar na nadgarstku** bywa zawodny. W jednym badaniu opaska Garmin
   vívosmart HR+ zaniżała tętno średnio o 14% w interwałach na rowerze, a na
   bieżni o 0,5% [7]. W innym pas na klatce był najbliżej EKG, a czujniki
@@ -81,7 +85,8 @@ pliki nie są w repozytorium, a testy budują własne.
 ## Źródła
 
 Prace [1] i [6] sprawdziłem w pełnym tekście, pozostałe w streszczeniach
-z PubMed, a [4] na stronie wydawcy.
+z PubMed, a [4] na stronie wydawcy. Szerszy przegląd z wersji 0.3.8 jest
+w [tetno-przeglad-badan.md](tetno-przeglad-badan.md).
 
 1. Buchheit M. Monitoring training status with HR measures: do all roads lead
    to Rome? Front Physiol 2014. <https://doi.org/10.3389/fphys.2014.00073>
@@ -106,3 +111,6 @@ z PubMed, a [4] na stronie wydawcy.
 8. Gillinov S i in. Variable accuracy of wearable heart rate monitors during
    aerobic exercise. Med Sci Sports Exerc 2017.
    <https://doi.org/10.1249/MSS.0000000000001284>
+9. Mongin D i in. Heart rate recovery to assess fitness: comparison of
+   different calculation methods in a large cross-sectional study. Res Sports
+   Med 2023. <https://doi.org/10.1080/15438627.2021.1954513>

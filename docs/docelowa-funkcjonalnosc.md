@@ -208,6 +208,26 @@ Ustalenia z 23 grudnia 2026:
 - porównanie dwóch plików, najlepsze odcinki, raport dla podopiecznego jako
   tekst albo obraz oraz korekta zapisu.
 
+Uwagi autora z testów 0.3.6, zrobione w 0.3.8:
+
+- przy wskazanym punkcie każdego wykresu jest też tętno,
+- można z góry narzucić schemat treningu (rozgrzewka, interwał, przerwa,
+  rozchodzenie), np. norweski 4 × 4, żeby dokładniej analizować i porównywać
+  treningi tego samego typu; własne schematy zapisują się w ustawieniach i to
+  jedyna rzecz, którą narzędzie zapisuje,
+- więcej analiz tętna, opartych na badaniach
+  ([tetno-przeglad-badan.md](tetno-przeglad-badan.md)): przebieg interwałów,
+  spadek po 2 min, koszt tej samej pracy w długim wysiłku, szacowany VO2max ze
+  schodów, podejścia na wędrówkach, ostrzeżenia o niepewnym pomiarze i seria
+  kilku treningów w czasie,
+- sprawdzenie na 41 losowych treningach, w tym wędrówkach bez żadnego
+  schematu. Znalezione i poprawione błędy: dziury w tętnie przy oszczędnym
+  zapisie zegarka i przez to za niski TRIMP, TRIMP zależny od ustawienia stref
+  w zegarku, strome podejście liczone jako postój, wycieczka z długimi
+  przystankami uznana za interwały, kroki dzielone na pół na brzegach
+  interwałów, gdy przerwa była dwa razy wolniejsza, moc z czujnika, który nic
+  nie zmierzył, i nierozpoznane wędrówki oraz narty.
+
 Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
 [analiza-fit.md](analiza-fit.md).
 
@@ -336,6 +356,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.5** | tętno z pliku `.fit` przy treningu wytrzymałościowym, skrót dla podopiecznego i pełna analiza dla trenera, obciążenie tygodni |
 | **v0.3.6** | samodzielna analiza plików `.fit`: szukanie interwałów, tętno względem pracy, najlepsze odcinki, technika, trasa, korekta zapisu, porównanie dwóch plików i raport do wysłania |
 | **v0.3.7** | menu „Specjalistyczne”: klaster, top set z back-offem, rest-pause / myo-reps, drop set, powtórzenia na czas, AMRAP na czas i EMOM; różna liczba serii na stronę; trening zrobiony samym zegarkiem w historii |
+| **v0.3.8** | rozbudowana analiza plików `.fit`: narzucony schemat treningu, seria treningów tego samego typu, więcej analiz tętna i wydolności, wędrówki z podejściami, ostrzeżenia o niepewnym pomiarze, wiele plików naraz |
 | do poprawienia | kroki na minutę na poziomach Technogym Climb 1000, gdy autor odczyta je z maszyny ([schody-przewyzszenie.md](schody-przewyzszenie.md)) |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
-| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, piramida (rozgrzewka do top setu, potem back-off sety) i inne techniki, publikacja w sklepach |
+| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, raport z serii treningów i wykresy tętna całej serii na jednej osi, piramida (rozgrzewka do top setu, potem back-off sety) i inne techniki, publikacja w sklepach |
