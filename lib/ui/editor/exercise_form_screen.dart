@@ -12,6 +12,7 @@ import '../../domain/list_editing.dart';
 import '../../domain/plan_block.dart';
 import '../../domain/plan_notation.dart';
 import '../../domain/ramp_up.dart';
+import '../../domain/ramp_up_draft.dart';
 import '../../domain/set_result.dart';
 import '../../domain/side_sets.dart';
 import '../../domain/tempo.dart';
@@ -22,8 +23,11 @@ import '../widgets/grouped_card.dart';
 import '../widgets/number_field.dart';
 import '../widgets/segmented_pills.dart';
 import '../widgets/tile_description.dart';
+import 'discard_guard.dart';
 import 'form_bar.dart';
+import 'form_errors.dart';
 import 'plan_field.dart';
+import 'ramp_up_rows.dart';
 import 'special_goal.dart';
 import 'special_kind.dart';
 import 'week_change_dialog.dart';
@@ -136,7 +140,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   final _rest = TextEditingController();
   final _sideRest = TextEditingController();
   final _group = TextEditingController();
-  final _rampUp = TextEditingController();
+  List<RampSetDraft> _rampUp = const [];
   final _bar = TextEditingController();
   final _weightStep = TextEditingController(
     text: formatWeight(Exercise.defaultWeightStepKg),
@@ -203,7 +207,6 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _rest,
     _sideRest,
     _group,
-    _rampUp,
     _bar,
     _weightStep,
     _notes,
@@ -220,7 +223,6 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     if (widget.initial case final exercise?) _fill(exercise);
     _applyBlock();
     _untouched = _snapshot();
-    _rampUp.addListener(_suggestBar);
     _rest.addListener(_splitRest);
   }
 
@@ -273,6 +275,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _usesBodyweight,
     _isIsolation,
     _progression,
+    _rampUp,
     for (final change in _changes) '${change.fromWeek}: ${change.describe()}',
   ].join('\u0000');
 
@@ -293,7 +296,10 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     _tracksWeight = exercise.tracksWeight;
     _usesBodyweight = exercise.usesBodyweight;
     _weightStep.text = formatWeight(exercise.weightStepKg);
-    _rampUp.text = exercise.rampUp?.toString() ?? '';
+    _rampUp = [
+      for (final set in exercise.rampUp?.sets ?? const <RampSet>[])
+        RampSetDraft.of(set),
+    ];
     _bar.text = switch (exercise.rampUp?.barKg) {
       final bar? => formatWeight(bar),
       null => '',
@@ -335,14 +341,14 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
   }
 
-  /// Podpowiada zwykłą sztangę, gdy plan zaczyna od serii z samą sztangą.
-  void _suggestBar() {
-    if (_bar.text.isEmpty && RegExp('bar|sztang').hasMatch(_rampUp.text)) {
-      _bar.text = '20';
-    }
-    // Pole z ciężarem sztangi pojawia się i znika razem z seriami.
-    setState(() {});
-  }
+  /// Przy serii z samą sztangą od razu podpowiada zwykłą.
+  void _setRampUp(List<RampSetDraft> sets) => setState(() {
+    final hadBar = _usesBar;
+    _rampUp = sets;
+    if (_usesBar && !hadBar && _bar.text.isEmpty) _bar.text = '20';
+  });
+
+  bool get _usesBar => _rampUp.any((set) => set.unit == RampUnit.bar);
 
   /// Rozdziela opis przerw wklejony z planu na dwa pola: między stronami i po
   /// serii.
@@ -462,8 +468,8 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     final group = _group.text.trim().isEmpty ? null : _group.text.trim();
     final notes = parseNotes(_notes.text);
     final pace = _pace.text.trim();
-    final rampUp = _hasRampUp && _rampUp.text.trim().isNotEmpty
-        ? RampUp.parse(_rampUp.text, barKg: _parseBar(_bar.text))
+    final rampUp = _hasRampUp
+        ? RampSetDraft.readAll(_rampUp, barKg: _parseBar(_bar.text))
         : null;
     if (goal case TechniqueGoal(:final technique)) {
       return SpecialExercise(
@@ -722,11 +728,7 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
   }
 
   void _save({required bool addAnother}) {
-    final invalid = _form.currentState!.validateGranularly();
-    if (invalid.isNotEmpty) {
-      Scrollable.ensureVisible(invalid.first.context, alignment: 0.1);
-      return;
-    }
+    if (showFormErrors(_form.currentState!)) return;
     try {
       final exercise = _build();
       Navigator.of(context).pop((exercise: exercise, addAnother: addAnother));
@@ -735,21 +737,17 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
   }
 
-  Future<void> _leave() async {
-    if (_snapshot() != _untouched && !await confirmDiscard(context)) return;
-    if (mounted) Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
+    return DiscardGuard(
+      hasChanges: () => _snapshot() != _untouched,
+      message: tr(
+        'To ćwiczenie nie zostało jeszcze zapisane.',
+        'This exercise has not been saved yet.',
+      ),
       child: Scaffold(
-        appBar: FormBar(title: _title, onClose: _leave),
+        appBar: FormBar(title: _title),
         // Zwykła kolumna zamiast listy: lista nie tworzy pól poza ekranem,
         // więc formularz by ich nie sprawdził.
         body: SingleChildScrollView(
@@ -902,26 +900,12 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
                   _startSideChoice(context),
                 ],
                 if (_hasRampUp) ...[
-                  _field(
-                    _rampUp,
-                    tr(
-                      'Serie rozgrzewkowe (opcjonalnie)',
-                      'Warm-up sets (optional)',
-                    ),
-                    hint: tr(
-                      'np. 10 bar, 6 @ 60%, 3 @ 80%',
-                      'e.g. 10 bar, 6 @ 60%, 3 @ 80%',
-                    ),
-                    helper: tr(
-                      'bar = sama sztanga, BW = masa ciała, '
-                          '% = część ciężaru docelowego',
-                      'bar = empty bar, BW = body weight, % = share of the '
-                          'target weight',
-                    ),
-                    check: _optional(_checkRampUp),
-                    lines: 2,
+                  RampUpRows(
+                    sets: _rampUp,
+                    onChanged: _setRampUp,
+                    usesBodyweight: _usesBodyweight,
                   ),
-                  if (_rampUp.text.trim().isNotEmpty)
+                  if (_rampUp.isNotEmpty)
                     _field(
                       _bar,
                       tr('Ciężar sztangi (kg)', 'Bar weight (kg)'),
@@ -1383,13 +1367,13 @@ class _ExerciseFormScreenState extends State<ExerciseFormScreen> {
     }
   }
 
-  /// Sprawdza sam zapis serii. Ciężar sztangi sprawdza osobne pole.
-  void _checkRampUp(String text) => RampUp.parse(text, barKg: 20);
-
+  /// Błędy serii stoją przy ich komórkach, więc tu liczy się sama sztanga.
   void _checkBar(String text) {
     final bar = _parseBar(text);
-    if (messageFrom(_checkRampUp, _rampUp.text) == null) {
-      RampUp.parse(_rampUp.text, barKg: bar);
+    try {
+      RampSetDraft.readAll(_rampUp, barKg: bar);
+    } on CellException {
+      return;
     }
   }
 }

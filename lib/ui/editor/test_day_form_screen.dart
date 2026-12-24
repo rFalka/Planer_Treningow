@@ -193,7 +193,6 @@ class _TestDayFormScreenState extends State<TestDayFormScreen> {
         title: widget.initial == null
             ? tr('Nowy test', 'New test')
             : tr('Test', 'Test'),
-        onClose: () => Navigator.of(context).pop(),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

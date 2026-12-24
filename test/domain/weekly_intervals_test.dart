@@ -94,31 +94,17 @@ Week 9: 5 x 10 min''';
       expect(second.skippedWeeks, {1, 3, 9});
     });
 
-    test('tekst w polu wraca do tego samego protokołu', () {
-      const weeks = (first: 7, count: 6);
-      final weekly = WeeklyIntervals.parse('''
-Tydzień 7: 6 × 2 min, 2 min Z1
-Tydzień 8: 8 × 2 min, 2 min Z1
-Tydzień 11: 4 × 4 min, 3 min Z1''', weeks: weeks);
-      final text = WeeklyIntervals.format(
-        weekly.first,
-        weekly.changes,
-        weeks: weeks,
+    test('zakres tygodni zaczyna się od pierwszego z nich', () {
+      final weekly = WeeklyIntervals.parse(
+        '''
+Tydzień 7: 6 × 2 min
+Tydzień 8–10: 8 × 2 min
+Tydzień 11–12: 4 × 4 min''',
+        weeks: (first: 7, count: 6),
       );
-      expect(
-        text,
-        'Tydzień 7: 6 × 2 min, przerwa 2 min Z1\n'
-        'Tydzień 8–10: 8 × 2 min, przerwa 2 min Z1\n'
-        'Tydzień 11–12: 4 × 4 min, przerwa 3 min Z1',
-      );
-      final again = WeeklyIntervals.parse(text, weeks: weeks);
-      expect(_first(again), _first(weekly));
-      expect(_changes(again), _changes(weekly));
-      // Bez tygodni w planie zostaje sam pierwszy zapis.
-      expect(
-        WeeklyIntervals.format(weekly.first, weekly.changes, weeks: null),
-        '6 × 2 min, przerwa 2 min Z1',
-      );
+      expect(_first(weekly), '6 × 2 min');
+      expect(_changes(weekly), {2: '8 × 2 min', 5: '4 × 4 min'});
+      expect(weekly.skippedWeeks, isEmpty);
     });
 
     test('błędy mówią, którego tygodnia dotyczą', () {

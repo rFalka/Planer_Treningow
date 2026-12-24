@@ -3,14 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/language.dart';
 import '../theme.dart';
 import '../widgets/circle_button.dart';
-import '../widgets/confirm_dialog.dart';
 
 /// Pasek formularza na cały ekran: zamknięcie bez zapisu i tytuł na środku.
 class FormBar extends StatelessWidget implements PreferredSizeWidget {
-  const FormBar({super.key, required this.title, required this.onClose});
+  const FormBar({super.key, required this.title});
 
   final String title;
-  final VoidCallback onClose;
 
   static const _height = 64.0;
 
@@ -27,7 +25,9 @@ class FormBar extends StatelessWidget implements PreferredSizeWidget {
         child: CircleButton(
           icon: Icons.close_rounded,
           tooltip: tr('Zamknij bez zapisu', 'Close without saving'),
-          onPressed: onClose,
+          // Tak samo jak cofnięcie w telefonie, więc formularz może zapytać
+          // o niezapisane zmiany.
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
     ),
@@ -36,15 +36,3 @@ class FormBar extends StatelessWidget implements PreferredSizeWidget {
     actions: const [SizedBox(width: screenPadding + 44)],
   );
 }
-
-/// Pyta, czy porzucić niezapisane zmiany w ćwiczeniu.
-Future<bool> confirmDiscard(BuildContext context) => confirm(
-  context,
-  title: tr('Odrzucić zmiany?', 'Discard changes?'),
-  message: tr(
-    'To ćwiczenie nie zostało jeszcze zapisane.',
-    'This exercise has not been saved yet.',
-  ),
-  action: tr('Odrzuć', 'Discard'),
-  cancel: tr('Wróć do edycji', 'Keep editing'),
-);

@@ -15,6 +15,7 @@ import 'package:planer_treningow/ui/widgets/number_field.dart';
 import 'package:planer_treningow/ui/widgets/time_chart.dart';
 
 import '../recordings.dart';
+import 'cells.dart';
 import 'recording_tool.dart';
 
 void main() {
@@ -199,18 +200,9 @@ void main() {
   });
 
   group('narzucony schemat', () {
-    Future<void> enter(RecordingTool tool, String text) async {
-      await tool.tapText('Schemat');
-      await tool.tester.enterText(
-        find.widgetWithText(TextFormField, 'Część główna'),
-        text,
-      );
-      await tool.tapText('Dopasuj do wykresu');
-    }
-
     testWidgets('trafia w swoje miejsce i daje się przesunąć', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
-      await enter(tool, '6 x 3 min, 3 min');
+      await tool.buildScheme(intervals: '6', work: '3', rest: '3');
       expect(find.textContaining('6 z 6, pierwszy od 10:00.'), findsOneWidget);
       await tool.tap(find.byTooltip('Przesuń o 5 s później'));
       expect(find.textContaining('6 z 6, pierwszy od 10:05.'), findsOneWidget);
@@ -219,20 +211,35 @@ void main() {
 
     testWidgets('mówi, gdy nie pasuje', (tester) async {
       final tool = await RecordingTool.showing(tester, run);
-      await enter(tool, '5 x 6 min, 1 min');
+      await tool.buildScheme(intervals: '5', work: '6', rest: '1');
       expect(find.textContaining('słabo pasuje'), findsOneWidget);
     });
 
-    testWidgets('niezrozumiały albo za długi daje błąd przy polu', (
+    testWidgets('pusty nie przejdzie, a za długi zostaje do poprawki', (
       tester,
     ) async {
       final tool = await RecordingTool.showing(tester, run);
-      await enter(tool, 'dużo');
-      expect(find.textContaining('Nie widzę długości'), findsOneWidget);
-      await enter(tool, '');
-      expect(find.text('Wpisz część główną.'), findsOneWidget);
-      await enter(tool, '2 x 60 min, 5 min');
+      await tool.tapText('Schemat');
+      await tool.tapText('Ułóż własny');
+      await tool.tapText('Dopasuj do wykresu');
+      expect(find.text('Dodaj co najmniej jeden wysiłek.'), findsOneWidget);
+      await tool.tap(find.byTooltip('Zamknij bez zapisu'));
+
+      await tool.buildScheme(intervals: '2', work: '60', rest: '5');
       expect(find.textContaining('krótszy niż pierwszy'), findsOneWidget);
+      await tool.tapText('Zmień');
+      expect(tester.textIn('Wysiłek: długość'), '60');
+      await tester.enterCell('Wysiłek: długość', '3');
+      await tool.tap(find.byTooltip('Zamknij bez zapisu'));
+      await tool.tapText('Wróć do edycji');
+      await tool.tapText('Dopasuj do wykresu');
+      expect(find.textContaining('krótszy niż pierwszy'), findsNothing);
+      expect(find.textContaining('2 z 2'), findsOneWidget);
+    });
+
+    testWidgets('po nieudanym zostaje dotychczasowy podział', (tester) async {
+      final tool = await RecordingTool.showing(tester, run);
+      await tool.buildScheme(intervals: '2', work: '60', rest: '5');
       expect(find.textContaining('Interwały nałożone'), findsOneWidget);
     });
 

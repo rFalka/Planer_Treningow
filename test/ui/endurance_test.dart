@@ -20,6 +20,7 @@ import 'package:planer_treningow/ui/widgets/number_field.dart';
 import 'package:planer_treningow/ui/widgets/protocol_player.dart';
 
 import '../endurance.dart';
+import 'cells.dart';
 import 'fakes.dart';
 
 const _table = '''
@@ -147,29 +148,42 @@ void main() {
       await tapText(tester, 'Dodaj trening wytrzymałościowy');
     }
 
-    testWidgets('protokół wpisuje się w zapisie z planu', (tester) async {
+    testWidgets('protokół układa się z komórek', (tester) async {
       await openForm(tester);
       await enter(tester, 'Nazwa ćwiczenia', 'Interwały');
       await tapText(tester, 'Wioślarz');
       expect(_field('Nachylenie w % (opcjonalnie)'), findsNothing);
-      await enter(tester, 'Rozgrzewka (opcjonalnie)', '5 min Z2 -> 1 min Z4');
-      await enter(tester, 'Część główna', '4 x 500 m, 2 min przerwy');
-      await enter(tester, 'Rozchodzenie (opcjonalnie)', '5 min Z1');
+      await tapText(tester, 'Dodaj element rozgrzewki');
+      await tester.enterCell('Rozgrzewka 1: długość', '5');
+      await tapText(tester, 'Dodaj element rozgrzewki');
+      await tester.enterCell('Rozgrzewka 2: długość', '1');
+      await tester.chooseIntensity('Rozgrzewka 2', 'Z4');
+      await tester.addPart('Interwały na dystans');
+      await tester.enterCell('Interwały', '4');
+      await tester.enterCell('Wysiłek: długość', '500');
+      await tapText(tester, 'Dodaj element rozchodzenia');
+      await tester.enterCell('Rozchodzenie 1: długość', '5');
       // Podgląd liczy cały trening.
-      expect(find.text('razem 17 min + 2 km'), findsOneWidget);
+      expect(find.text('Razem 17 min + 2 km'), findsOneWidget);
       await enter(tester, 'Wskazówki (opcjonalnie)', '- Równe tempo.');
       await tapText(tester, 'Zapisz');
 
       final exercise = await saved();
       expect(exercise.equipment, EnduranceEquipment.rower);
       expect(exercise.goal, '4 × 500 m, przerwa 2 min');
-      expect(exercise.protocol.warmUp, hasLength(2));
+      expect(
+        exercise.protocol.outline,
+        '5 min Z2 → 1 min Z4 → 4 × 500 m, przerwa 2 min → 5 min Z1',
+      );
       expect(exercise.notes, ['Równe tempo.']);
-      expect(find.textContaining('4 × 500 m, przerwa 2 min'), findsOneWidget);
+      expect(
+        find.textContaining(keepUnits('4 × 500 m, przerwa 2 min')),
+        findsOneWidget,
+      );
       expect(find.text('Wioślarz'), findsOneWidget);
     });
 
-    testWidgets('tabela z PDF rozchodzi się po polach', (tester) async {
+    testWidgets('tabela z PDF rozchodzi się po komórkach', (tester) async {
       await openForm(tester, weeks: 4);
       await tapText(tester, 'Wklej protokół z PDF');
       final dialog = find.byType(AlertDialog);
@@ -183,15 +197,24 @@ void main() {
         find.textContaining('Nie widzę tu części głównej'),
         findsOneWidget,
       );
+      // Tekst, którego nie da się odczytać, też zostaje w oknie do poprawki.
+      await tester.enterText(field, 'Warm-up: 6 minutes szybko\nWeek 1: 5 min');
+      await tapText(tester, 'Wczytaj');
+      expect(find.textContaining('Nie rozumiem „szybko”'), findsOneWidget);
       await tester.enterText(field, _table);
       await tapText(tester, 'Wczytaj');
       expect(dialog, findsNothing);
-      expect(find.text('Od tygodnia 1 · razem 38 min'), findsOneWidget);
-      expect(find.text('Od tygodnia 2 · razem 49 min 30 s'), findsOneWidget);
       expect(
         find.text('Tygodnie spoza tego bloku się nie zapiszą: 5.'),
         findsOneWidget,
       );
+      expect(tester.textIn('Rozgrzewka 1: długość'), '6');
+      expect(tester.textIn('Interwały'), '6');
+      expect(find.text('Tydzień 1: razem 38 min'), findsOneWidget);
+      await tap(tester, find.bySemanticsLabel('Tydzień 2, ze zmianą'));
+      expect(tester.textIn('Interwały'), '8');
+      expect(tester.textIn('Przerwa: długość'), '2:30');
+      expect(find.text('Tydzień 2: razem 49 min 30 s'), findsOneWidget);
       await tapText(tester, 'Zapisz');
 
       final exercise = await saved();
@@ -205,24 +228,25 @@ void main() {
         'First two intervals should feel moderately demanding.',
       ]);
 
-      // Zapisane ćwiczenie wraca do pól w tej samej postaci.
+      // Zapisane ćwiczenie wraca do komórek w tej samej postaci.
       await tapText(tester, 'VO2max');
-      expect(
-        find.text(
-          'Tydzień 1: 6 × 2 min, przerwa 2 min Z1\n'
-          'Tydzień 2–4: 8 × 2 min, przerwa 2 min 30 s Z1',
-        ),
-        findsOneWidget,
-      );
+      expect(tester.textIn('Interwały'), '6');
+      await tap(tester, find.bySemanticsLabel('Tydzień 4'));
+      expect(tester.textIn('Interwały'), '8');
+      expect(find.textContaining('Tak jak w tygodniu 2'), findsOneWidget);
       await tapText(tester, 'Zapisz');
-      expect((await saved()).inWeek(3).goal, exercise.inWeek(3).goal);
+      final again = await saved();
+      expect(again.protocol, exercise.protocol);
+      expect(again.changes, hasLength(1));
+      expect(again.inWeek(3).goal, exercise.inWeek(3).goal);
     });
 
     testWidgets('wklejony protokół bez rozgrzewki zostawia wpisaną', (
       tester,
     ) async {
       await openForm(tester);
-      await enter(tester, 'Rozgrzewka (opcjonalnie)', '5 min Z2');
+      await tapText(tester, 'Dodaj element rozgrzewki');
+      await tester.enterCell('Rozgrzewka 1: długość', '5');
       await tapText(tester, 'Wklej protokół z PDF');
       await tester.enterText(
         find.descendant(
@@ -232,41 +256,53 @@ void main() {
         'AirBike: 4 x 4 min, 3 min Z1',
       );
       await tapText(tester, 'Wczytaj');
-      expect(find.text('razem 30 min'), findsOneWidget);
+      expect(find.text('Razem 30 min'), findsOneWidget);
     });
 
-    testWidgets('błąd jest przy polu, a protokół się nie zapisuje', (
+    testWidgets('błąd jest przy komórce, a protokół się nie zapisuje', (
       tester,
     ) async {
-      await openForm(tester);
+      await openForm(tester, weeks: 4);
       await enter(tester, 'Nazwa ćwiczenia', 'Test');
-      await enter(tester, 'Część główna', '6 x szybko');
       await tapText(tester, 'Inny');
       await tapText(tester, 'Zapisz');
-      expect(find.textContaining('Nie widzę długości odcinka'), findsOneWidget);
+      expect(find.text('Dodaj co najmniej jeden wysiłek.'), findsOneWidget);
       expect(find.text('Wpisz nazwę sprzętu.'), findsOneWidget);
       await enter(tester, 'Nazwa sprzętu', 'Orbitrek');
-      await enter(tester, 'Część główna', 'Tydzień 1: 20 min Z2');
+
+      await tester.addPart('Ciągły wysiłek');
+      await tester.enterCell('Wysiłek: długość', '');
       await tapText(tester, 'Zapisz');
-      expect(
-        find.textContaining('Ten plan nie jest podzielony na tygodnie'),
-        findsOneWidget,
-      );
-      await enter(tester, 'Część główna', '20 min Z2');
+      expect(find.text('Wpisz długość.'), findsOneWidget);
+      // Poprawiona komórka od razu traci błąd.
+      await tester.enterCell('Wysiłek: długość', '20');
+      expect(find.text('Wpisz długość.'), findsNothing);
+
+      // Błąd w tygodniu, którego nie widać, przełącza na ten tydzień.
+      await tap(tester, find.bySemanticsLabel('Tydzień 3'));
+      await tester.enterCell('Wysiłek: długość', '');
+      await tap(tester, find.bySemanticsLabel('Tydzień 1'));
       await tapText(tester, 'Zapisz');
-      expect((await saved()).equipmentLabel, 'Orbitrek');
+      expect(find.text('Wpisz długość.'), findsOneWidget);
+      expect(find.textContaining('Zmiana od tygodnia 3'), findsOneWidget);
+      await tapText(tester, 'Usuń zmianę');
+      await tapText(tester, 'Zapisz');
+      final exercise = await saved();
+      expect(exercise.equipmentLabel, 'Orbitrek');
+      expect(exercise.goal, '20 min 70% HRmax');
+      expect(exercise.changes, isEmpty);
     });
 
     testWidgets('niezapisany protokół nie ginie bez pytania', (tester) async {
       await openForm(tester);
-      await enter(tester, 'Część główna', '20 min Z2');
+      await tester.addPart('Równe interwały');
       await tapTooltip(tester, 'Zamknij bez zapisu');
       expect(find.text('Odrzucić zmiany?'), findsOneWidget);
       await tapText(tester, 'Wróć do edycji');
-      expect(_field('Część główna'), findsOneWidget);
+      expect(tester.textIn('Interwały'), '6');
       await tapTooltip(tester, 'Zamknij bez zapisu');
       await tapText(tester, 'Odrzuć');
-      expect(_field('Część główna'), findsNothing);
+      expect(find.text('Równe interwały'), findsNothing);
     });
 
     testWidgets('protokołu nie da się połączyć w superserię', (tester) async {
@@ -898,7 +934,6 @@ void main() {
     await tapText(tester, 'Bieganie');
     await tapText(tester, 'Część główna (1)');
     await tapText(tester, 'Próg mleczanowy');
-    await tapText(tester, 'Jak zapisać protokół');
     await tapText(tester, 'Wklej protokół z PDF');
     expect(find.text('Wczytaj'), findsOneWidget);
   });

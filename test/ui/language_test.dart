@@ -10,6 +10,7 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/language.dart';
+import 'package:planer_treningow/domain/plan_block.dart';
 import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
@@ -273,6 +274,63 @@ void main() {
         await tester.pumpAndSettle();
       }
     });
+  });
+
+  testWidgets('kreator z komórek nie ma polskich tekstów', (tester) async {
+    plans = FakePlanRepository([
+      TrainingPlan(
+        id: 'own',
+        name: 'Mine',
+        blocks: [
+          PlanBlock(weeks: 4, workouts: [Workout(name: 'A')]),
+        ],
+      ),
+    ]);
+    await open(tester, settings: english, screen: _narrowPhone);
+    await tap(tester, find.text('Edit'));
+    await tap(tester, find.text('Block 1'));
+    await tap(tester, find.text('A'));
+    await tap(tester, find.text('Main part (0)'));
+
+    await tap(tester, find.text('Exercise'));
+    await tap(tester, find.text('Add a warm-up set'));
+    await tap(tester, find.text('Add a warm-up set'));
+    await tap(tester, find.text('Save'));
+    expect(find.text('1 to 99.'), findsNWidgets(2));
+    expectEnglish(tester, 'serie rozgrzewkowe z błędami');
+    await tap(tester, find.byTooltip('Unit: %'));
+    expectEnglish(tester, 'jednostki ciężaru');
+    await back(tester);
+    await tap(tester, find.text('Paste'));
+    expectEnglish(tester, 'wklejanie serii rozgrzewkowych');
+    await back(tester);
+    await back(tester);
+    expectEnglish(tester, 'pytanie o zmiany');
+    await tap(tester, find.text('Discard'));
+
+    await tap(tester, find.text('Add an endurance workout'));
+    await tap(tester, find.text('Add a warm-up element'));
+    await tap(tester, find.text('Add a cooldown element'));
+    await tap(tester, find.text('Add a main part element'));
+    expectEnglish(tester, 'układy');
+    await tap(tester, find.text('From studies'));
+    expectEnglish(tester, 'protokoły z badań');
+    await tap(tester, find.text('Norwegian 4 × 4'));
+    await tap(tester, find.bySemanticsLabel('Week 3'));
+    await tap(tester, find.byTooltip('Intervals: more'));
+    expect(find.text('Remove change'), findsOneWidget);
+    expectEnglish(tester, 'zmiana w tygodniu');
+    await tap(tester, find.bySemanticsLabel('Intensity: Work'));
+    expectEnglish(tester, 'intensywność');
+    await tap(tester, find.text('watts'));
+    await tap(tester, find.text('Set'));
+    expectEnglish(tester, 'intensywność z błędem');
+    await back(tester);
+    await tap(tester, find.text('Save'));
+    expect(find.text('Enter the length.'), findsNWidgets(2));
+    expectEnglish(tester, 'protokół z błędami');
+    await tap(tester, find.text('Paste a protocol from PDF'));
+    expectEnglish(tester, 'wklejanie protokołu');
   });
 
   testWidgets('trening po angielsku nie ma polskich tekstów', (tester) async {

@@ -11,6 +11,7 @@ import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/widgets/time_chart.dart';
 
 import '../recordings.dart';
+import 'cells.dart';
 import 'fakes.dart';
 
 /// Obsługa narzędzia do analizy plików .fit w testach ekranu.
@@ -79,6 +80,22 @@ class RecordingTool {
   }
 
   Future<void> tapText(String text) => tap(find.text(text).last);
+
+  /// Układa z komórek schemat z równych interwałów i kładzie go na zapisie.
+  /// Długości są w minutach.
+  Future<void> buildScheme({
+    required String intervals,
+    required String work,
+    required String rest,
+  }) async {
+    await tapText('Schemat');
+    await tapText('Ułóż własny');
+    await tester.addPart('Równe interwały');
+    await tester.enterCell('Interwały', intervals);
+    await tester.enterCell('Wysiłek: długość', work);
+    await tester.enterCell('Przerwa: długość', rest);
+    await tapText('Dopasuj do wykresu');
+  }
 
   /// Sprawdza, że nic nie wyszło poza ekran i że nie ma na nim polskich
   /// tekstów oprócz nazwy aplikacji.

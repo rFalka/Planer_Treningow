@@ -4,21 +4,21 @@ import '../../data/plan_repository.dart';
 import '../../domain/endurance_protocol.dart';
 import '../../domain/errors.dart';
 import '../../domain/language.dart';
-import '../../domain/protocol_notation.dart';
 import '../../domain/recording/effort_signal.dart';
 import '../../domain/recording/protocol_fitting.dart';
 import '../../domain/recording/recording_setup.dart';
 import '../../domain/recording/workout_scheme.dart';
-import '../editor/plan_field.dart';
 import '../formatting.dart';
+import '../protocol/scheme_screen.dart';
 import '../settings_controller.dart';
 import '../widgets/note_dialog.dart';
 import '../widgets/placement_row.dart';
+import '../widgets/protocol_overview.dart';
 import '../widgets/tile_description.dart';
 import 'scheme_sheet.dart';
 
 /// Schemat narzucony z góry: co w zapisie jest rozgrzewką, wysiłkiem, przerwą
-/// i rozchodzeniem. Można go wybrać z gotowych albo wpisać.
+/// i rozchodzeniem. Można go wybrać z gotowych albo ułożyć z komórek.
 class SchemeFields extends StatefulWidget {
   const SchemeFields({
     super.key,
@@ -38,63 +38,30 @@ class SchemeFields extends StatefulWidget {
 }
 
 class _SchemeFieldsState extends State<SchemeFields> {
-  final _form = GlobalKey<FormState>();
-  final _warmUp = TextEditingController();
-  final _main = TextEditingController();
-  final _coolDown = TextEditingController();
   String? _error;
+
+  /// Schemat, którego nie udało się położyć na zapisie. Zostaje do poprawki.
+  EnduranceProtocol? _rejected;
 
   /// Podpowiedź przy zapisywaniu, np. nazwa wybranego schematu.
   String _name = '';
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.setup.protocol case final protocol?) _write(protocol);
-  }
+  EnduranceProtocol? get _protocol => _rejected ?? widget.setup.protocol;
 
-  @override
-  void dispose() {
-    _warmUp.dispose();
-    _main.dispose();
-    _coolDown.dispose();
-    super.dispose();
-  }
-
-  void _write(EnduranceProtocol protocol) {
-    _warmUp.text = formatParts(protocol.warmUp);
-    _main.text = protocol.summary;
-    _coolDown.text = formatParts(protocol.coolDown);
-  }
-
-  static void _checkMain(String text) {
-    if (parseProtocolParts(text, isMain: true).isEmpty) {
-      throw ValidationException(
-        tr('Wpisz część główną.', 'Enter the main part.'),
-      );
-    }
-  }
-
-  /// Schemat z pól; `null`, gdy któreś ma błąd, który widać przy polu.
-  EnduranceProtocol? _read() => _form.currentState!.validate()
-      ? parseProtocol(
-          _main.text,
-          warmUp: _warmUp.text,
-          coolDown: _coolDown.text,
-        )
-      : null;
-
-  void _place({bool? followsChart}) {
-    final protocol = _read();
-    if (protocol == null) return;
+  void _place(EnduranceProtocol protocol, {bool? followsChart}) {
     try {
       widget.onChanged(
         widget.setup.placing(protocol, followsChart: followsChart),
       );
-      setState(() => _error = null);
-      FocusScope.of(context).unfocus();
+      setState(() {
+        _error = null;
+        _rejected = null;
+      });
     } on AppException catch (error) {
-      setState(() => _error = error.message);
+      setState(() {
+        _error = error.message;
+        _rejected = protocol;
+      });
     }
   }
 
@@ -102,13 +69,15 @@ class _SchemeFieldsState extends State<SchemeFields> {
     final scheme = await chooseScheme(context, plans: widget.plans);
     if (scheme == null || !mounted) return;
     _name = scheme.name;
-    _write(scheme.protocol);
-    _place();
+    _place(scheme.protocol);
   }
 
-  Future<void> _save() async {
-    final protocol = _read();
-    if (protocol == null) return;
+  Future<void> _edit() async {
+    final protocol = await SchemeScreen.open(context, initial: _protocol);
+    if (protocol != null && mounted) _place(protocol);
+  }
+
+  Future<void> _save(EnduranceProtocol protocol) async {
     final settings = SettingsScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final name = await showSchemeNameDialog(context, initial: _name);
@@ -134,9 +103,10 @@ class _SchemeFieldsState extends State<SchemeFields> {
   }
 
   @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: Column(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final protocol = _protocol;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
@@ -145,68 +115,38 @@ class _SchemeFieldsState extends State<SchemeFields> {
           icon: const Icon(Icons.format_list_bulleted_rounded),
           label: Text(tr('Wybierz schemat', 'Choose a scheme')),
         ),
-        _fields(Theme.of(context)),
-        if (_error case final error?)
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+        if (protocol == null)
+          TextButton.icon(
+            onPressed: _edit,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(tr('Ułóż własny', 'Build your own')),
+          )
+        else ...[
+          Text(keepUnits(protocol.outline), style: theme.textTheme.bodyLarge),
+          ProtocolStrip(steps: protocol.steps),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: _edit,
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(tr('Zmień', 'Change')),
+              ),
+              TextButton.icon(
+                onPressed: () => _save(protocol),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: Text(tr('Zapisz schemat', 'Save the scheme')),
+              ),
+            ],
           ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            FilledButton(
-              onPressed: _place,
-              child: Text(tr('Dopasuj do wykresu', 'Fit to the chart')),
-            ),
-            TextButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.bookmark_add_outlined),
-              label: Text(tr('Zapisz schemat', 'Save the scheme')),
-            ),
-          ],
-        ),
-        if (widget.setup.placed case final placed?)
+        ],
+        if (_error case final error?)
+          Text(error, style: TextStyle(color: theme.colorScheme.error))
+        else if (widget.setup.placed case final placed?)
           ..._placement(widget.setup, placed),
       ],
-    ),
-  );
-
-  Widget _fields(ThemeData theme) => Theme(
-    // Zwykłe tło pola jest takie samo jak karty, na której leży.
-    data: theme.copyWith(
-      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-        fillColor: theme.colorScheme.surfaceContainerHighest,
-      ),
-    ),
-    child: Column(
-      spacing: 10,
-      children: [
-        PlanField(
-          controller: _warmUp,
-          label: tr('Rozgrzewka (opcjonalnie)', 'Warm-up (optional)'),
-          hint: tr('np. 6 min', 'e.g. 6 min'),
-          check: parseProtocolParts,
-        ),
-        PlanField(
-          controller: _main,
-          label: tr('Część główna', 'Main part'),
-          hint: tr(
-            'np. 4 × 4 min, przerwa 3 min',
-            'e.g. 4 × 4 min, 3 min recovery',
-          ),
-          check: _checkMain,
-        ),
-        PlanField(
-          controller: _coolDown,
-          label: tr('Rozchodzenie (opcjonalnie)', 'Cooldown (optional)'),
-          hint: tr('np. 9 min', 'e.g. 9 min'),
-          check: parseProtocolParts,
-        ),
-      ],
-    ),
-  );
+    );
+  }
 
   List<Widget> _placement(RecordingSetup setup, PlacedProtocol placed) {
     final work = setup.split.work;
@@ -246,7 +186,7 @@ class _SchemeFieldsState extends State<SchemeFields> {
             ),
           ),
           value: setup.followsChart,
-          onChanged: (value) => _place(followsChart: value),
+          onChanged: (value) => _place(setup.protocol!, followsChart: value),
         ),
       if (!placed.isClear)
         Text(

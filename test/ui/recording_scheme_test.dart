@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/workout_scheme.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/domain/workout.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/recording/parts_card.dart';
 
 import '../endurance.dart';
@@ -22,16 +23,6 @@ final _stairs = recordingOf(
 );
 
 void main() {
-  String textIn(WidgetTester tester, String label) => tester
-      .widget<TextField>(
-        find.descendant(
-          of: find.widgetWithText(TextFormField, label),
-          matching: find.byType(TextField),
-        ),
-      )
-      .controller!
-      .text;
-
   Finder rowOf(String name) => find.ancestor(
     of: find.descendant(of: find.byType(PartsCard), matching: find.text(name)),
     matching: find.byType(InkWell),
@@ -51,9 +42,10 @@ void main() {
     await tool.tapText('Wybierz schemat');
     await tool.tapText('Norweski 4 × 4');
 
-    expect(textIn(tester, 'Rozgrzewka (opcjonalnie)'), '6 min');
-    expect(textIn(tester, 'Część główna'), '4 × 4 min, przerwa 3 min');
-    expect(textIn(tester, 'Rozchodzenie (opcjonalnie)'), '9 min');
+    expect(
+      find.text(keepUnits('6 min → 4 × 4 min, przerwa 3 min → 9 min')),
+      findsOneWidget,
+    );
     expect(find.textContaining('4 z 4, pierwszy od 6:0'), findsOneWidget);
 
     final [_, warmUp, ...] = cellsOf(tester, 'Rozgrzewka');
@@ -84,11 +76,7 @@ void main() {
 
   testWidgets('własny schemat zapisuje się i daje usunąć', (tester) async {
     final tool = await RecordingTool.showing(tester, _stairs);
-    await tool.tapText('Schemat');
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Część główna'),
-      '4 x 4 min, 3 min',
-    );
+    await tool.buildScheme(intervals: '4', work: '4', rest: '3');
     await tool.tapText('Zapisz schemat');
     await tester.enterText(find.byType(TextField).last, 'Schody w piątek');
     await tool.tap(find.widgetWithText(FilledButton, 'Zapisz'));
@@ -128,7 +116,10 @@ void main() {
     await tool.tapText('Wybierz schemat');
     expect(find.text('Z moich planów'), findsOneWidget);
     await tool.tapText('Schody Z5');
-    expect(textIn(tester, 'Część główna'), '4 × 4 min Z5, przerwa 3 min');
+    expect(
+      find.text(keepUnits('6 min Z2 → 4 × 4 min Z5, przerwa 3 min')),
+      findsOneWidget,
+    );
     expect(find.textContaining('4 z 4'), findsOneWidget);
   });
 

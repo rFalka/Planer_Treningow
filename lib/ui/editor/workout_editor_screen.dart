@@ -579,7 +579,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       label: exercise.equipmentLabel,
       title: exercise.name,
       subtitle: [
-        exercise.goal,
+        keepUnits(exercise.goal),
         noBreak(
           tr(
             'razem ${exercise.protocol.total}',

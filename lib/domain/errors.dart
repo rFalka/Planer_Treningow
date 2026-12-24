@@ -17,6 +17,12 @@ final class ValidationException extends AppException {
   const ValidationException(super.message);
 }
 
+/// Błąd jednej komórki kreatora, np. pusta długość. Komunikat stoi pod tą
+/// komórką, więc karta, na której ona leży, już go nie powtarza.
+final class CellException extends ValidationException {
+  const CellException(super.message);
+}
+
 /// Operacja jest niedozwolona w obecnym stanie treningu, np. dopisanie serii
 /// po jego zakończeniu.
 final class SessionStateException extends AppException {

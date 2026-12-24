@@ -149,10 +149,7 @@ class _WatchWorkoutScreenState extends State<WatchWorkoutScreen> {
     final theme = Theme.of(context);
     final run = _run;
     return Scaffold(
-      appBar: FormBar(
-        title: tr('Trening z zegarka', 'Workout from a watch'),
-        onClose: () => Navigator.of(context).pop(),
-      ),
+      appBar: FormBar(title: tr('Trening z zegarka', 'Workout from a watch')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(screenPadding, 8, screenPadding, 24),
         child: Column(

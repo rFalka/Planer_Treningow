@@ -6,7 +6,8 @@ import 'protocol_notation.dart';
 import 'text_cleaning.dart';
 import 'week_change.dart';
 
-/// Część główna protokołu na kolejne tygodnie, tak jak wpisuje ją trener:
+/// Część główna protokołu na kolejne tygodnie, tak jak zapisuje ją trener
+/// w planie PDF:
 ///
 ///     Tydzień 1: 6 × 2 min, przerwa 2 min Z1
 ///     Tydzień 2–3: 8 × 2 min, przerwa 2 min Z1
@@ -138,37 +139,4 @@ class WeeklyIntervals {
 
   /// Tygodnie planu z tekstu, które nie należą do bloku.
   final Set<int> skippedWeeks;
-
-  /// Tekst do pola formularza. Kolejne tygodnie bez zmian mają jeden wiersz.
-  static String format(
-    List<ProtocolPart> first,
-    List<WeekChange> changes, {
-    required BlockWeeks? weeks,
-  }) {
-    final inBlock = [
-      for (final change in changes)
-        if (change.intervals != null && change.fromWeek <= (weeks?.count ?? 0))
-          change,
-    ];
-    if (weeks == null || inBlock.isEmpty) {
-      return formatParts(first, isMain: true);
-    }
-    final starts = [1, for (final change in inBlock) change.fromWeek];
-    final parts = [first, for (final change in inBlock) change.intervals!];
-    return [
-      for (final (index, start) in starts.indexed)
-        '${_label(weeks, start, _endOf(starts, index, weeks))}: '
-            '${formatParts(parts[index], isMain: true)}',
-    ].join('\n');
-  }
-
-  static int _endOf(List<int> starts, int index, BlockWeeks weeks) =>
-      index + 1 < starts.length ? starts[index + 1] - 1 : weeks.count;
-
-  static String _label(BlockWeeks weeks, int from, int to) {
-    final (first, last) = (weeks.first + from - 1, weeks.first + to - 1);
-    return first == last
-        ? tr('Tydzień $first', 'Week $first')
-        : tr('Tydzień $first–$last', 'Week $first–$last');
-  }
 }

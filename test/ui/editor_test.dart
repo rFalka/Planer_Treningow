@@ -6,6 +6,7 @@ import 'package:planer_treningow/data/plan_repository.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/side_sets.dart';
 import 'package:planer_treningow/domain/weekday.dart';
@@ -14,10 +15,12 @@ import 'package:planer_treningow/domain/training_plan.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/editor/exercise_form_screen.dart';
+import 'package:planer_treningow/ui/protocol/unit_menu.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
 import 'package:planer_treningow/domain/strength_test.dart';
 import 'package:planer_treningow/ui/formatting.dart';
 
+import 'cells.dart';
 import 'fakes.dart';
 
 Exercise _exercise(String name) =>
@@ -161,11 +164,16 @@ void main() {
     await enter(tester, 'RIR', '2-2-1');
     await enter(tester, 'Przerwa', '4 minutes');
     await enter(tester, 'Tempo', '20x1');
-    await enter(
-      tester,
-      'Serie rozgrzewkowe (opcjonalnie)',
+    await tapText(tester, 'Wklej');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
       'Dips: 5 reps BW, 4 reps @ ~50% added target set weight',
     );
+    await tapText(tester, 'Wczytaj');
+    expect(tester.textIn('Seria rozgrzewkowa 2: ciężar'), '50');
     await enter(
       tester,
       'Opis i uwagi (opcjonalnie)',
@@ -250,7 +258,9 @@ void main() {
     await enter(tester, 'RIR', '2-1');
     await enter(tester, 'Przerwa', '3');
     await enter(tester, 'Tempo', '20');
-    await enter(tester, 'Serie rozgrzewkowe (opcjonalnie)', 'dziesięć');
+    await tapText(tester, 'Dodaj serię rozgrzewkową');
+    await tapText(tester, 'Dodaj serię rozgrzewkową');
+    await tester.enterCell('Seria rozgrzewkowa 2: ciężar', '120');
     await tapText(tester, 'Zapisz');
 
     expect(find.text('Wpisz nazwę ćwiczenia.'), findsOneWidget);
@@ -261,7 +271,9 @@ void main() {
     );
     expect(find.textContaining('Nie rozumiem czasu „3”'), findsOneWidget);
     expect(find.textContaining('Tempo „20”'), findsOneWidget);
-    expect(find.textContaining('Nie rozumiem serii'), findsOneWidget);
+    // Obie serie bez powtórzeń.
+    expect(find.text('Od 1 do 99.'), findsNWidgets(2));
+    expect(find.text('Od 1 do 100%.'), findsOneWidget);
     expect((await savedPlan()).workouts.single.steps, isEmpty);
   });
 
@@ -704,6 +716,138 @@ void main() {
     expect(saved.notes, ['Whole foot on the floor']);
   });
 
+  group('serie rozgrzewkowe', () {
+    Future<Exercise> saved() async => (await savedPlan()).workouts.single
+        .exercisesIn(WorkoutPhase.main)
+        .single;
+
+    Future<void> openForm(WidgetTester tester, [Exercise? exercise]) async {
+      await openApp(
+        tester,
+        own: [
+          _plan([
+            Workout(name: 'A', mainExercises: [?exercise]),
+          ]),
+        ],
+      );
+      await openWorkout(tester, 'Część główna (${exercise == null ? 0 : 1})');
+      if (exercise == null) {
+        await tapTooltip(tester, 'Dodaj ćwiczenie');
+        await enter(tester, 'Nazwa ćwiczenia', 'Squat');
+        await enter(tester, 'Powtórzenia', '5');
+      } else {
+        await tapText(tester, exercise.name);
+      }
+    }
+
+    /// Zmienia jednostkę ciężaru w serii o numerze [set].
+    Future<void> chooseUnit(WidgetTester tester, int set, String name) async {
+      await tap(
+        tester,
+        find.byWidgetPredicate((widget) => widget is UnitMenu).at(set - 1),
+      );
+      await tapText(tester, name);
+    }
+
+    testWidgets('każda ma własny wiersz z powtórzeniami i ciężarem', (
+      tester,
+    ) async {
+      await openForm(tester);
+      await tapText(tester, 'Dodaj serię rozgrzewkową');
+      // Pisze się od razu w nowym wierszu, a pierwsza seria jest ze sztangą.
+      tester.testTextInput.enterText('10');
+      await tester.pumpAndSettle();
+      expect(find.text('bar'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(_field('Ciężar sztangi (kg)'))
+            .controller
+            ?.text,
+        '20',
+      );
+      await tapText(tester, 'Dodaj serię rozgrzewkową');
+      tester.testTextInput.enterText('6');
+      // Klawiatura przechodzi od powtórzeń do ciężaru.
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('60');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Dodaj serię rozgrzewkową');
+      await tester.enterCell('Seria rozgrzewkowa 3: powtórzenia', '3');
+      await chooseUnit(tester, 3, 'stały ciężar w kg');
+      await tester.enterCell('Seria rozgrzewkowa 3: ciężar', '82,5');
+      await tapText(tester, 'Zapisz');
+      expect((await saved()).rampUp.toString(), '10 bar, 6 @ 60%, 3 @ 82.5 kg');
+      expect((await saved()).rampUp?.barKg, 20);
+    });
+
+    testWidgets('zapisane wracają do wierszy, a przytrzymanie je przestawia', (
+      tester,
+    ) async {
+      await openForm(
+        tester,
+        StrengthExercise(
+          name: 'Dips',
+          reps: IntRange.exactly(5),
+          tracksWeight: true,
+          rampUp: RampUp.parse('5 BW, 4 @ 50%, 2 @ 80%'),
+        ),
+      );
+      expect(find.text('BW'), findsOneWidget);
+      expect(tester.textIn('Seria rozgrzewkowa 3: ciężar'), '80');
+      final last = cell('Seria rozgrzewkowa 3: powtórzenia');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(tester.getCenter(last));
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var step = 0; step < 8; step++) {
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      // Przestawianie nie otwiera komórki do pisania.
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tap(tester, find.byTooltip('Usuń: Seria rozgrzewkowa 1'));
+      await tapText(tester, 'Zapisz');
+      expect((await saved()).rampUp.toString(), '2 @ 80%, 4 @ 50%');
+    });
+
+    testWidgets('bez wierszy ćwiczenie nie ma serii rozgrzewkowych', (
+      tester,
+    ) async {
+      await openForm(
+        tester,
+        StrengthExercise(
+          name: 'Squat',
+          reps: IntRange.exactly(5),
+          tracksWeight: true,
+          rampUp: RampUp.parse('8 @ 50%'),
+        ),
+      );
+      await tap(tester, find.byTooltip('Usuń: Seria rozgrzewkowa 1'));
+      expect(_field('Ciężar sztangi (kg)'), findsNothing);
+      await tapText(tester, 'Zapisz');
+      expect((await saved()).rampUp, isNull);
+    });
+
+    testWidgets('przy masie ciała pierwsza jest bez obciążenia', (
+      tester,
+    ) async {
+      await openForm(
+        tester,
+        StrengthExercise(
+          name: 'Pull-up',
+          reps: IntRange.exactly(5),
+          tracksWeight: true,
+          usesBodyweight: true,
+        ),
+      );
+      await tapText(tester, 'Dodaj serię rozgrzewkową');
+      expect(find.text('BW'), findsOneWidget);
+    });
+  });
+
   testWidgets('seria z samą sztangą podpowiada sztangę 20 kg', (tester) async {
     await openApp(
       tester,
@@ -714,7 +858,8 @@ void main() {
     await openWorkout(tester, 'Część główna (0)');
     await tapTooltip(tester, 'Dodaj ćwiczenie');
     expect(_field('Ciężar sztangi (kg)'), findsNothing);
-    await enter(tester, 'Serie rozgrzewkowe (opcjonalnie)', '10 bar, 6 @ 60%');
+    await tapText(tester, 'Dodaj serię rozgrzewkową');
+    await tester.enterCell('Seria rozgrzewkowa 1: powtórzenia', '10');
     final bar = tester.widget<TextField>(_field('Ciężar sztangi (kg)'));
     expect(bar.controller?.text, '20');
 
