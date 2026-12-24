@@ -224,9 +224,10 @@ Uwagi autora z testów 0.3.6, zrobione w 0.3.8:
   schematu. Znalezione i poprawione błędy: dziury w tętnie przy oszczędnym
   zapisie zegarka i przez to za niski TRIMP, TRIMP zależny od ustawienia stref
   w zegarku, strome podejście liczone jako postój, wycieczka z długimi
-  przystankami uznana za interwały, kroki dzielone na pół na brzegach
-  interwałów, gdy przerwa była dwa razy wolniejsza, moc z czujnika, który nic
-  nie zmierzył, i nierozpoznane wędrówki oraz narty.
+  przystankami uznana za interwały, kroki na schodach niesłusznie dzielone na
+  pół (na brzegach interwałów, gdy przerwa była dwa razy wolniejsza, i przy
+  średnim tętnie u sprawnej osoby), moc z czujnika, który nic nie zmierzył,
+  i nierozpoznane wędrówki oraz narty.
 
 Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
 [analiza-fit.md](analiza-fit.md).
