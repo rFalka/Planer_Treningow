@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/exercise_library.dart';
 import 'package:planer_treningow/domain/int_range.dart';
 import 'package:planer_treningow/domain/ramp_up.dart';
+import 'package:planer_treningow/domain/ramp_up_draft.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/side_sets.dart';
 import 'package:planer_treningow/domain/weekday.dart';
@@ -862,6 +863,14 @@ void main() {
     await tester.enterCell('Seria rozgrzewkowa 1: powtórzenia', '10');
     final bar = tester.widget<TextField>(_field('Ciężar sztangi (kg)'));
     expect(bar.controller?.text, '20');
+
+    // Wpisany ciężar sztangi zostaje, gdy seria zmieni się tam i z powrotem.
+    await enter(tester, 'Ciężar sztangi (kg)', '15');
+    for (final unit in ['masa ciała (BW)', 'sama sztanga (bar)']) {
+      await tap(tester, find.byType(UnitMenu<RampUnit>));
+      await tapText(tester, unit);
+    }
+    expect(bar.controller?.text, '15');
 
     await enter(tester, 'Ciężar sztangi (kg)', '');
     await tapText(tester, 'Zapisz');

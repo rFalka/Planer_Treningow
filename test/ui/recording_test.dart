@@ -9,6 +9,7 @@ import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
 import 'package:planer_treningow/domain/recording/recording_analysis.dart';
 import 'package:planer_treningow/domain/recording/workout_split.dart';
+import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/recording/interval_numbers_card.dart';
 import 'package:planer_treningow/ui/widgets/interval_heart_rate_cards.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
@@ -235,6 +236,10 @@ void main() {
       await tool.tapText('Dopasuj do wykresu');
       expect(find.textContaining('krótszy niż pierwszy'), findsNothing);
       expect(find.textContaining('2 z 2'), findsOneWidget);
+      expect(
+        find.text(keepUnits('2 × 3 min, przerwa 5 min Z1')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('po nieudanym zostaje dotychczasowy podział', (tester) async {

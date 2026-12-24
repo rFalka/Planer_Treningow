@@ -18,6 +18,24 @@ List<(int, int)> _workOf(Recording recording, String text) {
 }
 
 void main() {
+  test('każdy odcinek rozgrzewki ma osobne miejsce', () {
+    final placed = placeProtocol(
+      recordingOf([
+        (240, 0.3),
+        (180, 0.4),
+        ...intervalsOf(4, 240, rest: 180),
+        (300, 0.3),
+      ]),
+      parseProtocol(
+        '4 × 4 min, 3 min',
+        warmUp: '4 min Z1 → 3 min Z2',
+        coolDown: '5 min',
+      ),
+    );
+    expect(placed.rangesOf(StepRole.warmUp), hasLength(2));
+    expect(placed.rangesOf(StepRole.recovery), hasLength(3));
+  });
+
   test('znajduje początek protokołu po rozgrzewce', () {
     final recording = recordingOf([
       (430, 0.5),

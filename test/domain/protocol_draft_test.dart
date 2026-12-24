@@ -37,6 +37,7 @@ void main() {
       String cell(String text) =>
           '${LengthCell.of(parseProtocolParts(text).single.steps(StepRole.work).single.length)}';
       expect(cell('2 min'), '2 min');
+      expect(cell('60 s'), '1 min');
       expect(cell('90 s'), '90 s');
       expect(cell('3 min 30 s'), '3:30 min');
       expect(cell('30 s'), '30 s');
@@ -71,6 +72,8 @@ void main() {
         const LengthCell('1:30', LengthUnit.meters): 'Wpisz liczbę.',
         const LengthCell('601', LengthUnit.minutes): 'To za długo.',
         const LengthCell('301', LengthUnit.kilometers): 'To za długo.',
+        LengthCell('9' * 400, LengthUnit.minutes): 'To za długo.',
+        LengthCell('9' * 20, LengthUnit.seconds): 'To za długo.',
       };
       for (final MapEntry(key: cell, value: message) in cases.entries) {
         expect(cell.read, _throwsMessage(message), reason: '$cell');
@@ -83,9 +86,11 @@ void main() {
       expect(tidied('1,5'), '1:30');
       expect(tidied('0,75'), '0:45');
       expect(tidied('3'), '3');
+      expect(tidied('2,0'), '2');
       expect(tidied('3:30'), '3:30');
       expect(tidied('1,5', LengthUnit.kilometers), '1,5');
       expect(tidied('x'), 'x');
+      expect(tidied('9' * 400), '9' * 400);
     });
   });
 
@@ -125,8 +130,12 @@ void main() {
         '4-6-4 min, 1 min': 'Piramida',
         '3 × (8 × 30 s, 30 s), 3 min': 'Serie interwałów',
         '5 × (1 min Z5 + 2 min Z3), 1 min': 'Zmienne tempo',
+        '5 × (1 min Z3 + 2 min Z5), 1 min': 'Zmienne tempo',
+        // Powtarzany nie narasta, nawet gdy oba odcinki są tak samo ciężkie.
+        '5 × (1 min Z3 + 2 min RPE 5)': 'Zmienne tempo',
         '(10 min Z2 + 10 min Z4 + 10 min Z3)': 'Zmienne tempo',
         '(10 min Z2 + 10 min Z3)': 'Narastający wysiłek',
+        '(10 min Z2 + 10 min Z2 + 5 min Z4)': 'Narastający wysiłek',
         '(3 min / 2 min + 2 min)': 'Różne interwały',
       };
       names.forEach((text, name) => expect(_draft(text).name, name));
@@ -135,6 +144,15 @@ void main() {
             .name,
         'Przerwa',
       );
+    });
+
+    test('krotność piramidy widać tylko, gdy plan ją ma', () {
+      bool hasRepeats(String text) =>
+          (_draft(text) as IntervalDraft).hasRepeats;
+      expect(hasRepeats('3 × (8 × 30 s, 30 s), 3 min'), isTrue);
+      expect(hasRepeats('2 × (4-6-4 min, 1 min), 5 min'), isFalse);
+      expect(hasRepeats('2 × (2 × 4-6-4 min, 1 min), 5 min'), isTrue);
+      expect(hasRepeats('4-6-4 min, 1 min'), isFalse);
     });
 
     test('po zmianie to ta sama pozycja na liście, a kopia to nowa', () {

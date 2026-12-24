@@ -293,6 +293,21 @@ void main() {
       expect(exercise.changes, isEmpty);
     });
 
+    testWidgets('zapis przewija do pierwszego błędu od góry', (tester) async {
+      screen = const Size(412, 640);
+      await openForm(tester);
+      await enter(tester, 'Nazwa ćwiczenia', 'Test');
+      await tester.addPart('Ciągły wysiłek');
+      await tester.enterCell('Wysiłek: długość', '');
+      // Rozgrzewka powstaje później, ale stoi wyżej.
+      await tapText(tester, 'Dodaj element rozgrzewki');
+      await tapText(tester, 'Dodaj element rozchodzenia');
+      await tapText(tester, 'Zapisz');
+      expect(find.text('Wpisz długość.'), findsNWidgets(3));
+      final first = tester.getRect(cell('Rozgrzewka 1: długość'));
+      expect(first.top, inInclusiveRange(0, screen.height / 3));
+    });
+
     testWidgets('niezapisany protokół nie ginie bez pytania', (tester) async {
       await openForm(tester);
       await tester.addPart('Równe interwały');

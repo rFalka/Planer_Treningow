@@ -10,6 +10,7 @@ import 'package:planer_treningow/domain/protocol_template.dart';
 import 'package:planer_treningow/ui/protocol/part_card.dart';
 import 'package:planer_treningow/ui/protocol/protocol_editor.dart';
 import 'package:planer_treningow/ui/theme.dart';
+import 'package:planer_treningow/ui/widgets/choice_pill.dart';
 import 'package:planer_treningow/ui/widgets/draggable_rows.dart';
 
 import '../endurance.dart';
@@ -209,8 +210,11 @@ void main() {
       );
     });
 
-    testWidgets('przeciągany element przewija ekran', (tester) async {
-      await show(
+    group('poza widoczną część ekranu', () {
+      ScrollPosition scroll(WidgetTester tester) =>
+          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+      Future<void> showLong(WidgetTester tester) => show(
         tester,
         screen: const Size(412, 640),
         draft: draftOf(
@@ -218,36 +222,78 @@ void main() {
           '2 × 8 min, 2 min → 10 × 1 min, 1 min → 20 min Z2',
         ),
       );
-      final scroll = find.byType(Scrollable).first;
-      double position() =>
-          tester.state<ScrollableState>(scroll).position.pixels;
-      final handle = handleOf(find.byType(PartCard).first);
-      await tester.ensureVisible(handle);
-      await tester.pumpAndSettle();
-      final before = position();
-      final start = tester.getCenter(handle);
-      final gesture = await drag(tester, start, 630 - start.dy);
-      // Palec stoi przy krawędzi, a ekran jedzie sam, aż do końca listy.
-      for (var frame = 0; frame < 150; frame++) {
-        await tester.pump(const Duration(milliseconds: 40));
+
+      /// Podnosi [card] za uchwyt, jedzie palcem na wysokość [to] i stoi tam
+      /// przez [seconds].
+      Future<TestGesture> carry(
+        WidgetTester tester,
+        Finder card, {
+        required double Function(double start) to,
+        required int seconds,
+      }) async {
+        final handle = handleOf(card);
+        await tester.ensureVisible(handle);
+        await tester.pumpAndSettle();
+        final start = tester.getCenter(handle);
+        final gesture = await drag(tester, start, to(start.dy) - start.dy);
+        for (var frame = 0; frame < seconds * 25; frame++) {
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        return gesture;
       }
-      expect(position(), greaterThan(before + 300));
-      final end = position();
-      await tester.pump(const Duration(seconds: 1));
-      expect(position(), end);
-      expect(
-        end,
-        lessThan(
-          tester.state<ScrollableState>(scroll).position.maxScrollExtent,
-        ),
-      );
-      await drop(tester, gesture);
-      expect(
-        outline(tester),
-        '4 × 4 min, przerwa 3 min → 3 × 3 min, przerwa 3 min → '
-        '2 × 8 min, przerwa 2 min → 10 × 1 min, przerwa 1 min → '
-        '20 min Z2 → 6 × 2 min, przerwa 2 min',
-      );
+
+      testWidgets('w dół przewija się sama, aż do końca listy', (tester) async {
+        await showLong(tester);
+        final gesture = await carry(
+          tester,
+          find.byType(PartCard).first,
+          to: (_) => 630,
+          seconds: 6,
+        );
+        final end = scroll(tester).pixels;
+        expect(end, greaterThan(400));
+        // Dalej jest jeszcze formularz, ale nie ma już miejsc na liście.
+        expect(end, lessThan(scroll(tester).maxScrollExtent));
+        await tester.pump(const Duration(seconds: 1));
+        expect(scroll(tester).pixels, end);
+        await drop(tester, gesture);
+        expect(
+          outline(tester),
+          '4 × 4 min, przerwa 3 min → 3 × 3 min, przerwa 3 min → '
+          '2 × 8 min, przerwa 2 min → 10 × 1 min, przerwa 1 min → '
+          '20 min Z2 → 6 × 2 min, przerwa 2 min',
+        );
+      });
+
+      testWidgets('w górę też', (tester) async {
+        await showLong(tester);
+        await drop(
+          tester,
+          await carry(
+            tester,
+            find.byType(PartCard).last,
+            to: (_) => 10,
+            seconds: 6,
+          ),
+        );
+        expect(outline(tester), startsWith('20 min Z2 → 6 × 2 min'));
+      });
+
+      testWidgets('podniesiona przy krawędzi nie ucieka z ekranu', (
+        tester,
+      ) async {
+        await showLong(tester);
+        // Uchwyt stoi przy samej górze, a palec jedzie w dół.
+        final second = find.byType(PartCard).at(1);
+        await tester.ensureVisible(handleOf(second));
+        await tester.pumpAndSettle();
+        final before = scroll(tester).pixels;
+        await drop(
+          tester,
+          await carry(tester, second, to: (start) => start + 22, seconds: 1),
+        );
+        expect(scroll(tester).pixels, before);
+      });
     });
   });
 
@@ -363,6 +409,48 @@ void main() {
         '2 min Z5 + przerwa 1 min 30 s Z1 + 1 min Z5)',
       );
     });
+
+    testWidgets('karta pokazuje tylko to, co w danym układzie ma sens', (
+      tester,
+    ) async {
+      final repeats = find.byTooltip('Powtórzenia: więcej');
+      final sets = find.byTooltip('Serie: więcej');
+      final addRest = find.widgetWithText(TextButton, 'Przerwa');
+      await show(tester);
+      // Narastający robi się raz, a przerw w środku nie ma.
+      await tester.addPart('Narastający wysiłek');
+      expect([repeats, sets, addRest], everyElement(findsNothing));
+      await show(tester);
+      await tester.addPart('Zmienne tempo');
+      expect(repeats, findsOneWidget);
+      expect(addRest, findsNothing);
+      await tester.enterCell('Powtórzenia', '1');
+      // Bez powtórzeń nie ma między czym odpoczywać.
+      expect([sets, cell('Przerwa: długość')], everyElement(findsNothing));
+      await show(tester);
+      await tester.addPart('Różne interwały');
+      expect([repeats, addRest], everyElement(findsOneWidget));
+      expect(sets, findsNothing);
+    });
+
+    testWidgets('sama przerwa to jeszcze nie trening', (tester) async {
+      await show(tester);
+      Future<bool> validate() async {
+        final isValid = host(tester).form.currentState!.validate();
+        await tester.pumpAndSettle();
+        return isValid;
+      }
+
+      final error = find.text('Dodaj co najmniej jeden wysiłek.');
+      expect(await validate(), isFalse);
+      expect(error, findsOneWidget);
+      await tester.addPart('Przerwa');
+      expect(await validate(), isFalse);
+      expect(error, findsOneWidget);
+      await tester.addPart('Ciągły wysiłek');
+      expect(await validate(), isTrue);
+      expect(error, findsNothing);
+    });
   });
 
   group('intensywność', () {
@@ -407,7 +495,11 @@ void main() {
       // Wpisana wraca do pola, a inna miara zaczyna od pustego.
       await tap(tester, intensityCell('Wysiłek'));
       expect(tester.widget<TextField>(field).controller!.text, '95');
+      // Ten sam napis stoi też przy polu.
+      await tap(tester, find.widgetWithText(ChoicePill, '% FTP'));
+      expect(tester.widget<TextField>(field).controller!.text, '95');
       await tapText(tester, 'czas na 500 m');
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
       await tester.enterText(field, '1:55');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();

@@ -104,31 +104,43 @@ void main() {
   });
 
   test('nowa wersja kopii jest tylko dla ćwiczeń, które jej wymagają', () {
-    int version(Exercise exercise) {
+    int versionOf(Backup backup) {
       final json = jsonDecode(
-        utf8.decode(
-          encodeBackup(
-            Backup(
-              plans: [
-                TrainingPlan(
-                  id: 'plan',
-                  name: 'Plan',
-                  workouts: [
-                    Workout(name: 'A', mainExercises: [exercise]),
-                  ],
-                ),
-              ],
-              history: [],
-            ),
-            createdAt: created,
-          ),
-        ),
+        utf8.decode(encodeBackup(backup, createdAt: created)),
       );
       return (json as Map<String, Object?>)['version']! as int;
     }
 
+    int version(Exercise exercise) => versionOf(
+      Backup(
+        plans: [
+          TrainingPlan(
+            id: 'plan',
+            name: 'Plan',
+            workouts: [
+              Workout(name: 'A', mainExercises: [exercise]),
+            ],
+          ),
+        ],
+        history: [],
+      ),
+    );
+
+    final sprints = endurance('6 × 30 s na maksa, 4 min');
     expect(version(endurance('6 × 2 min, 2 min Z1')), 1);
-    expect(version(endurance('6 × 30 s na maksa, 4 min')), 2);
+    expect(version(sprints), 2);
+    // Takie ćwiczenie mogło też zostać w historii, własnej albo podopiecznego.
+    final done = enduranceWorkout(sprints, created);
+    expect(versionOf(Backup(plans: [], history: [done])), 2);
+    final client = Client(
+      id: 'anna',
+      name: 'Anna',
+      senderIds: const {'telefon-anny'},
+      lastReportAt: created,
+      workouts: [done],
+    );
+    expect(versionOf(Backup(plans: [], history: [], clients: [client])), 2);
+    expect(versionOf(Backup(plans: [], history: [_done(1)])), 1);
     StrengthExercise squat(String rampUp) => StrengthExercise(
       name: 'Squat',
       reps: IntRange.exactly(5),

@@ -22,15 +22,12 @@ void main() {
     expect(places.targetAt(111), 2);
   });
 
-  test('niski przechodzi przez kilka naraz', () {
-    final places = lifting(0);
-    expect(const <double>[0, 209, 211, 519, 521].map(places.targetAt), [
-      0,
-      0,
-      1,
-      1,
-      2,
-    ]);
+  test('przechodzi przez kilka naraz', () {
+    int down(double by) => lifting(0).targetAt(by);
+    expect([down(0), down(209), down(211)], [0, 0, 1]);
+    expect([down(519), down(521)], [1, 2]);
+    int up(double by) => lifting(2).targetAt(-by);
+    expect([up(209), up(211), up(469), up(471)], [2, 1, 1, 0]);
   });
 
   test('nie wyjeżdża poza listę', () {

@@ -136,6 +136,32 @@ void main() {
     });
   });
 
+  group('serie', () {
+    test('potrzebują co najmniej dwóch odcinków w każdej', () {
+      final message = _throwsMessage('Seria musi mieć co najmniej dwa');
+      expect(() => IntervalPart(lengths: [_minutes(2)], rounds: 3), message);
+      expect(
+        () => SequencePart(
+          stages: [Stage(_minutes(1)), Stage(_minutes(2))],
+          rounds: 3,
+        ),
+        message,
+      );
+    });
+
+    test('tylko między nimi może być dłuższa przerwa', () {
+      expect(
+        () => IntervalPart(
+          lengths: [_minutes(2)],
+          repeats: 4,
+          recovery: (length: _minutes(1), intensity: null),
+          roundRecovery: (length: _minutes(3), intensity: null),
+        ),
+        _throwsMessage('wymaga co najmniej dwóch serii'),
+      );
+    });
+  });
+
   group('połowa pracy', () {
     test('zmiennego tempa to mniej powtórzeń', () {
       expect(

@@ -4,14 +4,17 @@ import 'segment_length.dart';
 
 /// Jednostka obok liczby w komórce z długością.
 enum LengthUnit {
-  minutes('min'),
-  seconds('s'),
-  meters('m'),
-  kilometers('km');
+  minutes('min', 60),
+  seconds('s', 1),
+  meters('m', 1),
+  kilometers('km', 1000);
 
-  const LengthUnit(this.label);
+  const LengthUnit(this.label, this.size);
 
   final String label;
+
+  /// Ile ma sekund albo metrów.
+  final int size;
 
   bool get isTime => this == minutes || this == seconds;
 
@@ -56,13 +59,10 @@ class LengthCell {
   /// Ułamek minuty jako minuty i sekundy: „1,5” to „1:30”. Klawiatura
   /// z cyframi nie ma dwukropka, a tak od razu widać, ile to czasu.
   LengthCell get tidied {
-    final minutes = _number(text);
-    if (unit != LengthUnit.minutes ||
-        minutes == null ||
-        minutes == minutes.roundToDouble()) {
-      return this;
-    }
-    return withText(_clock((minutes * 60).round()));
+    final seconds = _amount;
+    return unit == LengthUnit.minutes && seconds != null && seconds <= _longest
+        ? withText(_clock(seconds.round()))
+        : this;
   }
 
   /// Zgłasza [CellException] z krótkim komunikatem, bo mieści się pod
@@ -71,45 +71,34 @@ class LengthCell {
     if (isEmpty) {
       throw CellException(tr('Wpisz długość.', 'Enter the length.'));
     }
-    final value = _clockSeconds ?? _number(text);
-    if (value == null || !(value > 0)) {
+    final amount = _amount;
+    if (amount == null || !(amount > 0)) {
       throw CellException(tr('Wpisz liczbę.', 'Enter a number.'));
     }
-    final length = _clockSeconds != null
-        ? SegmentLength.time(Duration(seconds: value.round()))
-        : switch (unit) {
-            LengthUnit.minutes => SegmentLength.time(
-              Duration(seconds: (value * 60).round()),
-            ),
-            LengthUnit.seconds => SegmentLength.time(
-              Duration(seconds: value.round()),
-            ),
-            LengthUnit.meters => SegmentLength.distance(value.round()),
-            LengthUnit.kilometers => SegmentLength.distance(
-              (value * 1000).round(),
-            ),
-          };
-    if ((length.duration ?? Duration.zero) > _longest ||
-        (length.meters ?? 0) > _farthest) {
+    if (amount > (unit.isTime ? _longest : _farthest)) {
       throw CellException(tr('To za długo.', 'This is too long.'));
     }
-    return length;
+    return unit.isTime
+        ? SegmentLength.time(Duration(seconds: amount.round()))
+        : SegmentLength.distance(amount.round());
   }
 
-  static const _longest = Duration(hours: 10);
+  /// Najwięcej sekund (10 godzin) i metrów (300 km) w jednym odcinku.
+  static const _longest = 10 * 3600;
   static const _farthest = 300 * 1000;
 
-  /// Sekundy z zapisu „3:30”; `null`, gdy to zwykła liczba albo dystans.
-  int? get _clockSeconds {
-    if (!unit.isTime) return null;
-    final match = RegExp(r'^(\d{1,3}):([0-5]\d)$').firstMatch(text.trim());
-    return match == null
-        ? null
-        : int.parse(match[1]!) * 60 + int.parse(match[2]!);
+  /// Wpisane sekundy albo metry; `null`, gdy to nie liczba. Czas może mieć
+  /// zapis „3:30”.
+  double? get _amount {
+    final clock = unit.isTime
+        ? RegExp(r'^(\d{1,3}):([0-5]\d)$').firstMatch(text.trim())
+        : null;
+    if (clock != null) {
+      return int.parse(clock[1]!) * 60.0 + int.parse(clock[2]!);
+    }
+    final number = double.tryParse(text.trim().replaceFirst(',', '.'));
+    return number == null ? null : number * unit.size;
   }
-
-  static double? _number(String text) =>
-      double.tryParse(text.trim().replaceFirst(',', '.'));
 
   static String _clock(int seconds) => seconds % 60 == 0
       ? '${seconds ~/ 60}'
