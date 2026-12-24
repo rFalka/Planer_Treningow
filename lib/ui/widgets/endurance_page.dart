@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/endurance_progress.dart';
 import '../../domain/endurance_result.dart';
+import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/heart_rate_zones.dart';
+import '../../domain/intensity_targets.dart';
 import '../../domain/language.dart';
 import '../../domain/protocol_run.dart';
 import '../../domain/workout_session.dart';
@@ -18,6 +20,7 @@ import 'confirm_dialog.dart';
 import 'endurance_result_form.dart';
 import 'protocol_overview.dart';
 import 'protocol_player.dart';
+import 'threshold_power_dialog.dart';
 import 'tile_description.dart';
 
 /// Trening wytrzymałościowy w trakcie treningu: opis protokołu, przebieg
@@ -167,7 +170,7 @@ class _EndurancePageState extends State<EndurancePage>
               children: [
                 _heading(context, isShort: isRunning),
                 if (isRunning)
-                  ProtocolPlayer(controller: _controller!, zones: _zones)
+                  ProtocolPlayer(controller: _controller!, targets: _targets)
                 else if (isWaiting)
                   ..._finished(context, run)
                 else if (result != null)
@@ -201,8 +204,9 @@ class _EndurancePageState extends State<EndurancePage>
     );
   }
 
-  HeartRateZones? get _zones =>
-      SettingsScope.maybeOf(context)?.current.heartRateZones;
+  IntensityTargets get _targets =>
+      SettingsScope.maybeOf(context)?.current.intensityTargets ??
+      const IntensityTargets();
 
   Widget _action({
     required IconData icon,
@@ -276,33 +280,59 @@ class _EndurancePageState extends State<EndurancePage>
             style: muted,
           ),
         ),
-      if (_zones == null && _usesHeartRate)
-        Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.only(left: 18, right: 12),
-            title: Text(
-              tr('Podaj tętno maksymalne', 'Enter your maximum heart rate'),
-            ),
-            subtitle: TileDescription(
-              tr(
-                'Przy strefach zobaczysz wtedy zakres tętna.',
-                'Zones will then show a heart rate range.',
-              ),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () =>
-                Navigator.of(context).push(HeartRateScreen.own(context)),
+      if (_targets.zones == null &&
+          _describesWith(IntensityTargets(zones: HeartRateZones.fromMax(200))))
+        _missing(
+          title: tr('Podaj tętno maksymalne', 'Enter your maximum heart rate'),
+          reason: tr(
+            'Przy strefach zobaczysz wtedy zakres tętna.',
+            'Zones will then show a heart rate range.',
           ),
+          onTap: () => Navigator.of(context).push(HeartRateScreen.own(context)),
+        ),
+      if (_targets.thresholdPower == null &&
+          _describesWith(const IntensityTargets(thresholdPower: 200)))
+        _missing(
+          title: tr('Podaj moc progową (FTP)', 'Enter your threshold power'),
+          reason: tr(
+            'Przy „% FTP” zobaczysz wtedy waty.',
+            '“% FTP” will then show watts.',
+          ),
+          onTap: _enterPower,
         ),
     ];
   }
 
-  /// Czy protokół mówi o strefach albo procencie tętna.
-  bool get _usesHeartRate {
-    final sample = HeartRateZones.fromMax(200);
-    return _exercise.protocol.steps.any(
-      (step) => sample.describe(step.intensity) != null,
-    );
+  /// Zachęta do wpisania wartości, bez której plan nie pokaże liczb.
+  Widget _missing({
+    required String title,
+    required String reason,
+    required VoidCallback onTap,
+  }) => Card(
+    child: ListTile(
+      contentPadding: const EdgeInsets.only(left: 18, right: 12),
+      title: Text(title),
+      subtitle: TileDescription(reason),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    ),
+  );
+
+  /// Czy [sample] przeliczyłby którąś intensywność z tego protokołu.
+  bool _describesWith(IntensityTargets sample) => _exercise.protocol.steps.any(
+    (step) => sample.describe(step.intensity) != null,
+  );
+
+  Future<void> _enterPower() async {
+    final settings = SettingsScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final entered = await showThresholdPowerDialog(context, initial: null);
+    if (entered == null) return;
+    try {
+      await settings.change(settings.current.withThresholdPower(entered.power));
+    } on AppException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   Widget _cues(BuildContext context) {

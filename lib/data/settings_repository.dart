@@ -1,5 +1,6 @@
 import '../domain/app_settings.dart';
 import '../domain/errors.dart';
+import '../domain/intensity_targets.dart';
 import '../domain/language.dart';
 import '../domain/recording/workout_scheme.dart';
 import '../domain/result_sharing.dart';
@@ -61,6 +62,7 @@ Map<String, Object?> settingsToJson(AppSettings settings) => {
     'resultSharing': resultSharingToJson(settings.resultSharing),
   if (settings.heartRateZones case final zones?)
     'heartRate': zonesToJson(zones),
+  'thresholdPower': ?settings.thresholdPower,
   'stairMachine': ?settings.stairMachine?.name,
   if (settings.schemes.isNotEmpty)
     'schemes': [
@@ -115,6 +117,9 @@ AppSettings settingsFromJson(Object? json) {
       null => standard.resultSharing,
     },
     heartRateZones: zonesFrom(fields.optionalObject('heartRate')),
+    thresholdPower: fields
+        .optionalNumber('thresholdPower')
+        ?.clamp(IntensityTargets.minPower, IntensityTargets.maxPower),
     stairMachine: StairMachine.values
         .asNameMap()[fields.optionalText('stairMachine')],
     schemes: [

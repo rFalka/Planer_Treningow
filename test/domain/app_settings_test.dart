@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
+import 'package:planer_treningow/domain/intensity.dart';
+import 'package:planer_treningow/domain/intensity_targets.dart';
 import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/protocol_notation.dart';
 import 'package:planer_treningow/domain/recording/workout_scheme.dart';
@@ -34,6 +38,41 @@ void main() {
       expect(settings.withDefaultAppearance().hasDefaultAppearance, isTrue);
     },
   );
+
+  test('moc progowa ma granice i daje się usunąć', () {
+    final settings = const AppSettings().withThresholdPower(220);
+    expect(settings.thresholdPower, 220);
+    expect(settings, isNot(const AppSettings()));
+    expect(settings.withDefaultAppearance().thresholdPower, 220);
+    expect(settings.withThresholdPower(null), const AppSettings());
+    for (final power in [0, 49, 701]) {
+      expect(
+        () => settings.withThresholdPower(power),
+        throwsA(isA<ValidationException>()),
+      );
+    }
+  });
+
+  test('intensywność z planu zamienia się na tętno i waty', () {
+    final targets = AppSettings(
+      heartRateZones: HeartRateZones.fromMax(200),
+      thresholdPower: 250,
+    ).intensityTargets;
+    expect(targets.describe(ZoneIntensity(2)), '120–140 ud./min');
+    expect(targets.describe(HeartRateIntensity(85)), '170 ud./min');
+    expect(targets.describe(ThresholdIntensity(90)), '225 W');
+    for (final intensity in [
+      const AllOutIntensity(),
+      const TargetIntensity(),
+      PerceivedIntensity(7),
+      null,
+    ]) {
+      expect(targets.describe(intensity), isNull);
+    }
+    const unknown = IntensityTargets();
+    expect(unknown.describe(ZoneIntensity(2)), isNull);
+    expect(unknown.describe(ThresholdIntensity(90)), isNull);
+  });
 
   test('podpis bez odstępów na brzegach przetrwa przywrócenie wyglądu', () {
     final settings = const AppSettings()

@@ -13,7 +13,7 @@ import 'signal_player.dart';
 ///
 /// Trzy ostatnie sekundy odcinka i jego zmiana mają dźwięk, bo na bieżni
 /// trudno patrzeć na telefon. Początek wysiłku brzmi inaczej niż początek
-/// przerwy.
+/// przerwy, a przy zmiennym tempie mocniejszy odcinek inaczej niż lżejszy.
 class ProtocolController extends ChangeNotifier {
   ProtocolController(this.run, {this.onProgress}) {
     if (!run.isFinished) {
@@ -82,13 +82,20 @@ class ProtocolController extends ChangeNotifier {
   void _stepChanged() {
     _secondsLeft = null;
     if (run.isFinished) _stop();
-    unawaited(
-      playSignal(
-        run.current?.role == StepRole.work ? Signal.start : Signal.end,
-      ),
-    );
+    unawaited(playSignal(_startsEffort ? Signal.start : Signal.end));
     _report();
     notifyListeners();
+  }
+
+  /// Czy bieżący odcinek jest wysiłkiem, i to nie lżejszym niż ten tuż przed
+  /// nim.
+  bool get _startsEffort {
+    final current = run.current;
+    if (current == null || current.role != StepRole.work) return false;
+    final previous = run.index == 0 ? null : run.steps[run.index - 1];
+    return previous == null ||
+        !current.continues(previous) ||
+        current.level >= previous.level;
   }
 
   void togglePause() {

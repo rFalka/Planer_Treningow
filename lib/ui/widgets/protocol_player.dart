@@ -1,22 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/endurance_protocol.dart';
 import '../../domain/formatting.dart';
-import '../../domain/heart_rate_zones.dart';
+import '../../domain/intensity_targets.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
 import '../protocol_controller.dart';
+import '../theme.dart';
 import 'circle_button.dart';
 import 'countdown_ring.dart';
 import 'protocol_overview.dart';
 
-/// Trwający protokół: bieżący odcinek na dużej tarczy, następny pod nią
-/// i przyciski. Odcinki zmieniają się same, a na dystans po dotknięciu.
+/// Trwający protokół: bieżący odcinek na dużej tarczy, pod nią przyciski
+/// i to, co będzie potem. Odcinki zmieniają się same, a na dystans po
+/// dotknięciu.
 class ProtocolPlayer extends StatelessWidget {
   const ProtocolPlayer({
     super.key,
     required this.controller,
-    this.zones,
+    this.targets = const IntensityTargets(),
     this.warmUpLabel,
     this.workName,
     this.workGoal,
@@ -35,8 +39,8 @@ class ProtocolPlayer extends StatelessWidget {
   /// Co robi się w każdym odcinku wysiłku, np. „3 powt.”.
   final String? workGoal;
 
-  /// Strefy tętna do zakresów przy intensywności; `null`, gdy ich nie podano.
-  final HeartRateZones? zones;
+  /// Z czego policzyć zakres tętna i waty przy intensywności.
+  final IntensityTargets targets;
 
   static const _ringSize = 252.0;
 
@@ -53,9 +57,6 @@ class ProtocolPlayer extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final run = controller.run;
-    final muted = theme.textTheme.bodyLarge?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
     final left = run.leftAt(controller.now);
     return Column(
       spacing: 14,
@@ -63,12 +64,23 @@ class ProtocolPlayer extends StatelessWidget {
         Semantics(
           header: true,
           liveRegion: true,
-          child: Text(
-            _title(step),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: step.role == StepRole.work ? colors.tertiary : null,
-            ),
+          child: Column(
+            children: [
+              Text(
+                _title(step),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: step.role == StepRole.work ? colors.tertiary : null,
+                ),
+              ),
+              if (step.repeat case (:final number, :final count)?)
+                Text(
+                  tr('Powtórzenie $number z $count', 'Rep $number of $count'),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+            ],
           ),
         ),
         _ring(theme, step),
@@ -78,17 +90,7 @@ class ProtocolPlayer extends StatelessWidget {
             style: FilledButton.styleFrom(minimumSize: const Size(220, 58)),
             child: Text(tr('Odcinek zrobiony', 'Interval done')),
           ),
-        Text(
-          switch (run.next) {
-            final next? => tr(
-              'Potem: ${_describe(next)}',
-              'Next: ${_describe(next)}',
-            ),
-            null => tr('To ostatni odcinek', 'This is the last interval'),
-          },
-          textAlign: TextAlign.center,
-          style: muted,
-        ),
+        _next(theme, run.next),
         _controls(colors),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,11 +110,53 @@ class ProtocolPlayer extends StatelessWidget {
     );
   }
 
+  /// Następny odcinek. Napis jest duży, żeby dało się go przeczytać w biegu.
+  Widget _next(ThemeData theme, ProtocolStep? next) {
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.titleMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final intensity = next == null
+        ? null
+        : describeIntensity(next.intensity, targets);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(fieldRadius),
+      ),
+      child: next == null
+          ? Text(
+              tr('To ostatni odcinek', 'This is the last interval'),
+              textAlign: TextAlign.center,
+              style: muted,
+            )
+          : Column(
+              children: [
+                Text(tr('Potem', 'Next'), style: muted),
+                Text(
+                  _describe(next),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall,
+                ),
+                if (intensity != null)
+                  Text(
+                    intensity,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+              ],
+            ),
+    );
+  }
+
   /// Np. „Interwał 3 z 6”, a przy jednym odcinku samo „Wysiłek”.
   String _title(ProtocolStep step) {
-    final total = controller.run.steps
-        .where((step) => step.role == StepRole.work)
-        .length;
+    final total = controller.run.steps.fold(
+      0,
+      (total, step) => math.max(total, step.interval),
+    );
     if (step.role != StepRole.work || total == 1) return _nameOf(step);
     final name =
         workName?.call(step.interval - 1) ??
@@ -130,7 +174,7 @@ class ProtocolPlayer extends StatelessWidget {
     final colors = theme.colorScheme;
     final isPaused = controller.run.isPaused;
     final goal = step.role == StepRole.work ? workGoal : null;
-    final intensity = goal ?? describeIntensity(step.intensity, zones);
+    final intensity = goal ?? describeIntensity(step.intensity, targets);
     return CountdownRing(
       size: _ringSize,
       fractionLeft: controller.fractionLeft,
@@ -198,15 +242,14 @@ class ProtocolPlayer extends StatelessWidget {
     ],
   );
 
-  /// Np. „przerwa 30 s”. Nazwany wysiłek obywa się bez czasu, bo „runda 2
+  /// Np. „Przerwa 30 s”. Nazwany wysiłek obywa się bez czasu, bo „Runda 2
   /// 1 min” trudno przeczytać.
-  String _describe(ProtocolStep step) => [
+  String _describe(ProtocolStep step) => noBreak(
     [
-      _nameOf(step).toLowerCase(),
+      _nameOf(step),
       if (step.role != StepRole.work || workName == null) '${step.length}',
     ].join(' '),
-    ?describeIntensity(step.intensity, zones),
-  ].map(noBreak).join(' · ');
+  );
 
   static String _left(({Duration time, int meters}) left) => [
     if (left.time > Duration.zero || left.meters == 0) formatClock(left.time),

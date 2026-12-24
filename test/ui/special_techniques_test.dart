@@ -777,7 +777,7 @@ void main() {
         expect(find.text('4:00'), findsOneWidget);
         await press(tester, 'Odliczaj');
         expect(find.text('Przygotuj się'), findsOneWidget);
-        expect(find.textContaining('runda\u00A01'), findsOneWidget);
+        expect(find.text('Runda\u00A01'), findsOneWidget);
         await tester.pump(const Duration(seconds: 10));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Runda 1 z 4'), findsOneWidget);

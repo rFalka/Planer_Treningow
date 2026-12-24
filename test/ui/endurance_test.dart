@@ -367,6 +367,58 @@ void main() {
       expect(result().laps, hasLength(5));
     });
 
+    testWidgets('przy zmiennym tempie widać powtórzenie i co będzie potem', (
+      tester,
+    ) async {
+      settings = settings.withThresholdPower(200);
+      await openSession(tester, [
+        endurance(
+          '2 × (3 × (20 s 60% FTP + 10 s na maksa)), między seriami 30 s Z1',
+          warmUp: '',
+          coolDown: '',
+        ),
+      ]);
+      await press(tester, find.text('Zacznij protokół'));
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      expect(find.text('Powtórzenie 1 z 3'), findsOneWidget);
+      expect(
+        find.text('${noBreak('60% FTP')} · ${noBreak('120 W')}'),
+        findsOneWidget,
+      );
+      expect(find.text('Potem'), findsOneWidget);
+      expect(find.text(noBreak('Wysiłek 10 s')), findsOneWidget);
+      expect(find.text(noBreak('na maksa')), findsOneWidget);
+
+      await wait(tester, 31);
+      expect(find.text('Interwał 1 z 2'), findsOneWidget);
+      expect(find.text('Powtórzenie 2 z 3'), findsOneWidget);
+      await wait(tester, 50);
+      expect(find.text(noBreak('Przerwa 30 s')), findsOneWidget);
+      await wait(tester, 40);
+      expect(find.text('Interwał 2 z 2'), findsOneWidget);
+      expect(find.text('Powtórzenie 1 z 3'), findsOneWidget);
+      await wait(tester, 80);
+      expect(find.text('To ostatni odcinek'), findsOneWidget);
+    });
+
+    testWidgets('bez mocy progowej prowadzi do jej wpisania', (tester) async {
+      await openSession(tester, [endurance('20 min 90% FTP', warmUp: '')]);
+      await tapText(tester, 'Podaj moc progową (FTP)');
+      final field = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, '20');
+      await tapText(tester, 'Zapisz');
+      expect(find.text('Moc progowa: podaj od 50 do 700 W.'), findsOneWidget);
+      await tester.enterText(field, '250');
+      await tapText(tester, 'Zapisz');
+      expect(savedSettings.value.thresholdPower, 250);
+      expect(find.text('Podaj moc progową (FTP)'), findsNothing);
+      await press(tester, find.text('Zacznij protokół'));
+      expect(find.textContaining(noBreak('225 W')), findsOneWidget);
+    });
+
     testWidgets('pauza, następny i powtórzenie odcinka', (tester) async {
       await openSession(tester);
       await press(tester, find.text('Zacznij protokół'));
@@ -769,6 +821,24 @@ void main() {
       await tapText(tester, 'Strefy tętna');
       await tapText(tester, 'Usuń strefy');
       expect(savedSettings.value.heartRateZones, isNull);
+    });
+
+    testWidgets('moc progową wpisuje się i usuwa', (tester) async {
+      await openApp(tester);
+      await tapTooltip(tester, 'Ustawienia');
+      await scrollToText(tester, 'Moc progowa (FTP)');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        '235',
+      );
+      await tapText(tester, 'Zapisz');
+      expect(savedSettings.value.thresholdPower, 235);
+      await tapText(tester, '235 W');
+      await tapText(tester, 'Usuń');
+      expect(savedSettings.value.thresholdPower, isNull);
     });
 
     testWidgets('schody wybiera się z listy', (tester) async {

@@ -1,4 +1,5 @@
 import 'heart_rate_zones.dart';
+import 'intensity_targets.dart';
 import 'language.dart';
 import 'recording/workout_scheme.dart';
 import 'result_sharing.dart';
@@ -85,6 +86,7 @@ class AppSettings {
     this.showsClients = false,
     this.resultSharing = const ResultSharing.none(),
     this.heartRateZones,
+    this.thresholdPower,
     this.stairMachine,
     this.schemes = const [],
   });
@@ -167,12 +169,20 @@ class AppSettings {
   /// tylko „Z2”, bez zakresu tętna.
   final HeartRateZones? heartRateZones;
 
+  /// Moc progowa (FTP) w watach; `null`, dopóki ćwiczący jej nie poda. Plan
+  /// mówi wtedy tylko „90% FTP”, bez watów.
+  final int? thresholdPower;
+
   /// Schody z siłowni użytkownika; `null`, gdy ich nie wybrał. Bez nich nie
   /// da się policzyć przewyższenia.
   final StairMachine? stairMachine;
 
   /// Własne schematy treningu do analizy plików z zegarka, od najnowszego.
   final List<WorkoutScheme> schemes;
+
+  /// Wartości, z których plan pokazuje zakres tętna i waty.
+  IntensityTargets get intensityTargets =>
+      IntensityTargets(zones: heartRateZones, thresholdPower: thresholdPower);
 
   /// Język aplikacji na telefonie ustawionym na [systemCode], np. „pl”.
   Language languageFor(String systemCode) =>
@@ -245,6 +255,11 @@ class AppSettings {
   AppSettings withHeartRateZones(HeartRateZones? zones) =>
       _copy(heartRateZones: () => zones);
 
+  AppSettings withThresholdPower(int? power) => _copy(
+    thresholdPower: () =>
+        power == null ? null : IntensityTargets.checkPower(power),
+  );
+
   AppSettings withStairMachine(StairMachine? machine) =>
       _copy(stairMachine: () => machine);
 
@@ -307,6 +322,7 @@ class AppSettings {
     showsClients: showsClients,
     resultSharing: resultSharing,
     heartRateZones: heartRateZones,
+    thresholdPower: thresholdPower,
     stairMachine: stairMachine,
     schemes: schemes,
   );
@@ -331,6 +347,7 @@ class AppSettings {
     bool? showsClients,
     ResultSharing? resultSharing,
     HeartRateZones? Function()? heartRateZones,
+    int? Function()? thresholdPower,
     StairMachine? Function()? stairMachine,
     List<WorkoutScheme>? schemes,
   }) => AppSettings(
@@ -355,6 +372,9 @@ class AppSettings {
     heartRateZones: heartRateZones == null
         ? this.heartRateZones
         : heartRateZones(),
+    thresholdPower: thresholdPower == null
+        ? this.thresholdPower
+        : thresholdPower(),
     stairMachine: stairMachine == null ? this.stairMachine : stairMachine(),
     schemes: schemes ?? this.schemes,
   );
@@ -380,6 +400,7 @@ class AppSettings {
       other.showsClients == showsClients &&
       other.resultSharing == resultSharing &&
       other.heartRateZones == heartRateZones &&
+      other.thresholdPower == thresholdPower &&
       other.stairMachine == stairMachine &&
       other.schemes.length == schemes.length &&
       other.schemes.indexed.every((entry) => entry.$2 == schemes[entry.$1]);
@@ -410,7 +431,8 @@ class AppSettings {
     showsClients,
     resultSharing,
     heartRateZones,
-    stairMachine,
+    // Najwięcej, ile mieści `Object.hash`, to 20 wartości.
+    Object.hash(thresholdPower, stairMachine),
     Object.hashAll(schemes),
   );
 }

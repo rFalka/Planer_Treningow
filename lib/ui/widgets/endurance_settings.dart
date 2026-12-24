@@ -6,9 +6,11 @@ import '../../domain/language.dart';
 import '../../domain/stair_machine.dart';
 import '../heart_rate_screen.dart';
 import 'grouped_card.dart';
+import 'threshold_power_dialog.dart';
 import 'tile_description.dart';
 
-/// Ustawienia treningu wytrzymałościowego: strefy tętna i schody z siłowni.
+/// Ustawienia treningu wytrzymałościowego: strefy tętna, moc progowa i schody
+/// z siłowni.
 class EnduranceSettings extends StatelessWidget {
   const EnduranceSettings({
     super.key,
@@ -18,6 +20,14 @@ class EnduranceSettings extends StatelessWidget {
 
   final AppSettings current;
   final ValueChanged<AppSettings> onChanged;
+
+  Future<void> _enterPower(BuildContext context) async {
+    final entered = await showThresholdPowerDialog(
+      context,
+      initial: current.thresholdPower,
+    );
+    if (entered != null) onChanged(current.withThresholdPower(entered.power));
+  }
 
   Future<void> _chooseMachine(BuildContext context) async {
     final chosen = await showDialog<({StairMachine? machine})>(
@@ -80,6 +90,18 @@ class EnduranceSettings extends StatelessWidget {
         subtitle: TileDescription(_describe(current.heartRateZones)),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => Navigator.of(context).push(HeartRateScreen.own(context)),
+      ),
+      ListTile(
+        title: Text(tr('Moc progowa (FTP)', 'Threshold power (FTP)')),
+        subtitle: TileDescription(switch (current.thresholdPower) {
+          final power? => '$power W',
+          null => tr(
+            'Nie podano: przy „% FTP” nie widać watów.',
+            'Not set: “% FTP” shows no watts.',
+          ),
+        }),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => _enterPower(context),
       ),
       ListTile(
         title: Text(tr('Schody na siłowni', 'Stair climber at your gym')),

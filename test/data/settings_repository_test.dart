@@ -50,6 +50,7 @@ void main() {
       language: Language.english,
       showsClients: true,
       heartRateZones: HeartRateZones(190, const [95, 120, 133, 152, 171]),
+      thresholdPower: 235,
       stairMachine: StairMachine.technogymClimb,
       schemes: [
         WorkoutScheme('Schody', WorkoutScheme.common.first.protocol),
