@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/heart_rate_zones.dart';
 import '../../domain/language.dart';
+import '../widgets/option_card.dart';
+import '../widgets/option_sheet.dart';
 
 /// Strefy tętna do analizy i to, skąd są.
 typedef ZoneChoice = ({String source, HeartRateZones? zones});
@@ -28,46 +30,31 @@ Future<ZoneChoice?> chooseZones(
   BuildContext context, {
   required List<ZoneChoice> choices,
   required ZoneChoice current,
-}) => showModalBottomSheet<ZoneChoice>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (context) => SafeArea(
-    child: ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 12),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text(
-            tr('Których stref użyć?', 'Which zones to use?'),
-            style: Theme.of(context).textTheme.titleLarge,
+}) => showOptionSheet(
+  context,
+  (context) => OptionList(
+    title: tr('Których stref użyć?', 'Which zones to use?'),
+    children: [
+      for (final choice in choices)
+        OptionCard(
+          title: choice.source,
+          description: tr(
+            'maksymalne ${choice.zones!.max}',
+            'maximum ${choice.zones!.max}',
           ),
-        ),
-        for (final choice in choices)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: Text(choice.source),
-            subtitle: Text(
-              tr(
-                'maksymalne ${choice.zones!.max}',
-                'maximum ${choice.zones!.max}',
-              ),
-            ),
-            trailing: choice == current
-                ? const Icon(Icons.check_rounded)
-                : null,
-            onTap: () => Navigator.of(context).pop(choice),
+          trailing: Icon(
+            choice == current
+                ? Icons.check_rounded
+                : Icons.chevron_right_rounded,
           ),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          title: Text(tr('Wpisz inne…', 'Enter others…')),
-          subtitle: Text(tr('tylko do tego pliku', 'for this file only')),
-          onTap: () => Navigator.of(
-            context,
-          ).pop((source: tr('Wpisane strefy', 'Entered zones'), zones: null)),
+          onTap: () => Navigator.of(context).pop(choice),
         ),
-      ],
-    ),
+      OptionCard(
+        title: tr('Wpisz inne…', 'Enter others…'),
+        description: tr('tylko do tego pliku', 'for this file only'),
+        onTap: () => Navigator.of(context)
+            .pop((source: tr('Wpisane strefy', 'Entered zones'), zones: null)),
+      ),
+    ],
   ),
 );

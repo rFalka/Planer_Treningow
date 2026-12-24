@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/domain/app_settings.dart';
+import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/protocol_notation.dart';
 import 'package:planer_treningow/domain/protocol_template.dart';
 import 'package:planer_treningow/domain/recording/workout_scheme.dart';
@@ -8,6 +9,7 @@ import 'package:planer_treningow/ui/editor/special_kind.dart';
 import 'package:planer_treningow/ui/editor/special_menu.dart';
 import 'package:planer_treningow/ui/protocol/template_sheet.dart';
 import 'package:planer_treningow/ui/recording/scheme_sheet.dart';
+import 'package:planer_treningow/ui/recording/zone_choice.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
 import 'package:planer_treningow/ui/theme.dart';
 import 'package:planer_treningow/ui/widgets/option_card.dart';
@@ -16,6 +18,7 @@ import 'package:planer_treningow/ui/widgets/protocol_overview.dart';
 import 'fakes.dart';
 
 final _own = WorkoutScheme('Moje 4 × 4', parseProtocol('4 × 4 min, 3 min'));
+final _zones = (source: ownZones, zones: HeartRateZones.fromMax(180));
 
 /// Okno z opcjami: jak je otworzyć i jakie karty ma pokazać.
 typedef _Sheet = ({
@@ -39,6 +42,11 @@ final _sheets = <_Sheet>[
     name: 'Wybierz schemat',
     open: (context) => chooseScheme(context, plans: FakePlanRepository([])),
     titles: [_own.name, for (final scheme in WorkoutScheme.common) scheme.name],
+  ),
+  (
+    name: 'Których stref użyć?',
+    open: (context) => chooseZones(context, choices: [_zones], current: _zones),
+    titles: [ownZones, 'Wpisz inne…'],
   ),
 ];
 
@@ -183,5 +191,16 @@ void main() {
     expectSeparateCards(tester, [
       for (final scheme in WorkoutScheme.common) scheme.name,
     ]);
+  });
+
+  testWidgets('przy używanych strefach stoi znak wyboru', (tester) async {
+    await open(tester, _sheets.last);
+    Finder iconOf(String title) => find.descendant(
+      of: find.widgetWithText(OptionCard, title),
+      matching: find.byType(Icon),
+    );
+    IconData? icon(String title) => tester.widget<Icon>(iconOf(title)).icon;
+    expect(icon(ownZones), Icons.check_rounded);
+    expect(icon('Wpisz inne…'), Icons.chevron_right_rounded);
   });
 }
