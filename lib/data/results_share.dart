@@ -18,9 +18,10 @@ class ResultsCode extends ShareCode<ClientReport> {
   String get marker => 'WYNIKI';
 
   /// Wersja 2 z aplikacji 0.3.4 dodała wyniki treningu wytrzymałościowego,
-  /// a 3 z 0.3.7 technik specjalistycznych i różnej liczby serii na stronę.
+  /// 3 z 0.3.7 technik specjalistycznych i różnej liczby serii na stronę, a 4
+  /// z 0.4.0 ćwiczeń z nowymi elementami protokołu.
   @override
-  int get version => 3;
+  int get version => 4;
 
   @override
   int versionFor(ClientReport content) => [

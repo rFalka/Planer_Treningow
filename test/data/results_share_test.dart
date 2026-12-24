@@ -193,7 +193,7 @@ void main() {
 
     test('brak kodu, nowsza wersja i dwa kody naraz', () {
       expect(() => _code.decode('Hej, zrobione!'), _fails('nie ma kodu'));
-      expect(() => _code.decode('WYNIKI4.abc.'), _fails('nowszej wersji'));
+      expect(() => _code.decode('WYNIKI5.abc.'), _fails('nowszej wersji'));
       expect(() => _code.decode('$code\n\n$code'), _fails('kilka kodów'));
     });
 

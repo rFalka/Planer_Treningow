@@ -6,12 +6,17 @@ import 'package:planer_treningow/data/json_store.dart';
 import 'package:planer_treningow/domain/client.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
+import 'package:planer_treningow/domain/exercise.dart';
+import 'package:planer_treningow/domain/int_range.dart';
+import 'package:planer_treningow/domain/ramp_up.dart';
 import 'package:planer_treningow/domain/result_sharing.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/domain/training_week.dart';
 import 'package:planer_treningow/domain/training_plan.dart';
+import 'package:planer_treningow/domain/workout.dart';
 
 import '../client_results.dart';
+import '../endurance.dart';
 import '../ui/fakes.dart';
 
 CompletedWorkout _done(int day) => CompletedWorkout(
@@ -96,6 +101,42 @@ void main() {
       ),
     ) as Map<String, Object?>..['version'] = 99;
     expect(error(utf8.encode(jsonEncode(newer))), contains('nowszej wersji'));
+  });
+
+  test('nowa wersja kopii jest tylko dla ćwiczeń, które jej wymagają', () {
+    int version(Exercise exercise) {
+      final json = jsonDecode(
+        utf8.decode(
+          encodeBackup(
+            Backup(
+              plans: [
+                TrainingPlan(
+                  id: 'plan',
+                  name: 'Plan',
+                  workouts: [
+                    Workout(name: 'A', mainExercises: [exercise]),
+                  ],
+                ),
+              ],
+              history: [],
+            ),
+            createdAt: created,
+          ),
+        ),
+      );
+      return (json as Map<String, Object?>)['version']! as int;
+    }
+
+    expect(version(endurance('6 × 2 min, 2 min Z1')), 1);
+    expect(version(endurance('6 × 30 s na maksa, 4 min')), 2);
+    StrengthExercise squat(String rampUp) => StrengthExercise(
+      name: 'Squat',
+      reps: IntRange.exactly(5),
+      tracksWeight: true,
+      rampUp: RampUp.parse(rampUp, barKg: 20),
+    );
+    expect(version(squat('10 bar, 6 @ 60%')), 1);
+    expect(version(squat('10 bar, 6 @ 60 kg')), 2);
   });
 
   test('kopia z datą, która nie jest datą, daje komunikat', () {

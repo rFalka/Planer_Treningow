@@ -52,7 +52,25 @@ extension BackupAdditionsInfo on BackupAdditions {
 
 /// Znak rozpoznawczy pliku, żeby nie wczytać przypadkowego JSON-a.
 const _format = 'planer-treningow-kopia';
-const _version = 1;
+
+/// Najnowsza wersja kopii. Druga, z aplikacji 0.4.0, ma ćwiczenia, których
+/// starsza aplikacja nie odczyta.
+const _version = 2;
+
+/// Kopia bez takich ćwiczeń zostaje w pierwszej wersji.
+int _versionFor(Backup backup) {
+  final workouts = [
+    ...backup.history,
+    for (final client in backup.clients) ...client.workouts,
+  ];
+  final codes = [
+    for (final plan in backup.plans) codeVersionOf(plan),
+    for (final workout in workouts)
+      for (final log in workout.logs)
+        if (log.exercise case final exercise?) codeVersionFor(exercise),
+  ];
+  return codes.any((code) => code >= 4) ? _version : 1;
+}
 
 /// Dopisek do nazwy planu, który w aplikacji jest już zmieniony.
 String get _copySuffix => tr(' (z kopii)', ' (from backup)');
@@ -61,7 +79,7 @@ Uint8List encodeBackup(Backup backup, {required DateTime createdAt}) =>
     utf8.encode(
       jsonEncode({
         'format': _format,
-        'version': _version,
+        'version': _versionFor(backup),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'plans': [for (final plan in backup.plans) planToJson(plan)],
         'history': [

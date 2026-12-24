@@ -27,6 +27,17 @@ void main() {
       ]);
     });
 
+    test('stały ciężar nie zależy od docelowego', () {
+      final rampUp = RampUp.parse('10 bar, 8 @ 42.5 kg, 3 @ 80%', barKg: 20);
+      expect(rampUp.weightsFor(60), [20, 42.5, 47.5]);
+      expect(rampUp.weightsFor(100), [20, 42.5, 80]);
+      // Przy masie ciała to samo obciążenie, bez masy ciała.
+      expect(
+        RampUp.parse('5 BW, 3 @ 10 kg').addedWeightsFor(25, bodyWeightKg: 80),
+        [null, 10],
+      );
+    });
+
     test('obciążenie docelowe przy masie ciała nie może być ujemne', () {
       expect(
         () => RampUp.parse('4 @ 80%').addedWeightsFor(-5, bodyWeightKg: 80),
@@ -91,8 +102,15 @@ void main() {
     });
 
     test('skrócony zapis odczytuje się z powrotem bez zmian', () {
-      const notation = '10 bar, 4 BW, 6 @ 60%';
+      const notation = '10 bar, 4 BW, 8 @ 42.5 kg, 5 @ 50 kg, 6 @ 60%';
       expect(RampUp.parse(notation, barKg: 20).toString(), notation);
+    });
+
+    test('przecinek w liczbie nie rozdziela serii', () {
+      expect(
+        RampUp.parse('8 x 42,5 kg,6 60%,3 @ 80 kg').toString(),
+        '8 @ 42.5 kg, 6 @ 60%, 3 @ 80 kg',
+      );
     });
 
     for (final text in [
@@ -103,6 +121,9 @@ void main() {
       '6 @ 0%',
       '6 @ 101%',
       '0 bar',
+      '6 @ 0 kg',
+      '6 @ 1001 kg',
+      '840 kg',
     ]) {
       test('odrzuca „$text”', () {
         expect(() => RampUp.parse(text, barKg: 20), _throwsValidation);
@@ -117,11 +138,15 @@ void main() {
   });
 
   test('opisuje obciążenie, zanim znany jest ciężar docelowy', () {
-    final rampUp = RampUp.parse('10 bar, 4 BW, 6 @ 60%', barKg: 20);
+    final rampUp = RampUp.parse(
+      '10 bar, 4 BW, 6 @ 60%, 5 @ 42.5 kg',
+      barKg: 20,
+    );
     expect(rampUp.sets.map((set) => set.load.label), [
       'sama sztanga',
       'masa ciała',
       '60% ciężaru docelowego',
+      '42,5 kg',
     ]);
   });
 }

@@ -185,8 +185,13 @@ class _RampUpCardState extends State<RampUpCard> {
   String _describe(RampSet set, double? weight, {required bool computed}) {
     final reps = Measure.reps.format(set.reps);
     final perSide = widget.perSide ? tr(' na stronę', ' per side') : '';
-    final withBody = widget.usesBodyweight && computed;
-    final load = switch (weight) {
+    // Stały ciężar nie czeka na docelowy.
+    final fixed = switch (set.load) {
+      KilogramLoad(:final kilograms) => kilograms,
+      _ => null,
+    };
+    final withBody = widget.usesBodyweight && (computed || fixed != null);
+    final load = switch (weight ?? fixed) {
       null when withBody => tr(' · masa ciała', ' · body weight'),
       null => ' · ${set.load.label}',
       final double kilograms when withBody => tr(

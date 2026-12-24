@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import '../domain/back_off.dart';
+import '../domain/endurance_protocol.dart';
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
 import '../domain/int_range.dart';
+import '../domain/intensity.dart';
 import '../domain/language.dart';
 import '../domain/plan_block.dart';
 import '../domain/protocol_notation.dart';
@@ -53,14 +55,40 @@ int codeVersionOf(TrainingPlan plan) => [
 
 /// Najstarsza wersja kodu z [exercise] w planie albo w wynikach. Starsza
 /// aplikacja prosi wtedy o aktualizację, zamiast po cichu coś pominąć.
-/// Różną liczbę serii na stronę i techniki dodała wersja 0.3.7.
+/// Różną liczbę serii na stronę i techniki dodała wersja 0.3.7, a przerwy
+/// między elementami, zmienne tempo, nowe miary intensywności i stały ciężar
+/// serii rozgrzewkowych 0.4.0.
 int codeVersionFor(Exercise exercise) {
+  if (_isFrom040(exercise)) return 4;
   final hasSideSets =
       exercise.sideSets != null ||
       exercise.changes.any((change) => change.sideSets != null);
   if (hasSideSets || exercise.techniqueName != null) return 3;
   return exercise is EnduranceExercise ? 2 : 1;
 }
+
+bool _isFrom040(Exercise exercise) =>
+    (exercise.rampUp?.sets.any((set) => set.load is KilogramLoad) ?? false) ||
+    exercise is EnduranceExercise &&
+        [
+          ...exercise.protocol.warmUp,
+          ...exercise.protocol.main,
+          ...exercise.protocol.coolDown,
+          for (final change in exercise.changes) ...?change.intervals,
+        ].any(_isPartFrom040);
+
+bool _isPartFrom040(ProtocolPart part) =>
+    part is! IntervalPart ||
+    part
+        .steps(StepRole.work)
+        .any(
+          (step) => switch (step.intensity) {
+            AllOutIntensity() ||
+            PerceivedIntensity() ||
+            ThresholdIntensity() => true,
+            _ => false,
+          },
+        );
 
 Map<String, Object?> _blockToJson(PlanBlock block) => {
   if (block.name.isNotEmpty) 'name': block.name,

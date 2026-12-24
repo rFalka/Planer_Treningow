@@ -105,6 +105,58 @@ void main() {
     });
   });
 
+  group('nowe elementy z wersji 0.4.0', () {
+    const mains = [
+      '3 × (5 × (30 s Z1 + 20 s Z3 + 10 s na maksa)), między seriami 2 min',
+      '6 × 2 min, 2 min Z1 → przerwa 4 min Z1 → 20 min Z2',
+      '4 × 30 s na maksa, 4 min 30 s Z1',
+      '3 × 10 min RPE 7, 3 min RPE 2',
+      '2 × 20 min 95% FTP, 5 min 50% FTP',
+    ];
+
+    test('wracają z pliku i z kodu bez zmian', () {
+      for (final main in mains) {
+        final plan = _plan([
+          endurance(main, weeks: {2: '(10 min Z2 + 10 min Z3)'}),
+        ]);
+        for (final read in [
+          planFromJson(_file(planToJson(plan))),
+          decodePlanCode(encodePlanCode(plan, sharedAt: _day)).plan,
+        ]) {
+          final exercise =
+              read.workouts.single.exercisesIn(WorkoutPhase.main).single
+                  as EnduranceExercise;
+          expect(exercise.protocol, endurance(main).protocol, reason: main);
+          expect(exercise.inWeek(2).goal, '(10 min Z2 + 10 min Z3)');
+        }
+      }
+    });
+
+    test('starsza aplikacja prosi przy nich o aktualizację', () {
+      for (final main in mains) {
+        expect(codeVersionFor(endurance(main)), 4, reason: main);
+      }
+      expect(
+        codeVersionFor(endurance('10 min', warmUp: '3 min RPE 3')),
+        4,
+        reason: 'nowa miara w rozgrzewce',
+      );
+      expect(
+        codeVersionFor(
+          endurance('10 min', weeks: {3: '4 × 20 s na maksa, 2 min'}),
+        ),
+        4,
+        reason: 'nowa miara od 3. tygodnia',
+      );
+      expect(codeVersionFor(_vo2max), 2);
+      final code = encodePlanCode(
+        _plan([endurance(mains.first)]),
+        sharedAt: _day,
+      );
+      expect(code, startsWith('PLANER4.'));
+    });
+  });
+
   group('wynik', () {
     final workout = enduranceWorkout(
       endurance('6 × 2 min, 2 min Z1', incline: 18, notes: const ['Uwaga.']),

@@ -1,10 +1,11 @@
 import 'errors.dart';
+import 'formatting.dart';
 import 'language.dart';
 
 /// Obciążenie serii rozgrzewkowej.
 ///
-/// Plany podają je na trzy sposoby: sama sztanga, masa ciała albo procent
-/// ciężaru docelowego. Każdy z nich inaczej wylicza ciężar.
+/// Plany podają je na cztery sposoby: sama sztanga, masa ciała, procent
+/// ciężaru docelowego albo stały ciężar. Każdy z nich inaczej wylicza ciężar.
 sealed class RampLoad {
   const RampLoad();
 
@@ -78,6 +79,37 @@ class PercentLoad extends RampLoad {
   }
 }
 
+/// Stały ciężar, który nie zależy od docelowego, np. pierwsza seria zawsze
+/// z 40 kg. W ćwiczeniu z masą ciała to samo obciążenie.
+class KilogramLoad extends RampLoad {
+  KilogramLoad(this.kilograms) {
+    // Zapis z zaprzeczeniem odrzuca też NaN.
+    if (!(kilograms > 0 && kilograms <= _max)) {
+      throw ValidationException(
+        tr(
+          'Seria rozgrzewkowa: ciężar podaj większy niż 0 i najwyżej $_max kg.',
+          'Warm-up set: enter a weight above 0 and at most $_max kg.',
+        ),
+      );
+    }
+  }
+
+  static const _max = 1000;
+
+  final double kilograms;
+
+  @override
+  String get label => '${formatWeight(kilograms)} kg';
+
+  /// Kropka, a nie znak z bieżącego języka, bo to zapis do pliku.
+  @override
+  String get notation =>
+      '@ ${formatWeight(kilograms).replaceFirst(',', '.')} kg';
+
+  @override
+  double weightFor(double targetKg, {required double? barKg}) => kilograms;
+}
+
 /// Jedna seria rozgrzewkowa: liczba powtórzeń i obciążenie.
 class RampSet {
   RampSet(this.reps, this.load) {
@@ -132,13 +164,14 @@ class RampUp {
     }
   }
 
-  /// Czyta zapis z planu. Rozumie skrót („10 bar, 6 @ 60%”) i pełną postać
-  /// skopiowaną z PDF („OHP: 10 reps bar, 6 reps @ ~60% target set weight”).
+  /// Czyta zapis z planu. Rozumie skrót („10 bar, 8 @ 40 kg, 6 @ 60%”) i pełną
+  /// postać skopiowaną z PDF („OHP: 10 reps bar, 6 reps @ ~60% target set
+  /// weight”).
   factory RampUp.parse(String text, {double? barKg}) {
     final sets = text
         .replaceAll(RegExp(r'\s+'), ' ')
         .replaceFirst(_exerciseName, '')
-        .split(',')
+        .split(_separator)
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)
         .map(_parseSet)
@@ -151,9 +184,13 @@ class RampUp {
   /// Nazwa ćwiczenia przed dwukropkiem, którą plany w PDF podają na początku.
   static final _exerciseName = RegExp('^[^:]*:');
 
+  /// Przecinek między seriami, ale nie ten w liczbie, np. „42,5 kg”.
+  static final _separator = RegExp(r'(?<!\d),|,(?!\d)');
+
   static final _setPattern = RegExp(
-    r'^(\d{1,2})\s*(?:x|reps?|powt\.?)?\s*(?:per side|na stronę)?\s*'
-    r'(?:(?:with the |sama )?(bar|sztanga)|(bw|masa ciała)|@?\s*~?\s*(\d{1,3})\s*%.*)$',
+    r'^(\d{1,2})(?!\d)\s*(?:x|reps?|powt\.?)?\s*(?:per side|na stronę)?\s*'
+    r'(?:(?:with the |sama )?(bar|sztanga)|(bw|masa ciała)|'
+    r'@?\s*~?\s*(\d{1,3})\s*%.*|@?\s*~?\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*kg)$',
     caseSensitive: false,
   );
 
@@ -162,21 +199,21 @@ class RampUp {
     if (match == null) {
       throw ValidationException(
         tr(
-          'Nie rozumiem serii „$text”. Przykład: 10 bar, 4 BW, 6 @ 60%.',
-          'Cannot read the set “$text”. Example: 10 bar, 4 BW, 6 @ '
+          'Nie rozumiem serii „$text”. Przykład: 10 bar, 4 BW, 8 @ 40 kg, '
+              '6 @ 60%.',
+          'Cannot read the set “$text”. Example: 10 bar, 4 BW, 8 @ 40 kg, 6 @ '
               '60%.',
         ),
       );
     }
-    final percent = match.group(4);
-    return RampSet(
-      int.parse(match.group(1)!),
-      percent != null
-          ? PercentLoad(int.parse(percent))
-          : match.group(2) != null
-          ? const BarLoad()
-          : const BodyweightLoad(),
-    );
+    return RampSet(int.parse(match[1]!), switch ((match[4], match[5])) {
+      (final percent?, _) => PercentLoad(int.parse(percent)),
+      (_, final kilograms?) => KilogramLoad(
+        double.parse(kilograms.replaceFirst(',', '.')),
+      ),
+      _ when match[2] != null => const BarLoad(),
+      _ => const BodyweightLoad(),
+    });
   }
 
   final List<RampSet> sets;
@@ -243,7 +280,8 @@ class RampUp {
             total * percent / 100 - bodyWeightKg,
             stepKg,
           ),
-          _ => null,
+          KilogramLoad(:final kilograms) => kilograms,
+          BarLoad() || BodyweightLoad() => null,
         },
     ];
   }
