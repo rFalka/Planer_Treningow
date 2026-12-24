@@ -171,7 +171,7 @@ schemat albo to samo szukanie interwałów i wszystkie mają te same strefy.
 | Zmiana w trakcie | 2 punkty procentowe | przyjęte |
 | TRIMP | 5% | przyjęte |
 
-Gdy rosła też praca, a tętno było już powyżej 95% maksymalnego, wniosek
+Gdy rosła też praca, a tętno doszło do 95% maksymalnego, wniosek
 dopisuje zastrzeżenie: serce nie nadąża wtedy za pracą, więc przeliczone tętno
 maleje także od samego mocniejszego wysiłku.
 
@@ -190,15 +190,18 @@ Program mówi o tym sam, zanim ktoś wyciągnie wnioski:
 ## Poprawki zapisu
 
 - **Podwójne kroki na schodach.** Zegarek liczy kroki po wstrząsach i na
-  schodach czasem bierze jeden za dwa. Odczyt jest dzielony na pół, gdy
-  w ciągu 2 min tempo co najmniej 5 razy przeskakuje na dwa razy niższe albo
-  gdy tempo od 85 kroków na minutę trwa przy tętnie poniżej 78% maksymalnego.
-  Same odczyty dwa razy niższe nie wystarczą, bo taka bywa zwykła przerwa
-  między interwałami. Według równania ACSM
-  dla stopni [8] 85 kroków po 20 cm to ok. 50 ml tlenu na kilogram na minutę,
-  a tak ciężkiej pracy nie da się robić przy niskim tętnie. Równanie
-  sprawdzano przy 20 i 25 krokach na minutę, więc to tylko szacunek i całą
-  poprawkę da się cofnąć.
+  schodach czasem bierze jeden za dwa. Odczyt jest dzielony na pół w dwóch
+  przypadkach:
+  - w ciągu 2 min tempo co najmniej 5 razy przeskakuje na dwa razy niższe;
+    same niższe odczyty nie wystarczą, bo taka bywa przerwa między
+    interwałami,
+  - przy 85 krokach na minutę i więcej tętno jest tak niskie, że wynikałby
+    z tego VO2max od 60 ml/kg/min (liczony jak wyżej). Podwójne kroki dają
+    zwykle 70–100, więc w sprawdzonych treningach próg rozdzielił je od
+    prawdziwych bez pomyłki.
+
+  Wzór ACSM dla stopni [8] liczy też schodzenie, więc tu się nie nadaje. Całą
+  poprawkę da się cofnąć, a ktoś z VO2max ponad 60 powinien to sprawdzić.
 - **Skoki tętna.** Skok to różnica ponad 15 uderzeń od wartości środkowej
   z 31 s, która pojawiła się w 2 s. Zastępuje go prosta, ale dopiero, gdy
   użytkownik o to poprosi.

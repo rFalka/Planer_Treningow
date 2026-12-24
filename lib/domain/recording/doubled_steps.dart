@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../time_range.dart';
+import 'aerobic_capacity.dart';
 import 'channel.dart';
 import 'effort_signal.dart';
 import 'recording.dart';
@@ -75,8 +76,9 @@ bool _jumpsToHalf(double steps, List<double> near) {
 /// Poprawia kroki zdwojone w całości, w wolnym tempie, gdy nie ma ich z czym
 /// porównać.
 ///
-/// Zdradza je tętno: 85 kroków na minutę to praca, przy której serce musi
-/// bić szybko, więc przy niskim tętnie kroków było o połowę mniej.
+/// Zdradza je tętno. Gdyby 110 kroków na minutę przy 65% tętna maksymalnego
+/// było prawdą, wynikałby z tego VO2max wyższy niż u mistrzów, więc kroków
+/// było o połowę mniej.
 Recording withoutDoubledEasySteps(Recording recording) {
   final steps = recording.valuesOf(Channel.cadence);
   if (steps.isEmpty || !recording.has(Channel.heartRate)) return recording;
@@ -104,21 +106,30 @@ typedef _Span = ({int from, int to});
 /// albo wcale.
 const _leastDoubled = 85.0;
 
-/// Czy tętno [beats] w chwili [second] jest za niskie na tak szybkie schody:
-/// poniżej 78% maksymalnego i trochę więcej w długim treningu, bo wtedy rośnie
-/// samo.
-bool _isEasy(double beats, int max, int second) =>
-    beats < max * (0.78 + 0.025 * second / 3600);
+/// Zwykła wysokość stopnia; maszyny tylko trochę się różnią.
+const _stepMeters = 0.2;
 
+/// Czy przy tętnie [beats] nikt nie zrobiłby tylu kroków: potrzebowałby do
+/// tego VO2max od 60 ml/kg/min.
+bool _isTooEasy(double steps, double beats, int max) =>
+    AerobicCapacity.from((
+      climb: steps * _stepMeters,
+      beats: beats,
+    ), max: max) >=
+    60;
+
+/// Czy tętno jest za niskie na te kroki prawie przez cały trening.
 bool _isEasyThroughout(Recording recording) {
   final max = recording.zones?.max;
   if (max == null) return false;
   final beats = recording.valuesOf(Channel.heartRate);
-  var hard = 0;
-  for (final (second, value) in beats.indexed) {
-    if (!value.isNaN && !_isEasy(value, max, second)) hard++;
+  var all = 0, easy = 0;
+  for (final (second, steps) in recording.valuesOf(Channel.cadence).indexed) {
+    if (steps.isNaN || steps < _leastDoubled || beats[second].isNaN) continue;
+    all++;
+    if (_isTooEasy(steps, beats[second], max)) easy++;
   }
-  return hard * 20 < beats.length;
+  return all > 0 && easy * 20 >= all * 19;
 }
 
 /// Lżejsze odcinki treningu, np. rozgrzewka przed interwałami.
@@ -137,7 +148,7 @@ List<_Span> _easyParts(Recording recording) {
   final max = recording.zones?.max;
   return [
     for (final part in parts)
-      if (max != null && _isEasy(part.beats, max, part.to) ||
+      if (max != null && _isTooEasy(part.steps, part.beats, max) ||
           // Bez tętna maksymalnego zostaje porównanie z najcięższym odcinkiem:
           // tyle samo kroków nie może dawać tętna niższego o 35 uderzeń.
           part.beats < hardest.beats - 35 && part.steps > 0.9 * hardest.steps)
@@ -148,7 +159,8 @@ List<_Span> _easyParts(Recording recording) {
 typedef _Part = ({int from, int to, double steps, double beats});
 
 /// Odcinek od 2 min, w którym zegarek widział kroki, z tętnem z jego końca.
-/// Krótszy nie zdąży pokazać, jak był ciężki.
+/// Krótszy nie zdąży pokazać, jak był ciężki. Kroki są środkowe z tych, które
+/// mogły być zdwojone, a gdy takich nie ma, ze wszystkich.
 _Part? _partFrom(Recording recording, int from, int to) {
   final range = (from: Duration(seconds: from), to: Duration(seconds: to));
   if (range.length < const Duration(minutes: 2)) return null;
@@ -157,11 +169,20 @@ _Part? _partFrom(Recording recording, int from, int to) {
       if (value > 0) value,
   ];
   if (moving.length * 5 < to - from) return null;
+  final fast = [
+    for (final value in moving)
+      if (value >= _leastDoubled) value,
+  ];
   final beats = recording.average(Channel.heartRate, (
     from: Duration(seconds: math.max(from, to - 30)),
     to: range.to,
   ));
   return beats == null
       ? null
-      : (from: from, to: to, steps: percentile(moving, 0.5), beats: beats);
+      : (
+          from: from,
+          to: to,
+          steps: percentile(fast.isEmpty ? moving : fast, 0.5),
+          beats: beats,
+        );
 }

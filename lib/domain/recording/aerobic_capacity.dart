@@ -84,17 +84,19 @@ class AerobicCapacity {
   static const error = 0.2;
 
   /// Szacunek w ml tlenu na kilogram masy ciała na minutę.
-  late final double estimate = _averageOf(
-    (effort) => _resting + effort.climb * _perMeter / _shareOf(effort.beats),
-  );
+  late final double estimate = _averageOf((effort) => from(effort, max: _max));
 
-  /// Część zakresu od tętna spoczynkowego do maksymalnego. Tyle samo wynosi
-  /// udział w zakresie zużycia tlenu.
-  double _shareOf(double beats) => math.min(
-    1,
-    (beats - HeartRateZones.usualResting) /
-        (_max - HeartRateZones.usualResting),
-  );
+  /// Szacunek z jednego wysiłku przy tętnie maksymalnym [max].
+  static double from(ClimbingEffort effort, {required int max}) {
+    // Część zakresu od tętna spoczynkowego do maksymalnego. Tyle samo wynosi
+    // udział w zakresie zużycia tlenu.
+    final share =
+        (effort.beats - HeartRateZones.usualResting) /
+        (max - HeartRateZones.usualResting);
+    return share <= 0
+        ? double.infinity
+        : _resting + effort.climb * _perMeter / math.min(1, share);
+  }
 
   double get low => estimate * (1 - error);
   double get high => estimate * (1 + error);

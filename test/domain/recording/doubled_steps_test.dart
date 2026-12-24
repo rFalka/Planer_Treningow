@@ -92,6 +92,15 @@ void main() {
       expect(withoutDoubledEasySteps(hard), same(hard));
     });
 
+    test('sprawny człowiek robi 88 kroków przy średnim tętnie', () {
+      // Wystarcza do tego VO2max 57, a zdwojenie wymagałoby 60.
+      final fit = _stairs(const [(1800, 88, 152)], zones: zones);
+      expect(withoutDoubledEasySteps(fit), same(fit));
+      // Przy 100 krokach i tym samym tętnie byłoby to już 64.
+      final doubled = _stairs(const [(1800, 100, 152)], zones: zones);
+      expect(withoutDoubledEasySteps(doubled).average(Channel.cadence), 50);
+    });
+
     test('wolnych schodów to nie dotyczy', () {
       final slow = _stairs(const [(1800, 55, 120)], zones: zones);
       expect(withoutDoubledEasySteps(slow), same(slow));
