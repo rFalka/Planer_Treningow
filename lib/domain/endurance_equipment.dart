@@ -88,14 +88,25 @@ enum EnduranceMetric {
   static final _split = RegExp(r'^(\d{1,2}):([0-5]\d(?:\.\d)?)$');
 }
 
-/// Czas na 500 m, np. „2:05” albo „1:58,5”.
+/// Czas na 500 m, np. „2:05” albo „1:58,5”. Od 100 minut ma też godziny, np.
+/// „3:03:06,7” w półmaratonie.
 String formatSplit(double seconds) {
   final tenths = (seconds * 10).round();
+  final minutes = tenths ~/ 600;
   final rest = tenths % 600;
-  final whole = (rest ~/ 10).toString().padLeft(2, '0');
   final part = rest % 10 == 0 ? '' : '$decimalSeparator${rest % 10}';
-  return '${tenths ~/ 600}:$whole$part';
+  return [
+    if (minutes < 100)
+      '$minutes'
+    else ...[
+      '${minutes ~/ 60}',
+      _twoDigits(minutes % 60),
+    ],
+    '${_twoDigits(rest ~/ 10)}$part',
+  ].join(':');
 }
+
+String _twoDigits(int value) => value.toString().padLeft(2, '0');
 
 /// Sprzęt do treningu wytrzymałościowego.
 enum EnduranceEquipment {

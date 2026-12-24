@@ -85,7 +85,7 @@ wpisać inny. Skąd są gotowe, mówi
 | Koniec rozgrzewki | średnie tętno z jej ostatniej minuty, od 3 min rozgrzewki | przyjęte, za [10] |
 | Koszt tej samej pracy | tętno podzielone przez pracę z 10 min względem minut 10–20 wysiłku | za [3] |
 | Szacowany VO2max | (metry w górę na minutę × 2) / zajęta część zakresu tętna + 3,5 | [11], [12] |
-| Najlepsze odcinki | najwyższa średnia z 15 s do 2 h, pauza liczy się jako zero | – |
+| Najlepsze odcinki | najwyższa średnia z 15 s do 2 h; pauza to zero pracy, a tętno liczy się z samego pomiaru, jeśli brakuje najwyżej 5% | – |
 | Najszybsze odcinki | najkrótszy czas na 400 m, 1 km, 5 km itd., z ułamkiem ostatniej sekundy | – |
 | Technika | średnio, w pierwszej i ostatniej ćwiartce albo w pierwszym i ostatnim interwale | [5] |
 | W górę i w dół | zmiany wysokości od 2 m, bez postojów i pauz | [6] |
@@ -190,7 +190,7 @@ Program mówi o tym sam, zanim ktoś wyciągnie wnioski:
 - **Nagła zmiana poziomu**: w 5 s co najmniej o 25 uderzeń, a poziom z pół
   minuty przed i po różni się o co najmniej 20. W treningach z pasem
   największa zmiana w 5 s to 18, a przy samym nadgarstku taki skok miało 20
-  z 38 zapisów, prawie zawsze w górę: czujnik przez kilka minut zaniżał
+  z 36 zapisów, prawie zawsze w górę: czujnik przez kilka minut zaniżał
   tętno i nagle je złapał. Pierwsze 2 min się nie liczą.
 - **Brakuje pomiaru** przez co najmniej 5% czasu bez pauz.
 - **Tętno ponad maksymalnym** ze stref (średnia z 5 s).

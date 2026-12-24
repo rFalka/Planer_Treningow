@@ -146,9 +146,9 @@ String _explain(HeartRateDoubt doubt) => switch (doubt) {
     if (doubt.isUp)
       tr(
         'Wcześniej zegarek pewnie je zaniżał, więc średnia i czas w wysokich '
-            'strefach też są zaniżone.',
+            'strefach mogą być za niskie.',
         'Before that the watch probably read low, so the average and the time '
-            'in the high zones are too low as well.',
+            'in the high zones may be too low.',
       ),
     if (count > 1)
       tr(

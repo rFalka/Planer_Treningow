@@ -242,6 +242,9 @@ void main() {
       expect(find.text('Interwały nałożone na siebie'), findsNothing);
       expect(find.textContaining('jeden ciągły wysiłek'), findsOneWidget);
       expect(find.text('Średnio w wysiłku'), findsOneWidget);
+      // Nie ma czego pominąć, więc to średnia z całości.
+      expect(find.textContaining('z całego treningu'), findsOneWidget);
+      expect(find.textContaining('bez rozgrzewki'), findsNothing);
     });
   });
 

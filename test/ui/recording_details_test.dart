@@ -229,7 +229,7 @@ void main() {
       expect(find.text('Tętno nagle przeskoczyło'), findsOneWidget);
       final note = tester.widget<Text>(find.textContaining('zrobiło się')).data;
       expect(note, startsWith('O 7:16 w kilka sekund z 141 zrobiło się 192'));
-      expect(note, endsWith('w wysokich strefach też są zaniżone.'));
+      expect(note, endsWith('w wysokich strefach mogą być za niskie.'));
     });
 
     testWidgets('za niskie tętno maksymalne da się od razu zmienić', (

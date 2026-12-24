@@ -72,10 +72,7 @@ List<Metric> heartRateMetrics(HeartRateAnalysis analysis) {
               '${_percent(average / zones.max)} maksymalnego;',
               '${_percent(average / zones.max)} of the maximum;',
             ),
-          tr(
-            'bez rozgrzewki, przerw i rozchodzenia',
-            'without the warm-up, recoveries and cooldown',
-          ),
+          _describeWork(analysis),
         ].join(' '),
       ),
     if ((analysis.timeNearMax, analysis.zones) case (final time?, final zones?))
@@ -140,6 +137,19 @@ List<Metric> heartRateMetrics(HeartRateAnalysis analysis) {
 }
 
 String _percent(double share) => '${(share * 100).round()}%';
+
+/// Z czego jest średnia w wysiłku.
+String _describeWork(HeartRateAnalysis analysis) {
+  if (analysis.intervals.length > 1) {
+    return tr(
+      'bez rozgrzewki, przerw i rozchodzenia',
+      'without the warm-up, recoveries and cooldown',
+    );
+  }
+  return analysis.intervals.single.duration >= analysis.length
+      ? tr('z całego treningu', 'from the whole workout')
+      : tr('bez rozgrzewki i rozchodzenia', 'without the warm-up and cooldown');
+}
 
 /// Od jakiego tętna i ile z tego w samych interwałach.
 String _describeNearMax(

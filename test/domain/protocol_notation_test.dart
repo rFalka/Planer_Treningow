@@ -179,6 +179,9 @@ void main() {
       expect(EnduranceMetric.level.format(8), 'poziom 8');
       expect(EnduranceMetric.split.format(118.5), '1:58,5/500 m');
       expect(EnduranceMetric.split.parse('1:58,5'), 118.5);
+      // Tak samo zapisuje się czas całego dystansu.
+      expect(formatSplit(5190.4), '86:30,4');
+      expect(formatSplit(10986.7), '3:03:06,7');
       expect(EnduranceMetric.speed.parse(' 12,5 '), 12.5);
       expect(
         () => EnduranceMetric.split.parse('125'),

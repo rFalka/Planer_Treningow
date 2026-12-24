@@ -44,48 +44,69 @@ class BestEfforts {
         channel,
   ];
 
-  /// Czasy krótsze niż zapis. Tętno i prędkość z GPS w kilkanaście sekund
-  /// niczego nie mówią, więc najkrótsze są tylko przy mocy.
+  /// Czasy, dla których jest jakiś wynik. Tętno i prędkość z GPS
+  /// w kilkanaście sekund niczego nie mówią, więc najkrótsze są tylko przy
+  /// mocy.
   late final List<Duration> times = [
     for (final time in _times)
-      if (time <= _recording.length &&
-          (time >= const Duration(minutes: 1) || _recording.has(Channel.power)))
+      if ((time >= const Duration(minutes: 1) ||
+              _recording.has(Channel.power)) &&
+          channels.any((channel) => highest(channel, time) != null))
         time,
   ];
 
   late final Map<Channel, RunningSums> _sums = {
     for (final channel in channels)
       channel: RunningSums([
-        // Pauza to czas bez pracy, a przerwa w pomiarze tętna obniża średnią,
-        // więc taki odcinek nie wygra.
         for (final value in _recording.valuesOf(channel))
           value.isNaN ? 0 : value,
       ]),
   };
 
-  /// Najwyższa średnia z [time]; `null`, gdy zapis jest krótszy albo nie ma
-  /// kanału.
-  BestAverage? highest(Channel channel, Duration time) {
+  /// Ile sekund od początku zapisu ma pomiar tętna.
+  late final RunningSums _measuredBeats = RunningSums([
+    for (final value in _recording.valuesOf(Channel.heartRate))
+      value.isNaN ? 0 : 1,
+  ]);
+
+  final _found = <(Channel, Duration), BestAverage?>{};
+
+  /// Najwyższa średnia z [time]; `null`, gdy zapis jest krótszy, nie ma kanału
+  /// albo tętno wszędzie ma za duże przerwy.
+  BestAverage? highest(Channel channel, Duration time) =>
+      _found.putIfAbsent((channel, time), () => _search(channel, time));
+
+  BestAverage? _search(Channel channel, Duration time) {
     final sums = _sums[channel];
     final length = time.inSeconds;
-    if (sums == null || length > sums.length || length == 0) return null;
-    var start = 0;
-    for (var from = 1; from + length <= sums.length; from++) {
-      if (sums.sum(from, from + length) > sums.sum(start, start + length)) {
-        start = from;
-      }
+    if (sums == null || length == 0) return null;
+    BestAverage? best;
+    for (var from = 0; from + length <= sums.length; from++) {
+      final time = _countedIn(channel, from, length);
+      if (time == null) continue;
+      final value = sums.sum(from, from + length) / time;
+      if (value <= (best?.value ?? 0)) continue;
+      best = (
+        range: (
+          from: Duration(seconds: from),
+          to: Duration(seconds: from + length),
+        ),
+        value: value,
+      );
     }
-    final value = sums.mean(start, start + length);
-    return value <= 0
-        ? null
-        : (
-            range: (
-              from: Duration(seconds: start),
-              to: Duration(seconds: start + length),
-            ),
-            value: value,
-          );
+    return best;
   }
+
+  /// Przez ile sekund dzieli się sumę z odcinka. Pauza to czas bez pracy, więc
+  /// obniża średnią, ale serce w niej biło: tętno liczy się z samego pomiaru
+  /// i tylko tam, gdzie prawie go nie brakuje.
+  double? _countedIn(Channel channel, int from, int length) {
+    if (channel != Channel.heartRate) return length.toDouble();
+    final measured = _measuredBeats.sum(from, from + length);
+    return measured < length * _leastMeasured ? null : measured;
+  }
+
+  static const _leastMeasured = 0.95;
 
   static List<int> _distancesFor(Activity activity) => switch (activity) {
     Activity.running ||

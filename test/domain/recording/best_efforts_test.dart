@@ -60,6 +60,50 @@ void main() {
     expect(best.value, 150);
   });
 
+  group('przerwa w pomiarze tętna', () {
+    const none = double.nan;
+
+    /// 10 min przy 150, przerwa i 10 min przy 160.
+    Recording workout(int gap, {bool hasSpeed = false}) => Recording(
+      activity: Activity.cycling,
+      start: DateTime.utc(2026, 12, 21, 17),
+      channels: {
+        Channel.heartRate: [
+          ...List.filled(600, 150),
+          ...List.filled(gap, none),
+          ...List.filled(600, 160),
+        ],
+        if (hasSpeed) Channel.speed: List.filled(1200 + gap, 8),
+      },
+    );
+    BestAverage? twentyIn(Recording recording) =>
+        BestEfforts(recording)
+            .highest(Channel.heartRate, const Duration(minutes: 20));
+
+    test('to nie zero uderzeń', () {
+      final short = twentyIn(workout(30))!;
+      // 570 s przy 150 i 600 s przy 160.
+      expect(short.value, closeTo((570 * 150 + 600 * 160) / 1170, 0.01));
+      expect(short.range.from, const Duration(seconds: 30));
+      // Z długą nie wiadomo, jakie tętno było przez cały ten czas.
+      expect(twentyIn(workout(300)), isNull);
+      expect(
+        BestEfforts(workout(300))
+            .highest(Channel.heartRate, const Duration(minutes: 10))!
+            .value,
+        160,
+      );
+    });
+
+    test('bez żadnego wyniku nie ma wiersza', () {
+      expect(BestEfforts(workout(900)).times.last, const Duration(minutes: 10));
+      expect(
+        BestEfforts(workout(900, hasSpeed: true)).times.last,
+        const Duration(minutes: 30),
+      );
+    });
+  });
+
   test('czasy są krótsze niż zapis, a kilkanaście sekund tylko przy mocy', () {
     expect(BestEfforts(ride).times.first, const Duration(seconds: 15));
     expect(BestEfforts(ride).times.last, const Duration(minutes: 30));
