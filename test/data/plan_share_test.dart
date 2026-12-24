@@ -13,7 +13,7 @@ import 'package:planer_treningow/domain/training_week.dart';
 final _sharedAt = DateTime(2026, 12, 20, 16, 45);
 
 TrainingPlan _plan({
-  String name = 'OHP + podciąganie',
+  String name = 'Siła i kondycja',
   PlanSource? source,
   bool assistantEnabled = true,
   List<TestDay> tests = const [],
@@ -85,15 +85,15 @@ void main() {
       );
       expect(
         message,
-        startsWith('Plan treningowy „OHP + podciąganie” od Jan Kubasiak.'),
+        startsWith('Plan treningowy „Siła i kondycja” od Jan Kubasiak.'),
       );
       expect(message, contains('„Wklej kod”'));
-      expect(decodePlanCode(message).plan.name, 'OHP + podciąganie');
+      expect(decodePlanCode(message).plan.name, 'Siła i kondycja');
     });
 
     test('bez podpisu wiadomość nie wspomina autora', () {
       final message = planShareMessage(_plan(), sharedAt: _sharedAt);
-      expect(message, startsWith('Plan treningowy „OHP + podciąganie”.'));
+      expect(message, startsWith('Plan treningowy „Siła i kondycja”.'));
       expect(decodePlanCode(message).source.author, isEmpty);
     });
 
@@ -199,7 +199,7 @@ void main() {
   });
 
   group('dodanie planu z kodu', () {
-    SharedPlan shared(DateTime sharedAt, {String name = 'OHP + podciąganie'}) =>
+    SharedPlan shared(DateTime sharedAt, {String name = 'Siła i kondycja'}) =>
         decodePlanCode(
           encodePlanCode(
             _plan(name: name),
@@ -234,13 +234,13 @@ void main() {
       'nowsza wersja zastępuje poprzednią pod tym samym identyfikatorem',
       () {
         final import = PlanImport.of(
-          shared(_sharedAt, name: 'OHP + podciąganie, blok 2'),
+          shared(_sharedAt, name: 'Siła i kondycja, blok 2'),
           ownPlans: [installed(DateTime(2026, 12, 1))],
           newId: 'plan-nowy',
         );
         expect(import.kind, PlanImportKind.updated);
         expect(import.plan.id, 'plan-lokalny');
-        expect(import.plan.name, 'OHP + podciąganie, blok 2');
+        expect(import.plan.name, 'Siła i kondycja, blok 2');
         expect(import.existing?.name, 'Stara nazwa');
       },
     );

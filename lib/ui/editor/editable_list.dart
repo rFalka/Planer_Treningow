@@ -45,6 +45,7 @@ class EditableList<T> extends StatelessWidget {
     required this.onChanged,
     required this.onRemoved,
     required this.emptyMessage,
+    this.header,
     this.footer,
     this.move,
     this.blockAt,
@@ -63,6 +64,9 @@ class EditableList<T> extends StatelessWidget {
   final void Function(List<T> items, String title) onRemoved;
 
   final String emptyMessage;
+
+  /// Przycisk nad pierwszym elementem, np. do usunięcia wszystkich.
+  final Widget? header;
 
   /// Dodatkowy przycisk pod ostatnim elementem.
   final Widget? footer;
@@ -98,6 +102,7 @@ class EditableList<T> extends StatelessWidget {
         key: ValueKey((index, identityHashCode(items[index]))),
         child: _item(theme, index),
       ),
+      header: header,
       footer: Column(
         children: [
           if (items.isEmpty)

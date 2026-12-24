@@ -483,6 +483,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
             'Dodaj co najmniej jedno ćwiczenie główne.',
             'Add at least one main exercise.',
           ),
+    header: _workout.exercisesIn(phase).isEmpty ? null : _deleteAll(phase),
     footer: phase == WorkoutPhase.warmUp
         ? TextButton.icon(
             onPressed: _copyWarmUp,
@@ -500,9 +501,29 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
           ),
   );
 
-  /// Zwykłe ćwiczenie jest zawsze w prawym dolnym rogu, pod kciukiem.
+  /// Usuwanie wszystkiego stoi z dala od dodawania, żeby nie dotknąć go
+  /// przypadkiem.
+  Widget _deleteAll(WorkoutPhase phase) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: TextButton.icon(
+      onPressed: () => _setWithUndo(
+        phase,
+        const [],
+        tr(
+          'Usunięto ćwiczenia: ${_workout.exercisesIn(phase).length}',
+          'Exercises deleted: ${_workout.exercisesIn(phase).length}',
+        ),
+      ),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.error,
+      ),
+      icon: const Icon(Icons.delete_outline_rounded),
+      label: Text(tr('Usuń wszystkie', 'Delete all')),
+    ),
+  );
+
+  /// Zwykłe ćwiczenie ma przycisk na całą szerokość, tuż przy krawędzi ekranu.
   Widget _actions(WorkoutPhase phase) {
-    final exercises = _workout.exercisesIn(phase);
     final add = EditorAction(
       icon: Icons.add_rounded,
       label: tr('Ćwiczenie', 'Exercise'),
@@ -510,25 +531,9 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
       isMain: true,
       onPressed: () => _add(phase),
     );
-    final deleteAll = CircleButton(
-      icon: Icons.delete_outline_rounded,
-      tooltip: tr('Usuń wszystkie ćwiczenia', 'Delete all exercises'),
-      size: 56,
-      color: Theme.of(context).colorScheme.error,
-      background: Theme.of(context).colorScheme.surfaceContainerHighest,
-      onPressed: () => _setWithUndo(
-        phase,
-        const [],
-        tr(
-          'Usunięto ćwiczenia: ${exercises.length}',
-          'Exercises deleted: ${exercises.length}',
-        ),
-      ),
-    );
     return switch (phase) {
       WorkoutPhase.warmUp => EditorActions(
         children: [
-          if (exercises.isNotEmpty) deleteAll,
           EditorAction(
             icon: Icons.content_paste_rounded,
             label: tr('Wklej z PDF', 'Paste from PDF'),
@@ -556,15 +561,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
             onPressed: _addSpecial,
           ),
         ],
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: exercises.isEmpty ? null : deleteAll,
-            ),
-          ),
-          add,
-        ],
+        children: [add],
       ),
     };
   }

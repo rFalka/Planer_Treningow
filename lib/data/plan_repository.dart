@@ -24,10 +24,7 @@ abstract interface class PlanRepository {
 class AssetPlanRepository implements PlanRepository {
   const AssetPlanRepository(this._bundle, {this._paths = defaultPaths});
 
-  static const defaultPaths = [
-    'assets/plans/ohp_podciaganie.json',
-    'assets/plans/sila_ogolna.json',
-  ];
+  static const defaultPaths = ['assets/plans/sila_ogolna.json'];
 
   static const _englishPath = 'assets/plans/english.json';
 

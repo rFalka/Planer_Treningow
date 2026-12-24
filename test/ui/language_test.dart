@@ -192,7 +192,7 @@ void main() {
     );
     await open(tester);
     expect(find.text('Workouts'), findsWidgets);
-    expect(find.text('Sample plans'), findsOneWidget);
+    expect(find.text('Sample plan'), findsOneWidget);
   });
 
   testWidgets('zmiana języka działa od razu i zostawia otwarty ekran', (
@@ -207,16 +207,16 @@ void main() {
     expect(find.text('Same as phone'), findsOneWidget);
 
     await back(tester);
-    expect(find.text('Sample plans'), findsOneWidget);
-    expect(find.text('OHP + pull-ups'), findsOneWidget);
+    expect(find.text('Sample plan'), findsOneWidget);
+    expect(find.text('General strength 2× a week'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Settings'));
     await tester.scrollUntilVisible(find.text('Same as phone'), 200);
     await tap(tester, find.text('Same as phone'));
     expect(saved.value.language, isNull);
     await back(tester);
-    expect(find.text('Przykładowe plany'), findsOneWidget);
-    expect(find.text('OHP + podciąganie'), findsOneWidget);
+    expect(find.text('Przykładowy plan'), findsOneWidget);
+    expect(find.text('Siła ogólna 2× w tygodniu'), findsOneWidget);
   });
 
   testWidgets('angielskie ekrany nie mają polskich tekstów', (tester) async {

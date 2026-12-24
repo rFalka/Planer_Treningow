@@ -204,7 +204,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen>
     final result = await showNameDialog(
       context,
       title: tr('Nazwa planu', 'Plan name'),
-      nameHint: tr('np. OHP + podciąganie', 'e.g. OHP + pull-ups'),
+      nameHint: tr('np. Siła i kondycja', 'e.g. Strength and cardio'),
       descriptionHint: tr('np. Siła na zawody', 'e.g. Strength for a meet'),
       name: plan.name,
       description: plan.description,

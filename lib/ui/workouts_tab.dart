@@ -127,7 +127,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     final result = await showNameDialog(
       context,
       title: tr('Nowy plan', 'New plan'),
-      nameHint: tr('np. OHP + podciąganie', 'e.g. OHP + pull-ups'),
+      nameHint: tr('np. Siła i kondycja', 'e.g. Strength and cardio'),
       descriptionHint: tr('np. Blok 1, 6 tygodni', 'e.g. Block 1, 6 weeks'),
     );
     if (result == null) return;
@@ -338,7 +338,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ),
           const SizedBox(height: 8),
-          _SectionTitle(tr('Przykładowe plany', 'Sample plans')),
+          _SectionTitle(tr('Przykładowy plan', 'Sample plan')),
           AsyncContent<List<TrainingPlan>>(
             // Nazwy i opisy przykładów zależą od języka.
             version: currentLanguage.index,

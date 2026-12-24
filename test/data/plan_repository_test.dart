@@ -520,21 +520,18 @@ void main() {
         .singleWhere((workout) => workout.name == name);
 
     test('wczytują się wszystkie', () {
-      expect(plans.map((plan) => plan.name), [
-        'OHP + podciąganie',
-        'Siła ogólna 2× w tygodniu',
-      ]);
+      expect(plans.map((plan) => plan.name), ['Siła ogólna 2× w tygodniu']);
     });
 
-    test('OHP Heavy ma parametry z planu w PDF', () {
-      final ohp = workout('OHP Heavy + Main');
-      final press = ohp.exercisesIn(WorkoutPhase.main).first;
-      expect(press.target, '4 powt.');
-      expect(press.sets, 5);
-      expect(press.reserveTargets, [2, 2, 2, 1, 1]);
-      expect(press.rest, const Duration(minutes: 6));
-      expect(press.rampUp?.weightsFor(60), [20, 35, 47.5]);
-      expect(ohp.exercisesIn(WorkoutPhase.warmUp), hasLength(14));
+    test('Workout A ma parametry z planu w PDF', () {
+      final workoutA = workout('Workout A');
+      final squat = workoutA.exercisesIn(WorkoutPhase.main).first;
+      expect(squat.target, '6–8 powt.');
+      expect(squat.sets, 3);
+      expect(squat.reserveTargets, [2, 2, 1]);
+      expect(squat.rest, const Duration(minutes: 3));
+      expect(squat.rampUp?.weightsFor(60), [20, 42.5]);
+      expect(workoutA.exercisesIn(WorkoutPhase.warmUp), hasLength(20));
     });
 
     test('Workout A zawiera wszystkie trzy rodzaje ćwiczeń', () {

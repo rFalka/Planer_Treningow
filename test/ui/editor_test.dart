@@ -599,7 +599,7 @@ void main() {
     // cofnąć.
     await tapText(tester, 'A');
     await tapText(tester, 'Część główna (1)');
-    await tapTooltip(tester, 'Usuń wszystkie ćwiczenia');
+    await tapText(tester, 'Usuń wszystkie');
     await tapTooltip(tester, 'Wstecz');
     expect(find.text('Overhead Press (nie ma go w planie)'), findsOneWidget);
   });
@@ -1066,9 +1066,9 @@ void main() {
       ],
     );
     await openWorkout(tester, 'Rozgrzewka (2)');
-    await tapTooltip(tester, 'Usuń wszystkie ćwiczenia');
+    await tapText(tester, 'Usuń wszystkie');
     expect(await saved(), ['Squat']);
-    expect(find.byTooltip('Usuń wszystkie ćwiczenia'), findsNothing);
+    expect(find.text('Usuń wszystkie'), findsNothing);
 
     await tapText(tester, 'Cofnij');
     expect(await saved(), ['Arm Circles', 'Pushups', 'Squat']);
@@ -1179,6 +1179,6 @@ void main() {
         checked++;
       }
     }
-    expect(checked, greaterThan(60));
+    expect(checked, greaterThan(50));
   });
 }
