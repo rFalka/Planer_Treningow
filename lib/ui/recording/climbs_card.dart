@@ -29,14 +29,14 @@ class TerrainCard extends StatelessWidget {
     (TerrainKind.stop, _) => tr('Postoje', 'Stops'),
   };
 
-  List<String> _rowOf(TerrainKind kind) {
+  List<String> _rowOf(TerrainKind kind, String clock) {
     final time = terrain.timeIn(kind);
     final beats = terrain.beatsIn(kind);
     final meters = terrain.metersIn(kind);
     final isSloping = kind == TerrainKind.climb || kind == TerrainKind.descent;
     return [
       _nameOf(kind),
-      formatClock(time),
+      clock,
       beats == null ? '–' : '${beats.round()}',
       isSloping ? '${meters.abs().round()}' : '–',
       isSloping && time > Duration.zero
@@ -48,14 +48,19 @@ class TerrainCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moving = terrain.moving;
+    final kinds = [
+      for (final kind in TerrainKind.values)
+        if (terrain.timeIn(kind) >= const Duration(minutes: 1)) kind,
+    ];
+    final clocks = formatClocks(kinds.map(terrain.timeIn));
     return SectionCard(
       title: tr('Teren', 'Terrain'),
       note: tr(
-        'W ruchu ${formatClock(moving)}. Podejście i zejście to nachylenie od '
-            '5%, a pauza zegarka liczy się jako postój. Kolumny: czas, '
+        'W ruchu ${formatClock(moving)}. W górę i w dół liczy się od '
+            'nachylenia 5%, a pauza zegarka to postój. Kolumny: czas, '
             'średnie tętno, metry w pionie i ile ich było na godzinę.',
-        'Moving time ${formatClock(moving)}. A climb and a descent start at a '
-            '5% gradient, and a pause of the watch counts as a stop. Columns: '
+        'Moving time ${formatClock(moving)}. Up and down start at a 5% '
+            'gradient, and a pause of the watch counts as a stop. Columns: '
             'time, average heart rate, vertical metres and how many there '
             'were per hour.',
       ),
@@ -64,9 +69,8 @@ class TerrainCard extends StatelessWidget {
           isNumberWide: true,
           header: ['', tr('Czas', 'Time'), tr('Tętno', 'HR'), 'm', 'm/h'],
           rows: [
-            for (final kind in TerrainKind.values)
-              if (terrain.timeIn(kind) >= const Duration(minutes: 1))
-                _rowOf(kind),
+            for (final (index, kind) in kinds.indexed)
+              _rowOf(kind, clocks[index]),
           ],
         ),
       ],
@@ -86,17 +90,20 @@ class ClimbsCard extends StatelessWidget {
 
   static String _percent(double share) => '${(share * 100).round()}%';
 
+  /// Numer podejścia z tabeli.
+  int _numberOf(Slope climb) => terrain.climbs.indexOf(climb) + 1;
+
   String? get _conclusion => switch (terrain.similarClimbs) {
     (:final first, :final last, :final change) => [
       tr(
-        'Podobne podejścia: od ${formatClock(first.range.from)} '
-            '${first.climbPerHour.round()} m/h przy tętnie '
-            '${first.beats!.round()}, a od ${formatClock(last.range.from)} '
-            '${last.climbPerHour.round()} m/h przy ${last.beats!.round()}.',
-        'Similar climbs: from ${formatClock(first.range.from)} '
-            '${first.climbPerHour.round()} m/h at a heart rate of '
-            '${first.beats!.round()}, and from ${formatClock(last.range.from)} '
-            '${last.climbPerHour.round()} m/h at ${last.beats!.round()}.',
+        'Podobne podejścia: ${_numberOf(first)}. (${first.climbPerHour.round()} '
+            'm/h przy tętnie ${first.beats!.round()}) '
+            'i ${_numberOf(last)}. (${last.climbPerHour.round()} m/h przy '
+            '${last.beats!.round()}).',
+        'Similar climbs: ${_numberOf(first)} (${first.climbPerHour.round()} '
+            'm/h at a heart rate of ${first.beats!.round()}) '
+            'and ${_numberOf(last)} (${last.climbPerHour.round()} m/h at '
+            '${last.beats!.round()}).',
       ),
       if (change <= -0.05)
         tr(
@@ -117,6 +124,9 @@ class ClimbsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasBeats = terrain.climbs.any((climb) => climb.beats != null);
+    final starts = formatClocks(
+      terrain.climbs.map((climb) => climb.range.from),
+    );
     return SectionCard(
       title: tr('Podejścia po kolei', 'Climbs one by one'),
       note: [
@@ -149,7 +159,7 @@ class ClimbsCard extends StatelessWidget {
             for (final (index, climb) in terrain.climbs.indexed)
               [
                 '${index + 1}',
-                formatClock(climb.range.from),
+                starts[index],
                 '${climb.up.round()}',
                 '${(climb.grade * 100).round()}',
                 '${climb.climbPerHour.round()}',

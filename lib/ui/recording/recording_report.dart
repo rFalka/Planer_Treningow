@@ -144,23 +144,24 @@ class RecordingReport {
   };
 
   /// Czas w strefach, od najwyższej; pusty, gdy ich nie ma.
-  late final List<({String name, String range, Duration time, double share})>
+  late final List<({String name, String range, String clock, double share})>
   zones = () {
     final (zones, times) = (_heart?.zones, _heart?.timeInZones);
     if (!sections.contains(ReportSection.zones) ||
         zones == null ||
         times == null) {
       return const <
-        ({String name, String range, Duration time, double share})
+        ({String name, String range, String clock, double share})
       >[];
     }
     final all = times.fold(Duration.zero, (sum, time) => sum + time);
+    final clocks = formatClocks(times);
     return [
       for (var zone = HeartRateZones.count; zone > 0; zone--)
         (
           name: 'Z$zone',
           range: zones.rangeOf(zone),
-          time: times[zone],
+          clock: clocks[zone],
           share: all == Duration.zero
               ? 0.0
               : times[zone].inSeconds / all.inSeconds,
@@ -190,8 +191,8 @@ class RecordingReport {
       if (zones.isNotEmpty)
         [
           tr('Strefy tętna', 'Heart rate zones'),
-          for (final (:name, :range, :time, :share) in zones)
-            '$name ($range): ${formatClock(time)}, ${percent(share)}',
+          for (final (:name, :range, :clock, :share) in zones)
+            '$name ($range): $clock, ${percent(share)}',
         ].join('\n'),
       if (author.isNotEmpty) author,
     ].join('\n\n');

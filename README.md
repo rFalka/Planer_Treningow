@@ -1154,6 +1154,12 @@ classDiagram
         +TimeRange range
         +int beats
     }
+    class LevelJump {
+        +Duration moment
+        +int from
+        +int to
+        +int count
+    }
     class BeatsMissing {
         +double share
     }
@@ -1897,6 +1903,7 @@ classDiagram
     RecordingAnalysis *-- "0..*" HeartRateDoubt
     HeartRateDoubt <|-- SensorsDisagree
     HeartRateDoubt <|-- StepRhythm
+    HeartRateDoubt <|-- LevelJump
     HeartRateDoubt <|-- BeatsMissing
     HeartRateDoubt <|-- AboveMaximum
     Terrain --> Elevation

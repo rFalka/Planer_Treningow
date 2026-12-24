@@ -14,9 +14,13 @@ sealed class HeartRateDoubt {
   /// wygląda dobrze.
   static List<HeartRateDoubt> of(Recording recording, {HeartRateZones? zones}) {
     if (!recording.has(Channel.heartRate)) return const [];
+    final sensors = SensorsDisagree.of(recording);
+    final rhythm = StepRhythm.of(recording);
     return [
-      ?SensorsDisagree.of(recording),
-      ?StepRhythm.of(recording),
+      ?sensors,
+      ?rhythm,
+      // Tamte mówią już, skąd wziął się skok.
+      if (sensors == null && rhythm == null) ?LevelJump.of(recording),
       ?BeatsMissing.of(recording),
       ?AboveMaximum.of(recording, zones),
     ];
@@ -126,6 +130,79 @@ class StepRhythm extends HeartRateDoubt {
 
   /// Tempo, na którym zatrzymało się tętno.
   final int beats;
+}
+
+/// Tętno w kilka sekund zmieniło poziom i przy nowym zostało.
+///
+/// Tak wygląda czujnik na nadgarstku, który przez pierwsze minuty nie widział
+/// dobrze pulsu i nagle go złapał. Po jednej stronie skoku pomiar jest zły,
+/// a gdy tętno skoczyło w górę, to po tej wcześniejszej.
+class LevelJump extends HeartRateDoubt {
+  const LevelJump._(this.moment, this.from, this.to, this.count);
+
+  static LevelJump? of(Recording recording) {
+    final beats = recording.valuesOf(Channel.heartRate);
+    final jumps = <({int second, double from, double to})>[];
+    for (
+      var second = _start;
+      second + _time + _around <= beats.length;
+      second++
+    ) {
+      final change = beats[second + _time] - beats[second];
+      if (change.isNaN || change.abs() < _jump) continue;
+      final from = _levelFrom(beats, second - _around);
+      final to = _levelFrom(beats, second + _time);
+      if (from == null || to == null || (to - from) * change.sign < _level) {
+        continue;
+      }
+      jumps.add((second: second, from: from, to: to));
+      // Ten sam skok widać też w kolejnych sekundach.
+      second += _around;
+    }
+    if (jumps.isEmpty) return null;
+    final (:second, :from, :to) = jumps.reduce(
+      (a, b) => (b.to - b.from).abs() > (a.to - a.from).abs() ? b : a,
+    );
+    return LevelJump._(
+      Duration(seconds: second),
+      from.round(),
+      to.round(),
+      jumps.length,
+    );
+  }
+
+  /// Środkowe tętno z [_around] sekund od [start]; `null`, gdy brakuje w nich
+  /// pomiaru.
+  static double? _levelFrom(List<double> beats, int start) {
+    final part = beats.sublist(start, start + _around)..sort();
+    return part.any((value) => value.isNaN) ? null : part[_around ~/ 2];
+  }
+
+  /// Tyle uderzeń w tyle sekund. W treningach ze sprawnym pasem było to
+  /// najwyżej 18.
+  static const _jump = 25;
+  static const _time = 5;
+
+  /// O tyle muszą się różnić poziomy z pół minuty przed skokiem i po nim.
+  /// Bez tego to pojedynczy skok, który zaraz wraca.
+  static const _level = 20;
+  static const _around = 30;
+
+  /// Na samym początku czujnik dopiero szuka pulsu, a te 2 min nie zmieniają
+  /// ani średniej, ani stref.
+  static const _start = 120;
+
+  /// Kiedy był największy skok.
+  final Duration moment;
+
+  /// Tętno przed nim i po nim.
+  final int from;
+  final int to;
+
+  /// Ile było takich skoków.
+  final int count;
+
+  bool get isUp => to > from;
 }
 
 /// Zegarek nie zmierzył tętna przez część treningu, chociaż nie był

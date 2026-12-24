@@ -16,6 +16,13 @@ void main() {
     expect(clock(10 * 3600 + 47 * 60 + 3), '10:47:03');
   });
 
+  test('czasy w jednej kolumnie mają taki sam zapis', () {
+    List<String> clocks(List<int> seconds) =>
+        formatClocks([for (final value in seconds) Duration(seconds: value)]);
+    expect(clocks([4591, 65]), ['76:31', '1:05']);
+    expect(clocks([4591, 7600, 65]), ['1:16:31', '2:06:40', '0:01:05']);
+  });
+
   test('na długiej osi zostają same godziny', () {
     const axis = TimeAxis();
     String label(int minutes, int length) => axis.label(

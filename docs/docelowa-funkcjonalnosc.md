@@ -229,7 +229,8 @@ Uwagi autora z testów 0.3.6, zrobione w 0.3.8:
   średnim tętnie u sprawnej osoby), moc z czujnika, który nic nie zmierzył,
   średnie tętno pod wykresem czasem o 1 wyższe niż nad nim, średni czas
   interwału za duży, gdy interwały były nierówne, różnice, które czasem nie
-  zgadzały się z liczbami obok, i nierozpoznane wędrówki oraz narty.
+  zgadzały się z liczbami obok, najbardziej stromy odcinek obcięty do 45%
+  i nierozpoznane wędrówki oraz narty.
 
 Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
 [analiza-fit.md](analiza-fit.md).

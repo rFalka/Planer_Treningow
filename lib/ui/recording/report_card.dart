@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/language.dart';
 import '../../domain/recording/channel.dart';
-import '../formatting.dart';
 import '../widgets/heart_rate_metrics.dart';
 import '../widgets/time_chart.dart';
 import 'channel_charts_card.dart';
@@ -297,7 +296,7 @@ class _Zones extends StatelessWidget {
     return Column(
       spacing: 4,
       children: [
-        for (final (:name, :range, :time, :share) in report.zones)
+        for (final (:name, :range, :clock, :share) in report.zones)
           Row(
             spacing: 8,
             children: [
@@ -332,7 +331,7 @@ class _Zones extends StatelessWidget {
               SizedBox(
                 width: 88,
                 child: Text(
-                  '${formatClock(time)} · ${(share * 100).round()}%',
+                  '$clock · ${(share * 100).round()}%',
                   textAlign: TextAlign.end,
                   style: small,
                 ),

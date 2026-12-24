@@ -111,7 +111,90 @@ void main() {
         Channel.heartRate: run(90).valuesOf(Channel.heartRate),
         Channel.cadence: _flat(1200, 90),
       }, activity: Activity.cycling);
-      expect(HeartRateDoubt.of(ride), isEmpty);
+      expect(HeartRateDoubt.of(ride).whereType<StepRhythm>(), isEmpty);
+    });
+  });
+
+  group('nagła zmiana poziomu', () {
+    List<LevelJump> jumpsIn(List<double> beats) =>
+        HeartRateDoubt.of(_run({Channel.heartRate: beats}))
+            .whereType<LevelJump>()
+            .toList();
+
+    test('czujnik, który złapał puls dopiero po kilku minutach', () {
+      final [jump] = jumpsIn([
+        ..._flat(345, 149),
+        ...[160, 172, 184],
+        ..._flat(600, 193),
+      ]);
+      // Zaczyna się tam, gdzie w 5 s jest już 25 uderzeń różnicy.
+      expect(jump.moment.inSeconds, inInclusiveRange(340, 345));
+      expect((jump.from, jump.to, jump.count), (149, 193, 1));
+      expect(jump.isUp, isTrue);
+    });
+
+    test('w pierwszych dwóch minutach nic nie zmienia', () {
+      expect(jumpsIn([..._flat(100, 100), ..._flat(900, 150)]), isEmpty);
+      expect(jumpsIn([..._flat(130, 100), ..._flat(900, 150)]), hasLength(1));
+    });
+
+    test('najszybsze prawdziwe zmiany to jeszcze nie skok', () {
+      // Po 24 uderzenia w 5 s.
+      final sprint = [
+        ..._flat(300, 120),
+        for (var second = 1; second <= 10; second++) 120 + second * 4.8,
+        ..._flat(300, 168),
+      ];
+      expect(jumpsIn(sprint), isEmpty);
+      expect(jumpsIn(sprint.reversed.toList()), isEmpty);
+    });
+
+    test('skok, który zaraz wraca, to nie zmiana poziomu', () {
+      expect(
+        jumpsIn([..._flat(300, 150), ..._flat(12, 200), ..._flat(300, 150)]),
+        isEmpty,
+      );
+    });
+
+    test('po pauzie tętno ma prawo być inne', () {
+      expect(
+        jumpsIn([
+          ..._flat(300, 160),
+          ..._flat(60, Recording.missing),
+          ..._flat(300, 110),
+        ]),
+        isEmpty,
+      );
+      // Tuż po pauzie nie wiadomo jeszcze, jaki był poziom.
+      expect(
+        jumpsIn([
+          ..._flat(300, Recording.missing),
+          ..._flat(20, 110),
+          ..._flat(300, 160),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('z kilku opisuje największy', () {
+      final [jump] = jumpsIn([
+        ..._flat(300, 100),
+        ..._flat(300, 130),
+        ..._flat(300, 62),
+        ..._flat(300, 90),
+      ]);
+      expect((jump.from, jump.to, jump.count), (130, 62, 3));
+      expect(jump.isUp, isFalse);
+    });
+
+    test('przy zmianie o 25 w 5 s poziom musi się zmienić o 20', () {
+      List<double> settling(double level) => [
+        ..._flat(300, 120),
+        ..._flat(8, 146),
+        ..._flat(300, level),
+      ];
+      expect(jumpsIn(settling(139)), isEmpty);
+      expect(jumpsIn(settling(140)), hasLength(1));
     });
   });
 

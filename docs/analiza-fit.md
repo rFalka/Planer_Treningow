@@ -96,7 +96,8 @@ Koszt energii biegu na metr przy nachyleniu *i*, w J/kg, to wielomian
 z pracy Minettiego [7], podany też w [9]:
 155,4*i*⁵ − 30,4*i*⁴ − 43,3*i*³ + 46,3*i*² + 19,5*i* + 3,6. Przy +45%, 0, −20%
 i −45% daje wartości w granicach odchylenia, które podaje streszczenie [7].
-Nachylenie jest obcięte do ±45%, bo dalej autorzy nie mierzyli.
+W tym wzorze nachylenie jest obcięte do ±45%, bo dalej autorzy nie
+mierzyli. Najbardziej stromy odcinek trasy jest pokazany bez obcinania.
 
 ## Długi wysiłek
 
@@ -186,6 +187,11 @@ Program mówi o tym sam, zanim ktoś wyciągnie wnioski:
   najwyżej 1,6% czasu. Można wtedy wziąć tętno z nadgarstka.
 - **Rytm kroków zamiast tętna**: przez co najmniej 2 min tętno równa się
   krokom co do 3, a na początku albo na końcu przeskakuje o 15 w 10 s.
+- **Nagła zmiana poziomu**: w 5 s co najmniej o 25 uderzeń, a poziom z pół
+  minuty przed i po różni się o co najmniej 20. W treningach z pasem
+  największa zmiana w 5 s to 18, a przy samym nadgarstku taki skok miało 20
+  z 38 zapisów, prawie zawsze w górę: czujnik przez kilka minut zaniżał
+  tętno i nagle je złapał. Pierwsze 2 min się nie liczą.
 - **Brakuje pomiaru** przez co najmniej 5% czasu bez pauz.
 - **Tętno ponad maksymalnym** ze stref (średnia z 5 s).
 

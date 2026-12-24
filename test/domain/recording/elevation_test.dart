@@ -144,6 +144,20 @@ void main() {
     expect(slope.steepestDown, closeTo(0, 0.005));
   });
 
+  test('stromy szlak nie zatrzymuje się na 45%', () {
+    // 60 m w górę i w dół na 100 m drogi.
+    final ridge = Elevation.of(
+      _terrain(const [
+        (300, 0, 1),
+        (400, 240, 1),
+        (400, -240, 1),
+        (300, 0, 1),
+      ], activity: Activity.hiking),
+    )!;
+    expect(ridge.steepestUp, closeTo(0.6, 0.01));
+    expect(ridge.steepestDown, closeTo(-0.6, 0.01));
+  });
+
   group('tempo po płaskim', () {
     final climb = _terrain(const [(600, 180, 3)]);
 
@@ -151,6 +165,15 @@ void main() {
       final flat = Elevation.of(climb)!.flatSpeedIn(rangeOf(100, 500))!;
       // Przy 10% metr kosztuje 5,97 J/kg zamiast 3,6.
       expect(flat, closeTo(3 * 5.968 / 3.6, 0.02));
+    });
+
+    test('ponad 45% nie zgaduje dalej', () {
+      double flatOn(double meters) {
+        final wall = _terrain([(600, meters, 1)]);
+        return Elevation.of(wall)!.flatSpeedIn(rangeOf(100, 500))!;
+      }
+
+      expect(flatOn(420), closeTo(flatOn(270), 0.01));
     });
 
     test('na płaskim jest takie samo', () {

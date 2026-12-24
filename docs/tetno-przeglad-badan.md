@@ -104,8 +104,9 @@ w interwałach, jeśli pas go mierzy.
   W pływaniu jest ono o ok. 7 niższe niż w biegu [32].
 
 *W aplikacji:* uwaga, gdy pas i nadgarstek się nie zgadzają, gdy tętno
-przeskakuje na tempo kroków, gdy brakuje pomiaru i gdy maksymalne w strefach
-jest za niskie. Tętna maksymalnego program nie zgaduje.
+przeskakuje na tempo kroków albo nagle na inny poziom, gdy brakuje pomiaru
+i gdy maksymalne w strefach jest za niskie. Tętna maksymalnego program nie
+zgaduje.
 
 ## Skąd są gotowe schematy
 

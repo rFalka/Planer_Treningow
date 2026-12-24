@@ -48,7 +48,8 @@ class PartsCard extends StatelessWidget {
     final recording = analysis.recording;
     final work = recording.mainWork;
     final hasBeats = recording.has(Channel.heartRate);
-    List<String> rowOf(WorkoutPart part) {
+    final clocks = formatClocks(_parts.map((part) => _timeOf(part.ranges)));
+    List<String> rowOf(WorkoutPart part, String clock) {
       final (:role, :ranges) = part;
       final highest = [
         for (final range in ranges)
@@ -60,7 +61,7 @@ class PartsCard extends StatelessWidget {
           : recording.averageAcross(work, ranges);
       return [
         nameOf(role, isSingle: ranges.length == 1),
-        formatClock(_timeOf(ranges)),
+        clock,
         if (hasBeats) ...[
           beats == null ? '–' : '${beats.round()}',
           highest.isEmpty
@@ -92,7 +93,10 @@ class PartsCard extends StatelessWidget {
             if (hasBeats) ...[tr('Śr.', 'Avg'), tr('Maks.', 'Max')],
             if (work != null) work.headerIn(recording.activity),
           ],
-          rows: _parts.map(rowOf).toList(),
+          rows: [
+            for (final (index, part) in _parts.indexed)
+              rowOf(part, clocks[index]),
+          ],
           onSelected: (index) => onSelected((
             from: _parts[index].ranges.first.from,
             to: _parts[index].ranges.last.to,

@@ -209,6 +209,29 @@ void main() {
       expect(find.text('Pas i nadgarstek się nie zgadzają'), findsOneWidget);
     });
 
+    testWidgets('nagła zmiana tętna mówi, co jest przez nią za niskie', (
+      tester,
+    ) async {
+      await RecordingTool.showing(
+        tester,
+        Recording(
+          activity: Activity.treadmill,
+          start: DateTime.utc(2026, 12, 21, 17),
+          channels: {
+            Channel.speed: List.filled(1200, 3),
+            Channel.heartRate: [
+              ...List.filled(441, 141),
+              ...List.filled(759, 192),
+            ],
+          },
+        ),
+      );
+      expect(find.text('Tętno nagle przeskoczyło'), findsOneWidget);
+      final note = tester.widget<Text>(find.textContaining('zrobiło się')).data;
+      expect(note, startsWith('O 7:16 w kilka sekund z 141 zrobiło się 192'));
+      expect(note, endsWith('w wysokich strefach też są zaniżone.'));
+    });
+
     testWidgets('za niskie tętno maksymalne da się od razu zmienić', (
       tester,
     ) async {

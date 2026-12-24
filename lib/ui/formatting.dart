@@ -10,11 +10,12 @@ export '../domain/formatting.dart'
 /// „10:47:03”.
 ///
 /// Zaokrągla w górę, żeby zero pojawiło się dopiero na koniec odliczania.
-String formatClock(Duration duration) {
+/// Przy [hasHours] godziny są zawsze, np. „0:42:46”.
+String formatClock(Duration duration, {bool hasHours = false}) {
   final seconds = (duration.inMilliseconds / 1000).ceil();
   final minutes = seconds ~/ 60;
   return [
-    if (minutes < 100)
+    if (minutes < 100 && !hasHours)
       '$minutes'
     else ...[
       '${minutes ~/ 60}',
@@ -22,6 +23,13 @@ String formatClock(Duration duration) {
     ],
     _twoDigits(seconds % 60),
   ].join(':');
+}
+
+/// Czasy z jednej kolumny w takim samym zapisie: gdy choć jeden ma godziny,
+/// mają je wszystkie, bo 76:31 pod 2:06:40 trudno porównać.
+List<String> formatClocks(Iterable<Duration> times) {
+  final hasHours = times.any((time) => time.inMinutes >= 100);
+  return [for (final time in times) formatClock(time, hasHours: hasHours)];
 }
 
 /// Różnica czasów ze znakiem, np. „+4:09” albo „−1:00”.

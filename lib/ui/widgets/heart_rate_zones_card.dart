@@ -51,6 +51,7 @@ class HeartRateZonesCard extends StatelessWidget {
       );
     }
     final all = times.fold(Duration.zero, (sum, time) => sum + time);
+    final clocks = formatClocks(times);
     return SectionCard(
       title: tr('Strefy', 'Zones'),
       note: _noteOn(zones, highest: analysis.highest),
@@ -65,7 +66,7 @@ class HeartRateZonesCard extends StatelessWidget {
                       'below ${zones.starts.first}',
                     )
                   : zones.rangeOf(zone),
-              time: times[zone],
+              clock: clocks[zone],
               share: times[zone].inSeconds / all.inSeconds,
             ),
         Row(
@@ -129,13 +130,13 @@ class _ZoneRow extends StatelessWidget {
   const _ZoneRow({
     required this.name,
     required this.range,
-    required this.time,
+    required this.clock,
     required this.share,
   });
 
   final String name;
   final String range;
-  final Duration time;
+  final String clock;
   final double share;
 
   @override
@@ -157,7 +158,7 @@ class _ZoneRow extends StatelessWidget {
             Text(name, style: theme.textTheme.titleSmall),
             Expanded(child: Text(range, style: muted)),
             Text(
-              '${formatClock(time)} · ${(share * 100).round()}%',
+              '$clock · ${(share * 100).round()}%',
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

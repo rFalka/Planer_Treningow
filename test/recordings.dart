@@ -99,7 +99,7 @@ Recording evenIntervals({
       Channel.heartRate: [
         for (var index = 0; index < count; index++) ...[
           ...averaging(beats, interval),
-          ...averaging(beats - 40, rest),
+          ..._recoveringFrom(beats, rest),
         ],
       ],
     },
@@ -148,6 +148,13 @@ List<double> averaging(double beats, int seconds) => [
   for (var second = 0; second < seconds; second++)
     beats.floorToDouble() +
         (second % 10 < ((beats - beats.floor()) * 10).round() ? 1 : 0),
+];
+
+/// Przerwa, w której tętno w 10 s spada o 40, a przed kolejnym wysiłkiem tak
+/// samo wraca. Skok od razu wyglądałby na błąd czujnika.
+List<double> _recoveringFrom(double beats, int seconds) => [
+  for (final (second, value) in averaging(beats - 40, seconds).indexed)
+    value + math.max(0, 40 - 4 * math.min(second + 1, seconds - second)),
 ];
 
 /// Bieg po dwóch kilometrowych okrążeniach z jednym pagórkiem na każdym,

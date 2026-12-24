@@ -157,7 +157,7 @@ class Elevation {
           final distance = _meters[to] - _meters[from];
           return distance < _window / 2
               ? 0.0
-              : ((_climbed[to] - _climbed[from]) / distance).clamp(-0.45, 0.45);
+              : (_climbed[to] - _climbed[from]) / distance;
         }(),
     ];
   }();
@@ -201,11 +201,15 @@ class Elevation {
       second++
     ) {
       if (speeds[second].isNaN) continue;
-      sum += speeds[second] * _costOf(grades[second]) / _costOf(0);
+      final grade = grades[second].clamp(-_steepestTested, _steepestTested);
+      sum += speeds[second] * _costOf(grade) / _costOf(0);
       count++;
     }
     return count == 0 ? null : sum / count;
   }
+
+  /// Dalej Minetti i in. nie mierzyli.
+  static const _steepestTested = 0.45;
 
   /// Energia na metr biegu przy nachyleniu [grade], w J na kilogram.
   static double _costOf(double grade) =>

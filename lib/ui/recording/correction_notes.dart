@@ -54,7 +54,7 @@ List<Widget> correctionNotes(
             onPressed: onZones,
             child: Text(tr('Zmień strefy', 'Change zones')),
           ),
-          StepRhythm() || BeatsMissing() => null,
+          StepRhythm() || LevelJump() || BeatsMissing() => null,
         },
         isActionBelow: true,
       ),
@@ -96,10 +96,14 @@ List<Widget> correctionNotes(
 
 String _describe(HeartRateSpikes spikes) => tr(
   '${countOf(spikes.count, 'skok', 'skoki', 'skoków')}, razem '
-      '${spikes.time.inSeconds} s. To zwykle błąd czujnika.',
+      '${_describeTime(spikes.time)}. To zwykle błąd czujnika.',
   '${countOf(spikes.count, 'spike', 'spikes', 'spikes')}, '
-      '${spikes.time.inSeconds} s in total. Usually a sensor error.',
+      '${_describeTime(spikes.time)} in total. Usually a sensor error.',
 );
+
+/// Np. „14 s”, a od 100 s „5:45 min”.
+String _describeTime(Duration time) =>
+    time.inSeconds < 100 ? '${time.inSeconds} s' : '${formatClock(time)} min';
 
 String _titleOf(HeartRateDoubt doubt) => switch (doubt) {
   SensorsDisagree() => tr(
@@ -107,6 +111,7 @@ String _titleOf(HeartRateDoubt doubt) => switch (doubt) {
     'The strap and the wrist disagree',
   ),
   StepRhythm() => tr('Tętno równe krokom', 'Heart rate equal to the step rate'),
+  LevelJump() => tr('Tętno nagle przeskoczyło', 'The heart rate jumped'),
   BeatsMissing() => tr('Brakuje tętna', 'Heart rate is missing'),
   AboveMaximum() => tr(
     'Tętno ponad maksymalne',
@@ -131,6 +136,26 @@ String _explain(HeartRateDoubt doubt) => switch (doubt) {
         'rate jumped to $beats, which is the step rate. The watch may have '
         'taken steps for the pulse.',
   ),
+  LevelJump(:final moment, :final from, :final to, :final count) => [
+    tr(
+      'O ${formatClock(moment)} w kilka sekund z $from zrobiło się $to i tak '
+          'zostało. Serce tak szybko się nie zmienia.',
+      'At ${formatClock(moment)} it went from $from to $to within seconds and '
+          'stayed there. A heart does not change that fast.',
+    ),
+    if (doubt.isUp)
+      tr(
+        'Wcześniej zegarek pewnie je zaniżał, więc średnia i czas w wysokich '
+            'strefach też są zaniżone.',
+        'Before that the watch probably read low, so the average and the time '
+            'in the high zones are too low as well.',
+      ),
+    if (count > 1)
+      tr(
+        'Takich miejsc jest $count, to największe.',
+        'There are $count such places, this one is the biggest.',
+      ),
+  ].join(' '),
   BeatsMissing(:final share) => tr(
     'Zegarek nie zmierzył go przez ${_percent(share)} czasu poza pauzami. '
         'Średnie i strefy liczą się z reszty.',
