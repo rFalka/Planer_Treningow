@@ -54,14 +54,18 @@ void main() {
       expect(withoutDoubledSteps(_samples((_) => 160)), isNull);
     });
 
-    test('szybszy interwał po wolnym odcinku zostaje', () {
-      // Zmiana tempa z 55 na 110 to nie zdwojenie, jeśli trwa.
-      expect(
-        withoutDoubledSteps(_samples((second) => second < 150 ? 55 : 110))
-            ?.last
-            .values[Channel.cadence],
-        anyOf(isNull, 110),
-      );
+    test('interwały dwa razy szybsze od przerw zostają', () {
+      // Zmiana tempa z 55 na 110 to nie zdwojenie, jeśli trwa. Dotyczy to
+      // także pierwszych i ostatnich sekund interwału.
+      for (final seconds in const [150, 60, 30]) {
+        expect(
+          withoutDoubledSteps(
+            _samples((second) => second ~/ seconds % 2 == 0 ? 55 : 110),
+          ),
+          isNull,
+          reason: 'co $seconds s',
+        );
+      }
     });
   });
 

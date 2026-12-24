@@ -11,9 +11,9 @@ import 'steady_segments.dart';
 // dwa. Prawdziwe tempo zdradzają dwie rzeczy: odczyty przeskakujące co chwilę
 // między np. 80 i 160 oraz tętno.
 
-/// Poprawia odczyty, obok których jest dużo dwa razy niższych: tempo schodów
-/// się nie zmienia, więc prawdziwe są te niższe. `null`, gdy nie ma czego
-/// poprawiać.
+/// Poprawia odczyty, które co chwilę przeskakują na dwa razy niższe: schody
+/// nie zmieniają tempa tak często, więc prawdziwe są te niższe. `null`, gdy
+/// nie ma czego poprawiać.
 List<RecordSample>? withoutDoubledSteps(List<RecordSample> samples) {
   final moving = [
     for (final (index, sample) in samples.indexed)
@@ -31,10 +31,11 @@ List<RecordSample>? withoutDoubledSteps(List<RecordSample> samples) {
         moving[to].time.difference(entry.time) <= window) {
       to++;
     }
-    final half = entry.steps / 2;
-    final near = moving.getRange(from, to);
-    final lower = near.where((other) => (other.steps - half).abs() < half / 10);
-    if (lower.length * 5 >= near.length) halved.add(entry.index);
+    if (_jumpsToHalf(entry.steps, [
+      for (final other in moving.getRange(from, to)) other.steps,
+    ])) {
+      halved.add(entry.index);
+    }
   }
   if (halved.isEmpty) return null;
   return [
@@ -49,6 +50,26 @@ List<RecordSample>? withoutDoubledSteps(List<RecordSample> samples) {
             )
           : sample,
   ];
+}
+
+/// Czy wśród odczytów [near] z dwóch minut tempo [steps] raz po raz spada
+/// o połowę.
+///
+/// Sama połowa to za mało: przerwa między interwałami bywa dokładnie dwa razy
+/// wolniejsza. Tyle że wtedy tempo zmienia się najwyżej co pół minuty, a
+/// zegarek myli się co kilka sekund.
+bool _jumpsToHalf(double steps, List<double> near) {
+  bool isLike(double other, double level) => (other - level).abs() < level / 10;
+  var lower = 0, jumps = 0;
+  bool? wasLower;
+  for (final other in near) {
+    final isLower = isLike(other, steps / 2);
+    if (isLower) lower++;
+    if (!isLower && !isLike(other, steps)) continue;
+    if (wasLower != null && wasLower != isLower) jumps++;
+    wasLower = isLower;
+  }
+  return jumps >= 5 && lower * 5 >= near.length;
 }
 
 /// Poprawia kroki zdwojone w całości, w wolnym tempie, gdy nie ma ich z czym
