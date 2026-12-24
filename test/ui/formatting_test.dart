@@ -58,6 +58,14 @@ void main() {
       _breaks('4 rounds, 10 reps every 30 s'),
       '4|rounds,|10 reps|every 30 s',
     );
+    expect(
+      _breaks('4 min 90% HRmax → 5 min 95% FTP → 6 min RPE 8'),
+      '4 min|90% HRmax|→|5 min|95% FTP|→|6 min|RPE 8',
+    );
+    expect(
+      _breaks('4 × 30 s Z5, przerwa 2 min Z1'),
+      '4 × 30 s Z5,|przerwa|2 min Z1',
+    );
   });
 
   test('nawias i strony łamią się przed sobą, a nie w środku', () {

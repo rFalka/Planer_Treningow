@@ -326,7 +326,10 @@ void main() {
     ) async {
       settings = settings.withHeartRateZones(HeartRateZones.fromMax(190));
       await openSession(tester);
-      expect(find.text('2 × 20 s Z4, przerwa 10 s Z1'), findsOneWidget);
+      expect(
+        find.text(keepUnits('2 × 20 s Z4, przerwa 10 s Z1')),
+        findsOneWidget,
+      );
       expect(find.text('Podaj tętno maksymalne'), findsNothing);
       await press(tester, find.text('Zacznij protokół'));
       expect(find.text('Rozgrzewka'), findsOneWidget);
@@ -381,10 +384,8 @@ void main() {
       await press(tester, find.text('Zacznij protokół'));
       expect(find.text('Interwał 1 z 2'), findsOneWidget);
       expect(find.text('Powtórzenie 1 z 3'), findsOneWidget);
-      expect(
-        find.text('${noBreak('60% FTP')} · ${noBreak('120 W')}'),
-        findsOneWidget,
-      );
+      expect(find.text('60% FTP'), findsOneWidget);
+      expect(find.text('120 W'), findsOneWidget);
       expect(find.text('Potem'), findsOneWidget);
       expect(find.text(noBreak('Wysiłek 10 s')), findsOneWidget);
       expect(find.text(noBreak('na maksa')), findsOneWidget);
@@ -416,7 +417,7 @@ void main() {
       expect(savedSettings.value.thresholdPower, 250);
       expect(find.text('Podaj moc progową (FTP)'), findsNothing);
       await press(tester, find.text('Zacznij protokół'));
-      expect(find.textContaining(noBreak('225 W')), findsOneWidget);
+      expect(find.text('225 W'), findsOneWidget);
     });
 
     testWidgets('pauza, następny i powtórzenie odcinka', (tester) async {
@@ -653,8 +654,8 @@ void main() {
       await openApp(tester, plan: _plan([intervals]));
       await tapText(tester, 'Bieganie');
       expect(find.text('Bieżnia · 5%'), findsOneWidget);
-      expect(find.text('30 s Z2'), findsOneWidget);
-      expect(find.text('1 min 30 s'), findsOneWidget);
+      expect(find.text(keepUnits('30 s Z2')), findsOneWidget);
+      expect(find.text(keepUnits('1 min 30 s')), findsOneWidget);
     });
   });
 

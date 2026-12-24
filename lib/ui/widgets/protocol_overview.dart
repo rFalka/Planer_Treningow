@@ -44,7 +44,7 @@ class ProtocolOverview extends StatelessWidget {
             children: [
               Text(name, style: muted),
               Text(
-                text,
+                keepUnits(text),
                 style: isMain
                     ? theme.textTheme.titleMedium
                     : theme.textTheme.bodyLarge,

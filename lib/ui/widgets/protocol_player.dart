@@ -174,7 +174,7 @@ class ProtocolPlayer extends StatelessWidget {
     final colors = theme.colorScheme;
     final isPaused = controller.run.isPaused;
     final goal = step.role == StepRole.work ? workGoal : null;
-    final intensity = goal ?? describeIntensity(step.intensity, targets);
+    final range = goal == null ? targets.describe(step.intensity) : null;
     return CountdownRing(
       size: _ringSize,
       fractionLeft: controller.fractionLeft,
@@ -200,12 +200,13 @@ class ProtocolPlayer extends StatelessWidget {
             ),
             style: theme.textTheme.displayLarge,
           ),
-          if (intensity != null)
+          if (goal ?? step.intensity?.label case final intensity?)
             Text(
               intensity,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleLarge,
             ),
+          if (range != null) Text(range, style: theme.textTheme.titleMedium),
         ],
       ),
     );
