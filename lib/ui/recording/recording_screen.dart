@@ -312,7 +312,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
       gap,
       _FileActions(
         isReading: _isReading,
-        others: _others.length,
+        hasSeries: _others.isNotEmpty,
         onCompare: _compare,
         onSeries: () => _showSeries(_others),
         onReport: () => Navigator.of(
@@ -506,7 +506,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
 class _FileActions extends StatelessWidget {
   const _FileActions({
     required this.isReading,
-    required this.others,
+    required this.hasSeries,
     required this.onCompare,
     required this.onSeries,
     required this.onReport,
@@ -515,8 +515,9 @@ class _FileActions extends StatelessWidget {
   /// Czy właśnie wczytują się inne pliki.
   final bool isReading;
 
-  /// Ile treningów jest wybranych do serii z otwartym.
-  final int others;
+  /// Czy są inne treningi wybrane do serii z otwartym. Ile z nich do niej
+  /// pasuje, wiadomo dopiero po policzeniu.
+  final bool hasSeries;
   final VoidCallback onCompare;
 
   /// Otwiera serię jeszcze raz, np. po zmianie schematu.
@@ -552,12 +553,9 @@ class _FileActions extends StatelessWidget {
           ),
         ],
       ),
-      if (others > 0)
+      if (hasSeries)
         _button(
-          label: tr(
-            'Seria: ${countOf(others + 1, 'trening', 'treningi', 'treningów')}',
-            'Series: ${others + 1} workouts',
-          ),
+          label: tr('Seria treningów', 'Workout series'),
           icon: const Icon(Icons.show_chart_rounded),
           onPressed: isReading ? null : onSeries,
         ),

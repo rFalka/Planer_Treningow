@@ -98,12 +98,12 @@ void main() {
     // Pod spodem jest otwarty najnowszy trening.
     await tool.tap(find.byType(CircleBackButton));
     expect(find.textContaining('22.06.2026'), findsOneWidget);
-    expect(find.text('Seria: 4 treningi'), findsOneWidget);
+    expect(find.text('Seria treningów'), findsOneWidget);
     // Inny plik nie dziedziczy serii po poprzednim.
     tool.files.allToOpen = [fitFileOf(june.first)];
     await tool.tap(find.byTooltip('Wybierz inny plik'));
     expect(find.textContaining('01.06.2026'), findsOneWidget);
-    expect(find.textContaining('Seria:'), findsNothing);
+    expect(find.text('Seria treningów'), findsNothing);
   });
 
   testWidgets('dotknięty wskaźnik trafia na wykres', (tester) async {
@@ -253,7 +253,7 @@ void main() {
       await tool.tapText('Schemat');
       await tool.tapText('Wybierz schemat');
       await tool.tapText('10 × 1 min');
-      await tool.tapText('Seria: 4 treningi');
+      await tool.tapText('Seria treningów');
       // Ten schemat nie leży na czterominutowych interwałach.
       expect(find.text('Seria treningów'), findsOneWidget);
       expect(find.text('Tętno pod koniec interwałów'), findsWidgets);
