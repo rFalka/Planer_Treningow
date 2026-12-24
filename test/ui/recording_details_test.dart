@@ -5,6 +5,7 @@ import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/recording/activity.dart';
 import 'package:planer_treningow/domain/recording/channel.dart';
+import 'package:planer_treningow/domain/recording/recording.dart';
 import 'package:planer_treningow/domain/time_range.dart';
 import 'package:planer_treningow/ui/recording/efficiency_card.dart';
 import 'package:planer_treningow/ui/recording/effort_scatter.dart';
@@ -58,17 +59,20 @@ void main() {
     testWidgets('z równego wysiłku na schodach jest VO2max', (tester) async {
       await RecordingTool.showing(
         tester,
-        recordingOf(
-          const [(1500, 0.8)],
+        Recording(
           activity: Activity.stairs,
-          channels: const {Channel.heartRate, Channel.cadence},
+          start: DateTime.utc(2026, 12, 21, 17),
           zones: HeartRateZones.fromMax(195),
+          channels: {
+            Channel.cadence: List.filled(1500, 90),
+            Channel.heartRate: List.filled(1500, 170),
+          },
         ),
       );
       expect(find.text('Szacowany VO2max'), findsOneWidget);
-      // 144 kroki po 20 cm.
+      // 90 kroków po 20 cm.
       expect(
-        find.textContaining('Z wysiłku: 28,8 m w górę na minutę'),
+        find.textContaining('Z wysiłku: 18,0 m w górę na minutę'),
         findsOneWidget,
       );
     });
