@@ -364,8 +364,9 @@ Wersja 0.3.8 rozwija analizę plików `.fit` (punkt 6).
 Wersja 0.4.0 zmienia sposób wpisywania serii rozgrzewkowych i treningów
 wytrzymałościowych (punkt 3) i dodaje nowe układy interwałów (punkt 2).
 
-Wersja 0.4.1 pokazuje układy i protokoły z badań na osobnych kartach, takich
-jak w Narzędziach. Wcześniej zlewały się ze sobą na jednym tle.
+Wersja 0.4.1 pokazuje opcje w oknach na osobnych kartach, takich jak
+w Narzędziach: układy, protokoły z badań, techniki specjalistyczne, schematy
+i strefy w analizie pliku `.fit`. Wcześniej zlewały się ze sobą na jednym tle.
 
 ## 8. Publikacja
 
