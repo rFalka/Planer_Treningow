@@ -23,7 +23,8 @@ opisane w [README](../README.md).
 ### Serie rozgrzewkowe
 
 Część ćwiczeń ma serie wstępne podane jako procent ciężaru docelowego, np.
-„10 powt. sama sztanga, 6 powt. @ 60%, 3 powt. @ 80%”.
+„10 powt. sama sztanga, 6 powt. @ 60%, 3 powt. @ 80%”. Ciężar serii to procent,
+sama sztanga, masa ciała albo stałe kilogramy.
 
 - Użytkownik wpisuje ciężar docelowy, aplikacja wylicza ciężary serii
   rozgrzewkowych.
@@ -53,6 +54,9 @@ Ustalenia z 23 grudnia 2026:
   opcjonalne,
 - lżejszy tydzień i taper: mniej więcej połowa interwałów albo czasu przy tej
   samej intensywności,
+- (od 0.4.0) część główna z dowolnych elementów po kolei, następny odcinek
+  dużym napisem w trakcie treningu i trzy nowe miary intensywności: „na
+  maksa”, RPE 1–10 i % mocy progowej (FTP),
 - Postępy: prędkość albo moc na tym samym sprzęcie z zapisem protokołu,
   minuty w tygodniu (intensywne i Z1–Z2), dystans i przewyższenie, także na
   schodach; poziom na metry przelicza się według maszyny
@@ -104,12 +108,35 @@ Ustalenia z 23 grudnia 2026:
 - „Poprzednio” porównuje serie o tym samym zakresie powtórzeń, także przy
   innej liczbie serii.
 
+### Wpisywanie w komórkach
+
+Uwagi autora z testów 0.3.8 i ustalenia z 24 grudnia 2026 (wersja 0.4.0):
+
+- serie rozgrzewkowe zamiast w polu tekstowym są w wierszach: przycisk dodaje
+  serię, a powtórzenia i ciężar (% ciężaru docelowego, stałe kilogramy, sama
+  sztanga, masa ciała) mają osobne komórki,
+- trening wytrzymałościowy dzieli się na rozgrzewkę, część główną
+  i rozchodzenie; w rozgrzewce i rozchodzeniu przycisk dodaje wiersz z czasem
+  i intensywnością, a w części głównej element: jeden z układów albo gotowy
+  protokół z badań ([struktury-wytrzymalosci.md](struktury-wytrzymalosci.md)),
+- liczba interwałów, ich czas, przerwy i obie intensywności mają osobne
+  komórki, a przerwa między elementami jest osobnym elementem,
+- kolejność wierszy i elementów zmienia się przez przytrzymanie
+  i przesunięcie, także poza widoczną część ekranu,
+- w planie na tygodnie nad częścią główną jest pasek tygodni; zmiana
+  w wybranym tygodniu przechodzi na dalsze,
+- wklejanie z PDF zostaje jako mały przycisk, a te same komórki służą do
+  układania schematu w analizie pliku `.fit`,
+- „Ćwiczenie” zajmuje całą szerokość pod „Superserią”
+  i „Specjalistycznymi”, a usuwanie wszystkich ćwiczeń jest na górze listy,
+- z przykładowych planów zniknął „OHP + podciąganie”.
+
 ### Techniki specjalistyczne
 
 Ustalenia z 23 grudnia 2026 (wersja 0.3.7):
 
-- w kreatorze są obok siebie „Superseria” i „Specjalistyczne”, a pod nimi po
-  prawej „Ćwiczenie”; „Specjalistyczne” otwiera menu niszowych technik,
+- w kreatorze są obok siebie „Superseria” i „Specjalistyczne”, a pod nimi
+  „Ćwiczenie”; „Specjalistyczne” otwiera menu niszowych technik,
 - klaster to jedna seria z kilku mini-serii (np. 2 + 30 s + 2 + 30 s + 2),
   a po niej długa przerwa; wynik zapisuje się raz, po całym klastrze,
 - AMRAP na czas: najpierw przygotowanie jak w statyce, potem jak najwięcej
@@ -332,6 +359,11 @@ Wersja 0.3.7 dodaje techniki specjalistyczne, różną liczbę serii na stronę
 (punkt 3) i wpisywanie do historii treningu zrobionego samym zegarkiem
 (punkt 2).
 
+Wersja 0.3.8 rozwija analizę plików `.fit` (punkt 6).
+
+Wersja 0.4.0 zmienia sposób wpisywania serii rozgrzewkowych i treningów
+wytrzymałościowych (punkt 3) i dodaje nowe układy interwałów (punkt 2).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -361,6 +393,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.6** | samodzielna analiza plików `.fit`: szukanie interwałów, tętno względem pracy, najlepsze odcinki, technika, trasa, korekta zapisu, porównanie dwóch plików i raport do wysłania |
 | **v0.3.7** | menu „Specjalistyczne”: klaster, top set z back-offem, rest-pause / myo-reps, drop set, powtórzenia na czas, AMRAP na czas i EMOM; różna liczba serii na stronę; trening zrobiony samym zegarkiem w historii |
 | **v0.3.8** | rozbudowana analiza plików `.fit`: narzucony schemat treningu, seria treningów tego samego typu, więcej analiz tętna i wydolności, wędrówki z podejściami, ostrzeżenia o niepewnym pomiarze, wiele plików naraz |
+| **v0.4.0** | serie rozgrzewkowe i trening wytrzymałościowy wpisywane w komórkach, część główna z wielu elementów, trzy nowe układy, osobna przerwa i 15 protokołów z badań, „na maksa”, RPE i % FTP, wyraźna zapowiedź następnego odcinka, stały ciężar serii rozgrzewkowej |
 | do poprawienia | kroki na minutę na poziomach Technogym Climb 1000, gdy autor odczyta je z maszyny ([schody-przewyzszenie.md](schody-przewyzszenie.md)) |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
 | później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, raport z serii treningów i wykresy tętna całej serii na jednej osi, piramida (rozgrzewka do top setu, potem back-off sety) i inne techniki, publikacja w sklepach |
