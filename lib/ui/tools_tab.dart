@@ -12,7 +12,7 @@ import 'recording/recording_screen.dart';
 import 'text_sharing.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
-import 'widgets/tile_description.dart';
+import 'widgets/option_card.dart';
 
 /// Narzędzia poza treningiem. Celowo nie prowadzi do nich ekran treningu,
 /// żeby go nie zaśmiecać.
@@ -58,7 +58,7 @@ class ToolsTab extends StatelessWidget {
             ),
             open: (_) => OneRepMaxScreen(loadBodyWeight: _latestBodyWeight),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: OptionCard.gap),
           _ToolCard(
             icon: Icons.fitness_center_rounded,
             title: tr('Kalkulator talerzy', 'Plate calculator'),
@@ -68,7 +68,7 @@ class ToolsTab extends StatelessWidget {
             ),
             open: (_) => const PlateCalculatorScreen(),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: OptionCard.gap),
           _ToolCard(
             icon: Icons.timer_outlined,
             title: tr('Minutnik interwałów', 'Interval timer'),
@@ -78,7 +78,7 @@ class ToolsTab extends StatelessWidget {
             ),
             open: (_) => const IntervalTimerScreen(),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: OptionCard.gap),
           _ToolCard(
             icon: Icons.monitor_heart_outlined,
             title: tr('Analiza pliku .fit', '.fit file analysis'),
@@ -115,18 +115,11 @@ class _ToolCard extends StatelessWidget {
   final WidgetBuilder open;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
-        leading: Icon(icon, size: 30, color: theme.colorScheme.primary),
-        title: Text(title, style: theme.textTheme.titleMedium),
-        subtitle: TileDescription(description),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () =>
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: open)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => OptionCard(
+    icon: icon,
+    title: title,
+    description: description,
+    onTap: () =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: open)),
+  );
 }
