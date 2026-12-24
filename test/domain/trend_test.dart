@@ -15,6 +15,12 @@ void main() {
     expect(trend.scatter, closeTo(0, 1e-9));
   });
 
+  test('zmiana to różnica na prostej, a nie między skrajnymi punktami', () {
+    // Od 10 do 16 jest 6, ale prosta rośnie o 1,6 na każdy krok.
+    final trend = Trend.through(_points([10, 14, 12, 16]))!;
+    expect(trend.change, closeTo(4.8, 1e-9));
+  });
+
   test('kolejność punktów nie ma znaczenia', () {
     final points = _points([10, 12, 15, 16]);
     final trend = Trend.through(points.reversed)!;

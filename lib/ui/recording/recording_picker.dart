@@ -23,9 +23,9 @@ Future<Recording?> pickRecording(
   return context.mounted ? _chooseFrom(context, recordings) : null;
 }
 
-/// Jeden albo kilka treningów, także z archiwum ze wszystkimi naraz; pusta
-/// lista, gdy użytkownik zrezygnuje. Rzuca [AppException], gdy niczego nie da
-/// się odczytać.
+/// Jeden albo kilka treningów od najnowszego, także z archiwum ze wszystkimi
+/// naraz; pusta lista, gdy użytkownik zrezygnuje. Rzuca [AppException], gdy
+/// niczego nie da się odczytać.
 ///
 /// Gdy treningów jest więcej, pyta, które wziąć, i zaznacza podobne do [like].
 Future<List<Recording>> pickRecordings(

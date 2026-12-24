@@ -65,17 +65,37 @@ void main() {
       ]),
     )!;
     expect(joined.climbs.single.up, closeTo(240, 6));
-    // Postój nie liczy się do czasu ruchu.
+    // Postój nie liczy się do czasu ruchu ani do tętna.
     expect(joined.climbs.single.moving.inMinutes, closeTo(32, 1));
+    expect(joined.climbs.single.beats, closeTo(144.4, 1));
+  });
 
-    final split = _terrainOf(
+  test('zejście i dłuższy płaski odcinek kończą podejście', () {
+    for (final between in const [
+      (200, -30.0, 0.9, 115.0),
+      (600, 0.0, 1.0, 115.0),
+    ]) {
+      final terrain = _terrainOf(
+        hikeOf([(900, 120, 0.7, 145), between, (900, 120, 0.7, 147)]),
+      )!;
+      expect(terrain.climbs, hasLength(2), reason: '$between');
+    }
+  });
+
+  test('za krótkie i za niskie wzniesienia to jeszcze nie podejścia', () {
+    final terrain = _terrainOf(
       hikeOf(const [
-        (900, 120, 0.7, 145),
-        (600, -60, 0.9, 115),
-        (900, 120, 0.7, 147),
+        (1500, 150, 0.5, 150),
+        (600, 0, 1, 110),
+        // 50 m w 2 min i 30 m w prawie 7 min.
+        (120, 50, 0.9, 160),
+        (600, 0, 1, 110),
+        (400, 30, 1.1, 130),
+        (600, 0, 1, 110),
       ]),
     )!;
-    expect(split.climbs, hasLength(2));
+    expect(terrain.climbs, hasLength(1));
+    expect(terrain.climbs.single.up, closeTo(150, 5));
   });
 
   test('płaska trasa nie ma czego dzielić', () {
@@ -114,6 +134,19 @@ void main() {
 
     test('takie same nie różnią się niczym', () {
       expect(day().similarClimbs!.change, closeTo(0, 0.03));
+    });
+
+    test('krótkich się nie porównuje', () {
+      final terrain = _terrainOf(
+        hikeOf(const [
+          (600, 60, 0.5, 150),
+          (900, 0, 1, 115),
+          (600, 60, 0.5, 158),
+          (300, 0, 1, 110),
+        ]),
+      )!;
+      expect(terrain.climbs, hasLength(2));
+      expect(terrain.similarClimbs, isNull);
     });
 
     test('dużo łagodniejszego nie porównuje się ze stromym', () {

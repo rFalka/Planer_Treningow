@@ -37,10 +37,10 @@ void main() {
   });
 
   group('pas i nadgarstek', () {
-    /// Przez [wrong] sekund pas pokazuje o 22 mniej.
-    Recording worn(int wrong) => _run({
-      Channel.heartRate: [..._flat(wrong, 98), ..._flat(1200 - wrong, 120)],
-      Channel.wristHeartRate: _flat(1200, 120),
+    /// Przez [wrong] sekund z [all] pas pokazuje o 22 mniej.
+    Recording worn(int wrong, {int all = 1200}) => _run({
+      Channel.heartRate: [..._flat(wrong, 98), ..._flat(all - wrong, 120)],
+      Channel.wristHeartRate: _flat(all, 120),
     });
 
     test('różne przez dłuższy czas', () {
@@ -53,6 +53,10 @@ void main() {
 
     test('chwilowa różnica to jeszcze nic', () {
       expect(HeartRateDoubt.of(worn(40)), isEmpty);
+      // Duża część bardzo krótkiego treningu to dalej tylko chwila.
+      expect(HeartRateDoubt.of(worn(45, all: 500)), isEmpty);
+      // Dwie minuty z dwóch godzin nie zmieniają wyniku.
+      expect(HeartRateDoubt.of(worn(120, all: 7200)), isEmpty);
     });
 
     test('tętno z nadgarstka można wziąć zamiast pasa i cofnąć', () {

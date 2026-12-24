@@ -89,6 +89,11 @@ void main() {
       expect(beatsIn(series, 2), closeTo(60 + 110 / 1.1, 0.01));
     });
 
+    test('przy parzystej liczbie treningów środek jest między dwoma', () {
+      final series = _weekly([170, 170, 170, 170], work: [3.8, 4, 4.2, 4.4]);
+      expect(beatsIn(series, 0), closeTo(60 + 110 * 4.1 / 3.8, 0.01));
+    });
+
     test('nie zgaduje, gdy praca różni się za bardzo', () {
       final series = _weekly([170, 170, 170, 170], work: [3, 4, 4, 4]);
       expect(
@@ -178,6 +183,31 @@ void main() {
     });
   });
 
+  test('spadek po innym czasie nie miesza się z resztą', () {
+    RecordingAnalysis workout(int day, {required int rest}) =>
+        RecordingAnalysis(
+          recording: recordingOf(
+            intervalsOf(4, 240, rest: rest),
+            start: _day(day),
+          ),
+          split: WorkoutSplit([
+            for (var index = 0; index < 4; index++)
+              rangeOf(index * (240 + rest), index * (240 + rest) + 240),
+          ]),
+          zones: _zones,
+        );
+    final series = WorkoutSeries([
+      workout(0, rest: 180),
+      workout(7, rest: 180),
+      workout(14, rest: 180),
+      // Przerwy krótsze niż minuta, więc spadek jest po 30 s.
+      workout(21, rest: 45),
+    ]);
+    expect(series.workouts.last.heartRate!.averageDrop, isNotNull);
+    expect(series.valueOf(SeriesMetric.drop, series.workouts.last), isNull);
+    expect(series.pointsOf(SeriesMetric.drop), hasLength(3));
+  });
+
   test('czas od 90% liczy się w minutach i tylko w interwałach', () {
     final series = _weekly([185, 185, 170]);
     final [first, _, last] = series.workouts;
@@ -194,8 +224,19 @@ void main() {
       expect(series.isNearLimit, isTrue);
     });
 
-    test('przy równej pracy albo niższym tętnie to nie przeszkadza', () {
-      expect(_weekly([196, 194, 192, 191, 190]).isNearLimit, isFalse);
+    test('przy pracy, która nie rosła, albo niższym tętnie to nie '
+        'przeszkadza', () {
+      for (final work in const [
+        [4.0, 4.0, 4.0, 4.0, 4.0],
+        [4.0, 4.005, 4.01, 4.015, 4.02],
+        [4.2, 4.1, 4.0, 3.9, 3.8],
+      ]) {
+        expect(
+          _weekly([196, 195, 194, 193, 192], work: work).isNearLimit,
+          isFalse,
+          reason: '$work',
+        );
+      }
       expect(
         _weekly(
           [160, 161, 162, 163, 164],
@@ -250,6 +291,17 @@ void main() {
           _day(25): OmissionReason.otherWork,
         },
       );
+    });
+
+    test('także mocniejszy albo słabszy trening tego samego typu', () async {
+      final base = RecordingSetup(
+        evenIntervals(start: _day(0), work: 4, beats: 170),
+      );
+      final result = await series(base, [
+        evenIntervals(start: _day(7), work: 4.8, beats: 175),
+        evenIntervals(start: _day(14), work: 3.2, beats: 160),
+      ]);
+      expect(result.workouts, hasLength(3));
     });
 
     test('nie podszywa pod schemat treningu bez niego', () async {

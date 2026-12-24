@@ -99,9 +99,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
   /// Z kilku wybranych treningów otwiera najnowszy i zestawia z nim resztę.
   Future<void> _open() async {
-    final [...chosen] = await _pick();
+    final chosen = await _pick();
     if (chosen.isEmpty || !mounted) return;
-    chosen.sort((a, b) => b.start.compareTo(a.start));
     _show(chosen.first);
     if (chosen.length > 1) await _compareWith(chosen.sublist(1));
   }

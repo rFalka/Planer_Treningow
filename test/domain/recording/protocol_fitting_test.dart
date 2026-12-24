@@ -143,6 +143,15 @@ void main() {
     expect((right.isClear, wrong.isClear), (true, false));
   });
 
+  test('ciągły wysiłek nie ma przerw, więc nie ma czego sprawdzić', () {
+    final steady = placeProtocol(
+      recordingOf(const [(1500, 0.7)]),
+      _protocol('20 min'),
+    );
+    expect(steady.clarity, lessThan(0.5));
+    expect(steady.isClear, isTrue);
+  });
+
   group('schemat z rozgrzewką i rozchodzeniem', () {
     final scheme = parseProtocol(
       '4 × 4 min, 3 min',

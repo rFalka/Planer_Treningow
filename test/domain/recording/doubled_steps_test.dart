@@ -54,6 +54,13 @@ void main() {
       expect(withoutDoubledSteps(_samples((_) => 160)), isNull);
     });
 
+    test('pojedyncze niskie odczyty to pomyłka, a nie prawdziwe tempo', () {
+      expect(
+        withoutDoubledSteps(_samples((second) => second % 20 == 0 ? 55 : 110)),
+        isNull,
+      );
+    });
+
     test('interwały dwa razy szybsze od przerw zostają', () {
       // Zmiana tempa z 55 na 110 to nie zdwojenie, jeśli trwa. Dotyczy to
       // także pierwszych i ostatnich sekund interwału.

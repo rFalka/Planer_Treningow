@@ -55,6 +55,24 @@ void main() {
       );
     });
 
+    testWidgets('z równego wysiłku na schodach jest VO2max', (tester) async {
+      await RecordingTool.showing(
+        tester,
+        recordingOf(
+          const [(1500, 0.8)],
+          activity: Activity.stairs,
+          channels: const {Channel.heartRate, Channel.cadence},
+          zones: HeartRateZones.fromMax(195),
+        ),
+      );
+      expect(find.text('Szacowany VO2max'), findsOneWidget);
+      // 144 kroki po 20 cm.
+      expect(
+        find.textContaining('Z wysiłku: 28,8 m w górę na minutę'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('z mocy jest moc znormalizowana i praca', (tester) async {
       final tool = await RecordingTool.showing(
         tester,

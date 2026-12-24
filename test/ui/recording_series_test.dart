@@ -86,6 +86,11 @@ void main() {
       '−12',
     ]);
     expect(cellsOf(tester, 'Tempo').last, '0:00');
+    // Pogrubiona jest tylko zmiana większa niż zwykłe wahania.
+    FontWeight? weightOf(String text) =>
+        tester.widget<Text>(find.text(text).first).style?.fontWeight;
+    expect(weightOf('−12'), FontWeight.w600);
+    expect(weightOf('0:00'), isNot(FontWeight.w600));
     // Treningi mają obok tempa tętno zmierzone i przeliczone.
     expect(cellsOf(tester, '1 cze').skip(1), ['180', '180']);
     expect(cellsOf(tester, '22 cze').skip(1), ['168', '168']);
@@ -94,6 +99,11 @@ void main() {
     await tool.tap(find.byType(CircleBackButton));
     expect(find.textContaining('22.06.2026'), findsOneWidget);
     expect(find.text('Seria: 4 treningi'), findsOneWidget);
+    // Inny plik nie dziedziczy serii po poprzednim.
+    tool.files.allToOpen = [fitFileOf(june.first)];
+    await tool.tap(find.byTooltip('Wybierz inny plik'));
+    expect(find.textContaining('01.06.2026'), findsOneWidget);
+    expect(find.textContaining('Seria:'), findsNothing);
   });
 
   testWidgets('dotknięty wskaźnik trafia na wykres', (tester) async {
@@ -119,12 +129,14 @@ void main() {
     final tool = await open(tester, june);
     await tool.tapText('Zaznacz wszystkie');
     await tool.tapText('Porównaj (4)');
-    await tool.tap(
-      find.descendant(
-        of: find.byType(NumbersTable).last,
-        matching: find.text('8 cze'),
-      ),
+    Finder rowOf(String date) => find.descendant(
+      of: find.byType(NumbersTable).last,
+      matching: find.text(date),
     );
+    // Otwartego nie ma z czym porównać.
+    await tool.tap(rowOf('22 cze'));
+    expect(find.text('Porównanie'), findsNothing);
+    await tool.tap(rowOf('8 cze'));
     expect(find.text('Porównanie'), findsOneWidget);
     expect(
       find.text('Przy tej samej pracy tętno było niższe o 8.'),
@@ -260,6 +272,29 @@ void main() {
     expect(find.text('Od początku do końca'), findsNothing);
     // Same liczby i tak się przydają.
     expect(cellsOf(tester, '1 cze').skip(1), ['180', '180']);
+  });
+
+  testWidgets('otwarty trening bez daty zostaje poza serią', (tester) async {
+    final undated = evenIntervals(
+      start: DateTime.utc(1990),
+      work: 4,
+      beats: 170,
+      zones: HeartRateZones.fromMax(200),
+    );
+    final tool = await RecordingTool.showing(tester, undated);
+    tool.files.allToOpen = [_zipOf(june.sublist(0, 3))];
+    await tool.tapText('Porównaj');
+    await tool.tapText('Porównaj (3)');
+    expect(find.text('Bieg · 3 treningi · 1 cze – 15 cze'), findsOneWidget);
+    expect(find.text('Nie wiadomo, z kiedy są'), findsOneWidget);
+    // Porównać można go i tak, tylko bez kolejności.
+    await tool.tap(
+      find.descendant(
+        of: find.byType(NumbersTable).last,
+        matching: find.text('8 cze'),
+      ),
+    );
+    expect(find.text('Porównanie'), findsOneWidget);
   });
 
   testWidgets('archiwum bez treningów daje komunikat', (tester) async {
