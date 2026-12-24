@@ -12,7 +12,9 @@ wskaźniki tętna i wydolności, zebrałem w
 - Kanały: tętno, prędkość, moc, kadencja, kontakt z podłożem, oscylacja,
   długość kroku, oddechy, wysokość, dystans i położenie. Moc z czujników
   zapisujących pola producenta (np. Stryd) też jest czytana.
-- Jedna wartość na sekundę. Przerwy do 15 s wypełnia prosta.
+- Jedna wartość na sekundę. Przerwy do 15 s wypełnia prosta. Tętno zostaje
+  przy tym liczbą całkowitą, a połówki przy wcześniejszym pomiarze:
+  zaokrąglane zawsze w górę zawyżałyby średnią.
 - Zegarek w trybie oszczędnym nie zapisuje nic, dopóki nic się nie zmienia,
   nawet przez kilkadziesiąt sekund. Gdy stoper wtedy działał, prosta wypełnia
   przerwy do minuty. Dłuższe i te z zatrzymanym stoperem zostają puste.

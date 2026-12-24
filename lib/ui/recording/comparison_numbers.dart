@@ -32,7 +32,10 @@ List<ComparedNumber> wholeNumbers(RecordingComparison comparison) {
     if (comparison.isSameKind) ...[
       _quantity(
         tr('Dystans', 'Distance'),
-        (analysis) => analysis.recording.metersIn(),
+        (analysis) => switch (analysis.recording.metersIn()) {
+          final meters? => shownDistance(meters),
+          null => null,
+        },
         formatDistance,
       ),
       _work(
@@ -47,14 +50,15 @@ List<ComparedNumber> wholeNumbers(RecordingComparison comparison) {
       ),
       _quantity(
         tr('Moc znormalizowana', 'Normalized power'),
-        (analysis) => analysis.power?.normalized,
+        (analysis) => analysis.power?.normalized?.roundToDouble(),
         (value) => '${value.round()} W',
       ),
       _quantity(
         tr('W górę', 'Climb'),
         (analysis) =>
-            analysis.elevation?.total.up ??
-            analysis.climbedIn(analysis.recording.whole),
+            (analysis.elevation?.total.up ??
+                    analysis.climbedIn(analysis.recording.whole))
+                ?.roundToDouble(),
         (value) => '${value.round()} m',
       ),
     ],
@@ -110,8 +114,7 @@ List<ComparedNumber> workNumbers(RecordingComparison comparison) {
           label: tr('Zmiana w trakcie', 'Change during the workout'),
           value: (analysis) => analysis.efficiency?.change?.percent,
           format: formatChange,
-          change: (from, to) =>
-              formatChange(to - from).replaceFirst('%', tr(' p.p.', ' pp')),
+          change: formatPoints,
         ),
     ],
     if (dropTime != null && dropTime == before.heartRate?.dropTime)
@@ -120,7 +123,7 @@ List<ComparedNumber> workNumbers(RecordingComparison comparison) {
           'Spadek po ${noBreak('${dropTime.inSeconds} s')}',
           'Drop after ${noBreak('${dropTime.inSeconds} s')}',
         ),
-        value: (analysis) => analysis.heartRate?.averageDrop?.toDouble(),
+        value: (analysis) => analysis.heartRate?.averageDrop?.roundToDouble(),
         format: formatDrop,
         change: (from, to) => formatDrop(to - from),
       ),
@@ -267,6 +270,8 @@ List<ComparedNumber> _numbersOf(
 ];
 
 /// Wielkość, której różnicę zapisuje się tak samo jak ją samą, ze znakiem.
+/// [value] ma już dokładność z [format], żeby różnica zgadzała się z tym, co
+/// widać: 171 i 175 zawsze daje 4.
 _Quantity _quantity(
   String label,
   double? Function(RecordingAnalysis analysis) value,
@@ -278,8 +283,7 @@ _Quantity _quantity(
   change: (before, after) => _signed(after - before, format),
 );
 
-/// Wielkość w liczbach całkowitych, np. tętno. Różnica liczy się z tego, co
-/// widać, żeby 171 i 175 zawsze dawało 4.
+/// Wielkość w liczbach całkowitych, np. tętno.
 _Quantity _whole(
   String label,
   double? Function(RecordingAnalysis analysis) value,
@@ -306,7 +310,7 @@ _Quantity _work(
   change: (before, after) => formatWorkChange(channel, activity, before, after),
 );
 
-/// Różnica tempa, mocy albo kroków ze znakiem.
+/// Różnica tempa, mocy albo kroków ze znakiem, z tego, co widać.
 String formatWorkChange(
   Channel channel,
   Activity activity,
@@ -321,7 +325,10 @@ String formatWorkChange(
               (unit.meters / before).roundToDouble(),
           formatSplit,
         )
-      : _signed(after - before, (value) => channel.plain(value, activity));
+      : _signed(
+          channel.shown(after) - channel.shown(before),
+          (value) => channel.plain(value, activity),
+        );
 }
 
 String _formatSeconds(double seconds) =>

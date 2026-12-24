@@ -76,8 +76,7 @@ class HeartRateTrack {
           beats.add(
             gap > _longestGap.inSeconds
                 ? missing
-                : (known.beats + (sample.beats - known.beats) * step / gap)
-                      .round(),
+                : filledBetween(known.beats, sample.beats, step / gap),
           );
         }
       }
@@ -95,6 +94,16 @@ class HeartRateTrack {
   static const _longest = Duration(days: 1);
 
   static bool _isPlausible(int beats) => beats >= 25 && beats <= 250;
+
+  /// Tętno w przerwie między pomiarami [from] i [to], w części [share] drogi.
+  ///
+  /// Połówki zostają przy wcześniejszym pomiarze, więc raz idą w górę, a raz
+  /// w dół. Gdy zegarek zapisuje co drugą sekundę, są ich setki
+  /// i zaokrąglane zawsze w górę zawyżałyby średnią.
+  static int filledBetween(num from, num to, double share) {
+    final value = from + (to - from) * share;
+    return to > from ? (value - 0.5).ceil() : (value + 0.5).floor();
+  }
 
   final DateTime start;
 

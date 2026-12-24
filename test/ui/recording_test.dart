@@ -7,6 +7,10 @@ import 'package:planer_treningow/domain/heart_rate_zones.dart';
 import 'package:planer_treningow/domain/recording/activity.dart';
 import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
+import 'package:planer_treningow/domain/recording/recording_analysis.dart';
+import 'package:planer_treningow/domain/recording/workout_split.dart';
+import 'package:planer_treningow/ui/recording/interval_numbers_card.dart';
+import 'package:planer_treningow/ui/widgets/interval_heart_rate_cards.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
 import 'package:planer_treningow/ui/widgets/time_chart.dart';
 
@@ -107,6 +111,31 @@ void main() {
       }
       expect(find.text('Oddech'), findsNothing, reason: 'bez pasa');
     });
+
+    testWidgets(
+      'w średniej czas liczy się zwyczajnie, a praca i tętno z całego '
+      'wysiłku',
+      (tester) async {
+        final analysis = RecordingAnalysis(
+          recording: pyramid(),
+          split: WorkoutSplit(pyramidWork),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SingleChildScrollView(
+              child: IntervalNumbersCard(analysis, onSelected: (_) {}),
+            ),
+          ),
+        );
+        List<String>? summary() =>
+            tester.widget<IntervalTable>(find.byType(IntervalTable)).summary;
+        // 300, 480 i 840 m w 1, 2 i 4 min: 1620 m w 7 min.
+        expect(summary(), ['Śr.', '2:20', '540', '4:19']);
+        await tester.tap(find.text('Tętno'));
+        await tester.pumpAndSettle();
+        expect(summary()!.take(2), ['Śr.', '174']);
+      },
+    );
 
     testWidgets('z pasem na klatce ma też oddechy', (tester) async {
       final tool = await RecordingTool.showing(

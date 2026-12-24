@@ -44,6 +44,18 @@ void main() {
       );
     });
 
+    test('zapis co drugą sekundę nie zawyża średniej', () {
+      // Między 120 i 121 jest 120,5. Zawsze w górę dałoby średnią o 0,25
+      // większą od prawdziwej.
+      final beats = _from([
+        for (var index = 0; index <= 40; index++)
+          (index * 2, 140 - (index - 20).abs()),
+      ]).beats;
+      expect(beats.take(5), [120, 120, 121, 121, 122]);
+      expect(beats.skip(76), [122, 122, 121, 121, 120]);
+      expect(beats.reduce((a, b) => a + b), 20 * (120 + 140) * 2 + 120);
+    });
+
     test('kolejność nie ma znaczenia, a z dwóch w sekundzie zostaje jeden', () {
       final track = _from([(2, 122), (0, 120), (1, 121), (1, 150)]);
       expect(track.start, _start);

@@ -5,6 +5,7 @@ import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
 import 'package:planer_treningow/domain/recording/recording_analysis.dart';
 import 'package:planer_treningow/domain/recording/recording_setup.dart';
+import 'package:planer_treningow/domain/recording/workout_split.dart';
 import 'package:planer_treningow/ui/recording/recording_report.dart';
 
 import '../recordings.dart';
@@ -88,6 +89,17 @@ void main() {
     expect(
       sectionsOf(recordingOf(const [(1200, 0.6)])),
       isNot(contains(ReportSection.zones)),
+    );
+  });
+
+  test('średni czas to zwykła średnia, a tempo i tętno są z całej pracy', () {
+    final average = RecordingReport(
+      RecordingAnalysis(recording: pyramid(), split: WorkoutSplit(pyramidWork)),
+      sections: const {ReportSection.intervals},
+    ).average!;
+    expect(
+      (average.time, average.work, average.average),
+      ('2:20', '4:19', '174'),
     );
   });
 

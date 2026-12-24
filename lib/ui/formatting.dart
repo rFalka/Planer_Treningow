@@ -24,6 +24,13 @@ String formatClock(Duration duration) {
   ].join(':');
 }
 
+/// Różnica czasów ze znakiem, np. „+4:09” albo „−1:00”.
+String formatSignedClock(Duration change) => change == Duration.zero
+    ? '0:00'
+    : change.isNegative
+    ? '−${formatClock(-change)}'
+    : '+${formatClock(change)}';
+
 /// Data i godzina: „15.12.2026, 18:05”, a po angielsku „15 Dec 2026, 18:05”,
 /// bo same liczby Amerykanin przeczyta w innej kolejności.
 String formatDateTime(DateTime date) {

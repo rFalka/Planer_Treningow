@@ -7,6 +7,7 @@ import 'package:planer_treningow/domain/recording/recording_analysis.dart';
 import 'package:planer_treningow/domain/recording/recording_comparison.dart';
 import 'package:planer_treningow/domain/recording/workout_split.dart';
 import 'package:planer_treningow/ui/recording/comparison_numbers.dart';
+import 'package:planer_treningow/ui/recording/efficiency_card.dart';
 import 'package:planer_treningow/ui/widgets/comparison_table.dart';
 
 import '../recordings.dart';
@@ -57,6 +58,96 @@ void main() {
       'Średnie tętno',
     );
     expect((beats.before, beats.after, beats.change), ('170', '166', '−4'));
+  });
+
+  group('różnica zawsze zgadza się z liczbami obok', () {
+    /// Cztery odcinki z dwóch dni na wybranym kanale pracy.
+    ComparedNumber work(
+      Channel channel,
+      Activity activity,
+      double before,
+      double after,
+      String label,
+    ) => _row(
+      workNumbers(
+        RecordingComparison(
+          _intervals(
+            month: 6,
+            work: before,
+            beats: 170,
+            channel: channel,
+            activity: activity,
+          ),
+          _intervals(
+            month: 7,
+            work: after,
+            beats: 170,
+            channel: channel,
+            activity: activity,
+          ),
+        ),
+      ),
+      label,
+    );
+
+    test('kroki', () {
+      // Różnica to 5,2, ale widać 35 i 41.
+      final steps = work(
+        Channel.cadence,
+        Activity.stairs,
+        35.4,
+        40.6,
+        'Kadencja (kroków/min)',
+      );
+      expect((steps.before, steps.after, steps.change), ('35', '41', '+6'));
+    });
+
+    test('prędkość z jednym miejscem po przecinku', () {
+      final speed = work(
+        Channel.speed,
+        Activity.cycling,
+        30.04 / 3.6,
+        30.16 / 3.6,
+        'Prędkość',
+      );
+      expect(
+        (speed.before, speed.after, speed.change),
+        ('30,0', '30,2', '+0,2'),
+      );
+    });
+
+    test('dystans', () {
+      RecordingAnalysis ride(int month, double meters) {
+        final recording = Recording(
+          activity: Activity.cycling,
+          start: DateTime.utc(2026, month, 20, 16),
+          channels: {
+            Channel.distance: [
+              for (var second = 0; second <= 600; second++)
+                meters * second / 600,
+            ],
+          },
+        );
+        return RecordingAnalysis(
+          recording: recording,
+          split: WorkoutSplit(const []),
+        );
+      }
+
+      final distance = _row(
+        wholeNumbers(RecordingComparison(ride(6, 5004), ride(7, 5016))),
+        'Dystans',
+      );
+      expect(
+        (distance.before, distance.after, distance.change),
+        ('5 km', '5,02 km', '+20 m'),
+      );
+    });
+
+    test('zmiana wydajności w punktach procentowych', () {
+      expect(formatPoints(-3.16, -1.14), '+2,1 p.p.');
+      expect(formatPoints(1.24, 1.16), '0 p.p.');
+    });
   });
 
   test('bez zmiany nie ma znaku', () {

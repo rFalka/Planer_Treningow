@@ -34,6 +34,28 @@ void main() {
     split: WorkoutSplit([rangeOf(0, 240), rangeOf(420, 660)]),
   );
 
+  test('średnie tętno jest takie samo nad wykresem i pod nim', () {
+    // Co drugą sekundę bez pomiaru, a średnia tuż pod połówką.
+    final recording = Recording.fromSamples([
+      for (var index = 0; index < 600; index++)
+        (
+          time: DateTime.utc(2026, 12, 21, 17, 0, index * 2),
+          values: {Channel.heartRate: 178.0 + index % 2 - (index < 24 ? 1 : 0)},
+        ),
+    ]);
+    final analysis = RecordingAnalysis(
+      recording: recording,
+      split: WorkoutSplit(const []),
+    );
+    final above = recording.average(Channel.heartRate)!;
+    final below = analysis.heartRate!.rangeBetween(
+      Duration.zero,
+      recording.whole.to,
+    )!;
+    expect(above, closeTo(178.46, 0.02));
+    expect(below.average, above);
+  });
+
   test('tętno wysiłku w interwałach jest z ich końcówek', () {
     expect(intervals.effortBeats, closeTo(170, 0.01));
     expect(intervals.heartRate!.workAverage, closeTo(155, 0.01));

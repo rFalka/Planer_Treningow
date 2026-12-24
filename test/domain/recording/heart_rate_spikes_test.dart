@@ -48,6 +48,7 @@ void main() {
     final filled = removed.sublist(146, 154);
     expect(filled.every((value) => value > 140 && value < 150), isTrue);
     expect([...filled]..sort(), filled, reason: 'bez cofania');
+    expect(filled.every((value) => value == value.roundToDouble()), isTrue);
   });
 
   test('zwykłe interwały i opadanie po wysiłku to nie skoki', () {

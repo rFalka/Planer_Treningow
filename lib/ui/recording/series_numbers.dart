@@ -77,11 +77,8 @@ class SeriesNumbers {
           from,
           to,
         ),
-        SeriesMetric.nearMax => switch (_formatMinutes((to - from).abs())) {
-          '0:00' => '0:00',
-          final size => to < from ? '−$size' : '+$size',
-        },
-        SeriesMetric.change => _inPoints(formatChange(to - from)),
+        SeriesMetric.nearMax => formatSignedClock(_timeOf(to) - _timeOf(from)),
+        SeriesMetric.change => formatPoints(from, to),
         _ => formatSigned(to.round() - from.round()),
       };
 
@@ -105,11 +102,10 @@ class SeriesNumbers {
         _ => 12,
       };
 
-  static String _formatMinutes(double minutes) =>
-      formatClock(Duration(seconds: (minutes * 60).round()));
+  static Duration _timeOf(double minutes) =>
+      Duration(seconds: (minutes * 60).round());
 
-  static String _inPoints(String percent) =>
-      percent.replaceFirst('%', tr(' p.p.', ' pp'));
+  static String _formatMinutes(double minutes) => formatClock(_timeOf(minutes));
 
   SeriesConclusion conclusionFrom(SeriesMetric metric, SeriesTrend trend) {
     final change = formatDifference(metric, trend.from, trend.to);
@@ -151,17 +147,18 @@ class SeriesNumbers {
   }
 
   String _marginOf(SeriesMetric metric, SeriesTrend trend) => switch (metric) {
-    // Tempo to czas na kilometr, więc zakres liczy się od środka.
-    SeriesMetric.work => formatWorkChange(
-      series.channel!,
-      activity,
-      trend.from,
-      trend.from + trend.margin,
-    ).replaceFirst(RegExp('^[+−]'), '±'),
+    // Tempo to czas na kilometr, więc zakres liczy się od początku.
+    SeriesMetric.work
+        when series.channel == Channel.speed && activity.speedUnit.isPace =>
+      formatWorkChange(
+        Channel.speed,
+        activity,
+        trend.from,
+        trend.from + trend.margin,
+      ).replaceFirst(RegExp('^[+−]'), '±'),
+    SeriesMetric.work => '±${series.channel!.plain(trend.margin, activity)}',
     SeriesMetric.nearMax => '±${_formatMinutes(trend.margin)}',
-    SeriesMetric.change => _inPoints(
-      formatChange(trend.margin).replaceFirst('+', '±'),
-    ),
+    SeriesMetric.change => formatPoints(0, trend.margin).replaceFirst('+', '±'),
     _ => '±${trend.margin.ceil()}',
   };
 

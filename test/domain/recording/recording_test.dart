@@ -30,6 +30,17 @@ void main() {
       expect(recording.pausesIn(), const Duration(seconds: 35));
     });
 
+    test('tętno zostaje liczbą całkowitą, a prędkość nie', () {
+      expect(_from({0: 120, 2: 121, 4: 120}).valuesOf(Channel.heartRate), [
+        ...[120, 120, 121],
+        ...[121, 120],
+      ]);
+      expect(
+        _from({0: 3, 2: 4}, channel: Channel.speed).valuesOf(Channel.speed),
+        [3, 3.5, 4],
+      );
+    });
+
     test('kolejność pomiarów nie ma znaczenia', () {
       expect(_from({2: 122, 0: 120, 1: 121}).valuesOf(Channel.heartRate), [
         120,

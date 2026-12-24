@@ -170,3 +170,11 @@ String formatChange(double percent) {
       ? '−$size%'
       : '+$size%';
 }
+
+/// Różnica dwóch procentów w punktach, np. „−1,2 p.p.”, z tego, co widać:
+/// −3,2% i −1,1% zawsze daje 2,1.
+String formatPoints(double from, double to) {
+  double shown(double percent) => (percent * 10).roundToDouble() / 10;
+  return formatChange(shown(to) - shown(from))
+      .replaceFirst('%', tr(' p.p.', ' pp'));
+}

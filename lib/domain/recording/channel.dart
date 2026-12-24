@@ -1,4 +1,5 @@
 import '../formatting.dart';
+import '../heart_rate_track.dart';
 import '../language.dart';
 import 'activity.dart';
 
@@ -74,7 +75,17 @@ enum Channel {
 
   /// Czy wartość spada do zera od razu, a nie stopniowo. Między krokami
   /// a postojem nie ma kroków w połowie tempa.
-  bool get stopsAtOnce => this == power || this == cadence;
+  bool get _stopsAtOnce => this == power || this == cadence;
+
+  /// Wartość w krótkiej przerwie między pomiarami [from] i [to], w części
+  /// [share] drogi. Tętno zostaje liczbą całkowitą, jak w zegarku, żeby
+  /// każda średnia z tego samego zapisu wychodziła tak samo.
+  double between(double from, double to, double share) => switch (this) {
+    heartRate ||
+    wristHeartRate => HeartRateTrack.filledBetween(from, to, share).toDouble(),
+    _ when _stopsAtOnce && (from == 0 || to == 0) => from,
+    _ => from + (to - from) * share,
+  };
 
   /// Czy postój nie liczy się do średniej. Kadencja mówi o ruchu, więc zera
   /// na światłach tylko by ją zaniżały.
@@ -125,6 +136,20 @@ enum Channel {
     stepLength => formatDecimals(value, 2),
     _ => '${value.round()}',
   };
+
+  /// [value] z dokładnością z [plain]. Różnica takich liczb zgadza się
+  /// z tym, co widać: 35 i 41 zawsze daje 6. Tempo zaokrągla się osobno, bo
+  /// jest odwrotnością prędkości.
+  double shown(double value) {
+    final parts = switch (this) {
+      // Dziesiąte części kilometra na godzinę.
+      speed => 36,
+      oscillation => 10,
+      stepLength => 100,
+      _ => 1,
+    };
+    return (value * parts).roundToDouble() / parts;
+  }
 
   /// Liczba z jednostką, np. „165 ud./min” albo „5:12/km”.
   String format(double value, Activity activity) => this == speed

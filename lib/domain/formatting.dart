@@ -44,10 +44,16 @@ String formatDecimals(double value, int digits) =>
 
 /// Dystans, np. „800 m”, „5 km” albo „4,85 km”.
 String formatDistance(num meters) {
-  final rounded = meters.round();
-  return rounded < 1000
-      ? '$rounded m'
-      : '${formatNumber((rounded / 10).round() / 100)} km';
+  final shown = shownDistance(meters);
+  return shown < 1000
+      ? '${shown.round()} m'
+      : '${formatNumber(shown / 1000)} km';
+}
+
+/// Metry z dokładnością z [formatDistance]: co 1 m, a od kilometra co 10 m.
+double shownDistance(num meters) {
+  final rounded = meters.roundToDouble();
+  return rounded < 1000 ? rounded : (rounded / 10).roundToDouble() * 10;
 }
 
 /// Ciężar wyliczony, zaokrąglony do 0,5 kg, np. szacowany 1RM: „116,5”.

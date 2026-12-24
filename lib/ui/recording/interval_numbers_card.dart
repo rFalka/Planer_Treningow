@@ -87,11 +87,26 @@ abstract class _View {
 }
 
 /// Kolumna z liczbą dla każdego odcinka.
-typedef _Column = ({
-  String title,
-  double? Function(TimeRange range) value,
-  String Function(double value) format,
-});
+class _Column {
+  /// Liczba z jednego miejsca w odcinku albo z całego, np. czas i dystans.
+  /// W średniej każdy odcinek waży tyle samo.
+  const _Column(this.title, this.value, this.format) : _isRate = false;
+
+  /// Tempo, moc albo tętno. W średniej dłuższy odcinek waży więcej.
+  const _Column.rate(this.title, this.value, this.format) : _isRate = true;
+
+  final String title;
+  final double? Function(TimeRange range) value;
+  final String Function(double value) format;
+  final bool _isRate;
+
+  String cellOf(TimeRange range) => _cell(value(range));
+
+  String averageOf(List<TimeRange> ranges) =>
+      _cell(_isRate ? ranges.meanByTimeOf(value) : ranges.meanOf(value));
+
+  String _cell(double? value) => value == null ? '–' : format(value);
+}
 
 /// Widok, w którym każda kolumna liczy się z samego zapisu.
 abstract class _ColumnsView extends _View {
@@ -108,29 +123,13 @@ abstract class _ColumnsView extends _View {
 
   @override
   List<String> cellsOf(int index) => [
-    for (final column in _shown)
-      _cell(column, column.value(analysis.split.work[index])),
+    for (final column in _shown) column.cellOf(analysis.split.work[index]),
   ];
 
-  /// Średnie ważone czasem, bo dłuższy interwał waży więcej.
   @override
   List<String> get averages => [
-    for (final column in _shown)
-      () {
-        var sum = 0.0;
-        var time = 0;
-        for (final range in analysis.split.work) {
-          final value = column.value(range);
-          if (value == null) continue;
-          sum += value * range.length.inSeconds;
-          time += range.length.inSeconds;
-        }
-        return _cell(column, time == 0 ? null : sum / time);
-      }(),
+    for (final column in _shown) column.averageOf(analysis.split.work),
   ];
-
-  static String _cell(_Column column, double? value) =>
-      value == null ? '–' : column.format(value);
 }
 
 class _WorkView extends _ColumnsView {
@@ -150,16 +149,16 @@ class _WorkView extends _ColumnsView {
       (range) => (recording.metersIn(range) ?? 0) >= 1000,
     );
     return [
-      (
-        title: tr('Czas', 'Time'),
-        value: (range) => range.length.inSeconds.toDouble(),
-        format: (value) => formatClock(Duration(seconds: value.round())),
+      _Column(
+        tr('Czas', 'Time'),
+        (range) => range.length.inSeconds.toDouble(),
+        (value) => formatClock(Duration(seconds: value.round())),
       ),
       if (recording.has(Channel.distance))
-        (
-          title: isLong ? 'km' : 'm',
-          value: recording.metersIn,
-          format: (value) =>
+        _Column(
+          isLong ? 'km' : 'm',
+          recording.metersIn,
+          (value) =>
               isLong ? formatDecimals(value / 1000, 2) : '${value.round()}',
         ),
       for (final channel in const [
@@ -168,16 +167,16 @@ class _WorkView extends _ColumnsView {
         Channel.cadence,
       ])
         if (recording.has(channel))
-          (
-            title: channel.headerIn(activity),
-            value: (range) => recording.average(channel, range),
-            format: (value) => channel.plain(value, activity),
+          _Column.rate(
+            channel.headerIn(activity),
+            (range) => recording.average(channel, range),
+            (value) => channel.plain(value, activity),
           ),
       if (_isOnStairs)
-        (
-          title: tr('w górę', 'climb'),
-          value: analysis.climbedIn,
-          format: (value) => '${value.round()} m',
+        _Column(
+          tr('w górę', 'climb'),
+          analysis.climbedIn,
+          (value) => '${value.round()} m',
         ),
     ];
   }
@@ -203,20 +202,20 @@ class _BreathingView extends _ColumnsView {
 
   @override
   List<_Column> get columns => [
-    (
-      title: tr('Śr.', 'Avg'),
-      value: (range) => _recording.average(Channel.breathing, range),
-      format: _whole,
+    _Column.rate(
+      tr('Śr.', 'Avg'),
+      (range) => _recording.average(Channel.breathing, range),
+      _whole,
     ),
-    (
-      title: tr('Koniec', 'End'),
-      value: (range) => _recording.average(Channel.breathing, range.ending),
-      format: _whole,
+    _Column(
+      tr('Koniec', 'End'),
+      (range) => _recording.average(Channel.breathing, range.ending),
+      _whole,
     ),
-    (
-      title: tr('Maks.', 'Max'),
-      value: (range) => _recording.rangeOf(Channel.breathing, range)?.highest,
-      format: _whole,
+    _Column(
+      tr('Maks.', 'Max'),
+      (range) => _recording.rangeOf(Channel.breathing, range)?.highest,
+      _whole,
     ),
   ];
 
@@ -242,16 +241,15 @@ class _TechniqueView extends _ColumnsView {
   @override
   List<_Column> get columns => [
     for (final trait in analysis.technique!.traits)
-      (
-        title: switch (trait.channel) {
+      _Column.rate(
+        switch (trait.channel) {
           Channel.contactTime => tr('Kontakt', 'Contact'),
           Channel.oscillation => tr('Oscylacja', 'Oscillation'),
           Channel.stepLength => tr('Krok', 'Step'),
           _ => trait.channel.labelIn(analysis.recording.activity),
         },
-        value: (range) => analysis.techniqueIn(trait.channel, range),
-        format: (value) =>
-            trait.channel.plain(value, analysis.recording.activity),
+        (range) => analysis.techniqueIn(trait.channel, range),
+        (value) => trait.channel.plain(value, analysis.recording.activity),
       ),
   ];
 

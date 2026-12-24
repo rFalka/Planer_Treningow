@@ -121,11 +121,12 @@ class Recording {
       if (second == last) continue;
       if (last != null && second - last <= _longestGap) {
         final from = values[last];
-        final holds = channel.stopsAtOnce && (from == 0 || value == 0);
         for (var step = 1; step < second - last; step++) {
-          values[last + step] = holds
-              ? from
-              : from + (value - from) * step / (second - last);
+          values[last + step] = channel.between(
+            from,
+            value,
+            step / (second - last),
+          );
         }
       }
       values[second] = value;
@@ -287,17 +288,8 @@ class Recording {
   }
 
   /// Średnia z kilku fragmentów razem; dłuższy waży więcej.
-  double? averageAcross(Channel channel, Iterable<TimeRange> ranges) {
-    var sum = 0.0;
-    var time = 0;
-    for (final range in ranges) {
-      final value = average(channel, range);
-      if (value == null) continue;
-      sum += value * range.length.inSeconds;
-      time += range.length.inSeconds;
-    }
-    return time == 0 ? null : sum / time;
-  }
+  double? averageAcross(Channel channel, Iterable<TimeRange> ranges) =>
+      ranges.meanByTimeOf((range) => average(channel, range));
 
   /// Czy przez większość czasu w [ranges] nic się nie działo. Średnia z tych
   /// kilku kroków, które ktoś zrobił w przerwie, nie mówi wtedy nic o całości.

@@ -227,7 +227,9 @@ Uwagi autora z testów 0.3.6, zrobione w 0.3.8:
   przystankami uznana za interwały, kroki na schodach niesłusznie dzielone na
   pół (na brzegach interwałów, gdy przerwa była dwa razy wolniejsza, i przy
   średnim tętnie u sprawnej osoby), moc z czujnika, który nic nie zmierzył,
-  i nierozpoznane wędrówki oraz narty.
+  średnie tętno pod wykresem czasem o 1 wyższe niż nad nim, średni czas
+  interwału za duży, gdy interwały były nierówne, różnice, które czasem nie
+  zgadzały się z liczbami obok, i nierozpoznane wędrówki oraz narty.
 
 Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
 [analiza-fit.md](analiza-fit.md).

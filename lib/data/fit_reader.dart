@@ -444,9 +444,7 @@ class _FitReader {
           for (final MapEntry(key: channel, value: from)
               in before.values.entries)
             if (after.values[channel] case final to?)
-              channel: channel.stopsAtOnce && (from == 0 || to == 0)
-                  ? from
-                  : from + (to - from) * share,
+              channel: channel.between(from, to, share),
         },
       );
     }

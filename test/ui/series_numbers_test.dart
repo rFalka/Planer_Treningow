@@ -118,6 +118,11 @@ void main() {
     expect(numbers.format(SeriesMetric.nearMax, 12.5), '12:30');
     expect(numbers.formatDifference(SeriesMetric.nearMax, 12.5, 10), '−2:30');
     expect(numbers.formatDifference(SeriesMetric.nearMax, 10, 10), '0:00');
+    // Widać 7:53 i 12:02.
+    expect(
+      numbers.formatDifference(SeriesMetric.nearMax, 7.89, 12.03),
+      '+4:09',
+    );
     expect(numbers.format(SeriesMetric.change, -3.24), '−3,2%');
     expect(
       numbers.formatDifference(SeriesMetric.change, -3, -4.1),

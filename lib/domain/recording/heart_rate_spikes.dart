@@ -84,13 +84,14 @@ class HeartRateSpikes {
   late final Recording removed = () {
     final beats = [..._recording.valuesOf(Channel.heartRate)];
     for (final (:from, :to) in _spans) {
-      final before = from > 0 ? beats[from - 1] : Recording.missing;
-      final after = to < beats.length ? beats[to] : Recording.missing;
-      final start = before.isNaN ? after : before;
-      final end = after.isNaN ? before : after;
+      // Na samym brzegu pomiaru skoku nie widać, więc sąsiedzi zawsze są.
+      final (before, after) = (beats[from - 1], beats[to]);
       for (var second = from; second < to; second++) {
-        beats[second] =
-            start + (end - start) * (second - from + 1) / (to - from + 1);
+        beats[second] = Channel.heartRate.between(
+          before,
+          after,
+          (second - from + 1) / (to - from + 1),
+        );
       }
     }
     return _recording.withChannel(Channel.heartRate, beats);

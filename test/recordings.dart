@@ -106,6 +106,37 @@ Recording evenIntervals({
   );
 }
 
+/// Odcinki po 1, 2 i 4 min, coraz wolniej i z coraz wyższym tętnem, z minutą
+/// marszu po każdym.
+Recording pyramid() {
+  const parts = [(60, 5.0, 160.0), (120, 4.0, 170.0), (240, 3.5, 180.0)];
+  var meters = 0.0;
+  final speed = [
+    for (final (seconds, speed, _) in parts) ...[
+      ...List.filled(seconds, speed),
+      ...List.filled(60, 1.0),
+    ],
+  ];
+  return Recording(
+    activity: Activity.running,
+    start: DateTime.utc(2026, 12, 21, 17),
+    channels: {
+      Channel.speed: speed,
+      // Droga do początku każdej sekundy.
+      Channel.distance: [for (final value in speed) (meters += value) - value],
+      Channel.heartRate: [
+        for (final (seconds, _, beats) in parts) ...[
+          ...List.filled(seconds, beats),
+          ...List.filled(60, 130.0),
+        ],
+      ],
+    },
+  );
+}
+
+/// Odcinki wysiłku z [pyramid].
+final pyramidWork = [rangeOf(0, 60), rangeOf(120, 240), rangeOf(300, 540)];
+
 /// Odcinki wysiłku z [evenIntervals].
 List<TimeRange> evenWork({int count = 4}) => [
   for (var index = 0; index < count; index++)

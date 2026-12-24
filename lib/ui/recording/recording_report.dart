@@ -118,27 +118,15 @@ class RecordingReport {
   String? get workHeader => _recording.mainWork?.headerIn(_recording.activity);
 
   ReportInterval _describe(String name, List<TimeRange> ranges) {
-    double? mean(double? Function(TimeRange range) valueOf) {
-      var sum = 0.0;
-      var time = 0;
-      for (final range in ranges) {
-        final value = valueOf(range);
-        if (value == null) continue;
-        sum += value * range.length.inSeconds;
-        time += range.length.inSeconds;
-      }
-      return time == 0 ? null : sum / time;
-    }
-
     final channel = _recording.mainWork;
     final work = channel == null
         ? null
-        : mean((range) => _recording.average(channel, range));
-    final beats = mean((range) => _recording.average(Channel.heartRate, range));
-    final highest = mean(
+        : _recording.averageAcross(channel, ranges);
+    final beats = _recording.averageAcross(Channel.heartRate, ranges);
+    final highest = ranges.meanOf(
       (range) => _recording.rangeOf(Channel.heartRate, range)?.highest,
     );
-    final length = mean((range) => range.length.inSeconds.toDouble())!;
+    final length = ranges.meanOf((range) => range.length.inSeconds.toDouble())!;
     return (
       name: name,
       time: formatClock(Duration(seconds: length.round())),

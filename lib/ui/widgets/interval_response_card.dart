@@ -58,7 +58,7 @@ class IntervalResponseCard extends StatelessWidget {
                 label: tr('Czas do 90% maks.', 'Time to 90% of max'),
                 before: formatClock(before),
                 after: formatClock(after),
-                change: _signedClock(after - before),
+                change: formatSignedClock(after - before),
               ),
             ?_drop(analysis.dropTime, first.drop, last.drop),
             ?_drop(analysis.longDropTime, first.longDrop, last.longDrop),
@@ -91,12 +91,6 @@ class IntervalResponseCard extends StatelessWidget {
           after: formatDrop(after),
           change: formatSigned(before - after),
         );
-
-  static String _signedClock(Duration change) => change == Duration.zero
-      ? '0:00'
-      : change.isNegative
-      ? '−${formatClock(-change)}'
-      : '+${formatClock(change)}';
 }
 
 /// Np. „60 s” albo „2 min”.
