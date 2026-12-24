@@ -10,6 +10,7 @@ import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/recording_comparison.dart';
 import '../../domain/recording/recording_setup.dart';
+import '../../domain/recording/workout_series.dart';
 import '../../domain/time_range.dart';
 import '../formatting.dart';
 import '../heart_rate_screen.dart';
@@ -40,6 +41,7 @@ import 'recording_picker.dart';
 import 'recording_start_view.dart';
 import 'recording_summary_card.dart';
 import 'report_screen.dart';
+import 'series_screen.dart';
 import 'split_card.dart';
 import 'terrain_cards.dart';
 import 'work_metrics.dart';
@@ -73,6 +75,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
   RecordingAnalysis? _analysis;
   ZoneChoice _zones = (source: '', zones: null);
 
+  /// Treningi ostatnio wybrane do serii z otwartym.
+  List<Recording> _others = const [];
+
   final _scroll = ScrollController();
   bool _isReading = false;
   String? _error;
@@ -91,39 +96,70 @@ class _RecordingScreenState extends State<RecordingScreen> {
     super.dispose();
   }
 
+  /// Z kilku wybranych treningów otwiera najnowszy i zestawia z nim resztę.
   Future<void> _open() async {
-    final recording = await _pick();
-    if (recording != null && mounted) _show(recording);
+    final [...chosen] = await _pick();
+    if (chosen.isEmpty || !mounted) return;
+    chosen.sort((a, b) => b.start.compareTo(a.start));
+    _show(chosen.first);
+    if (chosen.length > 1) await _compareWith(chosen.sublist(1));
   }
 
-  Future<Recording?> _pick() async {
+  Future<List<Recording>> _pick({Recording? like}) async {
     setState(() => _error = null);
     try {
-      return await pickRecording(
+      return await pickRecordings(
         context,
+        like: like,
         onReading: (isReading) {
           if (mounted) setState(() => _isReading = isReading);
         },
       );
     } on AppException catch (error) {
       if (mounted) setState(() => _error = error.message);
-      return null;
+      return const [];
     }
   }
 
-  /// Otwiera drugi plik obok tego, z tymi samymi strefami i podziałem.
   Future<void> _compare() async {
-    final other = await _pick();
-    if (other == null || !mounted) return;
-    final setup = _setup!.appliedTo(other);
+    final others = await _pick(like: _analysis!.recording);
+    if (others.isNotEmpty && mounted) await _compareWith(others);
+  }
+
+  /// Zestawia otwarty trening z [others], z tymi samymi strefami i podziałem:
+  /// jeden obok niego, a kilka jako serię.
+  Future<void> _compareWith(List<Recording> others) async {
+    if (others.length > 1) return _showSeries(others);
     await Navigator.of(context).push(
       ComparisonScreen.route(
-        RecordingComparison(_analysis!, _analysisOf(setup)),
+        RecordingComparison(
+          _analysis!,
+          _analysisOf(_setup!.appliedTo(others.single)),
+        ),
       ),
     );
   }
 
+  Future<void> _showSeries(List<Recording> others) async {
+    final (setup, analysis) = (_setup!, _analysis!);
+    setState(() {
+      _others = others;
+      _isReading = true;
+    });
+    final series = await WorkoutSeries.like(
+      setup,
+      others,
+      analyze: (other) => other == setup ? analysis : _analysisOf(other),
+      pause: () => WidgetsBinding.instance.endOfFrame,
+    );
+    if (!mounted) return;
+    setState(() => _isReading = false);
+    await Navigator.of(context)
+        .push(SeriesScreen.route(series: series, opened: analysis));
+  }
+
   void _show(Recording recording) {
+    _others = const [];
     _zones = firstZones(
       fromFile: recording.zones,
       own: SettingsScope.of(context).current.heartRateZones,
@@ -276,7 +312,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
       gap,
       _FileActions(
         isReading: _isReading,
+        others: _others.length,
         onCompare: _compare,
+        onSeries: () => _showSeries(_others),
         onReport: () => Navigator.of(
           context,
         ).push(ReportScreen.route(analysis: analysis, sharing: widget.sharing)),
@@ -467,34 +505,61 @@ class _RecordingScreenState extends State<RecordingScreen> {
 class _FileActions extends StatelessWidget {
   const _FileActions({
     required this.isReading,
+    required this.others,
     required this.onCompare,
+    required this.onSeries,
     required this.onReport,
   });
 
-  /// Czy właśnie wczytuje się drugi plik.
+  /// Czy właśnie wczytują się inne pliki.
   final bool isReading;
+
+  /// Ile treningów jest wybranych do serii z otwartym.
+  final int others;
   final VoidCallback onCompare;
+
+  /// Otwiera serię jeszcze raz, np. po zmianie schematu.
+  final VoidCallback onSeries;
   final VoidCallback onReport;
 
   @override
-  Widget build(BuildContext context) => Row(
-    spacing: 12,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
     children: [
-      _button(
-        label: tr('Porównaj', 'Compare'),
-        icon: isReading
-            ? const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : const Icon(Icons.compare_arrows_rounded),
-        onPressed: isReading ? null : onCompare,
+      Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: _button(
+              label: tr('Porównaj', 'Compare'),
+              icon: isReading
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : const Icon(Icons.compare_arrows_rounded),
+              onPressed: isReading ? null : onCompare,
+            ),
+          ),
+          Expanded(
+            child: _button(
+              label: tr('Raport', 'Report'),
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: onReport,
+            ),
+          ),
+        ],
       ),
-      _button(
-        label: tr('Raport', 'Report'),
-        icon: const Icon(Icons.ios_share_rounded),
-        onPressed: onReport,
-      ),
+      if (others > 0)
+        _button(
+          label: tr(
+            'Seria: ${countOf(others + 1, 'trening', 'treningi', 'treningów')}',
+            'Series: ${others + 1} workouts',
+          ),
+          icon: const Icon(Icons.show_chart_rounded),
+          onPressed: isReading ? null : onSeries,
+        ),
     ],
   );
 
@@ -502,11 +567,9 @@ class _FileActions extends StatelessWidget {
     required String label,
     required Widget icon,
     required VoidCallback? onPressed,
-  }) => Expanded(
-    child: FilledButton.tonalIcon(
-      onPressed: onPressed,
-      icon: icon,
-      label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
-    ),
+  }) => FilledButton.tonalIcon(
+    onPressed: onPressed,
+    icon: icon,
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
   );
 }

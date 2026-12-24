@@ -74,6 +74,68 @@ List<Recording> readRecordings(Uint8List bytes) {
   ];
 }
 
+/// Treningi ze wszystkich plików w archiwum ZIP, także zapakowanych osobno,
+/// bo tak wychodzi zebranie kilku pobranych z Garmin Connect. Zwykły plik daje
+/// to samo co [readRecordings].
+///
+/// Pliki, których nie da się odczytać, są pomijane; gdy nie ma żadnego
+/// dobrego, rzuca [ValidationException]. Czyta dopiero, gdy ktoś sięga po
+/// następny trening, więc między nimi ekran może się odświeżyć.
+Iterable<Recording> readAllRecordings(Uint8List bytes) sync* {
+  if (!_isZip(bytes)) {
+    yield* readRecordings(bytes);
+    return;
+  }
+  var isEmpty = true;
+  AppException? problem;
+  for (final file in _filesIn(bytes, depth: 2)) {
+    final List<Recording> recordings;
+    try {
+      recordings = readRecordings(file);
+    } on AppException catch (error) {
+      problem ??= error;
+      continue;
+    }
+    isEmpty = false;
+    yield* recordings;
+  }
+  if (isEmpty) throw problem ?? ValidationException(_notFit);
+}
+
+/// Zawartość plików .fit z archiwum i z archiwów w środku, do [depth]
+/// poziomów.
+Iterable<Uint8List> _filesIn(Uint8List bytes, {required int depth}) sync* {
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(bytes);
+  } on Exception {
+    return;
+  }
+  for (final file in archive) {
+    final name = file.name.toLowerCase();
+    // Trening jest dużo mniejszy; większy plik to coś innego.
+    if (!file.isFile || file.size > _largestFile) continue;
+    if (name.endsWith('.fit')) {
+      if (_contentOf(file) case final content?) yield content;
+    } else if (name.endsWith('.zip') && depth > 1) {
+      if (_contentOf(file) case final content?) {
+        yield* _filesIn(content, depth: depth - 1);
+      }
+    }
+  }
+}
+
+const _largestFile = 50 * 1024 * 1024;
+
+/// `null`, gdy tej części archiwum nie da się rozpakować.
+Uint8List? _contentOf(ArchiveFile file) {
+  try {
+    return file.readBytes();
+  } on Exception {
+    return null;
+  }
+}
+
 /// Zegarek liczy kroki jednej nogi, a w aplikacji są kroki obu.
 Recording _recordingFrom(
   List<RecordSample> samples,
@@ -127,8 +189,7 @@ _Content _read(Uint8List bytes) => _FitReader(_unpacked(bytes)).read();
 
 /// Pierwszy plik .fit z archiwum, a plik bez archiwum bez zmian.
 Uint8List _unpacked(Uint8List bytes) {
-  final isZip = bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
-  if (!isZip) return bytes;
+  if (!_isZip(bytes)) return bytes;
   try {
     for (final file in ZipDecoder().decodeBytes(bytes)) {
       if (file.isFile && file.name.toLowerCase().endsWith('.fit')) {
@@ -140,6 +201,9 @@ Uint8List _unpacked(Uint8List bytes) {
   }
   throw ValidationException(_notFit);
 }
+
+bool _isZip(Uint8List bytes) =>
+    bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
 
 String get _notFit => tr(
   'To nie jest plik .fit z treningiem. Wybierz oryginalny plik z zegarka, '

@@ -190,50 +190,61 @@ String? describeComparison(RecordingComparison comparison) {
   if (before == null || after == null || before.channel != after.channel) {
     return null;
   }
-  final percent = (after.perBeat.value / before.perBeat.value - 1) * 100;
   final workChange = (after.output / before.output - 1) * 100;
-  final size = formatChange(percent.abs()).replaceFirst('+', '');
-  if (percent.abs() < _dayToDay) {
+  final work = formatChange(workChange.abs()).replaceFirst('+', '');
+  final (beats, expected) = (
+    comparison.after.effortBeats,
+    comparison.before.beatsAt(after.output),
+  );
+  if (beats == null || expected == null) {
     return tr(
-      'Wydajność podobna. Na jedno uderzenie serca różnica to $size, czyli '
-          'tyle, ile zwykłe wahania z dnia na dzień.',
-      'Similar efficiency. The difference per heartbeat is $size, which is '
-          'within the usual day-to-day variation.',
+      'Praca różniła się o $work, więc z tętna nie widać jeszcze, która forma '
+          'była lepsza.',
+      'The work differed by $work, so the heart rate cannot tell yet which '
+          'day was better.',
     );
   }
+  final size = (beats - expected).abs().round();
+  if (size < beats * _dayToDay) {
+    return tr(
+      'Wydajność podobna. Przy tej samej pracy tętno różniło się o $size, '
+          'czyli tyle, ile zwykłe wahania z dnia na dzień.',
+      'Similar efficiency. For the same work the heart rate differed by '
+          '$size, which is within the usual day-to-day variation.',
+    );
+  }
+  final isLower = beats < expected;
   if (workChange.abs() <= _sameWork) {
-    final beats = (after.beats - before.beats * after.output / before.output)
-        .round();
-    return beats < 0
+    return isLower
         ? tr(
-            'Przy tej samej pracy tętno było niższe o ${-beats}.',
-            'For the same work the heart rate was ${-beats} lower.',
+            'Przy tej samej pracy tętno było niższe o $size.',
+            'For the same work the heart rate was $size lower.',
           )
         : tr(
-            'Przy tej samej pracy tętno było wyższe o $beats.',
-            'For the same work the heart rate was $beats higher.',
+            'Przy tej samej pracy tętno było wyższe o $size.',
+            'For the same work the heart rate was $size higher.',
           );
   }
-  final work = formatChange(workChange.abs()).replaceFirst('+', '');
-  return percent > 0
+  final difference = workChange > 0
+      ? tr('Praca była większa o $work.', 'There was $work more work.')
+      : tr('Praca była mniejsza o $work.', 'There was $work less work.');
+  return isLower
       ? tr(
-          'Na jedno uderzenie serca przypadło o $size więcej pracy. Sama praca '
-              'różniła się jednak o $work, a przy większym wysiłku ta liczba '
-              'rośnie sama.',
-          'There was $size more work per heartbeat. But the work itself '
-              'differed by $work, and with a harder effort this number rises '
-              'by itself.',
+          'W przeliczeniu na tę samą pracę tętno było niższe o ok. $size. '
+              '$difference',
+          'Converted to the same work the heart rate was about $size lower. '
+              '$difference',
         )
       : tr(
-          'Na jedno uderzenie serca przypadło o $size mniej pracy. Sama praca '
-              'różniła się jednak o $work, więc porównuj ostrożnie.',
-          'There was $size less work per heartbeat. But the work itself '
-              'differed by $work, so compare with care.',
+          'W przeliczeniu na tę samą pracę tętno było wyższe o ok. $size. '
+              '$difference',
+          'Converted to the same work the heart rate was about $size higher. '
+              '$difference',
         );
 }
 
-/// O tyle procent tętno zmienia się z dnia na dzień przy tym samym wysiłku.
-const _dayToDay = 3;
+/// O taką część tętno zmienia się z dnia na dzień przy tym samym wysiłku.
+const _dayToDay = 0.03;
 
 /// Różnica w procentach, do której praca jest jeszcze taka sama.
 const _sameWork = 3;

@@ -50,15 +50,16 @@ class Trend {
   /// Odchylenie standardowe punktów od prostej.
   double get scatter => math.sqrt(_squares / _points.length);
 
-  /// O tyle [change] może się różnić od zera przez przypadek, w 19 razach
-  /// na 20.
+  /// O tyle punkt różni się zwykle od prostej, sądząc po wszystkich punktach.
   ///
   /// Z kilku punktów wahania wychodzą raz za duże, raz za małe, więc nie
   /// bierze ich mniejszych niż [noise], czyli zwykły błąd takiego pomiaru.
-  double margin({required double noise}) {
-    final own = _points.length > 2
-        ? math.sqrt(_squares / (_points.length - 2))
-        : 0.0;
-    return 2 * math.max(own, noise) * _length / math.sqrt(_spread);
-  }
+  double usual({required double noise}) => _points.length > 2
+      ? math.max(noise, math.sqrt(_squares / (_points.length - 2)))
+      : noise;
+
+  /// O tyle [change] może się różnić od zera przez przypadek, w 19 razach
+  /// na 20.
+  double margin({required double noise}) =>
+      2 * usual(noise: noise) * _length / math.sqrt(_spread);
 }

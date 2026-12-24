@@ -40,6 +40,30 @@ Efficiency? _of(
 );
 
 void main() {
+  test('czujnik, który prawie cały czas pokazywał zero, nic nie mówi', () {
+    // Marsz z rękami na poręczach: moc biegowa pojawia się tylko na chwilę.
+    final walk = _work(
+      const [(100, 180, 120), (1100, 0, 120)],
+      channel: Channel.power,
+      activity: Activity.treadmill,
+    );
+    expect(_of(walk), isNull);
+    // W samych odcinkach wysiłku czujnik działał, więc zera w przerwach nie
+    // przeszkadzają.
+    final sprints = _work(
+      const [(60, 400, 170), (240, 0, 120), (60, 400, 170), (240, 0, 120)],
+      channel: Channel.power,
+      activity: Activity.indoorCycling,
+    );
+    expect(
+      _of(
+        sprints,
+        split: WorkoutSplit([rangeOf(0, 60), rangeOf(300, 360)]),
+      )!.output,
+      closeTo(400, 0.001),
+    );
+  });
+
   group('na uderzenie serca przypada', () {
     test('droga w biegu', () {
       final run = _of(_work(const [(1200, 3, 150)]))!;

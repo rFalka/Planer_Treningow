@@ -66,6 +66,59 @@ Recording recordingOf(
   );
 }
 
+/// Interwały po 4 min i przerwy po 3 min z dokładnie taką pracą [work]
+/// i tętnem [beats].
+Recording evenIntervals({
+  required DateTime start,
+  required double work,
+  required double beats,
+  int count = 4,
+  Channel channel = Channel.speed,
+  Activity activity = Activity.running,
+  HeartRateZones? zones,
+}) {
+  const interval = 240, rest = 180;
+  var meters = 0.0;
+  final output = [
+    for (var index = 0; index < count; index++) ...[
+      ...List.filled(interval, work),
+      ...List.filled(rest, work / 2),
+    ],
+  ];
+  return Recording(
+    activity: activity,
+    start: start,
+    zones: zones,
+    channels: {
+      channel: output,
+      if (channel == Channel.speed)
+        // Droga do początku każdej sekundy.
+        Channel.distance: [
+          for (final speed in output) (meters += speed) - speed,
+        ],
+      Channel.heartRate: [
+        for (var index = 0; index < count; index++) ...[
+          ...averaging(beats, interval),
+          ...averaging(beats - 40, rest),
+        ],
+      ],
+    },
+  );
+}
+
+/// Odcinki wysiłku z [evenIntervals].
+List<TimeRange> evenWork({int count = 4}) => [
+  for (var index = 0; index < count; index++)
+    rangeOf(index * 420, index * 420 + 240),
+];
+
+/// Całkowite uderzenia, których średnia to [beats], np. 170 i 171 na zmianę.
+List<double> averaging(double beats, int seconds) => [
+  for (var second = 0; second < seconds; second++)
+    beats.floorToDouble() +
+        (second % 10 < ((beats - beats.floor()) * 10).round() ? 1 : 0),
+];
+
 /// Bieg po dwóch kilometrowych okrążeniach z jednym pagórkiem na każdym,
 /// z trasą, wysokością i kadencją, która pod koniec spada.
 Recording hillyRun({int seconds = 2100, HeartRateZones? zones}) {

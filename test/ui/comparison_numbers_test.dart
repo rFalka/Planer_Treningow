@@ -11,55 +11,23 @@ import 'package:planer_treningow/ui/widgets/comparison_table.dart';
 
 import '../recordings.dart';
 
-/// Cztery interwały po 4 min z równą pracą [work] i tętnem [beats].
 RecordingAnalysis _intervals({
   required int month,
   required double work,
   required double beats,
   Channel channel = Channel.speed,
   Activity activity = Activity.running,
-}) {
-  const interval = 240, rest = 180;
-  var meters = 0.0;
-  final output = [
-    for (var index = 0; index < 4; index++) ...[
-      ...List.filled(interval, work),
-      ...List.filled(rest, work / 2),
-    ],
-  ];
-  return RecordingAnalysis(
-    zones: HeartRateZones.fromMax(200),
-    recording: Recording(
-      activity: activity,
-      start: DateTime.utc(2026, month, 20, 16),
-      channels: {
-        channel: output,
-        if (channel == Channel.speed)
-          // Droga do początku każdej sekundy.
-          Channel.distance: [
-            for (final speed in output) (meters += speed) - speed,
-          ],
-        Channel.heartRate: [
-          for (var index = 0; index < 4; index++) ...[
-            ..._averaging(beats, interval),
-            ..._averaging(beats - 40, rest),
-          ],
-        ],
-      },
-    ),
-    split: WorkoutSplit([
-      for (var index = 0; index < 4; index++)
-        rangeOf(index * 420, index * 420 + interval),
-    ]),
-  );
-}
-
-/// Całkowite uderzenia, których średnia to [beats], np. 170 i 171 na zmianę.
-List<double> _averaging(double beats, int seconds) => [
-  for (var second = 0; second < seconds; second++)
-    beats.floorToDouble() +
-        (second % 10 < ((beats - beats.floor()) * 10).round() ? 1 : 0),
-];
+}) => RecordingAnalysis(
+  zones: HeartRateZones.fromMax(200),
+  recording: evenIntervals(
+    start: DateTime.utc(2026, month, 20, 16),
+    work: work,
+    beats: beats,
+    channel: channel,
+    activity: activity,
+  ),
+  split: WorkoutSplit(evenWork()),
+);
 
 ComparedNumber _row(List<ComparedNumber> rows, String label) =>
     rows.singleWhere((row) => row.label == label);
@@ -153,14 +121,24 @@ void main() {
       );
     });
 
-    test('przy innej pracy ostrzega przed pochopną oceną', () {
+    test('przy innej pracy przelicza tętno na tę samą', () {
+      // 110 uderzeń powyżej spoczynkowego rośnie o 10%, do 121.
       expect(
         describeComparison(runs(before: 4, after: 4.4)),
-        allOf(contains('10% więcej pracy'), contains('rośnie sama')),
+        'W przeliczeniu na tę samą pracę tętno było niższe o ok. 11. '
+        'Praca była większa o 10%.',
       );
       expect(
         describeComparison(runs(before: 4, after: 3.6)),
-        contains('porównuj ostrożnie'),
+        'W przeliczeniu na tę samą pracę tętno było wyższe o ok. 11. '
+        'Praca była mniejsza o 10%.',
+      );
+    });
+
+    test('przy zupełnie innej pracy nie zgaduje', () {
+      expect(
+        describeComparison(runs(before: 4, after: 5)),
+        startsWith('Praca różniła się o 25%'),
       );
     });
 
@@ -198,11 +176,11 @@ void main() {
         start: DateTime.utc(2026, month, 20, 16),
         channels: {
           Channel.heartRate: [
-            ..._averaging(beats - 20, warmUp - 60),
-            ..._averaging(beats, 60),
-            ..._averaging(170, 240),
-            ..._averaging(130, 180),
-            ..._averaging(170, 240),
+            ...averaging(beats - 20, warmUp - 60),
+            ...averaging(beats, 60),
+            ...averaging(170, 240),
+            ...averaging(130, 180),
+            ...averaging(170, 240),
           ],
         },
       ),

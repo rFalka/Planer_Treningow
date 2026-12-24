@@ -230,9 +230,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
   final from = comparison.before.recording.start.toLocal();
   final to = comparison.after.recording.start.toLocal();
   final days = (before: formatShortDate(from), after: formatShortDate(to));
-  String hour(DateTime date) => formatDateTime(date).split(', ').last;
   return days.before == days.after
-      ? (before: hour(from), after: hour(to))
+      ? (before: formatHour(from), after: formatHour(to))
       : days;
 }
 

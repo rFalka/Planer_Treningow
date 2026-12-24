@@ -25,6 +25,10 @@ abstract interface class FileExchange {
   /// Zawartość pliku wybranego w oknie z tytułem [title]; `null`, gdy
   /// użytkownik zrezygnował.
   Future<Uint8List?> open({required String title});
+
+  /// Zawartość wszystkich plików wybranych naraz; pusta lista, gdy użytkownik
+  /// zrezygnował.
+  Future<List<Uint8List>> openAll({required String title});
 }
 
 /// Udostępnia [FileExchange] wszystkim ekranom, także podsumowaniu po
@@ -102,14 +106,25 @@ class PickerFileExchange implements FileExchange {
   @override
   Future<Uint8List?> open({required String title}) => guardFileDialog(() async {
     final file = await FilePicker.pickFile(dialogTitle: title);
-    if (file == null) return null;
+    return file == null ? null : await _contentOf(file);
+  });
+
+  @override
+  Future<List<Uint8List>> openAll({required String title}) => guardFileDialog(
+    () async => [
+      for (final file in await FilePicker.pickFiles(dialogTitle: title))
+        await _contentOf(file),
+    ],
+  );
+
+  static Future<Uint8List> _contentOf(PlatformFile file) async {
     if ((await file.length() ?? 0) > _maxBytes) {
       throw StorageException(
         tr('Ten plik jest za duży.', 'This file is too large.'),
       );
     }
     return file.readAsBytes();
-  });
+  }
 }
 
 /// Błędy systemu zamienia na komunikat, który da się pokazać.

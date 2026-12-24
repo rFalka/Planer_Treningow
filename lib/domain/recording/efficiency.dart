@@ -46,7 +46,12 @@ class Efficiency {
       elevation,
       stepMeters,
     );
-    return efficiency._average == null ? null : efficiency;
+    // Czujnik, który przez większość wysiłku pokazywał zero, nie zmierzył
+    // pracy, np. moc biegowa w marszu z rękami na poręczach.
+    return efficiency._average == null ||
+            recording.isIdle(channel, efficiency._work)
+        ? null
+        : efficiency;
   }
 
   final Recording _recording;

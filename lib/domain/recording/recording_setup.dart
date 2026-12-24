@@ -243,6 +243,20 @@ class RecordingSetup {
     }
   }
 
+  /// Czy trening dzieli się tak samo jak [other]: ma tyle samo podobnie
+  /// długich interwałów, a narzucony schemat do niego pasuje.
+  bool isSplitLike(RecordingSetup other) {
+    if (other.placed case final placed?) {
+      final own = this.placed;
+      if (own == null || placed.isClear && !own.isClear) return false;
+    }
+    if (split.hasIntervals != other.split.hasIntervals) return false;
+    if (!split.hasIntervals) return true;
+    final (own, theirs) = (split.workTime, other.split.workTime);
+    return split.work.length == other.split.work.length &&
+        (own - theirs).abs() * 4 <= theirs;
+  }
+
   RecordingSetup _customized(WorkoutSplit split) =>
       _copy(method: SplitMethod.custom, custom: () => split);
 

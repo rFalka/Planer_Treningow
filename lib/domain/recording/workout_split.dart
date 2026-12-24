@@ -55,6 +55,10 @@ class WorkoutSplit {
   /// Czy odcinki się powtarzają, a nie jest to jeden ciągły wysiłek.
   bool get hasIntervals => work.length > 1;
 
+  /// Łączny czas odcinków wysiłku.
+  Duration get workTime =>
+      work.fold(Duration.zero, (sum, range) => sum + range.length);
+
   /// Przerwa po odcinku [index]; `null` po ostatnim.
   TimeRange? restAfter(int index) => index + 1 < work.length
       ? (from: work[index].to, to: work[index + 1].from)

@@ -31,8 +31,11 @@ String formatDateTime(DateTime date) {
     '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}',
     '${date.day} ${_months[date.month - 1]} ${date.year}',
   );
-  return '$day, ${date.hour}:${_twoDigits(date.minute)}';
+  return '$day, ${formatHour(date)}';
 }
+
+/// Sama godzina, np. „18:05”.
+String formatHour(DateTime date) => '${date.hour}:${_twoDigits(date.minute)}';
 
 /// Krótka data, np. „15 gru”, a z innego roku „15 gru 2025”.
 String formatShortDate(DateTime date, {DateTime? today}) {

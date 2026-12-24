@@ -26,6 +26,8 @@ class ProgressChart extends StatefulWidget {
     this.axisLabel = formatWeight,
     this.detailOf,
     this.ranges,
+    this.describeRange = _kilogramRange,
+    this.least = 1,
   }) : assert(ranges == null || ranges.length == points.length);
 
   /// Punkty od najstarszego.
@@ -44,7 +46,17 @@ class ProgressChart extends StatefulWidget {
   /// Przedział dla każdego punktu, rysowany jako pasmo; `null` bez pasma.
   final List<ChartRange>? ranges;
 
+  /// Przedział w podpowiedzi punktu; `null`, gdy samo pasmo wystarcza.
+  final String Function(ChartRange range)? describeRange;
+
+  /// Najmniejsza rozpiętość osi, żeby drobne zmiany nie wyglądały na duże.
+  final double least;
+
   static String _kilograms(double value) => '${formatWeight(value)} kg';
+
+  static String _kilogramRange(ChartRange range) =>
+      '${formatWeight(range.low.roundToDouble())}–'
+      '${formatWeight(range.high.roundToDouble())} kg';
 
   @override
   State<ProgressChart> createState() => _ProgressChartState();
@@ -67,6 +79,7 @@ class _ProgressChartState extends State<ProgressChart> {
       size,
       labels,
       widget.axisLabel,
+      widget.least,
     );
     var nearest = 0;
     for (var index = 1; index < widget.points.length; index++) {
@@ -94,9 +107,11 @@ class _ProgressChartState extends State<ProgressChart> {
       [
         formatShortDate(points[index].date),
         widget.describe(points[index].value),
-        if (ranges != null)
-          '${formatWeight(ranges[index].low.roundToDouble())}–'
-              '${formatWeight(ranges[index].high.roundToDouble())} kg',
+        if ((ranges, widget.describeRange) case (
+          final ranges?,
+          final describe?,
+        ))
+          describe(ranges[index]),
       ].join(' · '),
       ?widget.detailOf?.call(index),
     ].join('\n');
@@ -138,6 +153,7 @@ class _ProgressChartState extends State<ProgressChart> {
                       onTooltip: colors.onInverseSurface,
                       labels: labels,
                       axisLabel: widget.axisLabel,
+                      least: widget.least,
                       selected: selected,
                       selectedLabel: selected == null
                           ? null
@@ -166,6 +182,7 @@ class _ChartLayout {
     Size size,
     TextStyle labels,
     String Function(double value) axisLabel,
+    double least,
   ) {
     final values = [
       for (final point in points) point.value,
@@ -177,6 +194,7 @@ class _ChartLayout {
     scale = _scale(
       values.reduce(math.min),
       values.reduce(math.max),
+      least: least,
       // Przy samych całkowitych wartościach, np. powtórzeniach, podziałka też
       // jest całkowita.
       steps: values.every((value) => value == value.roundToDouble())
@@ -204,16 +222,20 @@ class _ChartLayout {
   late final List<(double, TextPainter)> axisLabels;
   late final Rect area;
 
-  static const _steps = [0.5, 1.0, 2.5, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0];
+  static const _steps = [
+    0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.5, 5.0, 10.0, 20.0, 25.0, 50.0, //
+    100.0,
+  ];
   static const _wholeSteps = [1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0];
 
   /// Podziałka osi: zaokrąglone wartości, najwyżej 4 linie.
   static ({double low, double high, double step}) _scale(
     double min,
     double max, {
+    required double least,
     required List<double> steps,
   }) {
-    final span = math.max(max - min, 1.0);
+    final span = math.max(max - min, least);
     final step = steps.firstWhere(
       (step) => span / step <= 3,
       orElse: () => steps.last,
@@ -222,7 +244,7 @@ class _ChartLayout {
     var high = (max / step).ceil() * step;
     if (high == low) {
       high += step;
-      low = math.max(0, low - step);
+      low = low >= 0 ? math.max(0, low - step) : low - step;
     }
     return (low: low, high: high, step: step);
   }
@@ -265,6 +287,7 @@ class _ChartPainter extends CustomPainter {
     required this.onTooltip,
     required this.labels,
     required this.axisLabel,
+    required this.least,
     required this.dateLabels,
     this.selected,
     this.selectedLabel,
@@ -279,13 +302,14 @@ class _ChartPainter extends CustomPainter {
   final Color onTooltip;
   final TextStyle labels;
   final String Function(double value) axisLabel;
+  final double least;
   final List<String> dateLabels;
   final int? selected;
   final String? selectedLabel;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layout = _ChartLayout(points, ranges, size, labels, axisLabel);
+    final layout = _ChartLayout(points, ranges, size, labels, axisLabel, least);
     final area = layout.area;
 
     final gridPaint = Paint()

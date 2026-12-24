@@ -246,6 +246,36 @@ void main() {
     });
   });
 
+  group('podział jest taki sam', () {
+    RecordingSetup intervals(int count, int seconds) => RecordingSetup(
+      recordingOf([
+        (400, 0.4),
+        ...intervalsOf(count, seconds, rest: 180),
+        (400, 0.3),
+      ]),
+    );
+    final steady = RecordingSetup(recordingOf([(2400, 0.6)]));
+
+    test('przy tylu samych i podobnie długich interwałach', () {
+      final base = intervals(4, 240);
+      expect(intervals(4, 250).isSplitLike(base), isTrue);
+      expect(intervals(5, 240).isSplitLike(base), isFalse);
+      expect(intervals(4, 120).isSplitLike(base), isFalse);
+      expect(steady.isSplitLike(base), isFalse);
+      expect(base.isSplitLike(steady), isFalse);
+      expect(steady.isSplitLike(steady), isTrue);
+    });
+
+    test('gdy schemat naprawdę pasuje do zapisu', () {
+      final protocol = parseProtocol('4 × 4 min, przerwa 3 min');
+      final base = intervals(4, 240).placing(protocol);
+      expect(intervals(4, 240).placing(protocol).isSplitLike(base), isTrue);
+      // Na równym biegu schemat da się położyć, ale nic tam nie znaczy.
+      expect(steady.placing(protocol).isSplitLike(base), isFalse);
+      expect(intervals(4, 240).isSplitLike(base), isFalse);
+    });
+  });
+
   test('szukać można tylko w tym, co zmierzył zegarek', () {
     expect(setup.searchable, [Channel.speed, Channel.heartRate]);
     final stairs = RecordingSetup(

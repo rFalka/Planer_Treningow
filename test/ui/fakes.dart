@@ -195,6 +195,13 @@ class FakeFileExchange implements FileExchange {
 
   @override
   Future<Uint8List?> open({required String title}) async => toOpen;
+
+  /// Pliki, które „wybierze” użytkownik naraz; `null` oznacza sam [toOpen].
+  List<Uint8List>? allToOpen;
+
+  @override
+  Future<List<Uint8List>> openAll({required String title}) async =>
+      allToOpen ?? [?toOpen];
 }
 
 /// Krótki trening: 1 ćwiczenie rozgrzewki na czas i 2 ćwiczenia główne.

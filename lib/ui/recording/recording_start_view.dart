@@ -33,10 +33,13 @@ class RecordingStartView extends StatelessWidget {
                   tr(
                     'Wybierz plik z zegarka, a zobaczysz tętno, tempo, moc '
                         'i kadencję na wspólnym wykresie oraz interwały '
-                        'policzone jeden po drugim.',
+                        'policzone jeden po drugim. Z kilku plików naraz '
+                        'wyjdzie seria: jak zmieniasz się z treningu na '
+                        'trening.',
                     'Choose a file from a watch to see the heart rate, pace, '
                         'power and cadence on one time axis, and the intervals '
-                        'worked out one by one.',
+                        'worked out one by one. Several files at once make a '
+                        'series: how you change from workout to workout.',
                   ),
                   style: theme.textTheme.bodyLarge,
                 ),

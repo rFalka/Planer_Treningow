@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/language.dart';
+import 'numbers_table.dart';
 
 /// Ta sama wielkość z dwóch treningów; [change] to różnica ze znakiem.
 typedef ComparedNumber = ({
@@ -32,83 +33,29 @@ class ComparisonTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final labels = theme.textTheme.labelMedium?.copyWith(color: muted);
-    final numbers = theme.textTheme.bodyLarge?.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
     final hasChanges = rows.any((row) => row.change != null);
-    Widget rowOf(ComparedNumber row, List<TextStyle?> styles) => _Row(
-      label: Text(row.label, style: styles.first),
-      cells: [row.before, row.after, if (hasChanges) row.change ?? '–'],
-      styles: styles.sublist(1),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        rowOf((
-          label: title,
-          before: names.before,
-          after: names.after,
-          change: tr('Zmiana', 'Change'),
-        ), List.filled(4, labels)),
-        for (final (index, row) in rows.indexed) ...[
-          const Divider(indent: 0),
-          _tappable(
-            index,
-            rowOf(row, [
-              theme.textTheme.bodyMedium,
-              numbers?.copyWith(color: muted),
-              numbers,
-              numbers?.copyWith(fontWeight: FontWeight.w600),
-            ]),
-          ),
-        ],
+    return NumbersTable(
+      title: title,
+      headers: [
+        names.before,
+        names.after,
+        if (hasChanges) tr('Zmiana', 'Change'),
       ],
+      rows: [
+        for (final row in rows)
+          (
+            label: row.label,
+            cells: [row.before, row.after, if (hasChanges) row.change ?? '–'],
+          ),
+      ],
+      toneOf: (_, column) => switch (column) {
+        0 => NumberTone.quiet,
+        1 => NumberTone.plain,
+        _ => NumberTone.strong,
+      },
+      onSelected: onSelected,
     );
   }
-
-  Widget _tappable(int index, Widget row) => switch (onSelected) {
-    final onSelected? => Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => onSelected(index),
-        borderRadius: BorderRadius.circular(8),
-        child: row,
-      ),
-    ),
-    null => row,
-  };
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.cells, required this.styles});
-
-  final Widget label;
-  final List<String> cells;
-  final List<TextStyle?> styles;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      spacing: 8,
-      children: [
-        Expanded(flex: 5, child: label),
-        for (final (index, text) in cells.indexed)
-          Expanded(
-            // Z trzecią kolumną liczby muszą zmieścić się na węższym polu.
-            flex: cells.length > 2 ? 3 : 4,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(text, style: styles[index]),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// Kiedy różnica w tętnie jeszcze nic nie znaczy.

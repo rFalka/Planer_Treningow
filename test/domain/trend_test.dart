@@ -35,6 +35,15 @@ void main() {
     expect(Trend.through(const [(x: 3, y: 1), (x: 3, y: 2)]), isNull);
   });
 
+  test('zwykłe wahania to nie mniej niż błąd pomiaru', () {
+    // Suma kwadratów 4, a dwa punkty zużywa sama prosta.
+    final trend = Trend.through(_points([11, 9, 9, 11]))!;
+    expect(trend.usual(noise: 0.5), closeTo(1.41421356, 1e-6));
+    expect(trend.usual(noise: 3), 3);
+    // Dwa punkty zawsze leżą na prostej, więc o wahaniach nic nie mówią.
+    expect(Trend.through(_points([10, 20]))!.usual(noise: 2), 2);
+  });
+
   group('błąd zmiany', () {
     test('rośnie z wahaniami, ale nie jest mniejszy niż zwykły błąd', () {
       final smooth = Trend.through(_points([10, 11, 12, 13, 14]))!;

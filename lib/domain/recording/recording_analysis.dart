@@ -64,6 +64,34 @@ class RecordingAnalysis {
     elevation: elevation,
   );
 
+  /// Tętno, gdy serce już dogoniło wysiłek: średnia z końcówek interwałów,
+  /// a w ciągłym wysiłku z całego.
+  late final double? effortBeats = () {
+    final heart = heartRate;
+    if (heart == null || !split.hasIntervals) return heart?.workAverage;
+    final ends = heart.intervals.map((interval) => interval.atEnd).nonNulls;
+    return ends.isEmpty ? null : ends.reduce((a, b) => a + b) / ends.length;
+  }();
+
+  /// [effortBeats] przeliczone na pracę [output]; `null`, gdy ta w treningu
+  /// różniła się od niej tak bardzo, że wynik byłby zgadywaniem.
+  ///
+  /// Powyżej spoczynkowego tętno rośnie z pracą prawie po prostej, więc małą
+  /// różnicę da się odliczyć.
+  double? beatsAt(double output) {
+    final (beats, efficiency) = (effortBeats, this.efficiency);
+    if (beats == null || efficiency == null) return null;
+    final share = output / efficiency.output;
+    return (share - 1).abs() > Efficiency.mostDifferent
+        ? null
+        : _idleBeats + (beats - _idleBeats) * share;
+  }
+
+  /// Prawdziwe tętno spoczynkowe różni się między ludźmi, ale na [beatsAt]
+  /// prawie nie wpływa: o 10 uderzeń inne zmienia wynik przy 5% różnicy pracy
+  /// o pół uderzenia.
+  static const _idleBeats = 60;
+
   /// Średnie tętno w całej części [role], np. we wszystkich przerwach;
   /// `null`, gdy jej nie było albo zegarek nic w niej nie zmierzył.
   double? beatsIn(StepRole role) => switch (_partOf(role)) {
