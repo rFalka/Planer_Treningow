@@ -42,7 +42,8 @@ enum SeriesMetric {
   /// Skąd są te liczby, opisuje `docs/analiza-fit.md`.
   double noiseOf(double value, {required int count}) => switch (this) {
     sameWorkBeats || effortBeats || warmUpBeats => 3,
-    capacity => value * 0.03,
+    // Trzy uderzenia to ok. 2% zakresu od spoczynkowego do tętna wysiłku.
+    capacity => value * 0.02,
     work => value.abs() * 0.01,
     drop || longDrop => value.abs() * 0.25 / math.sqrt(math.max(1, count)),
     nearMax => 1,

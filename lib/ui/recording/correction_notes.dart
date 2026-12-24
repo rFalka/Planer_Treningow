@@ -56,6 +56,7 @@ List<Widget> correctionNotes(
           ),
           StepRhythm() || BeatsMissing() => null,
         },
+        isActionBelow: true,
       ),
     if (setup.spikes case final spikes?)
       InfoNote(

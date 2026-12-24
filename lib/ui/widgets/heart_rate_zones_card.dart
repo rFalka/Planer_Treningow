@@ -51,29 +51,9 @@ class HeartRateZonesCard extends StatelessWidget {
       );
     }
     final all = times.fold(Duration.zero, (sum, time) => sum + time);
-    final highest = analysis.highest;
     return SectionCard(
       title: tr('Strefy', 'Zones'),
-      note: switch (zones.threshold) {
-        _ when highest > zones.max => tr(
-          'W tym treningu tętno doszło do $highest, więc maksymalne jest '
-              'wyższe, niż podano. Popraw je, a strefy przeliczą się same.',
-          'In this workout the heart rate reached $highest, so the maximum '
-              'is higher than given. Correct it and the zones will be '
-              'worked out again.',
-        ),
-        final threshold? => tr(
-          'Zegarek liczy te granice od progu mleczanowego: $threshold, czyli '
-              '${(threshold / zones.max * 100).round()}% maksymalnego. Czasu '
-              'w strefach nie porównuj z treningami, w których liczyły się od '
-              'maksymalnego.',
-          'The watch works these limits out from the lactate threshold: '
-              '$threshold, or ${(threshold / zones.max * 100).round()}% of the '
-              'maximum. Do not compare the time in zones with workouts where '
-              'they came from the maximum.',
-        ),
-        null => null,
-      },
+      note: _noteOn(zones, highest: analysis.highest),
       children: [
         for (var zone = HeartRateZones.count; zone >= 0; zone--)
           if (zone > 0 || times[0] * 100 >= all)
@@ -116,6 +96,32 @@ class HeartRateZonesCard extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Co jest nie tak ze strefami albo na co przy nich uważać.
+String? _noteOn(HeartRateZones zones, {required int highest}) {
+  final notes = [
+    if (highest > zones.max)
+      tr(
+        'W tym treningu tętno doszło do $highest, więc maksymalne jest '
+            'wyższe, niż podano. Popraw je, a strefy przeliczą się same.',
+        'In this workout the heart rate reached $highest, so the maximum '
+            'is higher than given. Correct it and the zones will be '
+            'worked out again.',
+      ),
+    if (zones.threshold case final threshold?)
+      tr(
+        'Zegarek liczy te granice od progu mleczanowego: $threshold, czyli '
+            '${(threshold / zones.max * 100).round()}% maksymalnego. Czasu '
+            'w strefach nie porównuj z treningami, w których liczyły się od '
+            'maksymalnego.',
+        'The watch works these limits out from the lactate threshold: '
+            '$threshold, or ${(threshold / zones.max * 100).round()}% of the '
+            'maximum. Do not compare the time in zones with workouts where '
+            'they came from the maximum.',
+      ),
+  ];
+  return notes.isEmpty ? null : notes.join('\n\n');
 }
 
 /// Jedna strefa: zakres tętna, pasek i czas z udziałem w treningu.

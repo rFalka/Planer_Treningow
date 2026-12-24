@@ -137,12 +137,17 @@ class InfoNote extends StatelessWidget {
     required this.title,
     required this.text,
     this.action,
+    this.isActionBelow = false,
   });
 
   final IconData icon;
   final String title;
   final String text;
   final Widget? action;
+
+  /// Czy przycisk stoi pod tekstem, a nie obok. Długa nazwa obok ścisnęłaby
+  /// tekst w wąski słupek.
+  final bool isActionBelow;
 
   @override
   Widget build(BuildContext context) {
@@ -169,10 +174,11 @@ class InfoNote extends StatelessWidget {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    if (isActionBelow) ?action,
                   ],
                 ),
               ),
-              ?action,
+              if (!isActionBelow) ?action,
             ],
           ),
         ),
