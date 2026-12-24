@@ -9,16 +9,27 @@ import 'text_cleaning.dart';
 // angielsku. Ten sam zapis trafia do pliku, więc wszystko, co wypisze
 // [formatParts], musi się tu odczytać tak samo.
 
-/// Czyta części protokołu rozdzielone strzałką, średnikiem albo nowym
+/// Czyta elementy protokołu rozdzielone strzałką, średnikiem albo nowym
 /// wierszem, np. „6 min Z2 → 2 min Z4” albo „6 × 2 min, przerwa 2 min Z1”.
 ///
 /// W części głównej ([isMain]) odcinek bez podanej intensywności ma „tempo
 /// docelowe”. Pusty tekst daje pustą listę.
-List<ProtocolPart> parseProtocolParts(String text, {bool isMain = false}) => [
-  for (final chunk in cleanText(text).split(_partBreak))
-    if (chunk.trim() case final part when part.isNotEmpty)
-      _parsePart(_normalize(part), isMain: isMain, text: part),
-];
+List<ProtocolPart> parseProtocolParts(String text, {bool isMain = false}) {
+  final parts = [
+    for (final chunk in _splitOutsideBrackets(cleanText(text), _partBreak))
+      _parsePart(_normalize(chunk), isMain: isMain, text: chunk),
+  ];
+  // Samo „40 min Z1 recovery” to spokojny trening, a nie przerwa.
+  return switch (parts) {
+    [RestPart(:final length, :final intensity)] => [
+      IntervalPart(
+        lengths: [length],
+        intensity: intensity ?? const TargetIntensity(),
+      ),
+    ],
+    _ => parts,
+  };
+}
 
 /// Cały protokół: część główna [main], a przed nią i po niej to, co podano.
 EnduranceProtocol parseProtocol(
@@ -32,6 +43,30 @@ EnduranceProtocol parseProtocol(
 );
 
 final _partBreak = RegExp(r'→|->|=>|;|\n|\s\+\s');
+
+/// W nawiasie plus nie potrzebuje odstępów, bo stoją w nim same odcinki.
+final _stageBreak = RegExp(r'→|->|=>|;|\n|\+');
+
+/// Dzieli [text] w miejscach [separator], ale nie wewnątrz nawiasów. Puste
+/// kawałki pomija.
+List<String> _splitOutsideBrackets(String text, RegExp separator) {
+  final pieces = <String>[];
+  var depth = 0, position = 0, start = 0;
+  for (final match in separator.allMatches(text)) {
+    for (; position < match.start; position++) {
+      if (text[position] == '(') depth++;
+      if (text[position] == ')' && depth > 0) depth--;
+    }
+    if (depth > 0) continue;
+    pieces.add(text.substring(start, match.start));
+    start = match.end;
+  }
+  pieces.add(text.substring(start));
+  return [
+    for (final piece in pieces)
+      if (piece.trim() case final piece when piece.isNotEmpty) piece,
+  ];
+}
 
 /// Jednolity zapis: małe litery, kropka w ułamkach i „x” jako mnożenie.
 ///
@@ -62,12 +97,16 @@ final _hoursAndMinutes = RegExp(
   '(\\d{1,2})\\s*(?:$_hours)\\s*(\\d{1,2})\\s*(?:$_minutes)(?![a-z])',
 );
 
-/// Jedna część z [normalized]; [text] to jej oryginalny zapis do komunikatów.
+/// Jeden element z [normalized]; [text] to jego oryginalny zapis do
+/// komunikatów.
 ProtocolPart _parsePart(
   String normalized, {
   required bool isMain,
   required String text,
 }) {
+  if (_parseSequence(normalized, isMain: isMain, text: text) case final part?) {
+    return part;
+  }
   final rounds = _repeats.firstMatch(normalized);
   if (rounds != null && rounds[2]!.startsWith('(')) {
     return _parseRounds(
@@ -76,6 +115,10 @@ ProtocolPart _parsePart(
       isMain: isMain,
       text: text,
     );
+  }
+  if (isMain && rounds == null && _isRest(normalized)) {
+    final (:length, :intensity) = _parseSegment(normalized, text);
+    return RestPart(length, intensity: intensity);
   }
   final set = _parseSet(normalized, isMain: isMain, text: text);
   if (set.repeats * set.lengths.length == 1 && set.recovery != null) {
@@ -88,12 +131,109 @@ ProtocolPart _parsePart(
       ),
     );
   }
-  return ProtocolPart(
+  return IntervalPart(
     lengths: set.lengths,
     intensity: set.intensity,
     repeats: set.repeats,
     recovery: set.recovery,
   );
+}
+
+/// Czy to jedna długość nazwana przerwą, np. „3 min przerwy Z1”.
+bool _isRest(String normalized) =>
+    _restWord.hasMatch(normalized) &&
+    _lengths.allMatches(normalized).length == 1;
+
+final _restWord = RegExp(
+  '(?<![a-ząćęłńóśźż])(?:przerw[ayąęie]?|odpoczyn(?:ek|ku)|recovery|rest)'
+  '(?![a-ząćęłńóśźż])',
+);
+
+/// Tekst „5 x (…), 3 min” rozłożony na części.
+typedef _Bracketed = ({int repeats, String inside, String after});
+
+/// `null`, gdy [normalized] nie jest nawiasem z krotnością albo bez niej.
+_Bracketed? _readBracket(String normalized) {
+  final repeated = _repeats.firstMatch(normalized);
+  final body = repeated == null ? normalized : repeated[2]!;
+  if (!body.startsWith('(')) return null;
+  final end = _closingBracket(body);
+  if (end == null) return null;
+  return (
+    repeats: repeated == null ? 1 : int.parse(repeated[1]!),
+    inside: body.substring(1, end).trim(),
+    after: body.substring(end + 1).replaceFirst(RegExp(r'^\s*[,/]'), '').trim(),
+  );
+}
+
+/// Odcinki o różnej intensywności, np. „5 x (30 s z1 + 20 s z3 + 10 s z5)”
+/// albo kilka takich serii; `null`, gdy w nawiasie jest coś innego.
+SequencePart? _parseSequence(
+  String normalized, {
+  required bool isMain,
+  required String text,
+}) {
+  final outer = _readBracket(normalized);
+  if (outer == null) return null;
+  Segment? pause(String after) =>
+      after.isEmpty ? null : _parseSegment(after, text);
+
+  final stages = _splitOutsideBrackets(outer.inside, _stageBreak);
+  if (stages.length > 1) {
+    return SequencePart(
+      stages: [
+        for (final stage in stages)
+          ..._parseStage(stage, isMain: isMain, text: text),
+      ],
+      repeats: outer.repeats,
+      recovery: pause(outer.after),
+    );
+  }
+  final inner = _readBracket(outer.inside);
+  if (inner == null) return null;
+  final innerStages = _splitOutsideBrackets(inner.inside, _stageBreak);
+  if (innerStages.length < 2) return null;
+  return SequencePart(
+    stages: [
+      for (final stage in innerStages)
+        ..._parseStage(stage, isMain: isMain, text: text),
+    ],
+    repeats: inner.repeats,
+    rounds: outer.repeats,
+    recovery: pause(inner.after),
+    roundRecovery: pause(outer.after),
+  );
+}
+
+/// Odcinek z nawiasu, np. „20 s z3” albo „przerwa 2 min z1”. Zapis z ukośnikiem,
+/// np. „3 min z5 / 2 min z1”, to odcinek i jego przerwa.
+List<Stage> _parseStage(
+  String normalized, {
+  required bool isMain,
+  required String text,
+}) {
+  if (_repeats.hasMatch(normalized)) {
+    throw ValidationException(
+      tr(
+        'W nawiasie w „$text” mogą stać tylko pojedyncze odcinki, np. '
+            '30 s Z1 + 20 s Z3.',
+        'Only single intervals can go in the brackets in “$text”, e.g. '
+            '30 s Z1 + 20 s Z3.',
+      ),
+    );
+  }
+  if (_isRest(normalized)) {
+    final (:length, :intensity) = _parseSegment(normalized, text);
+    return [Stage(length, intensity: intensity, isRest: true)];
+  }
+  final set = _parseSet(normalized, isMain: isMain, text: text);
+  return [
+    for (final length in set.lengths) ...[
+      Stage(length, intensity: set.intensity),
+      if (set.recovery case (:final length, :final intensity)?)
+        Stage(length, intensity: intensity, isRest: true),
+    ],
+  ];
 }
 
 final _repeats = RegExp(r'^(\d{1,3})\s*[x*]\s*(.+)$');
@@ -123,7 +263,7 @@ ProtocolPart _parseRounds(
   final after = body.substring(end + 1).replaceFirst(RegExp(r'^\s*[,/]'), '');
   final between = after.trim().isEmpty ? null : _parseSegment(after, text);
   if (set.repeats * set.lengths.length > 1) {
-    return ProtocolPart(
+    return IntervalPart(
       lengths: set.lengths,
       intensity: set.intensity,
       repeats: set.repeats,
@@ -141,7 +281,7 @@ ProtocolPart _parseRounds(
       ),
     );
   }
-  return ProtocolPart(
+  return IntervalPart(
     lengths: set.lengths,
     intensity: set.intensity,
     repeats: rounds,
@@ -189,8 +329,10 @@ _Set _parseSet(
   if (lengths.length > 2) {
     throw ValidationException(
       tr(
-        'Za dużo odcinków w „$text”. Rozdziel je strzałką →.',
-        'Too many intervals in “$text”. Separate them with an arrow →.',
+        'Za dużo odcinków w „$text”. Rozdziel je strzałką →, a w nawiasie '
+            'plusem.',
+        'Too many intervals in “$text”. Separate them with an arrow →, or '
+            'with a plus inside brackets.',
       ),
     );
   }
@@ -329,9 +471,11 @@ Intensity? _parseIntensity(String around, String text) {
     throw ValidationException(
       tr(
         'Nie rozumiem „${unknown.join(' ')}” w „$text”. Intensywność zapisz '
-            'np. jako Z2, 70% HRmax, 12 km/h, 200 W albo tempo docelowe.',
+            'np. jako Z2, 70% HRmax, RPE 7, 90% FTP, 200 W, na maksa albo '
+            'tempo docelowe.',
         'Cannot read “${unknown.join(' ')}” in “$text”. Write the intensity '
-            'e.g. as Z2, 70% HRmax, 12 km/h, 200 W or target pace.',
+            'e.g. as Z2, 70% HRmax, RPE 7, 90% FTP, 200 W, all out or target '
+            'pace.',
       ),
     );
   }
@@ -360,6 +504,17 @@ final List<(RegExp, Intensity Function(RegExpMatch match))> _intensities = [
     (match) => ExactIntensity(EnduranceMetric.level, double.parse(match[1]!)),
   ),
   (
+    RegExp(
+      r'(?:(\d{2,3})\s*%\s*(?:of\s+)?(?:ftp|mocy\s+progowej|threshold\s+power)'
+      r'|ftp\s*(\d{2,3})\s*%)',
+    ),
+    (match) => ThresholdIntensity(int.parse(match[1] ?? match[2]!)),
+  ),
+  (
+    RegExp(r'rpe[\s:=]*(\d{1,2})(?!\d)'),
+    (match) => PerceivedIntensity(int.parse(match[1]!)),
+  ),
+  (
     RegExp(r'(\d{2,3})\s*%'),
     (match) => HeartRateIntensity(int.parse(match[1]!)),
   ),
@@ -368,6 +523,15 @@ final List<(RegExp, Intensity Function(RegExpMatch match))> _intensities = [
     (match) => ZoneIntensity(int.parse(match[1]!)),
   ),
   (RegExp(r'target|docelow[a-ząęó]*'), (_) => const TargetIntensity()),
+  // Na końcu, bo „70% max” to procent tętna maksymalnego, a nie sprint.
+  (
+    RegExp(
+      r'(?<![a-ząćęłńóśźż])(?:na\s+(?:maksa|maxa|maks|max)|all[\s-]?out|'
+      r'max(?:imal|imum)?|maks(?:ymaln[a-ząęćłńóśźż]*)?|sprint(?:s|y|em)?)'
+      r'(?![a-ząćęłńóśźż])',
+    ),
+    (_) => const AllOutIntensity(),
+  ),
 ];
 
 /// Słowa, które nic nie zmieniają, np. „at” albo „tempo”.
@@ -376,12 +540,11 @@ const _fillers = {
   'at', 'of', 'in', 'the', 'a', 'about', 'around', 'approx', 'pace', 'effort',
   'intensity', 'recovery', 'rest', 'easy', 'jog', 'walk', 'between', 'sets',
   'intervals', 'rounds', 'top', 'low', 'end', 'upper', 'lower', 'hr', 'hrmax',
-  'max', 'maximal', 'maximum', 'heart', 'rate', 'zone', 'each', 'with',
+  'heart', 'rate', 'zone', 'each', 'with', 'then',
   // polskie
   'w', 'przy', 'na', 'ok', 'około', 'tempo', 'tempie', 'przerwa', 'przerwy',
   'przerwą', 'odpoczynek', 'odpoczynku', 'trucht', 'truchtu', 'marsz',
   'marszu', 'między', 'seriami', 'odcinkami', 'interwałami', 'po', 'serii',
-  'tętna', 'tętno', 'tętnie', 'maks', 'maksymalnego', 'maksymalne', 'górna',
-  'dolna', 'granica', 'góra', 'dół', 'strefa', 'strefy', 'luźno', 'lekko',
-  'z', 'do', 'odc',
+  'tętna', 'tętno', 'tętnie', 'górna', 'dolna', 'granica', 'góra', 'dół',
+  'strefa', 'strefy', 'luźno', 'lekko', 'wysiłek', 'wysiłku', 'z', 'do', 'odc',
 };

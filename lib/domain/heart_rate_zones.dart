@@ -92,7 +92,7 @@ class HeartRateZones {
   String? describe(Intensity? intensity) => switch (intensity) {
     ZoneIntensity(:final zone) => rangeOf(zone),
     HeartRateIntensity(:final percent) => '${(max * percent / 100).round()}',
-    TargetIntensity() || ExactIntensity() || null => null,
+    _ => null,
   };
 
   @override

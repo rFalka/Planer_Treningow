@@ -74,7 +74,7 @@ class TimedReps extends ClockedTechnique {
   EnduranceProtocol protocolAfter(Duration preparation) => EnduranceProtocol(
     warmUp: ClockedTechnique._warmUp(preparation),
     main: [
-      ProtocolPart(
+      IntervalPart(
         lengths: [SegmentLength.time(Duration(seconds: seconds.max))],
         repeats: count,
         recovery: count > 1 && pause > Duration.zero

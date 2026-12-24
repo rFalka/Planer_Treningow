@@ -46,10 +46,10 @@ class _IntervalTimerScreenState extends State<IntervalTimerScreen> {
   EnduranceProtocol get _protocol => EnduranceProtocol(
     warmUp: [
       if (_preparation > Duration.zero)
-        ProtocolPart(lengths: [SegmentLength.time(_preparation)]),
+        IntervalPart(lengths: [SegmentLength.time(_preparation)]),
     ],
     main: [
-      ProtocolPart(
+      IntervalPart(
         lengths: [SegmentLength.time(_work)],
         repeats: _rounds,
         recovery: _rounds > 1 && _rest > Duration.zero

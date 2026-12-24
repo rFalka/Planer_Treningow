@@ -32,11 +32,22 @@ class PlacedProtocol {
   /// przerw, więc nie ma też czego sprawdzić.
   bool get isClear => clarity >= _clear || protocol.intervals == 1;
 
-  /// Miejsca odcinków o roli [role], po kolei.
-  List<TimeRange> rangesOf(StepRole role) => [
-    for (final (:step, :range) in steps)
-      if (protocol.steps[step].role == role) range,
-  ];
+  /// Miejsca odcinków o roli [role], po kolei. Interwał złożony z kilku
+  /// odcinków bez przerwy zajmuje jedno miejsce.
+  List<TimeRange> rangesOf(StepRole role) {
+    final ranges = <TimeRange>[];
+    ProtocolStep? previous;
+    for (final (:step, :range) in steps) {
+      final current = protocol.steps[step];
+      if (current.role == role) {
+        current.continues(previous)
+            ? ranges.last = (from: ranges.last.from, to: range.to)
+            : ranges.add(range);
+      }
+      previous = current;
+    }
+    return ranges;
+  }
 }
 
 /// Szuka w zapisie miejsca, w którym odcinki [protocol] pasują najlepiej.

@@ -32,6 +32,24 @@ void main() {
     }
   });
 
+  test('zmienne tempo bez przerwy to jeden odcinek wysiłku', () {
+    final recording = recordingOf([
+      (300, 0.5),
+      for (var index = 0; index < 4; index++) ...[
+        (60, 0.95),
+        (120, 0.85),
+        (120, 0.45),
+      ],
+      (300, 0.4),
+    ]);
+    final work = _workOf(recording, '4 × (1 min Z5 + 2 min Z4), 2 min Z1');
+    expect(work, hasLength(4));
+    for (final (index, (from, to)) in work.indexed) {
+      expect(from, closeTo(300 + index * 300, 3), reason: 'początek $index');
+      expect(to, closeTo(480 + index * 300, 3), reason: 'koniec $index');
+    }
+  });
+
   test('dociąga granice, gdy odcinki zaczynały się z opóźnieniem', () {
     // Każda przerwa trwała 8 s dłużej niż w planie.
     final recording = recordingOf([

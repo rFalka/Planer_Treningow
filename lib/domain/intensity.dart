@@ -7,9 +7,13 @@ import 'language.dart';
 sealed class Intensity {
   const Intensity();
 
-  /// Czy to wysiłek w strefach Z1–Z2; `null`, gdy z samego zapisu nie
-  /// wiadomo, np. przy podanej prędkości.
-  bool? get isEasy;
+  /// Strefa, której mniej więcej odpowiada, od 1 do 5; `null`, gdy z samego
+  /// zapisu nie wiadomo, np. przy podanej prędkości.
+  int? get level;
+
+  /// Poziom wartości [value], gdy kolejne poziomy kończą się na [limits].
+  static int _levelIn(List<int> limits, int value) =>
+      limits.where((limit) => value > limit).length + 1;
 
   /// Zapis w języku [language], np. „Z2” albo „tempo docelowe”.
   String notation(Language language);
@@ -41,7 +45,7 @@ final class ZoneIntensity extends Intensity {
   final int zone;
 
   @override
-  bool get isEasy => zone <= 2;
+  int get level => zone;
 
   @override
   String notation(Language language) => 'Z$zone';
@@ -52,8 +56,9 @@ final class ZoneIntensity extends Intensity {
 final class TargetIntensity extends Intensity {
   const TargetIntensity();
 
+  /// Mocno, ale tak, żeby wystarczyło na cały protokół.
   @override
-  bool get isEasy => false;
+  int get level => 4;
 
   @override
   String notation(Language language) => switch (language) {
@@ -77,12 +82,78 @@ final class HeartRateIntensity extends Intensity {
 
   final int percent;
 
-  /// 70% to górna granica Z2 przy strefach liczonych od tętna maksymalnego.
+  /// Te same granice, które mają strefy liczone od tętna maksymalnego.
   @override
-  bool get isEasy => percent <= 70;
+  int get level => Intensity._levelIn(const [60, 70, 80, 90], percent);
 
   @override
   String notation(Language language) => '$percent% HRmax';
+}
+
+/// „Na maksa”: sprint, w którym daje się z siebie wszystko od początku.
+/// Tętno nie zdąży wtedy dojść do żadnej strefy.
+final class AllOutIntensity extends Intensity {
+  const AllOutIntensity();
+
+  @override
+  int get level => 5;
+
+  @override
+  String notation(Language language) => switch (language) {
+    Language.polish => 'na maksa',
+    Language.english => 'all out',
+  };
+}
+
+/// Odczuwany wysiłek w skali od 1 do 10, gdy nie ma czym go zmierzyć.
+final class PerceivedIntensity extends Intensity {
+  PerceivedIntensity(this.effort) {
+    if (effort < min || effort > max) {
+      throw ValidationException(
+        tr('RPE: podaj od $min do $max.', 'RPE: enter $min to $max.'),
+      );
+    }
+  }
+
+  static const min = 1;
+  static const max = 10;
+
+  final int effort;
+
+  /// Do 4 to wysiłek poniżej pierwszego progu, a od 7 powyżej drugiego.
+  /// Skąd ten podział, opisuje `docs/struktury-wytrzymalosci.md`.
+  @override
+  int get level => Intensity._levelIn(const [2, 4, 6, 8], effort);
+
+  @override
+  String notation(Language language) => 'RPE $effort';
+}
+
+/// Procent mocy progowej (FTP), czyli mocy, którą utrzymuje się około
+/// godziny.
+final class ThresholdIntensity extends Intensity {
+  ThresholdIntensity(this.percent) {
+    if (percent < min || percent > max) {
+      throw ValidationException(
+        tr('FTP: podaj od $min do $max%.', 'FTP: enter $min to $max%.'),
+      );
+    }
+  }
+
+  static const min = 30;
+  static const max = 250;
+
+  final int percent;
+
+  /// Granice stref mocy: 55, 75, 90 i 105% FTP.
+  @override
+  int get level => Intensity._levelIn(const [55, 75, 90, 105], percent);
+
+  /// Ile to watów przy mocy progowej [power].
+  int wattsFor(int power) => (power * percent / 100).round();
+
+  @override
+  String notation(Language language) => '$percent% FTP';
 }
 
 /// Dokładna wartość ze sprzętu: prędkość, poziom, moc albo czas na 500 m.
@@ -93,7 +164,7 @@ final class ExactIntensity extends Intensity {
   final double value;
 
   @override
-  bool? get isEasy => null;
+  int? get level => null;
 
   @override
   String notation(Language language) => switch ((metric, language)) {

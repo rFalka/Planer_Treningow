@@ -145,7 +145,7 @@ class _IntervalTableCardState extends State<IntervalTableCard> {
     final view = views[_view < views.length ? _view : 0];
     final intervals = widget.analysis.intervals;
     final isPyramid = intervals.any(
-      (interval) => interval.step.length != intervals.first.step.length,
+      (interval) => interval.plannedLength != intervals.first.plannedLength,
     );
     return SectionCard(
       title: tr('Interwały', 'Intervals'),
@@ -163,7 +163,7 @@ class _IntervalTableCardState extends State<IntervalTableCard> {
             for (final interval in intervals)
               [
                 isPyramid
-                    ? '${interval.number} · ${interval.step.length}'
+                    ? '${interval.number} · ${interval.plannedLength}'
                     : '${interval.number}',
                 ...view.cellsOf(interval),
               ],

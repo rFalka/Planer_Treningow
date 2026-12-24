@@ -98,45 +98,68 @@ class HeartRateAnalysis {
   ProtocolStep? _stepOf(Lap lap) =>
       entry.exercise.protocol.steps.elementAtOrNull(lap.step);
 
-  /// Odcinki wysiłku z części głównej, po kolei.
-  late final List<IntervalHeartRate> intervals = [
-    for (final (index, lap) in _result.laps.indexed)
-      if (_stepOf(lap) case final step? when step.role == StepRole.work)
-        _intervalFrom(lap, step, _result.laps.elementAtOrNull(index + 1)),
-  ];
+  /// Interwały z części głównej, po kolei. Odcinki bez przerwy między nimi,
+  /// np. przy zmiennym tempie, to jeden interwał.
+  late final List<IntervalHeartRate> intervals = () {
+    final laps = _result.laps;
+    final found = <IntervalHeartRate>[];
+    for (var first = 0; first < laps.length; first++) {
+      final step = _stepOf(laps[first]);
+      if (step?.role != StepRole.work) continue;
+      var last = first;
+      while (last + 1 < laps.length &&
+          (_stepOf(laps[last + 1])?.continues(step) ?? false)) {
+        last++;
+      }
+      found.add(
+        _intervalFrom(
+          laps.sublist(first, last + 1),
+          step!.interval,
+          laps.elementAtOrNull(last + 1),
+        ),
+      );
+      first = last;
+    }
+    return found;
+  }();
 
-  IntervalHeartRate _intervalFrom(Lap lap, ProtocolStep step, Lap? next) {
-    final end = lap.start + lap.duration;
-    final beats = _between(lap.start, end).toList();
+  /// Interwał [number] z odcinków [laps], po których był odcinek [next].
+  IntervalHeartRate _intervalFrom(List<Lap> laps, int number, Lap? next) {
+    final start = laps.first.start;
+    final end = laps.last.start + laps.last.duration;
+    final beats = _between(start, end).toList();
     final isRest = next != null && _stepOf(next)?.role == StepRole.recovery;
     final rest = isRest
         ? _between(next.start, next.start + next.duration)
         : const <int>[];
     return IntervalHeartRate(
-      number: step.interval,
-      step: step,
-      start: lap.start,
-      duration: lap.duration,
+      number: number,
+      steps: [
+        for (final step in entry.exercise.protocol.steps)
+          if (step.interval == number) step,
+      ],
+      start: start,
+      duration: end - start,
       recovery: isRest ? next.duration : null,
       average: _averageOf(beats),
       highest: beats.isEmpty ? null : beats.reduce(math.max),
-      atEnd: _averageBetween((from: lap.start, to: end).ending.from, end),
-      drop: _dropAfter(dropTime, lap, next),
-      longDrop: _dropAfter(longDropTime, lap, next),
+      atEnd: _averageBetween((from: start, to: end).ending.from, end),
+      drop: _dropAfter(dropTime, laps.last, next),
+      longDrop: _dropAfter(longDropTime, laps.last, next),
       lowestAfter: rest.isEmpty ? null : rest.reduce(math.min),
       timeNearMax: _nearMax(beats),
-      nearMaxAfter: _nearMaxAfter(lap),
+      nearMaxAfter: _nearMaxAfter(start, end),
     );
   }
 
-  /// Po jakim czasie odcinka tętno doszło do 90% maksymalnego; `null` bez
-  /// stref i gdy nie doszło.
-  Duration? _nearMaxAfter(Lap lap) {
+  /// Po jakim czasie od [start] do [end] tętno doszło do 90% maksymalnego;
+  /// `null` bez stref i gdy nie doszło.
+  Duration? _nearMaxAfter(Duration start, Duration end) {
     final zones = this.zones;
     if (zones == null) return null;
     final second = beatsBetween(
-      lap.start,
-      lap.start + lap.duration,
+      start,
+      end,
     ).indexWhere((beats) => beats >= zones.nearMax);
     return second < 0 ? null : Duration(seconds: second);
   }
@@ -238,9 +261,14 @@ class HeartRateAnalysis {
     final zones = this.zones;
     if (zones == null) return null;
     var below = 0, inside = 0, above = 0;
-    for (final interval in intervals) {
-      if (interval.step.intensity case ZoneIntensity(:final zone)) {
-        for (final beats in _between(interval.start, interval.end)) {
+    for (final lap in _result.laps) {
+      final step = _stepOf(lap);
+      if (step == null || step.role != StepRole.work) continue;
+      // Przy zmiennym tempie tętno nie nadąża za krótkimi odcinkami, więc
+      // porównanie nic by nie mówiło.
+      if (lap.duration < _shortestStage && _isPartOfChain(step)) continue;
+      if (step.intensity case ZoneIntensity(:final zone)) {
+        for (final beats in _between(lap.start, lap.start + lap.duration)) {
           final actual = zones.zoneOf(beats);
           if (actual < zone) below++;
           if (actual == zone) inside++;
@@ -253,6 +281,15 @@ class HeartRateAnalysis {
         ? null
         : (below: below / all, inside: inside / all, above: above / all);
   }();
+
+  static const _shortestStage = Duration(minutes: 1);
+
+  /// Czy interwał, do którego należy [step], ma więcej niż jeden odcinek.
+  bool _isPartOfChain(ProtocolStep step) =>
+      entry.exercise.protocol.steps
+          .where((other) => other.interval == step.interval)
+          .length >
+      1;
 
   /// Średnie tętno w samych odcinkach wysiłku; `null`, gdy zegarek nic w nich
   /// nie zmierzył.
@@ -286,12 +323,8 @@ class HeartRateAnalysis {
   /// skróconych. Puste, gdy są różne albo zostały mniej niż trzy.
   late final List<IntervalHeartRate> comparable = () {
     if (intervals.isEmpty) return const <IntervalHeartRate>[];
-    final first = intervals.first.step;
-    if (intervals.any(
-      (interval) =>
-          interval.step.length != first.length ||
-          interval.step.intensity != first.intensity,
-    )) {
+    final first = intervals.first;
+    if (!intervals.every(first.isPlannedLike)) {
       return const <IntervalHeartRate>[];
     }
     final longest = _longestInterval.duration;
@@ -323,6 +356,8 @@ class HeartRateAnalysis {
   HeartRateDrift? _driftWithin() {
     if (intervals.isEmpty) return null;
     final effort = _longestInterval;
+    // Przy zmiennym tempie i narastającym wysiłku tętno rośnie z planu.
+    if (effort.steps.length > 1) return null;
     if (effort.duration < HeartRateDrift.shortestEffort) return null;
     final start = effort.start + HeartRateDrift.settling;
     if (_wobbleBetween(start, effort.end) > HeartRateDrift.mostWobble) {
@@ -370,11 +405,11 @@ class HeartRateAnalysis {
   }();
 }
 
-/// Tętno w jednym odcinku wysiłku i w przerwie po nim.
+/// Tętno w jednym interwale i w przerwie po nim.
 class IntervalHeartRate {
   const IntervalHeartRate({
     required this.number,
-    required this.step,
+    required this.steps,
     required this.start,
     required this.duration,
     this.recovery,
@@ -390,7 +425,21 @@ class IntervalHeartRate {
 
   /// Numer interwału w protokole, od 1.
   final int number;
-  final ProtocolStep step;
+
+  /// Odcinki, z których składa się w planie; zwykle jeden.
+  final List<ProtocolStep> steps;
+
+  /// Długość w planie, np. „2 min” albo „400 m + 2 min”.
+  String get plannedLength => describeLength(steps);
+
+  /// Czy [other] miał w planie takie same odcinki.
+  bool isPlannedLike(IntervalHeartRate other) =>
+      steps.length == other.steps.length &&
+      steps.indexed.every((entry) {
+        final (index, step) = entry;
+        return step.length == other.steps[index].length &&
+            step.intensity == other.steps[index].intensity;
+      });
 
   /// Początek od startu protokołu.
   final Duration start;

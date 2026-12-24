@@ -113,6 +113,6 @@ sealed class ClockedTechnique extends Technique {
 
   static List<ProtocolPart> _warmUp(Duration preparation) => [
     if (preparation > Duration.zero)
-      ProtocolPart(lengths: [SegmentLength.time(preparation)]),
+      IntervalPart(lengths: [SegmentLength.time(preparation)]),
   ];
 }

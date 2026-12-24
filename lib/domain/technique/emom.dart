@@ -74,7 +74,7 @@ class Emom extends ClockedTechnique {
   EnduranceProtocol protocolAfter(Duration preparation) => EnduranceProtocol(
     warmUp: ClockedTechnique._warmUp(preparation),
     main: [
-      ProtocolPart(lengths: [SegmentLength.time(interval)], repeats: rounds),
+      IntervalPart(lengths: [SegmentLength.time(interval)], repeats: rounds),
     ],
   );
 

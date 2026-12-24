@@ -222,7 +222,7 @@ class WorkoutSplit {
     return EnduranceProtocol(
       warmUp: [if (_hasWarmUp) _single(work.first.from)],
       main: [
-        ProtocolPart(
+        IntervalPart(
           lengths: _nominalLengths,
           recovery: rests.isEmpty
               ? null
@@ -236,7 +236,7 @@ class WorkoutSplit {
   }
 
   static ProtocolPart _single(Duration time) =>
-      ProtocolPart(lengths: [_lengthOf(time)]);
+      IntervalPart(lengths: [_lengthOf(time)]);
 
   static SegmentLength _lengthOf(Duration time) => SegmentLength.time(
     time < const Duration(seconds: 1) ? const Duration(seconds: 1) : time,

@@ -36,10 +36,12 @@ void main() {
     });
 
     test('interwały z przerwą', () {
-      final part = parseProtocolParts(
-        '6 x 120s, 150s recovery (Z1 pace)',
-        isMain: true,
-      ).single;
+      final part =
+          parseProtocolParts(
+                '6 x 120s, 150s recovery (Z1 pace)',
+                isMain: true,
+              ).single
+              as IntervalPart;
       expect(part.repeats, 6);
       expect(part.lengths.single.duration, const Duration(minutes: 2));
       expect(part.intensity, const TargetIntensity());
@@ -99,6 +101,17 @@ void main() {
           '10 min Z2 → 4 × 30 s Z5, 30 s recovery',
       '6 × 2 min tempo docelowe, 2 min': '6 × 2 min, 2 min recovery',
       '10 min': '10 min',
+      '4 × 30 s na maksa / 4:30 Z1': '4 × 30 s all out, 4 min 30 s Z1 recovery',
+      '30 s max': '30 s all out',
+      '6 × 20 s sprint, 2 min': '6 × 20 s all out, 2 min recovery',
+      '40 min 70% max': '40 min 70% HRmax',
+      '40 min 70% tętna maks.': '40 min 70% HRmax',
+      '3 × 10 min RPE 7, 3 min RPE: 2':
+          '3 × 10 min RPE 7, 3 min RPE 2 recovery',
+      '2 × 20 min 95% FTP, 5 min 50% ftp':
+          '2 × 20 min 95% FTP, 5 min 50% FTP recovery',
+      '20 min 90% mocy progowej': '20 min 90% FTP',
+      '20 min FTP 90%': '20 min 90% FTP',
     };
     for (final MapEntry(key: text, value: expected) in cases.entries) {
       if (expected == null) {
@@ -110,8 +123,63 @@ void main() {
     }
   });
 
+  test('odcinki o różnej intensywności stoją w nawiasie', () {
+    const cases = {
+      '5 × (30 s Z1 + 20 s Z3 + 10 s na maksa)':
+          '5 × (30 s Z1 + 20 s Z3 + 10 s all out)',
+      // Bez odstępów i ze strzałkami jak poza nawiasem.
+      '5x(30s Z1+20s Z3+10s max)': '5 × (30 s Z1 + 20 s Z3 + 10 s all out)',
+      '5 x (30 s Z1 → 20 s Z3)': '5 × (30 s Z1 + 20 s Z3)',
+      '5 × (90 s Z5 + 3:30 Z4), przerwa 3 min Z1':
+          '5 × (1 min 30 s Z5 + 3 min 30 s Z4), 3 min Z1 recovery',
+      '3 × (5 × (30 s Z1 + 10 s Z5)), między seriami 2 min':
+          '3 × (5 × (30 s Z1 + 10 s Z5)), 2 min between sets',
+      '3 × (5 × (30 s Z1 + 10 s Z5), 1 min), 3 min Z1':
+          '3 × (5 × (30 s Z1 + 10 s Z5), 1 min recovery), 3 min Z1 between '
+          'sets',
+      '(10 min Z2 + 10 min Z3 + 10 min)': '(10 min Z2 + 10 min Z3 + 10 min)',
+      '1 × (10 min Z2 + 10 min Z3)': '(10 min Z2 + 10 min Z3)',
+      '(3 min Z5 + przerwa 2 min Z1 + 2 min Z5)':
+          '(3 min Z5 + 2 min Z1 recovery + 2 min Z5)',
+      '(3 min Z5 / 2 min Z1 + 2 min Z5, 80 s)':
+          '(3 min Z5 + 2 min Z1 recovery + 2 min Z5 + 1 min 20 s recovery)',
+      '(1-2 -3 min Z4 + 5 min Z2)':
+          '(1 min Z4 + 2 min Z4 + 3 min Z4 + 5 min Z2)',
+      '10 min Z2 + 5 × (30 s Z1 + 10 s Z5) + 5 min Z2':
+          '10 min Z2 → 5 × (30 s Z1 + 10 s Z5) → 5 min Z2',
+      // Nawias, w którym nie ma czego dzielić, znaczy tyle co wcześniej.
+      '(10 min Z2)': '10 min Z2',
+      '3 × (8 × (30 s / 15 s)), 3 min':
+          '3 × (8 × 30 s, 15 s recovery), 3 min between sets',
+    };
+    for (final MapEntry(key: text, value: expected) in cases.entries) {
+      expect(_read(text), expected, reason: text);
+    }
+  });
+
+  test('przerwa między elementami ma własne miejsce', () {
+    expect(
+      _read('6 × 2 min, 2 min Z1 → przerwa 4 min Z1 → 20 min Z2'),
+      '6 × 2 min, 2 min Z1 recovery → 4 min Z1 recovery → 20 min Z2',
+    );
+    expect(
+      parseProtocolParts('10 min → 3 min recovery → 10 min', isMain: true)[1],
+      isA<RestPart>(),
+    );
+    // W rozgrzewce i sama w części głównej jest zwykłym odcinkiem.
+    expect(
+      _read('5 min Z2 → 2 min recovery Z1', isMain: false),
+      '5 min Z2 → 2 min Z1',
+    );
+    expect(_read('40 min Z1 recovery'), '40 min Z1');
+  });
+
   test('co aplikacja wypisze, to odczyta, w obu językach', () {
     const protocols = [
+      '3 × (5 × (30 s Z1 + 20 s Z3 + 10 s all out)), 2 min Z1 between sets',
+      '5 × (1 min 30 s Z5 + 3 min 30 s RPE 8), 3 min Z1 recovery',
+      '(3 min Z5 + 2 min Z1 recovery + 2 min 110% FTP + 1 min 20 s recovery)',
+      '4 × 30 s all out, 4 min 30 s RPE 2 recovery',
       '6 min Z2 → 2 min Z4 → 1 min target pace → 2 min Z2',
       '6 × 2 min, 2 min Z1 recovery',
       '3 × (8 × 30 s 70% HRmax, 30 s recovery), 3 min Z1 between sets',
@@ -161,7 +229,16 @@ void main() {
       '10 min 20%': 'od 40 do 100%',
       '10 min 90 km/h': 'Prędkość (km/h): podaj od 0,5 do 45',
       '6 × 2 min, 3-4 min': 'to zakres',
-      '10 min na maksa': 'Nie rozumiem „maksa”',
+      '10 min szybko': 'Nie rozumiem „szybko”',
+      '10 min RPE 11': 'RPE: podaj od 1 do 10',
+      '10 min RPE 0': 'RPE: podaj od 1 do 10',
+      '10 min 300% FTP': 'FTP: podaj od 30 do 250%',
+      '5 × (30 s Z1 + 3 × 20 s Z3)': 'tylko pojedyncze odcinki',
+      '5 × (30 s Z1 + szybko)': 'Nie widzę długości odcinka',
+      '5 × (30 s Z1 + 20 s Z3': 'nawiasu zamykającego',
+      '5 × (przerwa 30 s + przerwa 20 s)': 'Same przerwy to nie wysiłek',
+      '(10 min Z2 + 5 min Z3), 3 min': 'co najmniej dwóch',
+      '150 × (30 s Z1 + 20 s Z3)': 'od 1 do 200',
       '0 × 2 min': 'od 1 do 200',
       '300 × 1 min': 'od 1 do 200',
       '6 × 0 s': 'co najmniej 1 s',

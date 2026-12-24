@@ -144,6 +144,38 @@ void main() {
       expect(short.intervals.single.atEnd, 140);
     });
 
+    test('odcinki bez przerwy między nimi to jeden interwał', () {
+      final analysis = _analyze('2 × (1 min Z5 + 2 min Z4), 2 min Z1', [
+        (60, 160), (120, 180), //
+        (60, 140), (60, 120),
+        (60, 170), (120, 190),
+      ], zones: _zones);
+      expect(analysis.intervals, hasLength(2));
+      final [first, second] = analysis.intervals;
+      expect((first.number, second.number), (1, 2));
+      expect((first.start, first.duration), (_s(0), _s(180)));
+      expect((second.start, second.duration), (_s(300), _s(180)));
+      expect(first.recovery, _s(120));
+      expect(first.plannedLength, '3 min');
+      expect(first.average, closeTo(520 / 3, 0.01));
+      expect(first.highest, 180);
+      expect(first.lowestAfter, 120);
+      expect(first.drop, 52);
+      expect(second.timeNearMax, _s(120));
+      expect(second.nearMaxAfter, _s(60));
+    });
+
+    test('przerwa wewnątrz elementu rozdziela interwały', () {
+      final analysis = _analyze('(2 min Z5 / 1 min Z1 + 1 min Z5)', [
+        (120, 170), (60, 130), (60, 180), //
+      ]);
+      expect(
+        [for (final interval in analysis.intervals) interval.plannedLength],
+        ['2 min', '1 min'],
+      );
+      expect(analysis.intervals.first.recovery, _s(60));
+    });
+
     test('czas do 90% maksymalnego liczy się od początku interwału', () {
       // 90% z 200 to 180.
       final analysis = _analyze('3 × 2 min, 1 min', zones: _zones, [
@@ -345,6 +377,30 @@ void main() {
       expect((drift.from, drift.to, drift.intervals), (150, 156, 3));
     });
 
+    test('nie liczy się z wysiłku, który miał narastać', () {
+      const beats = [(1200, 140), (1200, 146), (1200, 152)];
+      expect(
+        _analyze('(20 min Z2 + 20 min Z3 + 20 min Z4)', beats).drift,
+        isNull,
+      );
+      expect(_analyze('60 min Z2', beats).drift, isNotNull);
+    });
+
+    test('przy zmiennym tempie porównuje takie same interwały', () {
+      final analysis = _analyze('3 × (1 min Z5 + 1 min Z4), 1 min', [
+        (120, 150), (60, 110), //
+        (120, 160), (60, 110),
+        (120, 168),
+      ]);
+      expect((analysis.drift!.from, analysis.drift!.to), (160, 168));
+      expect(
+        _analyze('1 min Z5 → 2 × (1 min Z5 + 1 min Z4), 1 min', [
+          (360, 150),
+        ]).comparable,
+        isEmpty,
+      );
+    });
+
     test('przy dwóch długich odcinkach pochodzi z dłuższego', () {
       final analysis = _analyze('20 min Z2 → 25 min Z3', [
         (1200, 120), //
@@ -401,6 +457,24 @@ void main() {
       expect(analysis.trimp, isNull);
       expect(analysis.targetShares, isNull);
       expect(analysis.intervals.single.timeNearMax, isNull);
+    });
+
+    test('krótkie odcinki zmiennego tempa nie mówią o trafieniu w strefę', () {
+      final analysis = _analyze('2 × (30 s Z1 + 2 min Z4), 1 min', [
+        (30, 165),
+        (120, 170),
+        (60, 130),
+        (30, 165),
+        (120, 150),
+      ], zones: _zones);
+      expect(analysis.targetShares, (below: 0.5, inside: 0.5, above: 0.0));
+      // Zwykłe interwały liczą się także krótkie.
+      expect(
+        _analyze('2 × 30 s Z4, 30 s', [
+          (90, 170),
+        ], zones: _zones).targetShares?.inside,
+        1,
+      );
     });
 
     test('czas w zaplanowanej strefie liczy się tylko z wysiłku w Z', () {
