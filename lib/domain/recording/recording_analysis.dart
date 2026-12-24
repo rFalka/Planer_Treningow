@@ -4,6 +4,7 @@ import '../heart_rate_zones.dart';
 import '../stair_machine.dart';
 import '../time_range.dart';
 import 'activity.dart';
+import 'aerobic_capacity.dart';
 import 'best_efforts.dart';
 import 'channel.dart';
 import 'efficiency.dart';
@@ -64,6 +65,13 @@ class RecordingAnalysis {
     elevation: elevation,
   );
 
+  late final AerobicCapacity? capacity = AerobicCapacity.of(
+    recording,
+    split,
+    zones: zones,
+    stepMeters: _stepMeters,
+  );
+
   /// Tętno, gdy serce już dogoniło wysiłek: średnia z końcówek interwałów,
   /// a w ciągłym wysiłku z całego.
   late final double? effortBeats = () {
@@ -84,13 +92,9 @@ class RecordingAnalysis {
     final share = output / efficiency.output;
     return (share - 1).abs() > Efficiency.mostDifferent
         ? null
-        : _idleBeats + (beats - _idleBeats) * share;
+        : HeartRateZones.usualResting +
+              (beats - HeartRateZones.usualResting) * share;
   }
-
-  /// Prawdziwe tętno spoczynkowe różni się między ludźmi, ale na [beatsAt]
-  /// prawie nie wpływa: o 10 uderzeń inne zmienia wynik przy 5% różnicy pracy
-  /// o pół uderzenia.
-  static const _idleBeats = 60;
 
   /// Średnie tętno w całej części [role], np. we wszystkich przerwach;
   /// `null`, gdy jej nie było albo zegarek nic w niej nie zmierzył.

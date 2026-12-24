@@ -48,6 +48,11 @@ class HeartRateZones {
   ];
 
   static const count = 5;
+
+  /// Tętno spoczynkowe, gdy nikt go nie zmierzył. Prawdziwe różni się między
+  /// ludźmi, ale przy mocnym wysiłku prawie nie wpływa to na wynik.
+  static const usualResting = 60;
+
   static const minMax = 100;
   static const maxMax = 230;
   static const _shares = [50, 60, 70, 80, 90];

@@ -11,6 +11,9 @@ enum SeriesMetric {
   /// Tętno przeliczone na typową pracę z całej serii.
   sameWorkBeats,
 
+  /// Szacowany VO2max, z tych samych danych co [sameWorkBeats].
+  capacity,
+
   /// Tempo, moc albo kroki w wysiłku.
   work,
 
@@ -39,6 +42,7 @@ enum SeriesMetric {
   /// Skąd są te liczby, opisuje `docs/analiza-fit.md`.
   double noiseOf(double value, {required int count}) => switch (this) {
     sameWorkBeats || effortBeats || warmUpBeats => 3,
+    capacity => value * 0.03,
     work => value.abs() * 0.01,
     drop || longDrop => value.abs() * 0.25 / math.sqrt(math.max(1, count)),
     nearMax => 1,
@@ -186,6 +190,7 @@ class WorkoutSeries {
     return switch (metric) {
       SeriesMetric.sameWorkBeats =>
         efficiency == null ? null : workout.beatsAt(_usualWork),
+      SeriesMetric.capacity => workout.capacity?.estimate,
       SeriesMetric.work => efficiency?.output,
       SeriesMetric.effortBeats => workout.effortBeats,
       SeriesMetric.warmUpBeats => switch (workout.warmUpEnd) {
@@ -222,8 +227,8 @@ class WorkoutSeries {
   ];
 
   /// Czy praca rosła, a tętno było już blisko maksymalnego. Serce za nią
-  /// wtedy nie nadąża, więc tętno przy tej samej pracy maleje także od
-  /// samego mocniejszego wysiłku.
+  /// wtedy nie nadąża, więc tętno przy tej samej pracy maleje, a szacowany
+  /// VO2max rośnie, także od samego mocniejszego wysiłku.
   late final bool isNearLimit = () {
     final max = workouts.last.zones?.max;
     final (work, beats) = (

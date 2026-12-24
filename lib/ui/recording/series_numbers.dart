@@ -26,6 +26,7 @@ class SeriesNumbers {
       'Tętno przy tej samej pracy',
       'Heart rate for the same work',
     ),
+    SeriesMetric.capacity => tr('Szacowany VO2max', 'Estimated VO2max'),
     SeriesMetric.work => switch (series.channel!) {
       Channel.speed => activity.speedUnit.label,
       final channel =>
@@ -99,6 +100,7 @@ class SeriesNumbers {
         SeriesMetric.work => (trend?.from ?? 0).abs() * 0.1 + 0.01,
         SeriesMetric.nearMax => 3,
         SeriesMetric.change => 6,
+        SeriesMetric.capacity => 8,
         SeriesMetric.trimp => 30,
         _ => 12,
       };
@@ -128,9 +130,12 @@ class SeriesNumbers {
       change: change,
       size: change.replaceFirst(RegExp('^[+−]'), ''),
     );
-    return metric == SeriesMetric.sameWorkBeats &&
-            trend.change < 0 &&
-            series.isNearLimit
+    final isFitter = switch (metric) {
+      SeriesMetric.sameWorkBeats => trend.change < 0,
+      SeriesMetric.capacity => trend.change > 0,
+      _ => false,
+    };
+    return isFitter && series.isNearLimit
         ? (
             title: conclusion.title,
             note: tr(
@@ -192,6 +197,25 @@ class SeriesNumbers {
                     'heart rate too, so check that the work is not falling.',
               ),
             ),
+    SeriesMetric.capacity => (
+      title: isUp
+          ? tr(
+              'Szacowany VO2max wyższy o $size',
+              'Estimated VO2max up by $size',
+            )
+          : tr(
+              'Szacowany VO2max niższy o $size',
+              'Estimated VO2max down by $size',
+            ),
+      note: tr(
+        'Zmiana jest dużo pewniejsza niż sama wartość. Liczy się z tych samych '
+            'danych co tętno przy tej samej pracy, więc nie jest drugim '
+            'dowodem.',
+        'The change is much more certain than the value itself. It comes from '
+            'the same data as the heart rate for the same work, so it is not a '
+            'second proof.',
+      ),
+    ),
     SeriesMetric.work => (
       title: isUp
           ? tr('Więcej pracy: $change', 'More work: $change')

@@ -132,6 +132,38 @@ void main() {
     );
   });
 
+  testWidgets('na schodach jest też szacowany VO2max', (tester) async {
+    final tool = await open(tester, [
+      for (final (index, steps) in const [96.0, 100.0, 104.0, 108.0].indexed)
+        evenIntervals(
+          start: DateTime.utc(2026, 6, 1 + index * 7, 16),
+          work: steps,
+          beats: 180,
+          channel: Channel.cadence,
+          activity: Activity.stairs,
+          zones: HeartRateZones.fromMax(200),
+        ),
+    ]);
+    await tool.tapText('Zaznacz wszystkie');
+    await tool.tapText('Porównaj (4)');
+    await tool.tapText('Szacowany VO2max');
+    // 21,6 zamiast 19,2 m w górę na minutę przy tym samym tętnie.
+    expect(find.textContaining('Szacowany VO2max wyższy o '), findsOneWidget);
+
+    await tool.tap(find.byType(CircleBackButton));
+    await tool.tapText('Wskaźniki');
+    expect(find.text('Szacowany VO2max'), findsOneWidget);
+    expect(
+      find.textContaining(
+        RegExp(
+          r'^Z 4 interwałów: 2[01],\d m w górę na minutę przy 90% tętna '
+          r'maksymalnego\.$',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('trening z niepewnym tętnem ma gwiazdkę', (tester) async {
     final gappy = _workout(3, 178);
     final tool = await open(tester, [

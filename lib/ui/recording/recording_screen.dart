@@ -28,6 +28,7 @@ import '../widgets/large_title_bar.dart';
 import '../widgets/lighter_week_note.dart';
 import '../widgets/segmented_pills.dart';
 import 'best_efforts_card.dart';
+import 'capacity_card.dart';
 import 'channel_charts_card.dart';
 import 'climbs_card.dart';
 import 'comparison_screen.dart';
@@ -448,6 +449,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
               source: _zones.source,
               onEdit: _changeZones,
             ),
+          if (analysis.capacity case final capacity?) CapacityCard(capacity),
           if (analysis.efficiency != null) EfficiencyCard(analysis),
           if (analysis.efficiency?.cost case final cost?)
             HeartCostCard(cost, recording: analysis.recording),
