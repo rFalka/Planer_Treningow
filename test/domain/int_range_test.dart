@@ -21,6 +21,19 @@ void main() {
     }
   });
 
+  test('przy pustym polu mówi, co wpisać', () {
+    expect(
+      () => IntRange.parse(' '),
+      throwsA(
+        isA<ValidationException>().having(
+          (error) => error.message,
+          'message',
+          'Wpisz liczbę albo zakres.',
+        ),
+      ),
+    );
+  });
+
   test('odrzuca zero i odwrócony zakres', () {
     expect(() => IntRange.exactly(0), throwsA(isA<ValidationException>()));
     expect(() => IntRange(10, 8), throwsA(isA<ValidationException>()));

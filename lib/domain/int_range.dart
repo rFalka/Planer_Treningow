@@ -23,6 +23,11 @@ class IntRange {
 
   /// Czyta zapis używany w planach: „6” lub „8-10”.
   factory IntRange.parse(String text) {
+    if (text.trim().isEmpty) {
+      throw ValidationException(
+        tr('Wpisz liczbę albo zakres.', 'Enter a number or a range.'),
+      );
+    }
     final match = _pattern.firstMatch(text.trim());
     if (match == null) {
       throw ValidationException(

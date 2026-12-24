@@ -586,9 +586,6 @@ class TrainingHistory {
         (date: workout.startedAt, kilograms: kilograms),
   ];
 
-  /// Początek ostatniego treningu; `null`, gdy historia jest pusta.
-  DateTime? get lastWorkoutAt => _workouts.firstOrNull?.startedAt;
-
   /// Ostatni powrót po przerwie, gdy dziś jest [today]; `null`, gdy nie było
   /// przerwy.
   Comeback? comebackAt(DateTime today) =>

@@ -70,15 +70,12 @@ final _betweenSets = RegExp(
   caseSensitive: false,
 );
 
-/// Czyta RIR/SIR: „2-2-1” (osobno dla każdej serii), „2” (dla wszystkich)
-/// albo pusty tekst (brak celu).
-List<int> parseReserve(String text) => parseReservePlan(text).targets;
-
 /// RIR/SIR z zaznaczonymi seriami AMRAP.
 typedef ReservePlan = ({List<int> targets, Set<int> amrap});
 
-/// Odczytuje RIR/SIR, np. „2-2-1”; „A” (albo „AMRAP”) oznacza serię do
-/// upadku, która ma RIR 0.
+/// Czyta RIR/SIR: „2-2-1” (osobno dla każdej serii), „2” (dla wszystkich)
+/// albo pusty tekst (brak celu). „A” (albo „AMRAP”) oznacza serię do upadku,
+/// która ma RIR 0.
 ReservePlan parseReservePlan(String text) {
   final normalized = text.replaceAll('~', '').trim();
   if (normalized.isEmpty || normalized == '-') {

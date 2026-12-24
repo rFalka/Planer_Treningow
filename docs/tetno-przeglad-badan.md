@@ -115,7 +115,7 @@ zgaduje.
 | Norweski 4 × 4, przerwa 3 min | interwały przy 90–95% i przerwy przy 70% tętna maksymalnego [33]; rozgrzewka 6 min i rozchodzenie 9 min z treningu autora |
 | 4 × 8 min, przerwa 2 min | [15], przerwy z [34] |
 | 10 × 1 min, przerwa 1 min | ok. 90% tętna maksymalnego [35] |
-| 30/15 w seriach po 12, przerwa 3 min | [36]; tam było 5 serii, tutaj są 3, żeby całość trwała poniżej godziny |
+| 30/15 w 3 seriach po 13, przerwa 3 min | [36] |
 | Ciągłe 20 min | najkrótszy ciągły wysiłek, w którym aplikacja liczy dryf |
 
 Czas rozgrzewki i rozchodzenia w pozostałych jest przyjęty. Każdy schemat
@@ -239,9 +239,9 @@ można zmienić i zapisać pod własną nazwą.
 35. (S) Little JP i in. Low-volume high-intensity interval training reduces
     hyperglycemia. J Appl Physiol 2011.
     <https://doi.org/10.1152/japplphysiol.00921.2011>
-36. (S) Rønnestad BR i in. Superior physiological adaptations after
-    a microcycle of short intervals versus long intervals in cyclists. Int
-    J Sports Physiol Perform 2021. <https://doi.org/10.1123/ijspp.2020-0647>
+36. (S) Rønnestad BR i in. Superior performance improvements in elite cyclists
+    following short-interval vs effort-matched long-interval training. Scand
+    J Med Sci Sports 2020. <https://doi.org/10.1111/sms.13627>
 37. Jasper M i in. Modelling heart rate dynamics in relation to speed and power
     output in sprint kayaking. Eur J Sport Sci 2025.
     <https://doi.org/10.1002/ejsc.12185>

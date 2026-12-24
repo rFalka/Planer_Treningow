@@ -80,13 +80,13 @@ void main() {
 
   group('RIR/SIR', () {
     test('osobno dla każdej serii, wspólny albo brak', () {
-      expect(parseReserve('2-2-1'), [2, 2, 1]);
-      expect(parseReserve('2, 2, 1'), [2, 2, 1]);
-      expect(parseReserve(' 3 - 2 '), [3, 2]);
-      expect(parseReserve('2'), [2]);
-      expect(parseReserve('~1'), [1]);
-      expect(parseReserve(''), isEmpty);
-      expect(parseReserve('-'), isEmpty);
+      expect(parseReservePlan('2-2-1').targets, [2, 2, 1]);
+      expect(parseReservePlan('2, 2, 1').targets, [2, 2, 1]);
+      expect(parseReservePlan(' 3 - 2 ').targets, [3, 2]);
+      expect(parseReservePlan('2').targets, [2]);
+      expect(parseReservePlan('~1').targets, [1]);
+      expect(parseReservePlan('').targets, isEmpty);
+      expect(parseReservePlan('-').targets, isEmpty);
     });
 
     test('„A” oznacza serię do upadku z RIR 0', () {
@@ -95,12 +95,12 @@ void main() {
       expect(plan.amrap, {2});
       expect(parseReservePlan('amrap').amrap, {0});
       expect(parseReservePlan('2-1').amrap, isEmpty);
-      expect(parseReserve('3-a'), [3, 0]);
+      expect(parseReservePlan('3-a').targets, [3, 0]);
     });
 
     for (final text in ['dwa', '2-x', '2-', '1.5', '2-AM']) {
       test('odrzuca „$text”', () {
-        expect(() => parseReserve(text), _throwsValidation);
+        expect(() => parseReservePlan(text), _throwsValidation);
       });
     }
   });

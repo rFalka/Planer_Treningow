@@ -40,7 +40,7 @@ class WorkoutScheme {
     WorkoutScheme(
       tr('30/15 w seriach', '30/15 in sets'),
       parseProtocol(
-        '3 × (12 × 30 s, 15 s), 3 min',
+        '3 × (13 × 30 s, 15 s), 3 min',
         warmUp: '10 min',
         coolDown: '5 min',
       ),
