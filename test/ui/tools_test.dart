@@ -135,6 +135,9 @@ void main() {
       expect(find.text('–'), findsNothing);
       expect(find.text('120'), findsOneWidget);
       expect(find.text('142,5'), findsOneWidget);
+      await tester.tap(find.byTooltip('$field: więcej'));
+      await tester.pumpAndSettle();
+      expect(find.text('152,5'), findsNWidgets(2));
       await tester.enterText(_field(field), '0');
       await tester.pumpAndSettle();
       expect(find.text('–'), findsNWidgets(11));

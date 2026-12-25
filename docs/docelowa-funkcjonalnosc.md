@@ -145,14 +145,16 @@ Ustalenia z 23 grudnia 2026 (wersja 0.3.7):
   set, rest-pause / myo-reps, top set z back-offem i EMOM,
 - strony ćwiczenia jednostronnego mogą mieć różną liczbę serii.
 
+Ustalenia z 25 grudnia 2026 (wersja 0.5.0):
+
+- piramida: serie w drodze do top setu, top set i back-off sety w jednym
+  zapisie i na jednym ekranie; serie w drodze zapisują się jak robocze,
+  z powtórzeniami, ciężarem i RIR, a każda seria po top secie może być inna,
+- suma powtórzeń: zadana liczba powtórzeń (np. 30) w dowolnej liczbie serii;
+  większy ciężar aplikacja proponuje, gdy suma zmieściła się w limicie serii.
+
 Zasady liczenia i badania opisuje
 [techniki-specjalistyczne.md](techniki-specjalistyczne.md).
-
-Pomysły na kolejne techniki:
-
-- **piramida**: rozgrzewka do top setu, a potem back-off sety, w jednym
-  zapisie i na jednym ekranie,
-- suma powtórzeń: zadana liczba powtórzeń (np. 30) w dowolnej liczbie serii.
 
 ## 4. Udostępnianie kodem
 
@@ -218,9 +220,11 @@ Aplikacja zapisuje wyniki treningów i pokazuje postępy w osobnej zakładce.
 
 Osobna zakładka z narzędziami, do których nie wchodzi się z ekranu treningu,
 żeby go nie zaśmiecać. Pierwsze narzędzie to kalkulator 1RM, wersja 0.3.2
-dodaje kalkulator talerzy, 0.3.4 minutnik interwałów poza treningiem, a 0.3.6
-analizę plików `.fit`. Kolejne są do omówienia, np. tabela % 1RM
-i przelicznik RIR ↔ RPE.
+dodaje kalkulator talerzy, 0.3.4 minutnik interwałów poza treningiem, 0.3.6
+analizę plików `.fit`, a 0.5.0 tabelę % 1RM i przelicznik RIR ↔ RPE. Tabela ma
+dwa widoki do przełączania: od procentu do powtórzeń i od powtórzeń z zapasem
+do procentu. Skąd są liczby, opisuje
+[tabela-procentow.md](tabela-procentow.md).
 
 ### Analiza pliku .fit
 
@@ -258,6 +262,9 @@ Uwagi autora z testów 0.3.6, zrobione w 0.3.8:
   interwału za duży, gdy interwały były nierówne, różnice, które czasem nie
   zgadzały się z liczbami obok, najbardziej stromy odcinek obcięty do 45%
   i nierozpoznane wędrówki oraz narty.
+
+Wersja 0.5.0 dodaje do serii treningów wykres tętna wszystkich treningów na
+jednej osi i raport z serii dla podopiecznego.
 
 Wzory, progi i sprawdzenie na prawdziwych plikach opisuje
 [analiza-fit.md](analiza-fit.md).
@@ -368,6 +375,9 @@ Wersja 0.4.1 pokazuje opcje w oknach na osobnych kartach, takich jak
 w Narzędziach: układy, protokoły z badań, techniki specjalistyczne, schematy
 i strefy w analizie pliku `.fit`. Wcześniej zlewały się ze sobą na jednym tle.
 
+Wersja 0.5.0 dodaje piramidę i sumę powtórzeń (punkt 3), dwa narzędzia oraz
+wykres i raport z serii treningów (punkt 6).
+
 ## 8. Publikacja
 
 Docelowo aplikacja ma być dostępna w Google Play i App Store.
@@ -398,6 +408,7 @@ Docelowo aplikacja ma być dostępna w Google Play i App Store.
 | **v0.3.7** | menu „Specjalistyczne”: klaster, top set z back-offem, rest-pause / myo-reps, drop set, powtórzenia na czas, AMRAP na czas i EMOM; różna liczba serii na stronę; trening zrobiony samym zegarkiem w historii |
 | **v0.3.8** | rozbudowana analiza plików `.fit`: narzucony schemat treningu, seria treningów tego samego typu, więcej analiz tętna i wydolności, wędrówki z podejściami, ostrzeżenia o niepewnym pomiarze, wiele plików naraz |
 | **v0.4.0** | serie rozgrzewkowe i trening wytrzymałościowy wpisywane w komórkach, część główna z wielu elementów, trzy nowe układy, osobna przerwa i 15 protokołów z badań, „na maksa”, RPE i % FTP, wyraźna zapowiedź następnego odcinka, stały ciężar serii rozgrzewkowej |
+| **v0.5.0** | piramida i suma powtórzeń, tabela % 1RM, przelicznik RIR i RPE, tętno całej serii treningów na jednej osi, raport z serii |
 | do poprawienia | kroki na minutę na poziomach Technogym Climb 1000, gdy autor odczyta je z maszyny ([schody-przewyzszenie.md](schody-przewyzszenie.md)) |
 | **v1.0.0** | wersja w przeglądarce sprawdzona na iPhonie (pierwsza wersja w 0.3.0) |
-| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia, raport z serii treningów i wykresy tętna całej serii na jednej osi, piramida (rozgrzewka do top setu, potem back-off sety) i inne techniki, publikacja w sklepach |
+| później | krótki kod do przepisania i automatyczna synchronizacja z trenerem (serwer), kolejne narzędzia i techniki, publikacja w sklepach |

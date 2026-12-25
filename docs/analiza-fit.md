@@ -178,6 +178,33 @@ Gdy rosła też praca, a tętno doszło do 95% maksymalnego, wniosek
 dopisuje zastrzeżenie: serce nie nadąża wtedy za pracą, więc przeliczone tętno
 maleje także od samego mocniejszego wysiłku.
 
+### Tętno całej serii na jednej osi
+
+Wykres ma dwa widoki. Im późniejszy trening, tym mocniejszy odcień linii.
+
+- **Cały trening**: pierwsze interwały zaczynają się w tym samym miejscu,
+  a trening z krótszą rozgrzewką dostaje z przodu pusty czas. Bez interwałów
+  wszystkie treningi zaczynają się od startu.
+- **Średni interwał**: z każdego treningu jedna linia, średnia ze wszystkich
+  jego interwałów i przerw po nich, sekunda po sekundzie.
+  - Wysiłek liczy się od początku interwału, a przerwa od jego końca. Gdy
+    interwały różnią się o kilka sekund, spadek tętna się nie rozmywa.
+  - Wysiłek trwa na wykresie tyle, ile najkrótszy interwał z całej serii.
+  - Ostatni interwał liczy się tylko wtedy, gdy zapis trwał po nim tak długo
+    jak najkrótsza przerwa.
+  - Widoku nie ma, gdy w którymś treningu najdłuższy interwał jest o ponad
+    połowę dłuższy od najkrótszego, np. w piramidzie 1-2-3-2-1 min.
+
+Liczba przy dacie to tętno pod koniec interwałów, to samo co w tabeli
+treningów, a po wskazaniu chwili na wykresie tętno z tej chwili.
+
+### Raport z serii
+
+Raport ma te same liczby co ekran, jako obraz albo wiadomość. Wniosek pochodzi
+z wskaźnika wybranego na ekranie. Objaśnienia dla trenera zostają na ekranie,
+ale zastrzeżenie, że zmiana mogła wyjść z samych wahań albo z mocniejszego
+wysiłku, jest zawsze razem z wnioskiem.
+
 ## Niepewny pomiar tętna
 
 Program mówi o tym sam, zanim ktoś wyciągnie wnioski:
@@ -220,6 +247,8 @@ Oryginał zostaje nietknięty, więc każdą poprawkę da się cofnąć.
 ## Porównanie dwóch plików
 
 - Starszy trening jest zawsze pierwszy, a różnica to nowszy minus starszy.
+- Wykresy nakładają się tak samo jak w serii: od pierwszego interwału albo od
+  startu.
 - Strefy i sposób podziału są te same dla obu.
 - Wniosek na górze porównuje tętno przy tej samej pracy, liczone tak jak
   w serii. Różnicę poniżej 3% nazywa zwykłymi wahaniami z dnia na dzień
@@ -242,6 +271,7 @@ Pliki nie są w repozytorium, a testy budują własne.
 | Interwały | z 12 treningów na schodach znalezione we wszystkich 10 interwałowych i w żadnym z dwóch ciągłych; w zwykłych biegach i jazdach rzadko |
 | Granice z samego tętna | w większości do 15 s od tych z kroków |
 | Uzupełnianie ciszy | w plikach z wioślarza brakowało 11–34% tętna, teraz do 2%, więc TRIMP z nich był wcześniej za niski |
+| Nakładanie serii | siedem treningów 4 × 4 min na schodach: pierwsze interwały w tym samym miejscu, a średni interwał pokazuje różnice, których nie widać na całym treningu |
 | 41 losowych treningów autora | wędrówki, schody, bieżnia, wioślarz, basen, rower i narty; wszystkie się otwierają, a znalezione na nich błędy opisuje wersja 0.3.8 w [planie wersji](docelowa-funkcjonalnosc.md) |
 
 ## Czego nie traktować jako pewnik

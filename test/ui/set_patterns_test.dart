@@ -184,6 +184,9 @@ void main() {
       expect(find.text('Zapisuj ciężar'), findsNothing);
       expect(_field('RIR'), findsNothing);
       expect(_field('Tempo'), findsOneWidget);
+      // Procent top setu to zawsze 100, więc nie ma czego wpisywać.
+      expect(cell('Top set: % top setu'), findsNothing);
+      expect(find.text('100%'), findsOneWidget);
 
       await tester.enterCell('Top set: powtórzenia', '2,4');
       expect(tester.textIn('Top set: powtórzenia'), '2-4');
