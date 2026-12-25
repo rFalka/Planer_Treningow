@@ -90,7 +90,14 @@ String formatSigned(int change) => change > 0
     : '0';
 
 /// Tekst, którego nie wolno złamać na końcu wiersza, np. „przerwa 2 min”.
-String noBreak(String text) => text.replaceAll(' ', '\u00A0');
+String noBreak(String text) => _keepRanges(text.replaceAll(' ', '\u00A0'));
+
+/// Zakres, np. „6–8”, którego wiersz nie łamie po kresce. Niewidoczny znak
+/// łączący jest w czcionce aplikacji.
+String _keepRanges(String text) =>
+    text.replaceAllMapped(_range, (match) => '${match[1]}–\u2060');
+
+final _range = RegExp(r'(\d)–(?=\d)');
 
 /// Pozycje rozdzielone kropkami, w których wiersz łamie się tylko między
 /// nimi: „53 min · RPE 9” nigdy nie zostawi samej dziewiątki.
@@ -98,11 +105,12 @@ String keepItems(String text) => text.split(' · ').map(noBreak).join(' · ');
 
 /// Tekst, w którym wiersz nie łamie się między liczbą a tym, czego dotyczy:
 /// „4 × 3–5”, „95 kg”, „2 min Z1”, „70% HRmax”, „RIR 2” ani „co 1 min”.
-String keepUnits(String text) => text
-    .replaceAllMapped(_product, (match) => '${match[1]}\u00A0×\u00A0')
-    .replaceAllMapped(_unit, (match) => '${match[1]}\u00A0')
-    .replaceAllMapped(_zoned, (match) => '${match[1]}\u00A0')
-    .replaceAllMapped(_leadIn, (match) => '${match[1]}\u00A0');
+String keepUnits(String text) =>
+    _keepRanges(text)
+        .replaceAllMapped(_product, (match) => '${match[1]}\u00A0×\u00A0')
+        .replaceAllMapped(_unit, (match) => '${match[1]}\u00A0')
+        .replaceAllMapped(_zoned, (match) => '${match[1]}\u00A0')
+        .replaceAllMapped(_leadIn, (match) => '${match[1]}\u00A0');
 
 /// „2” z zapisu „P: 3, L: 2 × 8 powt.” należy do stron, a nie do powtórzeń.
 final _product = RegExp(r'(?<!: )\b(\d+) × (?=\d)');

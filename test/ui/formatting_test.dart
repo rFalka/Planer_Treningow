@@ -2,9 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/ui/formatting.dart';
 import 'package:planer_treningow/ui/widgets/chart_axis.dart';
 
-/// Miejsca, w których wiersz może się złamać, zaznaczone jako „|”.
-String _breaks(String text) =>
-    keepUnits(text).replaceAll(' ', '|').replaceAll('\u00A0', ' ');
+/// Miejsca, w których wiersz może się złamać, zaznaczone jako „|”: spacje
+/// i kreski, za którymi nie ma znaku łączącego.
+String _breaks(String text) => _mark(keepUnits(text));
+
+String _mark(String text) => text
+    .replaceAll(' ', '|')
+    .replaceAll('\u00A0', ' ')
+    .replaceAll(RegExp('–(?!\u2060)'), '–|')
+    .replaceAll('\u2060', '');
 
 void main() {
   test('czas ma godziny dopiero od 100 minut', () {
@@ -66,6 +72,12 @@ void main() {
       _breaks('4 × 30 s Z5, przerwa 2 min Z1'),
       '4 × 30 s Z5,|przerwa|2 min Z1',
     );
+  });
+
+  test('zakres nie łamie się po kresce', () {
+    expect(_breaks('6–8 × 90%, 10–12 × 80%'), '6–8 × 90%,|10–12 × 80%');
+    expect(_mark(noBreak('tętno 152–171')), 'tętno 152–171');
+    expect(_mark('6–8'), '6–|8');
   });
 
   test('nawias i strony łamią się przed sobą, a nie w środku', () {

@@ -37,7 +37,8 @@ flutter:
     - assets/plans/
     - assets/fonts/Inter-OFL.txt
   fonts:
-    # Krój o zmiennej grubości, okrojony do liter łacińskich.
+    # Krój o zmiennej grubości, okrojony do liter łacińskich. Ma też znak
+    # łączący U+2060, żeby wiersz nie łamał się w środku zakresu.
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter.ttf
