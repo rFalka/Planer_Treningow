@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
@@ -110,6 +111,132 @@ void main() {
     await tester.enterText(_field('Obciążenie (kg)'), '');
     await tester.pumpAndSettle();
     expect(find.text('Szacowany 1RM'), findsOneWidget);
+  });
+
+  group('tabela % 1RM', () {
+    const field = 'Twój 1RM (kg)';
+
+    /// Pole siatki z nazwą dla czytnika ekranu.
+    Finder cell(String label) => find.bySemanticsLabel(label);
+
+    testWidgets('od procentu podaje ciężar, wzór i zakres z badań', (
+      tester,
+    ) async {
+      await openCalculator(tester, name: 'Tabela % 1RM');
+      expect(find.text('80%'), findsOneWidget);
+      expect(find.text('7–13'), findsOneWidget);
+      // Bez 1RM zostają same procenty.
+      expect(find.text('–'), findsNWidgets(11));
+
+      await tester.enterText(_field(field), '150');
+      await tester.pumpAndSettle();
+      expect(find.text('–'), findsNothing);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.text('142,5'), findsOneWidget);
+      await tester.enterText(_field(field), '0');
+      await tester.pumpAndSettle();
+      expect(find.text('–'), findsNWidgets(11));
+    });
+
+    testWidgets('od powtórzeń z zapasem podaje procent, w RIR albo RPE', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openCalculator(tester, name: 'Tabela % 1RM');
+      await tester.tap(find.text('Od powtórzeń'));
+      await tester.pumpAndSettle();
+      expect(cell('5 powt., RIR 2, 81%'), findsOneWidget);
+      await tester.enterText(_field(field), '120');
+      await tester.pumpAndSettle();
+      expect(cell('5 powt., RIR 2, 81%, 97,5 kg'), findsOneWidget);
+
+      await tester.tap(find.text('RPE'));
+      await tester.pumpAndSettle();
+      expect(cell('5 powt., RPE 8, 81%, 97,5 kg'), findsOneWidget);
+      expect(find.text('RIR 0'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('z kalkulatora 1RM przechodzi z gotowym wynikiem', (
+      tester,
+    ) async {
+      await openCalculator(tester);
+      await tester.enterText(_field('Ciężar (kg)'), '100');
+      await tester.enterText(_field('Powtórzenia'), '5');
+      await tester.pumpAndSettle();
+      final button = find.text('Tabela % tego 1RM');
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_field(field)).controller!.text, '116,5');
+    });
+
+    testWidgets('mieści się na wąskim telefonie', (tester) async {
+      await openCalculator(tester, name: 'Tabela % 1RM');
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.enterText(_field(field), '222,5');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Od powtórzeń'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('RIR i RPE', () {
+    final text = find.byType(TextField);
+
+    testWidgets('przelicza zapis z planu i pozwala go skopiować', (
+      tester,
+    ) async {
+      final copied = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+          return null;
+        },
+      );
+      await openCalculator(tester, name: 'RIR i RPE');
+      await tester.enterText(text, '7-8-9');
+      await tester.pumpAndSettle();
+      expect(find.text('3-2-1'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kopiuj wynik'));
+      await tester.pumpAndSettle();
+      expect(copied.single, {'text': '3-2-1'});
+      expect(find.text('Skopiowano: 3-2-1'), findsOneWidget);
+    });
+
+    testWidgets('zmiana kierunku odwraca wynik', (tester) async {
+      await openCalculator(tester, name: 'RIR i RPE');
+      await tester.enterText(text, '7-8,5');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('których jest się pewnym'), findsOneWidget);
+      await tester.tap(find.text('RIR → RPE'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(text).controller!.text, '3-1');
+      expect(find.text('7-9'), findsOneWidget);
+      expect(find.textContaining('których jest się pewnym'), findsNothing);
+    });
+
+    testWidgets('mówi, czego nie rozumie, i pokazuje całą skalę', (
+      tester,
+    ) async {
+      await openCalculator(tester, name: 'RIR i RPE');
+      expect(find.text('5–6'), findsOneWidget);
+      expect(
+        find.text('Maksimum: ani powtórzenia, ani kilograma więcej'),
+        findsOneWidget,
+      );
+      await tester.enterText(text, '3');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('RPE podaj od 5 do 10'), findsOneWidget);
+      expect(find.byTooltip('Kopiuj wynik'), findsNothing);
+    });
   });
 
   group('kalkulator talerzy', () {

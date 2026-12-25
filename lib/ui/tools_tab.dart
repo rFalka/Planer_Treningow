@@ -5,8 +5,10 @@ import '../data/history_repository.dart';
 import '../data/plan_repository.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import 'effort_scale_screen.dart';
 import 'interval_timer_screen.dart';
 import 'one_rep_max_screen.dart';
+import 'percent_table_screen.dart';
 import 'plate_calculator_screen.dart';
 import 'recording/recording_screen.dart';
 import 'text_sharing.dart';
@@ -57,6 +59,28 @@ class ToolsTab extends StatelessWidget {
                   'other rep counts',
             ),
             open: (_) => OneRepMaxScreen(loadBodyWeight: _latestBodyWeight),
+          ),
+          const SizedBox(height: OptionCard.gap),
+          _ToolCard(
+            icon: Icons.percent_rounded,
+            title: tr('Tabela % 1RM', '% 1RM table'),
+            description: tr(
+              'Ile powtórzeń z danym procentem i jaki ciężar na 5 powtórzeń '
+                  'z RIR 2',
+              'How many reps at a percentage, and what weight for 5 reps at '
+                  'RIR 2',
+            ),
+            open: (_) => const PercentTableScreen(),
+          ),
+          const SizedBox(height: OptionCard.gap),
+          _ToolCard(
+            icon: Icons.swap_horiz_rounded,
+            title: tr('RIR i RPE', 'RIR and RPE'),
+            description: tr(
+              'Przelicza zapis z planu, np. RPE 7-8-9 na RIR 3-2-1',
+              'Converts plan notation, e.g. RPE 7-8-9 to RIR 3-2-1',
+            ),
+            open: (_) => EffortScaleScreen(sharing: sharing),
           ),
           const SizedBox(height: OptionCard.gap),
           _ToolCard(

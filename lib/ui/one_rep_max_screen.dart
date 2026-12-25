@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/formatting.dart';
 import '../domain/language.dart';
 import '../domain/progress.dart';
+import 'percent_table_screen.dart';
 import 'theme.dart';
 import 'widgets/large_title_bar.dart';
 import 'widgets/number_field.dart';
@@ -188,6 +189,19 @@ class _OneRepMaxScreenState extends State<OneRepMaxScreen> {
             const SizedBox(height: 16),
             _RepsTable(oneRepMax: max, bodyWeight: _bodyWeight),
             const SizedBox(height: 12),
+            // Z masą ciała tabela musiałaby liczyć obciążenie, a nie ciężar.
+            if (!_withBody) ...[
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PercentTableScreen(oneRepMaxKg: max),
+                  ),
+                ),
+                icon: const Icon(Icons.percent_rounded),
+                label: Text(tr('Tabela % tego 1RM', '% table for this 1RM')),
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(
               tr(
                 'Wzór Epleya z doliczonym RIR: '
