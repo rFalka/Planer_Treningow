@@ -209,6 +209,61 @@ void main() {
       );
     });
 
+    testWidgets('RIR wybiera się do 5, a wyższy z planu też jest na liście', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        exercises: [
+          _pyramid(before: [_row(8, 0.5, rir: 7)], after: [_row(8, 0.8)]),
+        ],
+      );
+      await _tap(tester, find.text('Przysiad'));
+      Future<List<String>> choices(String label) async {
+        await _tap(tester, find.byTooltip(label));
+        final all = [
+          for (var reserve = 0; reserve < 10; reserve++) 'RIR $reserve',
+        ].where((name) => find.text(name).evaluate().isNotEmpty).toList();
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        return all;
+      }
+
+      expect(await choices('Po top secie, seria 1: bez RIR'), [
+        for (var reserve = 0; reserve <= 5; reserve++) 'RIR $reserve',
+      ]);
+      expect(await choices('W drodze do top setu, seria 1: RIR 7'), [
+        for (var reserve = 0; reserve <= 7; reserve++) 'RIR $reserve',
+      ]);
+    });
+
+    testWidgets('do pełnej piramidy nie da się nic dodać', (tester) async {
+      // Siedemnaście serii w drodze, top set i jedna lżejsza to o jedną mniej
+      // niż najwięcej.
+      await open(
+        tester,
+        exercises: [
+          _pyramid(
+            before: [for (var set = 0; set < 17; set++) _row(5, 0.5)],
+            after: [_row(8, 0.8)],
+          ),
+        ],
+      );
+      await _tap(tester, find.text('Przysiad'));
+      final label = find.bySemanticsLabel('Dodaj serię: po top secie');
+      TextButton add() => tester.widget(
+        find
+            .ancestor(
+              of: label,
+              matching: find.byWidgetPredicate((w) => w is TextButton),
+            )
+            .first,
+      );
+      expect(add().enabled, isTrue);
+      await _tap(tester, label);
+      expect(add().enabled, isFalse);
+    });
+
     testWidgets('nowa seria bierze RIR sąsiedniej i czeka na liczby', (
       tester,
     ) async {
@@ -411,6 +466,36 @@ void main() {
       expect(inCard('10–12 powt. × 80 kg'), findsOneWidget);
       expect(inCard('80% · RIR 2'), findsOneWidget);
       expect(inCard('top set · RIR 1'), findsOneWidget);
+      // Bieżąca seria ma znak zamiast numeru.
+      expect(
+        ['1', '2', '3', '4', '5'].where((n) => inCard(n).evaluate().isNotEmpty),
+        ['2', '3', '4'],
+      );
+    });
+
+    testWidgets('rysunek wyróżnia bieżącą serię i te zrobione', (tester) async {
+      await open(tester, [_pyramid(rest: Duration.zero)]);
+      List<Color> bars() => [
+        for (final bar in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(PyramidShape),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          (bar.decoration as BoxDecoration).color!,
+      ];
+      final colors = Theme.of(tester.element(find.byType(PyramidShape)))
+          .colorScheme;
+      final (done, now) = (colors.secondary, colors.primary);
+      final [first, ...rest] = bars();
+      expect(first, now);
+      expect(rest.toSet(), hasLength(1));
+      expect(rest, isNot(contains(now)));
+
+      await enter(tester, 'Ciężar top setu', '100');
+      await save(tester);
+      expect(bars().take(2), [done, now]);
+      expect(bars().skip(2), rest.skip(1));
     });
 
     testWidgets('lżejsze serie liczą się z tego, co wyszło', (tester) async {

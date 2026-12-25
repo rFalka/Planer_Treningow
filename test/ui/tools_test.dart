@@ -5,7 +5,9 @@ import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/set_result.dart';
 import 'package:planer_treningow/ui/app.dart';
 import 'package:planer_treningow/ui/settings_controller.dart';
+import 'package:planer_treningow/ui/widgets/choice_pill.dart';
 import 'package:planer_treningow/ui/widgets/number_field.dart';
+import 'package:planer_treningow/ui/widgets/segmented_pills.dart';
 
 import 'fakes.dart';
 
@@ -143,15 +145,27 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await openCalculator(tester, name: 'Tabela % 1RM');
+      SegmentedPills views() => tester.widget(find.byType(SegmentedPills));
+      expect(views().selected, 0);
       await tester.tap(find.text('Od powtórzeń'));
       await tester.pumpAndSettle();
+      expect(views().selected, 1);
+      expect(cell('1 powt., RIR 0, 100%'), findsOneWidget);
       expect(cell('5 powt., RIR 2, 81%'), findsOneWidget);
       await tester.enterText(_field(field), '120');
       await tester.pumpAndSettle();
       expect(cell('5 powt., RIR 2, 81%, 97,5 kg'), findsOneWidget);
 
+      List<String> chosen() => [
+        for (final pill in tester.widgetList<ChoicePill>(
+          find.byType(ChoicePill),
+        ))
+          if (pill.isSelected) pill.label,
+      ];
+      expect(chosen(), ['RIR']);
       await tester.tap(find.text('RPE'));
       await tester.pumpAndSettle();
+      expect(chosen(), ['RPE']);
       expect(cell('5 powt., RPE 8, 81%, 97,5 kg'), findsOneWidget);
       expect(find.text('RIR 0'), findsNothing);
       semantics.dispose();
@@ -190,17 +204,28 @@ void main() {
   group('RIR i RPE', () {
     final text = find.byType(TextField);
 
+    /// Schowek, w którym zostaje to, co skopiowano; [isDenied] udaje
+    /// przeglądarkę, która nie dała do niego dostępu.
+    List<Object?> clipboardOf(WidgetTester tester, {bool isDenied = false}) {
+      final copied = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (isDenied) throw PlatformException(code: 'denied');
+          copied.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return copied;
+    }
+
     testWidgets('przelicza zapis z planu i pozwala go skopiować', (
       tester,
     ) async {
-      final copied = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') copied.add(call.arguments);
-          return null;
-        },
-      );
+      final copied = clipboardOf(tester);
       await openCalculator(tester, name: 'RIR i RPE');
       await tester.enterText(text, '7-8-9');
       await tester.pumpAndSettle();
@@ -211,8 +236,19 @@ void main() {
       expect(find.text('Skopiowano: 3-2-1'), findsOneWidget);
     });
 
+    testWidgets('bez dostępu do schowka mówi, co zrobić', (tester) async {
+      clipboardOf(tester, isDenied: true);
+      await openCalculator(tester, name: 'RIR i RPE');
+      await tester.enterText(text, '8');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Kopiuj wynik'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nie udało się skopiować'), findsOneWidget);
+    });
+
     testWidgets('zmiana kierunku odwraca wynik', (tester) async {
       await openCalculator(tester, name: 'RIR i RPE');
+      expect(find.text('np. 7-8-9'), findsOneWidget);
       await tester.enterText(text, '7-8,5');
       await tester.pumpAndSettle();
       expect(find.textContaining('których jest się pewnym'), findsOneWidget);
@@ -220,6 +256,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(text).controller!.text, '3-1');
       expect(find.text('7-9'), findsOneWidget);
+      expect(find.text('np. 3-2-1'), findsOneWidget);
       expect(find.textContaining('których jest się pewnym'), findsNothing);
     });
 

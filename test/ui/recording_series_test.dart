@@ -125,6 +125,10 @@ void main() {
       [180, 176, 172, 168],
     );
     expect(chart().ranges, hasLength(4));
+    // Pasmo zwykłych wahań to co najmniej 3 uderzenia w obie strony.
+    for (final (:low, :high) in chart().ranges!) {
+      expect(high - low, greaterThanOrEqualTo(6));
+    }
 
     await tool.tapText('Od 90% maks. w interwałach');
     // Do 180 dochodzi tylko pierwszy: cztery interwały po ok. 4 min.
@@ -171,6 +175,10 @@ void main() {
           ('22 cze', '168'),
         ]) ...[date, beats],
       ]);
+      // Na telefonie mieszczą się trzy treningi obok siebie.
+      double top(String date) => tester.getTopLeft(entry(date)).dy;
+      expect(top('15 cze'), top('1 cze'));
+      expect(top('22 cze'), greaterThan(top('1 cze')));
       expect(chart(tester).bands, hasLength(4));
       final lines = chart(tester).lines;
       expect(
@@ -254,6 +262,24 @@ void main() {
       expect(inCard('1 cze – 22 cze 2026'), findsOneWidget);
       // Wniosek jest z wybranego wskaźnika.
       expect(inCard('Bez wyraźnej zmiany'), findsOneWidget);
+      // W tabeli pogrubiona jest tylko wyraźna zmiana.
+      List<(String, FontWeight?)> row(String label) => [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.ancestor(of: inCard(label), matching: find.byType(Row)),
+            matching: find.byType(Text),
+          ),
+        ))
+          (text.data!, text.style?.fontWeight),
+      ];
+      final beats = row('Tętno przy tej samej pracy');
+      expect(
+        [for (final (text, _) in beats) text],
+        ['Tętno przy tej samej pracy', '180', '168', '−12'],
+      );
+      expect(beats.last.$2, FontWeight.w700);
+      expect(beats[1].$2, isNot(FontWeight.w700));
+      expect(row('Tempo').last.$2, isNot(FontWeight.w700));
       expect(inCard('Tętno: cały trening'), findsOneWidget);
       expect(inCard('Tętno: średni interwał'), findsOneWidget);
       expect(find.byType(TimeChart), findsNWidgets(2));
@@ -498,5 +524,11 @@ void main() {
       await tool.tapText(metric);
       tool.expectEnglish();
     }
+    await tool.tapText('Average interval');
+    tool.expectEnglish();
+    await tool.tapText('Series report');
+    tool.expectEnglish();
+    await tool.tapText('Message');
+    tool.expectEnglish();
   });
 }
