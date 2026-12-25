@@ -18,7 +18,7 @@ RecordingAnalysis _analysisOf(Recording recording) => RecordingAnalysis(
 
 RecordingReport _report(
   Recording recording, {
-  Set<ReportSection>? sections,
+  Set<RecordingSection>? sections,
   String comment = '',
   String author = '',
 }) {
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('wyłączone części znikają', () {
-    final report = _report(stairs, sections: const {ReportSection.chart});
+    final report = _report(stairs, sections: const {RecordingSection.chart});
     expect(report.average, isNull);
     expect(report.intervals, isEmpty);
     expect(report.metrics, isEmpty);
@@ -76,26 +76,26 @@ void main() {
   });
 
   test('do wyboru są tylko części, na które są dane', () {
-    List<ReportSection> sectionsOf(Recording recording) =>
+    List<RecordingSection> sectionsOf(Recording recording) =>
         RecordingReport.sectionsOf(_analysisOf(recording));
-    expect(sectionsOf(stairs), ReportSection.values);
+    expect(sectionsOf(stairs), RecordingSection.values);
     expect(
       sectionsOf(
         recordingOf(const [(1200, 0.6)], channels: const {Channel.speed}),
       ),
-      [ReportSection.chart],
+      [RecordingSection.chart],
     );
     // Bez tętna maksymalnego nie ma stref.
     expect(
       sectionsOf(recordingOf(const [(1200, 0.6)])),
-      isNot(contains(ReportSection.zones)),
+      isNot(contains(RecordingSection.zones)),
     );
   });
 
   test('średni czas to zwykła średnia, a tempo i tętno są z całej pracy', () {
     final average = RecordingReport(
       RecordingAnalysis(recording: pyramid(), split: WorkoutSplit(pyramidWork)),
-      sections: const {ReportSection.intervals},
+      sections: const {RecordingSection.intervals},
     ).average!;
     expect(
       (average.time, average.work, average.average),

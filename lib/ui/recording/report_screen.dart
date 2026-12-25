@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/app_settings.dart';
 import '../../domain/errors.dart';
 import '../../domain/language.dart';
-import '../../domain/recording/recording_analysis.dart';
 import '../file_exchange.dart';
 import '../settings_controller.dart';
 import '../text_sharing.dart';
@@ -16,25 +15,40 @@ import '../theme.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/segmented_pills.dart';
 import '../widgets/send_bar.dart';
-import 'recording_report.dart';
+import 'report.dart';
 import 'report_card.dart';
 
+/// Tworzy raport z tego, co trener wybrał i dopisał na ekranie.
+typedef ReportWriter = Report Function({
+  required Set<ReportSection> sections,
+  required String comment,
+  required String author,
+});
+
 /// Raport dla podopiecznego: obraz albo wiadomość, z komentarzem trenera.
+///
+/// Ekran nie wie, o czym jest raport. Dostaje tylko części do wyboru
+/// i [write], które go z nich układa.
 class ReportScreen extends StatefulWidget {
   const ReportScreen({
     super.key,
-    required this.analysis,
+    required this.sections,
+    required this.write,
     required this.sharing,
   });
 
   static Route<void> route({
-    required RecordingAnalysis analysis,
+    required List<ReportSection> sections,
+    required ReportWriter write,
     required TextSharing sharing,
   }) => MaterialPageRoute(
-    builder: (_) => ReportScreen(analysis: analysis, sharing: sharing),
+    builder: (_) =>
+        ReportScreen(sections: sections, write: write, sharing: sharing),
   );
 
-  final RecordingAnalysis analysis;
+  /// Części, które da się pominąć. Na początku są wszystkie.
+  final List<ReportSection> sections;
+  final ReportWriter write;
   final TextSharing sharing;
 
   @override
@@ -42,10 +56,7 @@ class ReportScreen extends StatefulWidget {
 }
 
 class _ReportScreenState extends State<ReportScreen> {
-  late final List<ReportSection> _available = RecordingReport.sectionsOf(
-    widget.analysis,
-  );
-  late Set<ReportSection> _sections = _available.toSet();
+  late Set<ReportSection> _sections = widget.sections.toSet();
   final _comment = TextEditingController();
 
   /// Obraz do wysłania powstaje z tego, co widać w podglądzie.
@@ -64,17 +75,14 @@ class _ReportScreenState extends State<ReportScreen> {
         : {..._sections, section};
   });
 
-  RecordingReport _reportFor(AppSettings settings) => RecordingReport(
-    widget.analysis,
-    sections: _sections,
-    comment: _comment.text,
-    author: settings.authorName,
-  );
-
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context).current;
-    final report = _reportFor(settings);
+    final report = widget.write(
+      sections: _sections,
+      comment: _comment.text,
+      author: settings.authorName,
+    );
     return Scaffold(
       appBar: LargeTitleBar(title: tr('Raport', 'Report')),
       // Cały raport musi powstać naraz, bo z podglądu robi się obraz.
@@ -89,14 +97,13 @@ class _ReportScreenState extends State<ReportScreen> {
               selected: _isImage ? 0 : 1,
               onSelected: (index) => setState(() => _isImage = index == 0),
             ),
-            if (_available.isNotEmpty)
+            if (widget.sections.isNotEmpty)
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final section in _available)
-                    // Wykresu w wiadomości nie ma.
-                    if (_isImage || section != ReportSection.chart)
+                  for (final section in widget.sections)
+                    if (_isImage || section.isInMessage)
                       FilterChip(
                         label: Text(section.label),
                         selected: _sections.contains(section),
@@ -141,15 +148,12 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
-  Future<void> _sendImage(RecordingReport report) async {
+  Future<void> _sendImage(Report report) async {
     final files = FilesScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final day = report.analysis.recording.hasDate
-        ? '-${report.analysis.recording.start.toLocal()}'.split(' ').first
-        : '';
     try {
       final isDone = await files.sendImage(
-        '${tr('trening', 'workout')}$day.png',
+        '${report.fileName}.png',
         await _renderImage(),
       );
       if (!isDone || files.canSend) return;
@@ -187,7 +191,7 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  Future<void> _sendText(RecordingReport report) async {
+  Future<void> _sendText(Report report) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await widget.sharing.send(
@@ -208,7 +212,7 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  Future<void> _copy(RecordingReport report) async {
+  Future<void> _copy(Report report) async {
     final messenger = ScaffoldMessenger.of(context);
     String result;
     try {
@@ -234,7 +238,7 @@ class _ImagePreview extends StatelessWidget {
     required this.imageKey,
   });
 
-  final RecordingReport report;
+  final Report report;
   final AppSettings settings;
   final GlobalKey imageKey;
 

@@ -39,6 +39,7 @@ import 'interval_numbers_card.dart';
 import 'parts_card.dart';
 import 'recording_explanations.dart';
 import 'recording_picker.dart';
+import 'recording_report.dart';
 import 'recording_start_view.dart';
 import 'recording_summary_card.dart';
 import 'report_screen.dart';
@@ -157,6 +158,20 @@ class _RecordingScreenState extends State<RecordingScreen> {
     await Navigator.of(context)
         .push(SeriesScreen.route(series: series, opened: analysis));
   }
+
+  void _report(RecordingAnalysis analysis) => Navigator.of(context).push(
+    ReportScreen.route(
+      sections: RecordingReport.sectionsOf(analysis),
+      write: ({required sections, required comment, required author}) =>
+          RecordingReport(
+            analysis,
+            sections: sections,
+            comment: comment,
+            author: author,
+          ),
+      sharing: widget.sharing,
+    ),
+  );
 
   void _show(Recording recording) {
     _others = const [];
@@ -315,9 +330,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
         hasSeries: _others.isNotEmpty,
         onCompare: _compare,
         onSeries: () => _showSeries(_others),
-        onReport: () => Navigator.of(
-          context,
-        ).push(ReportScreen.route(analysis: analysis, sharing: widget.sharing)),
+        onReport: () => _report(analysis),
       ),
       gap,
       ChannelChartsCard(

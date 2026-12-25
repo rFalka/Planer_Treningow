@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../domain/formatting.dart';
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/heart_rate_zones.dart';
@@ -8,24 +10,31 @@ import '../../domain/recording/recording_analysis.dart';
 import '../../domain/time_range.dart';
 import '../formatting.dart';
 import '../widgets/heart_rate_metrics.dart';
+import 'recording_report_parts.dart';
+import 'report.dart';
+import 'report_blocks.dart';
 
-/// Część raportu, którą można pominąć.
-enum ReportSection {
+/// Części raportu z jednego treningu.
+enum RecordingSection implements ReportSection {
   chart,
   intervals,
   metrics,
   zones;
 
+  @override
   String get label => switch (this) {
     chart => tr('Wykres', 'Chart'),
     intervals => tr('Interwały', 'Intervals'),
     metrics => tr('Tętno', 'Heart rate'),
     zones => tr('Strefy', 'Zones'),
   };
+
+  @override
+  bool get isInMessage => this != chart;
 }
 
-/// Liczba z podpisem.
-typedef ReportFact = ({String label, String value});
+/// Czas w jednej strefie tętna i jaka to część całości.
+typedef ReportZone = ({String name, String range, String clock, double share});
 
 /// Interwał w raporcie. Brakujące pomiary są puste.
 typedef ReportInterval = ({
@@ -36,45 +45,46 @@ typedef ReportInterval = ({
   String? highest,
 });
 
-/// Podsumowanie treningu dla podopiecznego.
+/// Podsumowanie jednego treningu.
 ///
-/// Wiadomość i obraz biorą treść stąd, więc zawsze mówią to samo. Trasy nie
-/// ma w żadnym z nich, bo zdradza, gdzie ktoś mieszka.
-class RecordingReport {
+/// Trasy nie ma ani w wiadomości, ani na obrazie, bo zdradza, gdzie ktoś
+/// mieszka.
+class RecordingReport extends Report {
   RecordingReport(
     this.analysis, {
-    required this.sections,
-    String comment = '',
-    this.author = '',
-  }) : comment = comment.trim();
+    required super.sections,
+    super.comment,
+    super.author,
+  });
 
   final RecordingAnalysis analysis;
-  final Set<ReportSection> sections;
-
-  /// Kilka słów od trenera.
-  final String comment;
-
-  /// Podpis trenera; pusty, gdy go nie podał.
-  final String author;
 
   /// Części, na które są dane w tym pliku.
-  static List<ReportSection> sectionsOf(RecordingAnalysis analysis) => [
-    if (analysis.recording.charted.isNotEmpty) ReportSection.chart,
-    if (analysis.split.hasIntervals) ReportSection.intervals,
+  static List<RecordingSection> sectionsOf(RecordingAnalysis analysis) => [
+    if (analysis.recording.charted.isNotEmpty) RecordingSection.chart,
+    if (analysis.split.hasIntervals) RecordingSection.intervals,
     if (analysis.heartRate case final heart?) ...[
-      if (heartRateMetrics(heart).isNotEmpty) ReportSection.metrics,
-      if (heart.timeInZones != null) ReportSection.zones,
+      if (heartRateMetrics(heart).isNotEmpty) RecordingSection.metrics,
+      if (heart.timeInZones != null) RecordingSection.zones,
     ],
   ];
 
   Recording get _recording => analysis.recording;
   HeartRateAnalysis? get _heart => analysis.heartRate;
 
+  @override
   String get title => _recording.activity.label;
 
   /// Data i godzina; `null`, gdy zegarek jej nie znał.
+  @override
   String? get date =>
       _recording.hasDate ? formatDateTime(_recording.start.toLocal()) : null;
+
+  @override
+  String get fileName => [
+    tr('trening', 'workout'),
+    if (_recording.hasDate) Report.dayOf(_recording.start),
+  ].join('-');
 
   late final List<ReportFact> facts = [
     (label: tr('Czas', 'Time'), value: formatClock(_recording.length)),
@@ -98,7 +108,7 @@ class RecordingReport {
   /// Więcej wierszy byłoby na telefonie za drobne, więc zostaje średnia.
   static const _mostIntervals = 10;
 
-  List<TimeRange> get _work => sections.contains(ReportSection.intervals)
+  List<TimeRange> get _work => sections.contains(RecordingSection.intervals)
       ? analysis.split.work
       : const [];
 
@@ -138,21 +148,18 @@ class RecordingReport {
 
   /// Wskaźniki tętna z objaśnieniami.
   late final List<Metric> metrics = switch (_heart) {
-    final heart? when sections.contains(ReportSection.metrics) =>
+    final heart? when sections.contains(RecordingSection.metrics) =>
       heartRateMetrics(heart),
     _ => const [],
   };
 
   /// Czas w strefach, od najwyższej; pusty, gdy ich nie ma.
-  late final List<({String name, String range, String clock, double share})>
-  zones = () {
+  late final List<ReportZone> zones = () {
     final (zones, times) = (_heart?.zones, _heart?.timeInZones);
-    if (!sections.contains(ReportSection.zones) ||
+    if (!sections.contains(RecordingSection.zones) ||
         zones == null ||
         times == null) {
-      return const <
-        ({String name, String range, String clock, double share})
-      >[];
+      return const <ReportZone>[];
     }
     final all = times.fold(Duration.zero, (sum, time) => sum + time);
     final clocks = formatClocks(times);
@@ -169,12 +176,49 @@ class RecordingReport {
     ];
   }();
 
-  /// Cały raport jako zwykły tekst do komunikatora.
-  String get message {
+  @override
+  List<Widget> get parts => [
+    ReportFacts(facts),
+    if (sections.contains(RecordingSection.chart)) ReportCharts(analysis),
+    if (average case final average?) _intervalTable(average),
+    if (metrics.isNotEmpty) ReportMetrics(metrics),
+    if (zones.isNotEmpty) ReportZones(zones),
+  ];
+
+  /// Interwały po kolei, a pod nimi pogrubiona średnia.
+  ReportTable _intervalTable(ReportInterval average) {
+    final hasBeats = average.average != null;
+    List<String> cellsOf(ReportInterval interval) => [
+      interval.name,
+      interval.time,
+      if (workHeader != null) interval.work ?? '–',
+      if (hasBeats) ...[interval.average ?? '–', interval.highest ?? '–'],
+    ];
+    return ReportTable(
+      header: [
+        RecordingSection.intervals.label,
+        tr('Czas', 'Time'),
+        ?workHeader,
+        if (hasBeats) ...[tr('Śr. tętno', 'Avg HR'), tr('Maks.', 'Max')],
+      ],
+      rows: [
+        for (final interval in intervals) cellsOf(interval),
+        [
+          if (intervals.isEmpty)
+            tr('Średnio z ${_work.length}', 'Average of ${_work.length}')
+          else
+            average.name,
+          ...cellsOf(average).skip(1),
+        ],
+      ],
+      isStrong: (row, _) => row == intervals.length,
+    );
+  }
+
+  @override
+  List<String> get paragraphs {
     String percent(double share) => '${(share * 100).round()}%';
     return [
-      [title, ?date].join(', '),
-      if (comment.isNotEmpty) comment,
       [for (final (:label, :value) in facts) '$label: $value'].join('\n'),
       if (average case final average?)
         [
@@ -185,7 +229,7 @@ class RecordingReport {
         ].join('\n'),
       if (metrics.isNotEmpty)
         [
-          ReportSection.metrics.label,
+          RecordingSection.metrics.label,
           for (final (:label, :value, detail: _) in metrics) '$label: $value',
         ].join('\n'),
       if (zones.isNotEmpty)
@@ -194,8 +238,7 @@ class RecordingReport {
           for (final (:name, :range, :clock, :share) in zones)
             '$name ($range): $clock, ${percent(share)}',
         ].join('\n'),
-      if (author.isNotEmpty) author,
-    ].join('\n\n');
+    ];
   }
 
   /// Np. „9:43 · 91 kroków/min · tętno 183 (maks. 190)”.
