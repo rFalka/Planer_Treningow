@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../domain/client.dart';
@@ -53,11 +54,11 @@ extension BackupAdditionsInfo on BackupAdditions {
 /// Znak rozpoznawczy pliku, żeby nie wczytać przypadkowego JSON-a.
 const _format = 'planer-treningow-kopia';
 
-/// Najnowsza wersja kopii. Druga, z aplikacji 0.4.0, ma ćwiczenia, których
-/// starsza aplikacja nie odczyta.
-const _version = 2;
+/// Najnowsza wersja kopii. Druga, z aplikacji 0.4.0, i trzecia, z 0.5.0, mają
+/// ćwiczenia, których starsza aplikacja nie odczyta.
+const _version = 3;
 
-/// Kopia bez takich ćwiczeń zostaje w pierwszej wersji.
+/// Kopia bez takich ćwiczeń zostaje w starszej wersji.
 int _versionFor(Backup backup) {
   final workouts = [
     ...backup.history,
@@ -69,7 +70,11 @@ int _versionFor(Backup backup) {
       for (final log in workout.logs)
         if (log.exercise case final exercise?) codeVersionFor(exercise),
   ];
-  return codes.any((code) => code >= 4) ? _version : 1;
+  return switch (codes.fold(1, math.max)) {
+    >= 5 => 3,
+    4 => 2,
+    _ => 1,
+  };
 }
 
 /// Dopisek do nazwy planu, który w aplikacji jest już zmieniony.

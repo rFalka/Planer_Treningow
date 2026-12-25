@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planer_treningow/data/json_fields.dart';
 import 'package:planer_treningow/data/plan_json.dart';
-import 'package:planer_treningow/domain/back_off.dart';
+import 'package:planer_treningow/domain/set_pattern/set_pattern.dart';
 import 'package:planer_treningow/domain/comeback.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/errors.dart';
@@ -45,7 +45,7 @@ StrengthExercise _bench({
   usesBodyweight: usesBodyweight,
   reserveTargets: reserve,
   amrapSets: amrap,
-  backOff: BackOff(
+  pattern: BackOff(
     topSets: topSets,
     reps: lighterReps ?? IntRange(6, 8),
     reduction: reduction,
@@ -97,7 +97,7 @@ void main() {
         '1 × 3–5 powt. + 3 × 6–8 powt. −12% na stronę',
       );
       expect(_bench().techniqueName, 'Top set + back-off');
-      expect(_bench().explanations.single.text, BackOff.rules);
+      expect(_bench().explanations.single.text, _bench().pattern!.rules);
     });
 
     test('każda seria zna swój cel', () {
@@ -317,7 +317,7 @@ void main() {
     test('z jedną serią zostaje sama ciężka', () {
       final single = _bench().copyWith(sets: 1, reserveTargets: const [1]);
       expect(single.prescription, '1 × 3–5 powt.');
-      expect(single.isBackOffSet(0), isFalse);
+      expect(single.placeOf(0), SetPlace.top);
     });
   });
 
@@ -326,7 +326,7 @@ void main() {
       fromWeek: 3,
       sets: 5,
       range: IntRange(2, 3),
-      backOff: BackOff(reps: IntRange(5, 6), reduction: 0.1),
+      pattern: BackOff(reps: IntRange(5, 6), reduction: 0.1),
       reserveTargets: const [1, 2, 2, 2, 2],
     );
 
@@ -341,8 +341,8 @@ void main() {
         harder.describe(),
         'serie 1 + 4, 2–3 powt., lżejsze 5–6 powt. −10%, RIR 1-2-2-2-2',
       );
-      expect(harder.startingAt(4).backOff, harder.backOff);
-      expect(harder.withoutSides().backOff, harder.backOff);
+      expect(harder.startingAt(4).pattern, harder.pattern);
+      expect(harder.withoutSides().pattern, harder.pattern);
     });
 
     test('nie dokłada lżejszych serii do zwykłego ćwiczenia', () {
@@ -362,7 +362,7 @@ void main() {
           changes: [
             WeekChange(
               fromWeek: 2,
-              backOff: BackOff(reps: IntRange(5, 6), reduction: 0.1),
+              pattern: BackOff(reps: IntRange(5, 6), reduction: 0.1),
             ),
           ],
         ),
@@ -375,8 +375,8 @@ void main() {
       final read = exerciseFromFields(
         JsonFields.of(exerciseToJson(bench)),
       ) as StrengthExercise;
-      expect(read.backOff, bench.backOff);
-      expect(read.changes.single.backOff, harder.backOff);
+      expect(read.pattern, bench.pattern);
+      expect(read.changes.single.pattern, harder.pattern);
       expect(exerciseToJson(read), exerciseToJson(bench));
       expect(codeVersionFor(bench), 3);
     });

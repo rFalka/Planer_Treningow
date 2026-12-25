@@ -27,6 +27,12 @@ String get decimalSeparator => tr(',', '.');
 String formatReps(Object reps) =>
     tr('$reps powt.', '$reps' == '1' ? '1 rep' : '$reps reps');
 
+/// Suma powtórzeń z limitem serii, np. „30 powt. w maks. 4 seriach”; [reps]
+/// to sama suma, np. „30 powt. na stronę”.
+String formatWithinSets(String reps, int sets) => sets == 1
+    ? tr('$reps w 1 serii', '$reps in 1 set')
+    : tr('$reps w maks. $sets seriach', '$reps in up to $sets sets');
+
 /// Ciężar bez zbędnego zera: „60”, „62,5”.
 String formatWeight(double kilograms) => formatNumber(roundWeight(kilograms));
 

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:planer_treningow/domain/back_off.dart';
+import 'package:planer_treningow/domain/set_pattern/set_pattern.dart';
 import 'package:planer_treningow/domain/completed_workout.dart';
 import 'package:planer_treningow/domain/exercise.dart';
 import 'package:planer_treningow/domain/int_range.dart';
@@ -338,7 +338,7 @@ void main() {
       await enter(tester, 'Lżejsze o (%)', '15');
       await tap(tester, find.text('Zapisz'));
       final changed = (await saved()).single as StrengthExercise;
-      expect(changed.backOff!.reduction, 0.15);
+      expect((changed.pattern! as BackOff).reduction, 0.15);
       expect(changed.changes, hasLength(1));
     });
 
@@ -632,14 +632,17 @@ void main() {
             rest: rest,
             tracksWeight: true,
             reserveTargets: const [1, 3, 3],
-            backOff: BackOff(reps: IntRange(6, 8), reduction: 0.2),
+            pattern: BackOff(reps: IntRange(6, 8), reduction: 0.2),
           );
 
       testWidgets('po ciężkiej serii liczy lżejszą, już w przerwie', (
         tester,
       ) async {
         await open(tester, [exercise(rest: const Duration(minutes: 3))]);
-        expect(find.text('Seria 1 z 3 · top set'), findsOneWidget);
+        expect(
+          find.text('Seria 1 z 3 · ${noBreak('top set')}'),
+          findsOneWidget,
+        );
         expect(textIn(tester, 'Powtórzenia'), '3');
         await enter(tester, 'Ciężar (kg)', '100');
         await press(tester, 'Zapisz serię');
@@ -875,7 +878,7 @@ void main() {
           reps: IntRange(3, 5),
           sets: 4,
           tracksWeight: true,
-          backOff: BackOff(reps: IntRange(6, 8), reduction: 0.12),
+          pattern: BackOff(reps: IntRange(6, 8), reduction: 0.12),
         ),
       ],
     );

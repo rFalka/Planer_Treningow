@@ -1,21 +1,26 @@
-import '../../domain/back_off.dart';
 import '../../domain/exercise.dart';
 import '../../domain/int_range.dart';
+import '../../domain/set_pattern/set_pattern.dart';
 import '../../domain/technique/technique.dart';
 import '../../domain/week_change.dart';
 
-/// To, co opisują pola pozycji menu „Specjalistyczne”: technika jednej serii
-/// albo podział serii na ciężkie i lżejsze.
+/// To, co opisują pola pozycji menu „Specjalistyczne”: technika jednej serii,
+/// układ ciężkich i lżejszych serii albo suma powtórzeń.
 sealed class SpecialGoal {
   const SpecialGoal();
 
   /// Cel ćwiczenia; `null`, gdy to zwykłe ćwiczenie.
   static SpecialGoal? of(Exercise? exercise) => switch (exercise) {
     SpecialExercise(:final technique) => TechniqueGoal(technique),
-    StrengthExercise(:final sets, :final reps, :final backOff?) => TopSetGoal(
+    RepTotalExercise(:final total, :final sets) => RepTotalGoal(
+      total: total,
       sets: sets,
+    ),
+    StrengthExercise(:final sets, :final reps, :final BackOff pattern) =>
+      TopSetGoal(sets: sets, reps: reps, backOff: pattern),
+    StrengthExercise(:final reps, :final Pyramid pattern) => PyramidGoal(
       reps: reps,
-      backOff: backOff,
+      pyramid: pattern,
     ),
     _ => null,
   };
@@ -23,10 +28,15 @@ sealed class SpecialGoal {
   /// Cel od wybranego tygodnia; `null`, gdy zmiana go nie dotyczy.
   static SpecialGoal? ofChange(WeekChange change) => switch (change) {
     WeekChange(:final technique?) => TechniqueGoal(technique),
-    WeekChange(:final sets?, :final range?, :final backOff?) => TopSetGoal(
+    WeekChange(:final total?, :final sets?) => RepTotalGoal(
+      total: total,
       sets: sets,
+    ),
+    WeekChange(:final sets?, :final range?, :final BackOff pattern) =>
+      TopSetGoal(sets: sets, reps: range, backOff: pattern),
+    WeekChange(:final range?, :final Pyramid pattern) => PyramidGoal(
       reps: range,
-      backOff: backOff,
+      pyramid: pattern,
     ),
     _ => null,
   };
@@ -51,4 +61,21 @@ final class TopSetGoal extends SpecialGoal {
   /// Powtórzenia w ciężkich seriach.
   final IntRange reps;
   final BackOff backOff;
+}
+
+final class PyramidGoal extends SpecialGoal {
+  const PyramidGoal({required this.reps, required this.pyramid});
+
+  /// Powtórzenia top setu.
+  final IntRange reps;
+  final Pyramid pyramid;
+}
+
+final class RepTotalGoal extends SpecialGoal {
+  const RepTotalGoal({required this.total, required this.sets});
+
+  final int total;
+
+  /// Limit serii, w którym trzeba się zmieścić.
+  final int sets;
 }

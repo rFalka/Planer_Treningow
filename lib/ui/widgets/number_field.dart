@@ -18,6 +18,7 @@ class NumberField extends StatelessWidget {
     this.startValue = 0,
     this.hint,
     this.decimal = false,
+    this.title,
   }) : _isLarge = false;
 
   const NumberField.large({
@@ -28,9 +29,14 @@ class NumberField extends StatelessWidget {
     this.startValue = 0,
     this.hint = '–',
     this.decimal = false,
-  }) : _isLarge = true;
+  }) : _isLarge = true,
+       title = null;
 
   final String label;
+
+  /// Opis obok pola zamiast samego podpisu; podpis zostaje dla czytnika
+  /// ekranu.
+  final Widget? title;
   final TextEditingController controller;
 
   /// O ile zmieniają wartość przyciski.
@@ -63,7 +69,8 @@ class NumberField extends StatelessWidget {
     children: [
       Expanded(
         // Ten sam krój co wiersze listy, np. serie rozgrzewkowe pod polem.
-        child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+        child:
+            title ?? Text(label, style: Theme.of(context).textTheme.bodyLarge),
       ),
       _less(context, 44),
       // Stała szerokość: na wąskim telefonie ma się zmieścić np. „102,5”.

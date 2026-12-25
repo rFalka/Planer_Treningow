@@ -5,8 +5,8 @@ import '../../domain/language.dart';
 import '../../domain/plan_block.dart';
 import '../../domain/week_change.dart';
 import '../widgets/number_field.dart';
-import '../widgets/value_stepper.dart';
 import 'clean_text_formatter.dart';
+import 'week_stepper.dart';
 
 /// Pole okna zmiany: podpis, podpowiedź zapisu i wartość na start.
 typedef WeekChangeField = ({String label, String hint, String value});
@@ -81,7 +81,6 @@ class _WeekChangeDialogState extends State<_WeekChangeDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fill = theme.colorScheme.surfaceContainerHighest;
-    final week = widget.weeks.first + _fromWeek - 1;
     return AlertDialog(
       title: Text(tr('Zmiana w bloku', 'Change within the block')),
       scrollable: true,
@@ -91,28 +90,11 @@ class _WeekChangeDialogState extends State<_WeekChangeDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('Od tygodnia', 'From week'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              ValueStepper(
-                value: '$week',
-                semanticsLabel: tr('Od tygodnia $week', 'From week $week'),
-                lessTooltip: tr('Tydzień wcześniej', 'One week earlier'),
-                moreTooltip: tr('Tydzień później', 'One week later'),
-                background: fill,
-                onLess: _fromWeek > 2
-                    ? () => setState(() => _fromWeek--)
-                    : null,
-                onMore: _fromWeek < widget.weeks.count
-                    ? () => setState(() => _fromWeek++)
-                    : null,
-              ),
-            ],
+          WeekStepper(
+            weeks: widget.weeks,
+            fromWeek: _fromWeek,
+            background: fill,
+            onChanged: (week) => setState(() => _fromWeek = week),
           ),
           for (final (index, field) in widget.fields.indexed)
             TextField(

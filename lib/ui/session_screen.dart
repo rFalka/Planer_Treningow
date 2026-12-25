@@ -433,21 +433,24 @@ class _SessionScreenState extends State<SessionScreen> {
     _changed();
   }
 
-  /// Rozgrzewka liczy się od dzisiejszego ciężaru roboczego, więc ciężar
-  /// docelowy dostaje podpowiedź pierwszej serii. Użytkownik może go zmienić
-  /// albo usunąć.
+  /// Rozgrzewka i serie w drodze do top setu liczą się od dzisiejszego
+  /// ciężaru roboczego, więc ciężar docelowy dostaje podpowiedź najcięższej
+  /// serii. Użytkownik może go zmienić albo usunąć.
   void _suggestTargetWeight(
     int index,
     WorkoutStep step,
     PreviousPerformance? previous,
   ) {
-    if (step.exercise.rampUp == null ||
+    if (!step.exercise.usesTargetWeight ||
         _session.isFinished ||
         _session.targetWeightFor(index) != null ||
         _session.resultsFor(index).isNotEmpty) {
       return;
     }
-    final weight = previous?.suggestedWeight(0, side: step.exercise.startSide);
+    final weight = previous?.suggestedWeight(
+      step.exercise.setsBeforeTop,
+      side: step.exercise.startSide,
+    );
     if (weight == null) return;
     try {
       _session.setTargetWeight(index, weight);
@@ -627,9 +630,7 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Wyjście z treningu. Pyta tylko wtedy, gdy jest co stracić.
   Future<void> _leave() async {
     if (!_session.hasProgress) return Navigator.of(context).pop();
-    if (_session.completedSets == _session.workout.workingSets) {
-      return _finish();
-    }
+    if (_session.isComplete) return _finish();
     final choice = await showWorkoutChoiceSheet(
       context,
       title: tr('Zakończyć trening?', 'Finish the workout?'),
@@ -711,17 +712,15 @@ class _SessionScreenState extends State<SessionScreen> {
       },
       title: exercise.name,
       subtitle: [
-        tr(
-          'Seria ${set + 1} z ${exercise.setsOn(side)}',
-          'Set ${set + 1} of ${exercise.setsOn(side)}',
-        ),
+        exercise.describeNextSet(_session.resultsFor(index), side: side),
         if (side != null) tr('${side.label} strona', '${side.label} side'),
-        exercise.targetFor(set),
+        ?exercise.targetFor(set),
         if (reserve != null) '${exercise.measure.reserveLabel} $reserve',
-        // Ciężar po top secie warto znać już w przerwie, żeby go zmienić.
+        // Ciężar warto znać już w przerwie, żeby go zmienić.
         if (exercise.loadAfter(
               _session.resultsFor(index),
               set,
+              targetKg: _session.targetWeightFor(index),
               side: side,
               bodyWeightKg: _session.bodyWeightKg ?? 0,
             )

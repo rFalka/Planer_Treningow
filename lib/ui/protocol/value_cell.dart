@@ -25,6 +25,7 @@ class ValueCell extends StatefulWidget {
     this.hint,
     this.suffix,
     this.isDecimal = false,
+    this.isRange = false,
     this.isFollowed = false,
     this.autofocus = false,
   });
@@ -47,6 +48,10 @@ class ValueCell extends StatefulWidget {
 
   /// Czy oprócz cyfr można wpisać przecinek i dwukropek.
   final bool isDecimal;
+
+  /// Czy można wpisać zakres, np. „6-8”. Klawiatura z cyframi nie ma w iPhonie
+  /// kreski, dlatego zastępuje ją przecinek.
+  final bool isRange;
 
   /// Czy zaraz za nią jest następna komórka do pisania. Klawiatura przenosi
   /// wtedy do niej, zamiast się schować.
@@ -177,14 +182,24 @@ class _ValueCellState extends State<ValueCell> {
       onChanged: widget.onChanged,
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.titleMedium,
-      keyboardType: TextInputType.numberWithOptions(decimal: widget.isDecimal),
+      keyboardType: TextInputType.numberWithOptions(
+        decimal: widget.isDecimal || widget.isRange,
+      ),
       textInputAction: widget.isFollowed ? TextInputAction.next : null,
       scrollPadding: ValueCell._scrollPadding,
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          widget.isDecimal ? RegExp('[0-9.,:]') : RegExp('[0-9]'),
-        ),
-      ],
+      inputFormatters: widget.isRange
+          ? [
+              FilteringTextInputFormatter(
+                RegExp('[^0-9-]+'),
+                allow: false,
+                replacementString: '-',
+              ),
+            ]
+          : [
+              FilteringTextInputFormatter.allow(
+                widget.isDecimal ? RegExp('[0-9.,:]') : RegExp('[0-9]'),
+              ),
+            ],
       decoration: InputDecoration(
         hintText: widget.hint,
         filled: false,

@@ -1,17 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/errors.dart';
 import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/ramp_up.dart';
 import '../../domain/set_result.dart';
-import 'number_field.dart';
+import 'target_weight_field.dart';
 
 /// Serie rozgrzewkowe ćwiczenia.
 ///
 /// Po wpisaniu ciężaru docelowego pokazuje wyliczone ciężary. Serie można
 /// tylko odhaczyć: nie mają wyników ani RIR.
-class RampUpCard extends StatefulWidget {
+class RampUpCard extends StatelessWidget {
   const RampUpCard({
     super.key,
     required this.rampUp,
@@ -30,7 +29,7 @@ class RampUpCard extends StatefulWidget {
   final double? targetWeight;
   final bool Function(int setIndex) isDone;
 
-  /// Zapisuje ciężar docelowy. Może zgłosić [AppException], który karta pokaże.
+  /// Zapisuje ciężar docelowy. Może zgłosić błąd, który karta pokaże.
   final void Function(double? kilograms) onTargetChanged;
   final void Function(int setIndex) onToggle;
 
@@ -45,72 +44,18 @@ class RampUpCard extends StatefulWidget {
   final double stepKg;
 
   @override
-  State<RampUpCard> createState() => _RampUpCardState();
-}
-
-class _RampUpCardState extends State<RampUpCard> {
-  late final _target = TextEditingController(
-    text: switch (widget.targetWeight) {
-      final weight? => formatWeight(weight),
-      null => '',
-    },
-  );
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _target.addListener(_updateTarget);
-  }
-
-  /// Ciężar docelowy może przyjść z zewnątrz, np. podpowiedź z poprzedniego
-  /// treningu wczytana po otwarciu karty.
-  @override
-  void didUpdateWidget(RampUpCard old) {
-    super.didUpdateWidget(old);
-    final target = widget.targetWeight;
-    if (target != old.targetWeight &&
-        target != null &&
-        parseNumber(_target.text) != target) {
-      _target.text = formatWeight(target);
-    }
-  }
-
-  @override
-  void dispose() {
-    _target.dispose();
-    super.dispose();
-  }
-
-  void _updateTarget() {
-    final target = parseNumber(_target.text);
-    // Kontroler zgłasza też samo przesunięcie kursora.
-    if (target == widget.targetWeight && _error == null) return;
-    String? error;
-    try {
-      widget.onTargetChanged(target);
-    } on AppException catch (exception) {
-      widget.onTargetChanged(null);
-      error = exception.message;
-    }
-    setState(() => _error = error);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final rampUp = widget.rampUp;
-    final target = widget.targetWeight;
-    final withBody = widget.usesBodyweight;
-    final body = withBody ? widget.bodyWeightKg : null;
-    final weights = switch ((target, body)) {
+    final withBody = usesBodyweight;
+    final body = withBody ? bodyWeightKg : null;
+    final weights = switch ((targetWeight, body)) {
       (null, _) => null,
       (final target?, _) when !withBody => rampUp.weightsFor(target),
       (_, null) => null,
       (final target?, final body?) => rampUp.addedWeightsFor(
         target,
         bodyWeightKg: body,
-        stepKg: widget.stepKg,
+        stepKg: stepKg,
       ),
     };
     return Card(
@@ -129,18 +74,15 @@ class _RampUpCardState extends State<RampUpCard> {
                     tr('Serie rozgrzewkowe', 'Warm-up sets'),
                     style: theme.textTheme.titleMedium,
                   ),
-                  // Krótki podpis mieści się w jednym wierszu obok pola,
-                  // a jednostkę podaje podpowiedź w pustym polu.
-                  NumberField(
+                  TargetWeightField(
                     // Oba podpisy mieszczą się w jednym wierszu obok pola.
                     label: withBody
                         ? tr('Obciążenie', 'Added weight')
                         : tr('Ciężar docelowy', 'Target weight'),
-                    hint: 'kg',
-                    controller: _target,
-                    step: withBody ? widget.stepKg : 2.5,
+                    value: targetWeight,
+                    onChanged: onTargetChanged,
+                    step: withBody ? stepKg : 2.5,
                     startValue: withBody ? 0 : rampUp.barKg ?? 20,
-                    decimal: true,
                   ),
                   if (body != null)
                     Text(
@@ -154,18 +96,13 @@ class _RampUpCardState extends State<RampUpCard> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  if (_error case final error?)
-                    Text(
-                      error,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
                 ],
               ),
             ),
             for (final (index, set) in rampUp.sets.indexed)
               CheckboxListTile(
-                value: widget.isDone(index),
-                onChanged: (_) => widget.onToggle(index),
+                value: isDone(index),
+                onChanged: (_) => onToggle(index),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 visualDensity: const VisualDensity(vertical: -3),
@@ -184,13 +121,13 @@ class _RampUpCardState extends State<RampUpCard> {
   /// W ćwiczeniu z masą ciała „3 powt. · masa ciała + 12,5 kg”.
   String _describe(RampSet set, double? weight, {required bool computed}) {
     final reps = Measure.reps.format(set.reps);
-    final perSide = widget.perSide ? tr(' na stronę', ' per side') : '';
+    final sides = perSide ? tr(' na stronę', ' per side') : '';
     // Stały ciężar nie czeka na docelowy.
     final fixed = switch (set.load) {
       KilogramLoad(:final kilograms) => kilograms,
       _ => null,
     };
-    final withBody = widget.usesBodyweight && (computed || fixed != null);
+    final withBody = usesBodyweight && (computed || fixed != null);
     final load = switch (weight ?? fixed) {
       null when withBody => tr(' · masa ciała', ' · body weight'),
       null => ' · ${set.load.label}',
@@ -200,6 +137,6 @@ class _RampUpCardState extends State<RampUpCard> {
       ),
       final double kilograms => ' × ${formatWeight(kilograms)} kg',
     };
-    return '$reps$perSide$load';
+    return '$reps$sides$load';
   }
 }

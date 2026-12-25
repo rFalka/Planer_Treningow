@@ -104,10 +104,15 @@ class WorkoutSession {
     for (final (index, step) in workout.steps.indexed) {
       if (!step.recordsResults || step.exercise is EnduranceExercise) continue;
       done += setsDoneIn(index);
-      planned += step.exercise.sets;
+      planned += step.exercise.expectedSets(_results[index]);
     }
     return (done: done, planned: planned);
   }
+
+  /// Czy wszystko, co jest w planie treningu, jest już zapisane.
+  bool get isComplete => workout.steps.indexed.every(
+    (entry) => !entry.$2.recordsResults || isStepComplete(entry.$1),
+  );
 
   /// Czy jest choć jeden wynik, także samej pierwszej strony.
   bool get hasResults => _results.any((results) => results.isNotEmpty);
@@ -159,19 +164,23 @@ class WorkoutSession {
   }
 
   /// Pełne serie w kroku [stepIndex].
-  int setsDoneIn(int stepIndex) {
-    final results = _results[_checkedIndex(stepIndex)];
-    return workout.steps[stepIndex].exercise.setsAfter(results.length);
-  }
+  int setsDoneIn(int stepIndex) => workout
+      .steps[_checkedIndex(stepIndex)]
+      .exercise
+      .setsIn(_results[stepIndex]);
 
   /// Strona, której brakuje w bieżącej serii; `null`, gdy seria jest pełna
   /// albo ćwiczenie nie ma stron.
-  Side? pendingSide(int stepIndex) {
-    final results = _results[_checkedIndex(stepIndex)];
-    return workout.steps[stepIndex].exercise.isHalfDone(results.length)
-        ? results.last.side?.other
-        : null;
-  }
+  Side? pendingSide(int stepIndex) => workout
+      .steps[_checkedIndex(stepIndex)]
+      .exercise
+      .pendingSide(_results[stepIndex]);
+
+  /// Strona, która jako jedyna ma jeszcze serie; `null`, gdy mają je obie.
+  Side? soloSide(int stepIndex) => workout
+      .steps[_checkedIndex(stepIndex)]
+      .exercise
+      .soloSide(_results[stepIndex]);
 
   /// Strona, od której zaczyna się następna seria: jedyna, która ma jeszcze
   /// serie, z planu, a bez niego ta sama co w poprzedniej serii; `null`, gdy
@@ -180,9 +189,7 @@ class WorkoutSession {
     final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
     if (!exercise.perSide) return null;
     final results = _results[stepIndex];
-    if (exercise.soloSideIn(setsDoneIn(stepIndex)) case final side?) {
-      return side;
-    }
+    if (soloSide(stepIndex) case final side?) return side;
     if (exercise.startSide case final side?) return side;
     if (results.isEmpty) return null;
     return results[(results.length - 1) ~/ 2 * 2].side;
@@ -194,7 +201,7 @@ class WorkoutSession {
   /// Czy wszystkie serie tego kroku są już zapisane.
   bool isStepComplete(int stepIndex) {
     final step = workout.steps[_checkedIndex(stepIndex)];
-    return step.recordsResults && setsDoneIn(stepIndex) >= step.exercise.sets;
+    return step.recordsResults && step.exercise.isComplete(_results[stepIndex]);
   }
 
   /// Krok, do którego prowadzi przycisk „Następne”; `null` na końcu treningu.
@@ -261,7 +268,7 @@ class WorkoutSession {
         ),
       );
     }
-    final solo = exercise.soloSideIn(setsDoneIn(stepIndex));
+    final solo = soloSide(stepIndex);
     if (solo != null && result.side != solo) {
       throw SessionStateException(
         tr(
@@ -314,16 +321,27 @@ class WorkoutSession {
   /// Ustawia ciężar docelowy ćwiczenia; `null` usuwa go.
   void setTargetWeight(int stepIndex, double? kilograms) {
     _requireActive();
-    final rampUp = _rampUpOf(stepIndex);
+    final exercise = workout.steps[_checkedIndex(stepIndex)].exercise;
+    if (!exercise.usesTargetWeight) {
+      throw SessionStateException(
+        tr(
+          '${exercise.name}: żadna seria nie liczy się z ciężaru docelowego.',
+          '${exercise.name}: no set is based on the target weight.',
+        ),
+      );
+    }
     if (kilograms == null) {
       _targetWeights.remove(stepIndex);
       return;
     }
     // Zgłosi błąd, jeśli z tego ciężaru nie da się wyliczyć serii.
-    rampUp.checkTarget(
-      kilograms,
-      usesBodyweight: workout.steps[stepIndex].exercise.usesBodyweight,
-    );
+    final usesBodyweight = exercise.usesBodyweight;
+    switch (exercise.rampUp) {
+      case final rampUp?:
+        rampUp.checkTarget(kilograms, usesBodyweight: usesBodyweight);
+      case null:
+        checkTargetWeight(kilograms, usesBodyweight: usesBodyweight);
+    }
     _targetWeights[stepIndex] = roundWeight(kilograms);
   }
 

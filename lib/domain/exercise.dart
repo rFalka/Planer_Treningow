@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'back_off.dart';
 import 'endurance_equipment.dart';
 import 'endurance_protocol.dart';
 import 'endurance_result.dart';
@@ -9,7 +8,7 @@ import 'formatting.dart';
 import 'int_range.dart';
 import 'language.dart';
 import 'ramp_up.dart';
-import 'reduced_load.dart';
+import 'set_pattern/set_pattern.dart';
 import 'set_result.dart';
 import 'side_sets.dart';
 import 'split_set_result.dart';
@@ -18,6 +17,7 @@ import 'tempo.dart';
 import 'week_change.dart';
 
 part 'endurance_exercise.dart';
+part 'rep_total_exercise.dart';
 part 'special_exercise.dart';
 
 /// Nazwa ćwiczenia do porównywania, bez względu na wielkość liter
@@ -181,26 +181,40 @@ sealed class Exercise {
   /// Serie robione na obie strony. Dalsze robi już tylko jedna.
   int get _sharedSets => sideSets?.shared ?? sets;
 
-  /// Strona, która serię [index] (od zera) robi sama; `null`, gdy seria jest
-  /// na obie strony albo ćwiczenie nie ma stron.
-  Side? soloSideIn(int index) => index >= _sharedSets ? sideSets?.busier : null;
-
   /// Ile wyników ma całe ćwiczenie. W jednostronnym każda strona ma swój.
   int get plannedResults => sideSets?.total ?? (perSide ? sets * 2 : sets);
 
-  /// Seria (od zera), do której należy wynik [index], też liczony od zera.
-  int setOfResult(int index) => !perSide
-      ? index
-      : index < 2 * _sharedSets
-      ? index ~/ 2
-      : index - _sharedSets;
+  /// Liczba pełnych serii w [results]. W jednostronnym seria to obie strony.
+  int setsIn(List<SetResult> results) {
+    final count = results.length;
+    if (!perSide) return count;
+    return count < 2 * _sharedSets ? count ~/ 2 : count - _sharedSets;
+  }
 
-  /// Liczba pełnych serii po zapisaniu [results] wyników.
-  int setsAfter(int results) => setOfResult(results);
+  /// Strona, której brakuje w zaczętej serii; `null`, gdy seria jest pełna
+  /// albo ćwiczenie nie ma stron.
+  Side? pendingSide(List<SetResult> results) =>
+      perSide && results.length.isOdd && results.length < 2 * _sharedSets
+      ? results.last.side?.other
+      : null;
 
-  /// Czy po [results] wynikach brakuje drugiej strony tej samej serii.
-  bool isHalfDone(int results) =>
-      perSide && results.isOdd && results < 2 * _sharedSets;
+  /// Jedyna strona, która po [results] ma jeszcze serie; `null`, gdy mają je
+  /// obie albo ćwiczenie nie ma stron.
+  Side? soloSide(List<SetResult> results) =>
+      setsIn(results) >= _sharedSets ? sideSets?.busier : null;
+
+  /// Czy [results] to już całe ćwiczenie.
+  bool isComplete(List<SetResult> results) => setsIn(results) >= sets;
+
+  /// Ile serii będzie w sumie, gdy są już [results]. Zwykle tyle, ile w planie.
+  int expectedSets(List<SetResult> results) => sets;
+
+  /// Następna seria po [results], np. „Seria 2 z 4”; [side] to strona, której
+  /// dotyczy.
+  String describeNextSet(List<SetResult> results, {Side? side}) => tr(
+    'Seria ${setsIn(results) + 1} z ${setsOn(side)}',
+    'Set ${setsIn(results) + 1} of ${setsOn(side)}',
+  );
 
   /// Przerwa po serii; zero oznacza brak zaplanowanej przerwy.
   final Duration rest;
@@ -319,14 +333,26 @@ sealed class Exercise {
   /// Serie rozgrzewkowe przed seriami roboczymi; `null`, gdy ich nie ma.
   RampUp? get rampUp => null;
 
+  /// Czy przed pierwszą serią warto znać ciężar najcięższej, bo liczy się
+  /// z niego rozgrzewka albo serie w drodze do niej.
+  bool get usesTargetWeight => rampUp != null;
+
   /// Pełny cel serii, np. „10 powt. na stronę”.
   String get target => _perSideText(goal);
 
-  /// Cel serii [index] (od zera). Zwykle każda ma ten sam [target].
-  String targetFor(int index) => target;
+  /// Cel serii [index] (od zera). Zwykle każda ma ten sam [target]; `null`,
+  /// gdy mówi o nim już [describeNextSet].
+  String? targetFor(int index) => target;
 
   /// Wartość, od której zaczyna się formularz serii [index].
   int suggestedValueFor(int index) => suggestedValue;
+
+  /// Powtórzenia jednej serii, na które ciężar da się policzyć z 1RM;
+  /// `null`, gdy ćwiczenie nie daje takiego szacunku.
+  IntRange? get loadReps => null;
+
+  /// Czy serie liczą się do szacunku 1RM.
+  bool get countsForOneRepMax => loadReps != null;
 
   String _perSideText(String text) =>
       perSide ? tr('$text na stronę', '$text per side') : text;
@@ -336,6 +362,9 @@ sealed class Exercise {
     final sideSets? => '$sideSets × $goal',
     null => '$sets × $target',
   };
+
+  /// Zapis do nagłówka ćwiczenia, pod którym widać już pojedyncze serie.
+  String get headline => prescription;
 
   /// [prescription] w częściach, które najlepiej pokazać w osobnych
   /// wierszach, np. serie ciężkie i lżejsze.
@@ -351,24 +380,56 @@ sealed class Exercise {
     _ => index >= 0 && index < sets ? reserveTargets[index] : null,
   };
 
+  /// Czy przy serii [index] pytać o RIR/SIR. Zwykle tylko wtedy, gdy plan go
+  /// podaje.
+  bool asksReserve(int index) => reserveForSet(index) != null;
+
   /// Czy ćwiczenie nadaje się na test najwyższego ciężaru albo powtórzeń.
   bool get isTestable => measure == Measure.reps;
 
   /// Czy seria [result] doszła do górnej granicy celu.
   bool reachedTop(SetResult result) => result.value >= goalMax;
 
-  /// Czy od serii [index] zależy, kiedy podnieść ciężar. Lżejsze serie po
+  /// Serie w drodze do najcięższej. Robi się je także wtedy, gdy ćwiczenie
+  /// się skraca, tak jak serie rozgrzewkowe.
+  int get setsBeforeTop => 0;
+
+  /// Czy od serii [index] zależy, kiedy podnieść ciężar. Lżejsze serie obok
   /// najcięższej o tym nie decydują.
   bool leadsProgress(int index) => true;
 
   /// Ile wyników mają serie, od których zależy progresja.
   int get leadingResults => plannedResults;
 
+  /// Czy w [results] serie, od których zależy progresja, wyszły w całości:
+  /// na górnej granicy i z RIR nie niższym niż w planie.
+  bool isFullyDone(List<SetResult> results) {
+    var leading = 0;
+    for (final (index, result) in results.indexed) {
+      final set = results.setOf(index);
+      if (!leadsProgress(set)) continue;
+      if (!reachedTop(result) || !keepsReserve(result, set)) return false;
+      leading++;
+    }
+    return leading >= leadingResults;
+  }
+
+  /// Czy RIR wyniku [result] serii [index] nie był niższy niż w planie.
+  bool keepsReserve(SetResult result, int index) =>
+      switch (reserveForSet(index)) {
+        final target? => (result.reserve ?? -1) >= target,
+        null => true,
+      };
+
   /// Powód skoku ciężaru, gdy poprzednio wszystko wyszło jak trzeba.
   String get progressReason => tr(
     'poprzednio wszystkie serie na górze zakresu',
     'last time every set hit the top of the range',
   );
+
+  /// Dlaczego po [results] ciężar zostaje, np. „poprzednio 5 serii przy
+  /// limicie 4”; `null`, gdy nie trzeba tego tłumaczyć.
+  String? holdReason(List<SetResult> results) => null;
 
   /// Czym seria [index] różni się od pozostałych, np. „back-off”; `null`,
   /// gdy niczym.
@@ -378,11 +439,13 @@ sealed class Exercise {
   /// gdy nie trzeba tego tłumaczyć.
   String? derivedLoadNote(int index, double kilograms) => null;
 
-  /// Ciężar serii [index], który wynika z dzisiejszych wyników [today], np.
-  /// lżejszej po najcięższej; `null`, gdy od nich nie zależy.
+  /// Ciężar serii [index], który wynika z dzisiejszych wyników [today] albo
+  /// z planowanego ciężaru najcięższej serii [targetKg], np. lżejszej po top
+  /// secie; `null`, gdy od nich nie zależy.
   double? loadAfter(
     List<SetResult> today,
     int index, {
+    double? targetKg,
     Side? side,
     double bodyWeightKg = 0,
   }) => null;
@@ -427,6 +490,10 @@ sealed class Exercise {
 
   /// To samo ćwiczenie w innym bloku; `null` oznacza ćwiczenie samodzielne.
   Exercise withGroup(String? group) => copyWith(group: () => group);
+
+  /// Ćwiczenie z około połową pracy w serii. Lżejszy tydzień używa tego, gdy
+  /// seria jest jedna, więc nie ma z czego ująć całych.
+  Exercise get withHalfSet => this;
 
   /// Pilnuje, żeby do ćwiczenia nie trafił wynik innego rodzaju.
   void checkResult(SetResult result) {
@@ -493,8 +560,8 @@ class StrengthExercise extends Exercise {
     this.tempo,
     this.rampUp,
     this.progression = ProgressionMode.auto,
-    this.backOff,
-    super.sets,
+    this.pattern,
+    int sets = 1,
     super.sideSets,
     super.rest,
     super.sideRest,
@@ -509,7 +576,7 @@ class StrengthExercise extends Exercise {
     super.group,
     super.notes,
     super.changes,
-  }) {
+  }) : super(sets: pattern?.setCount ?? sets) {
     if (rampUp != null && !tracksWeight) {
       throw ValidationException(
         tr(
@@ -518,19 +585,43 @@ class StrengthExercise extends Exercise {
         ),
       );
     }
-    if (backOff != null && !tracksWeight) {
+    if (pattern case final pattern?) _checkPattern(pattern);
+  }
+
+  void _checkPattern(SetPattern pattern) {
+    if (!tracksWeight) {
       throw ValidationException(
         tr(
-          '$name: lżejsze serie wymagają ćwiczenia z ciężarem.',
-          '$name: back-off sets need an exercise with weight.',
+          '$name: „${pattern.name}” wymaga ćwiczenia z ciężarem.',
+          '$name: “${pattern.name}” needs an exercise with weight.',
         ),
       );
     }
-    if (backOff != null && sideSets != null) {
+    if (sideSets != null) {
       throw ValidationException(
         tr(
-          '$name: przy lżejszych seriach obie strony mają ich tyle samo.',
-          '$name: with back-off sets both sides do the same number of sets.',
+          '$name: przy „${pattern.name}” obie strony mają tyle samo serii.',
+          '$name: with “${pattern.name}” both sides do the same number of '
+              'sets.',
+        ),
+      );
+    }
+    if (pattern is! Pyramid) return;
+    if (reserveTargets.isNotEmpty) {
+      throw ValidationException(
+        tr(
+          '$name: w piramidzie RIR podaje się przy każdej serii.',
+          '$name: in a pyramid the RIR is given with every set.',
+        ),
+      );
+    }
+    if (rampUp != null) {
+      throw ValidationException(
+        tr(
+          '$name: w piramidzie serie w drodze do top setu zastępują '
+              'rozgrzewkowe.',
+          '$name: in a pyramid the sets on the way up replace the warm-up '
+              'sets.',
         ),
       );
     }
@@ -539,8 +630,11 @@ class StrengthExercise extends Exercise {
   final IntRange reps;
   final Tempo? tempo;
 
-  /// Lżejsze serie po ciężkich; `null`, gdy wszystkie serie są takie same.
-  final BackOff? backOff;
+  /// Układ serii, np. piramida; `null`, gdy wszystkie serie są takie same.
+  /// [reps] to wtedy powtórzenia najcięższej.
+  final SetPattern? pattern;
+
+  late final List<PlacedSet>? _layout = pattern?.layout(sets, reps);
 
   @override
   final RampUp? rampUp;
@@ -552,7 +646,7 @@ class StrengthExercise extends Exercise {
   /// rozstrzyga się z szerokości zakresu i RIR w planie.
   ProgressionMode get effectiveProgression => switch (progression) {
     ProgressionMode.auto =>
-      reps.max - reps.min <= 1 && reserveTargets.isNotEmpty
+      reps.max - reps.min <= 1 && reserveForSet(setsBeforeTop) != null
           ? ProgressionMode.loadToReserve
           : ProgressionMode.doubleProgression,
     final chosen => chosen,
@@ -575,48 +669,95 @@ class StrengthExercise extends Exercise {
   @override
   int get goalMax => reps.max;
 
-  /// Ile pierwszych serii jest ciężkich. Gdy serii ubywa, np. w lżejszym
-  /// tygodniu, co najmniej jedna zostaje lżejsza, o ile są dwie.
-  int get topSets => switch (backOff) {
-    final backOff? => math.min(backOff.topSets, math.max(1, sets - 1)),
-    null => sets,
-  };
+  @override
+  IntRange get loadReps => reps;
 
-  /// Czy seria [index] (od zera) jest już tą lżejszą.
-  bool isBackOffSet(int index) => backOff != null && index >= topSets;
+  /// Seria [index] układu. Seria spoza niego, np. z uszkodzonego wpisu, liczy
+  /// się jak ostatnia.
+  PlacedSet? _placed(int index) => _layout?[index.clamp(0, sets - 1)];
+
+  /// Miejsce serii [index] (od zera) w układzie. Bez układu wszystkie są tak
+  /// samo ciężkie.
+  SetPlace placeOf(int index) => _placed(index)?.place ?? SetPlace.top;
 
   /// Zakres powtórzeń serii [index].
-  IntRange repsFor(int index) => isBackOffSet(index) ? backOff!.reps : reps;
+  IntRange repsFor(int index) => _placed(index)?.set.reps ?? reps;
+
+  /// Jaką częścią ciężaru najcięższej serii jest ciężar serii [index].
+  double shareFor(int index) => _placed(index)?.set.share ?? 1;
+
+  /// Czy seria [index] jest taka sama jak poprzednia: na tyle samo powtórzeń
+  /// i tym samym ciężarem.
+  bool repeatsSet(int index) =>
+      placeOf(index) == placeOf(index - 1) &&
+      shareFor(index) == shareFor(index - 1) &&
+      repsFor(index) == repsFor(index - 1);
+
+  @override
+  int get setsBeforeTop =>
+      _layout?.where((entry) => entry.place == SetPlace.before).length ?? 0;
+
+  @override
+  bool get usesTargetWeight => super.usesTargetWeight || setsBeforeTop > 0;
+
+  @override
+  int? reserveForSet(int index) =>
+      _placed(index)?.set.reserve ?? super.reserveForSet(index);
+
+  /// W piramidzie z RIR można go wpisać także w seriach, w których plan go nie
+  /// podaje.
+  @override
+  bool asksReserve(int index) =>
+      super.asksReserve(index) ||
+      (_layout?.any((entry) => entry.set.reserve != null) ?? false);
+
+  @override
+  bool isAmrapSet(int index) =>
+      (_placed(index)?.set.isAmrap ?? false) || super.isAmrapSet(index);
+
+  @override
+  String get reserveText => switch (pattern?.reserveText) {
+    null || '' => super.reserveText,
+    final text => text,
+  };
 
   /// Np. „1 × 3–5 powt. + 3 × 6–8 powt. −12%”.
   @override
   String get prescription => prescriptionParts.join(' + ');
 
   @override
-  List<String> get prescriptionParts => switch (backOff) {
-    final backOff? when topSets < sets => [
-      '$topSets × $goal',
-      _perSideText('${sets - topSets} × ${backOff.goal}'),
-    ],
+  String get headline => switch (pattern?.summarize(reps)) {
+    final summary? => _perSideText(summary),
+    null => prescription,
+  };
+
+  @override
+  List<String> get prescriptionParts => switch (pattern?.describe(sets, reps)) {
+    [...final parts, final last] => [...parts, _perSideText(last)],
     _ => [super.prescription],
   };
 
   @override
-  String targetFor(int index) =>
-      isBackOffSet(index) ? _perSideText(formatReps(backOff!.reps)) : target;
+  String targetFor(int index) => placeOf(index) == SetPlace.top
+      ? target
+      : _perSideText(formatReps(repsFor(index)));
 
   @override
   int suggestedValueFor(int index) => repsFor(index).min;
 
   @override
-  bool leadsProgress(int index) => !isBackOffSet(index);
+  bool leadsProgress(int index) => placeOf(index) == SetPlace.top;
 
   @override
-  int get leadingResults =>
-      backOff == null ? plannedResults : topSets * (perSide ? 2 : 1);
+  int get leadingResults => switch (_layout) {
+    final layout? =>
+      layout.where((entry) => entry.place == SetPlace.top).length *
+          (perSide ? 2 : 1),
+    null => plannedResults,
+  };
 
   @override
-  String get progressReason => backOff == null
+  String get progressReason => pattern == null
       ? super.progressReason
       : tr(
           'poprzednio top set na górze zakresu',
@@ -624,67 +765,97 @@ class StrengthExercise extends Exercise {
         );
 
   @override
-  String? setLabel(int index) => backOff == null
-      ? null
-      : isBackOffSet(index)
-      ? 'back-off'
-      : 'top set';
+  String? setLabel(int index) => pattern?.labelOf(placeOf(index));
 
-  /// Tylko przy pierwszej lżejszej serii: następne powtarzają jej ciężar.
+  /// Tylko przy serii lżejszej inaczej niż poprzednia: następne z tym samym
+  /// procentem powtarzają jej ciężar.
   @override
-  String? derivedLoadNote(int index, double kilograms) => switch (backOff) {
-    final backOff? when index == topSets => tr(
-      '${formatPercent(backOff.reduction)}% lżej niż najcięższa dzisiejsza '
-          'seria: ${formatWeight(kilograms)} kg',
-      '${formatPercent(backOff.reduction)}% lighter than today’s heaviest '
-          'set: ${formatWeight(kilograms)} kg',
-    ),
-    _ => null,
-  };
+  String? derivedLoadNote(int index, double kilograms) {
+    if (placeOf(index) != SetPlace.after) return null;
+    if (placeOf(index - 1) == SetPlace.after &&
+        shareFor(index - 1) == shareFor(index)) {
+      return null;
+    }
+    final lighter = formatPercent(1 - shareFor(index));
+    return tr(
+      '$lighter% lżej niż najcięższa dzisiejsza seria: '
+          '${formatWeight(kilograms)} kg',
+      '$lighter% lighter than today’s heaviest set: '
+          '${formatWeight(kilograms)} kg',
+    );
+  }
 
-  /// Pierwsza lżejsza seria liczy się z najcięższej tego dnia, a następne
-  /// idą za nią, żeby zmiana wpisana przez ćwiczącego została.
+  /// Serie w drodze do najcięższej liczą się z jej planowanego ciężaru,
+  /// a serie po niej z tego, który naprawdę wyszedł. Gdy procent jest taki
+  /// sam jak w ostatniej lżejszej, zostaje jej ciężar, także zmieniony przez
+  /// ćwiczącego.
   @override
   double? loadAfter(
     List<SetResult> today,
     int index, {
+    double? targetKg,
     Side? side,
     double bodyWeightKg = 0,
   }) {
-    if (!isBackOffSet(index)) return null;
-    final weights = [
+    final layout = _layout;
+    if (layout == null || index >= sets) return null;
+    final bodyKg = usesBodyweight ? bodyWeightKg : 0.0;
+    final done = [
       for (final (position, result) in today.indexed)
         if (result.side == side)
           if (result.weightKg case final kg?)
-            (kg: kg, isLighter: isBackOffSet(setOfResult(position))),
+            (kg: kg, entry: _placed(today.setOf(position))!),
     ];
-    if (weights.isEmpty) return null;
-    if (weights.last.isLighter) return weights.last.kg;
-    return reducedLoad(
-      weights.map((set) => set.kg).reduce(math.max),
-      backOff!.reduction,
-      stepKg: weightStepKg,
-      bodyKg: usesBodyweight ? bodyWeightKg : 0,
-    );
+    final last = done.lastOrNull;
+    if (last != null &&
+        last.entry.place == SetPlace.after &&
+        last.entry.set.share == shareFor(index)) {
+      return last.kg;
+    }
+
+    /// Bez planowanego ciężaru top set wynika z serii w drodze do niego.
+    double? planned() =>
+        targetKg ??
+        last?.entry.set.topFrom(last.kg, stepKg: weightStepKg, bodyKg: bodyKg);
+    final topKg = switch (layout[index].place) {
+      SetPlace.before => planned(),
+      SetPlace.top when index > 0 && index == setsBeforeTop => planned(),
+      SetPlace.top => null,
+      SetPlace.after =>
+        [
+              for (final set in done)
+                if (set.entry.place == SetPlace.top) set.kg,
+            ].fold<double?>(null, (top, kg) => math.max(top ?? kg, kg)) ??
+            targetKg,
+    };
+    return topKg == null
+        ? null
+        : layout[index].set.loadFrom(
+            topKg,
+            stepKg: weightStepKg,
+            bodyKg: bodyKg,
+          );
   }
 
-  /// Z lżejszymi seriami porównuje się tylko takie samo ćwiczenie. O ile są
-  /// lżejsze, nie ma znaczenia, bo ich ciężar i tak wynika z najcięższej.
   @override
   bool hasSameGoalAs(Exercise other) =>
       super.hasSameGoalAs(other) &&
       other is StrengthExercise &&
-      other.backOff?.reps == backOff?.reps;
+      switch ((pattern, other.pattern)) {
+        (final own?, final others?) => own.isComparableWith(others),
+        (null, null) => true,
+        _ => false,
+      };
 
   @override
-  String? get techniqueName => backOff == null ? null : BackOff.name;
+  String? get techniqueName => pattern?.name;
 
   @override
   String? get pace => tempo?.toString();
 
   @override
   List<({String title, String text})> get explanations => [
-    if (backOff != null) (title: BackOff.name, text: BackOff.rules),
+    if (pattern case final pattern?) (title: pattern.name, text: pattern.rules),
     if (tempo case final tempo?)
       (title: 'Tempo $tempo', text: tempo.description),
   ];
@@ -692,25 +863,31 @@ class StrengthExercise extends Exercise {
   @override
   Set<GoalPart> get goalParts => {
     GoalPart.range,
-    if (backOff != null) GoalPart.backOff,
+    if (pattern != null) GoalPart.pattern,
   };
 
   @override
-  StrengthExercise _changed(WeekChange change) => copyWith(
-    sets: change.sets,
-    sideSets: change.sideSets,
-    reps: change.range,
-    backOff: change.backOff,
-    reserveTargets: change.reserveTargets,
-    amrapSets: change.reserveTargets == null ? null : change.amrapSets,
-  );
+  StrengthExercise _changed(WeekChange change) {
+    final next = change.pattern;
+    if (next != null && next.runtimeType != pattern.runtimeType) {
+      _wrongChange();
+    }
+    return copyWith(
+      sets: change.sets,
+      sideSets: change.sideSets,
+      reps: change.range,
+      pattern: next,
+      reserveTargets: change.reserveTargets,
+      amrapSets: change.reserveTargets == null ? null : change.amrapSets,
+    );
+  }
 
   @override
   StrengthExercise copyWith({
     int? sets,
     SideSets? sideSets,
     IntRange? reps,
-    BackOff? backOff,
+    SetPattern? pattern,
     List<int>? reserveTargets,
     Set<int>? amrapSets,
     String? Function()? group,
@@ -721,7 +898,8 @@ class StrengthExercise extends Exercise {
     tempo: tempo,
     rampUp: rampUp,
     progression: progression,
-    backOff: backOff ?? this.backOff,
+    pattern:
+        pattern ?? (sets == null ? this.pattern : this.pattern?.withSets(sets)),
     sets: sets ?? this.sets,
     sideSets: _sidesFor(sets, sideSets),
     rest: rest,

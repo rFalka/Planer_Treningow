@@ -99,7 +99,7 @@ class _SetFormState extends SetEditorState<SetForm> {
       startValue: math.max(1, exercise.suggestedValueFor(setIndex)).toDouble(),
     ),
     if (exercise.tracksWeight) weightField(),
-    if (targetReserve case final target?)
+    if (exercise.asksReserve(setIndex))
       hasReserveChips
           ? Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -107,15 +107,19 @@ class _SetFormState extends SetEditorState<SetForm> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  if (!_toFailure) reserveField(target),
-                  FilterChip(
-                    label: Text(tr('Do upadku (AMRAP)', 'To failure (AMRAP)')),
-                    selected: _toFailure,
-                    onSelected: (value) => setState(() => _toFailure = value),
-                  ),
+                  if (!_toFailure) reserveField(targetReserve),
+                  // Serii w drodze do najcięższej nie robi się do upadku.
+                  if (setIndex >= exercise.setsBeforeTop)
+                    FilterChip(
+                      label: Text(
+                        tr('Do upadku (AMRAP)', 'To failure (AMRAP)'),
+                      ),
+                      selected: _toFailure,
+                      onSelected: (value) => setState(() => _toFailure = value),
+                    ),
                 ],
               ),
             )
-          : reserveField(target),
+          : reserveField(targetReserve),
   ]);
 }

@@ -606,7 +606,7 @@ class _WorkoutEditorScreenState extends State<WorkoutEditorScreen>
     subtitle: [
       keepUnits(exercise.prescription),
       if (exercise is SpecialExercise) ?exercise.manner else ?exercise.pace,
-      if (exercise.reserveTargets.isNotEmpty)
+      if (exercise.reserveText.isNotEmpty)
         noBreak(
           '${exercise.measure.reserveLabel} '
           '${exercise.reserveText}',

@@ -12,6 +12,7 @@ class UnitMenu<T extends Object> extends StatelessWidget {
     required this.nameOf,
     required this.onSelected,
     this.isWide = false,
+    this.tooltip,
   });
 
   final T value;
@@ -27,13 +28,16 @@ class UnitMenu<T extends Object> extends StatelessWidget {
   /// Czy wypełnia całą komórkę, gdy nie ma w niej liczby, np. „bar”.
   final bool isWide;
 
+  /// Opis dla czytnika ekranu; bez niego „Jednostka: …”.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final label = labelOf(value);
     return PopupMenuButton<T>(
-      tooltip: tr('Jednostka: $label', 'Unit: $label'),
+      tooltip: tooltip ?? tr('Jednostka: $label', 'Unit: $label'),
       initialValue: value,
       onSelected: onSelected,
       itemBuilder: (_) => [

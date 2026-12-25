@@ -8,6 +8,7 @@ import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/progress.dart';
 import '../../domain/set_correction.dart';
+import '../../domain/set_pattern/set_pattern.dart';
 import '../../domain/set_result.dart';
 import '../../domain/split_set_result.dart';
 import '../../domain/technique/technique.dart';
@@ -20,12 +21,16 @@ import '../theme.dart';
 import 'clocked_set_view.dart';
 import 'countdown_dial.dart';
 import 'grouped_card.dart';
+import 'pyramid_card.dart';
+import 'pyramid_shape.dart';
 import 'segmented_pills.dart';
 import 'set_editor.dart';
 import 'set_parts_view.dart';
 import 'split_set_form.dart';
 import 'ramp_up_card.dart';
+import 'rep_total_bar.dart';
 import 'set_form.dart';
+import 'target_weight_field.dart';
 import 'tile_description.dart';
 
 /// Propozycja na serię [nextSetIndex] po dzisiejszych wynikach [today].
@@ -150,7 +155,7 @@ class _ExercisePageState extends State<ExercisePage>
   }
 
   /// Strona, która bieżącą serię robi sama.
-  Side? get _soloSide => _step.exercise.soloSideIn(_session.setsDoneIn(_index));
+  Side? get _soloSide => _session.soloSide(_index);
 
   /// Czy użytkownik może wybrać, od której strony zaczyna serię.
   bool get _choosesSide =>
@@ -160,6 +165,12 @@ class _ExercisePageState extends State<ExercisePage>
       _session.pendingSide(_index) == null;
   WorkoutStep get _step => _session.workout.steps[_index];
   List<SetResult> get _results => _session.resultsFor(_index);
+
+  /// Ćwiczenie z piramidą; `null` w każdym innym.
+  StrengthExercise? get _pyramid => switch (_step.exercise) {
+    StrengthExercise(pattern: Pyramid()) && final exercise => exercise,
+    _ => null,
+  };
 
   bool get _canLogSet =>
       _step.recordsResults && !_session.isStepComplete(_index);
@@ -278,10 +289,12 @@ class _ExercisePageState extends State<ExercisePage>
         ? null
         : _results.last;
     final setsDone = _session.setsDoneIn(_index);
-    // Ciężar, który wynika z dzisiejszych serii, np. lżejszych po najcięższej.
+    final targetWeight = _session.targetWeightFor(_index);
+    // Ciężar, który wynika z innych serii, np. lżejszych po najcięższej.
     final derivedWeight = exercise.loadAfter(
       _results,
       setsDone,
+      targetKg: targetWeight,
       side: side,
       bodyWeightKg: _session.bodyWeightKg ?? 0,
     );
@@ -293,9 +306,9 @@ class _ExercisePageState extends State<ExercisePage>
           setIndex: setsDone,
           previous: widget.previous,
           side: side,
-          targetWeightKg: _session.targetWeightFor(_index),
+          targetWeightKg: targetWeight,
         );
-    final styles = Theme.of(context).textTheme;
+    final pyramid = _pyramid;
     return [
       // Po pierwszej serii roboczej karta tylko zajmowałaby miejsce, tak jak
       // w trakcie klastra.
@@ -304,7 +317,7 @@ class _ExercisePageState extends State<ExercisePage>
         RampUpCard(
           rampUp: rampUp,
           perSide: exercise.perSide,
-          targetWeight: _session.targetWeightFor(_index),
+          targetWeight: targetWeight,
           isDone: (index) => _session.isRampSetDone(_index, index),
           onTargetChanged: _setTargetWeight,
           onToggle: _toggleRampSet,
@@ -312,34 +325,16 @@ class _ExercisePageState extends State<ExercisePage>
           bodyWeightKg: _session.bodyWeightKg,
           stepKg: exercise.weightStepKg,
         ),
-      if (_canLogSet) ...[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Text(
-                [
-                  tr(
-                    'Seria ${setsDone + 1} z ${exercise.setsOn(side)}',
-                    'Set ${setsDone + 1} of ${exercise.setsOn(side)}',
-                  ),
-                  if (side != null && !_choosesSide)
-                    tr('${side.label} strona', '${side.label} side'),
-                  ?exercise.setLabel(setsDone),
-                ].join(' · '),
-                style: styles.titleLarge,
-              ),
-              if (widget.previous case final previous?)
-                ..._previousLines(context, previous, setsDone, side),
-              if (derivedWeight != null)
-                if (exercise.derivedLoadNote(setsDone, derivedWeight)
-                    case final note?)
-                  Text(note, style: _accentStyle(context)),
-            ],
-          ),
+      // Później ciężar top setu zmienia się w jego wierszu na karcie piramidy.
+      if (pyramid != null && _results.isEmpty && pyramid.setsBeforeTop > 0)
+        _TopWeightCard(
+          exercise: pyramid,
+          value: targetWeight,
+          onChanged: _setTargetWeight,
+          previous: widget.previous,
         ),
+      if (_canLogSet) ...[
+        _setHeading(context, exercise, setsDone, side, derivedWeight),
         if (_choosesSide && side != null)
           SegmentedPills(
             labels: [
@@ -370,12 +365,22 @@ class _ExercisePageState extends State<ExercisePage>
             ),
         _setForm(exercise, setsDone, side, firstSide, suggestedWeight),
       ],
-      if (_results.isNotEmpty)
+      if (pyramid != null)
+        PyramidCard(
+          exercise: pyramid,
+          results: _results,
+          side: side,
+          targetWeight: targetWeight,
+          onTargetChanged: _results.isEmpty ? null : _setTargetWeight,
+          bodyWeightKg: _session.bodyWeightKg ?? 0,
+          onUndo: _undoSet,
+        )
+      else if (_results.isNotEmpty)
         GroupedCard(
           children: [
             for (final (index, result) in _results.indexed)
               _SavedSet(
-                number: exercise.setOfResult(index) + 1,
+                number: _results.setOf(index) + 1,
                 result: result,
                 onUndo: index == _results.length - 1 ? _undoSet : null,
               ),
@@ -383,6 +388,108 @@ class _ExercisePageState extends State<ExercisePage>
         ),
     ];
   }
+
+  /// Która to seria, co w niej zrobić i jak wyszła poprzednio.
+  Widget _setHeading(
+    BuildContext context,
+    Exercise exercise,
+    int setsDone,
+    Side? side,
+    double? derivedWeight,
+  ) {
+    final theme = Theme.of(context);
+    final pyramid = _pyramid;
+    final title = Text(
+      [
+        exercise.describeNextSet(_results, side: side),
+        if (side != null && !_choosesSide)
+          tr('${side.label} strona', '${side.label} side'),
+        if (exercise.setLabel(setsDone) case final label?) noBreak(label),
+      ].join(' · '),
+      style: theme.textTheme.titleLarge,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          if (pyramid == null)
+            title
+          else ...[
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(child: title),
+                SizedBox(
+                  width: 84,
+                  child: PyramidShape(
+                    [
+                      for (var set = 0; set < pyramid.sets; set++)
+                        pyramid.shareFor(set),
+                    ],
+                    topIndex: pyramid.setsBeforeTop,
+                    current: setsDone,
+                    height: 28,
+                  ),
+                ),
+              ],
+            ),
+            Text(_goalOf(pyramid, setsDone), style: theme.textTheme.bodyLarge),
+          ],
+          if (exercise is RepTotalExercise)
+            ..._totalLines(theme, exercise, side),
+          if (widget.previous case final previous?)
+            ..._previousLines(context, previous, setsDone, side),
+          if (derivedWeight != null && pyramid == null)
+            if (exercise.derivedLoadNote(setsDone, derivedWeight)
+                case final note?)
+              Text(note, style: _accentStyle(context)),
+        ],
+      ),
+    );
+  }
+
+  /// Cel serii piramidy, np. „6–8 powt. · 90% top setu · RIR 2”.
+  static String _goalOf(StrengthExercise exercise, int set) => [
+    exercise.targetFor(set),
+    if (exercise.placeOf(set) != SetPlace.top)
+      tr(
+        '${formatPercent(exercise.shareFor(set))}% top setu',
+        '${formatPercent(exercise.shareFor(set))}% of the top set',
+      ),
+    if (exercise.isAmrapSet(set))
+      tr('do upadku', 'to failure')
+    else if (exercise.reserveForSet(set) case final reserve?)
+      'RIR $reserve',
+  ].map(noBreak).join(' · ');
+
+  /// Pasek sumy powtórzeń i informacja, że limit serii już minął.
+  List<Widget> _totalLines(
+    ThemeData theme,
+    RepTotalExercise exercise,
+    Side? side,
+  ) => [
+    RepTotalBar(
+      done: [
+        for (final result in _results)
+          if (result.side == side) result.value,
+      ],
+      total: exercise.total,
+    ),
+    if (exercise.setsIn(_results) >= exercise.sets)
+      Text(
+        tr(
+          'Limit ${exercise.sets} serii już minął, więc następnym razem '
+              'ciężar zostaje',
+          'The limit of ${exercise.sets} sets has passed, so the weight stays '
+              'the same next time',
+        ),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+  ];
 
   /// Formularz serii. Każdy zapisany wynik daje nowy, a pierwsza seria
   /// odświeża się także po zmianie ciężaru docelowego.
@@ -406,15 +513,24 @@ class _ExercisePageState extends State<ExercisePage>
         onSave: _saveSet,
       );
     }
-    // W AMRAP-ie na czas plan nie podaje liczby powtórzeń, więc zaczyna się
-    // od wyniku poprzedniej takiej samej próby. Historia wczytuje się chwilę
-    // po otwarciu ekranu, dlatego ta podpowiedź jest też częścią klucza.
-    final attempt = exercise is SpecialExercise ? widget.previous : null;
-    final suggestedValue =
-        firstSide?.value ??
-        (attempt != null && attempt.isComparable
-            ? attempt.resultFor(setIndex, side: side)?.value
-            : null);
+    // W AMRAP-ie na czas i przy sumie powtórzeń plan nie mówi, ile zrobić
+    // w serii, więc zaczyna się od poprzedniego razu. Historia wczytuje się
+    // chwilę po otwarciu ekranu, dlatego ta podpowiedź jest też częścią
+    // klucza.
+    final attempt = switch (widget.previous) {
+      final previous? when previous.isComparable =>
+        previous.resultFor(setIndex, side: side)?.value,
+      _ => null,
+    };
+    final suggestedValue = switch (exercise) {
+      RepTotalExercise() => exercise.suggestNext(
+        _results,
+        side: side,
+        previous: firstSide?.value ?? attempt,
+      ),
+      SpecialExercise() => firstSide?.value ?? attempt,
+      _ => firstSide?.value,
+    };
     return SetForm(
       key: _formFor((_results.length, suggestedWeight, suggestedValue)),
       exercise: exercise,
@@ -455,8 +571,8 @@ class _ExercisePageState extends State<ExercisePage>
         : planned == null
         ? tr('Ostatnio', 'Most recent')
         : tr(
-            'Ostatnio przy ${planned.prescription}',
-            'Most recent at ${planned.prescription}',
+            'Ostatnio przy ${planned.headline}',
+            'Most recent at ${planned.headline}',
           );
     // O lżejszej serii decyduje dzisiejsza najcięższa, a nie poprzedni raz.
     final leads = _step.exercise.leadsProgress(setIndex);
@@ -513,6 +629,64 @@ class _ExercisePageState extends State<ExercisePage>
       ],
     ),
   );
+}
+
+/// Planowany ciężar top setu na początku piramidy, z powodem podpowiedzi.
+class _TopWeightCard extends StatelessWidget {
+  const _TopWeightCard({
+    required this.exercise,
+    required this.value,
+    required this.onChanged,
+    required this.previous,
+  });
+
+  final StrengthExercise exercise;
+  final double? value;
+  final void Function(double? kilograms) onChanged;
+  final PreviousPerformance? previous;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final note =
+        previous?.advice?.note ??
+        switch (previous?.weightIncreaseKg) {
+          final step? => WeightAdvice.increaseNote(step, exercise),
+          null => null,
+        };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            TargetWeightField(
+              label: exercise.usesBodyweight
+                  ? tr('Obciążenie top setu', 'Top set added weight')
+                  : tr('Ciężar top setu', 'Top set weight'),
+              value: value,
+              onChanged: onChanged,
+              step: exercise.weightStepKg,
+              startValue: exercise.usesBodyweight ? 0 : 20,
+            ),
+            Text(
+              note ??
+                  tr(
+                    'Z niego liczą się pozostałe serie.',
+                    'The other sets are worked out from it.',
+                  ),
+              style: note == null
+                  ? theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    )
+                  : _ExercisePageState._accentStyle(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Masa ciała z dnia treningu, którą można poprawić.
@@ -637,8 +811,8 @@ class _Heading extends StatelessWidget {
 
 /// Parametry w jednym wierszu, np. „3 × 12–15 powt. · RIR 1-1-0 · tempo 31x1”.
 String describeTargets(Exercise exercise) => [
-  keepUnits(exercise.prescription),
-  if (exercise.reserveTargets.isNotEmpty)
+  keepUnits(exercise.headline),
+  if (exercise.reserveText.isNotEmpty)
     noBreak('${exercise.measure.reserveLabel} ${exercise.reserveText}'),
   if (exercise.manner case final manner?)
     exercise.measure == Measure.reps ? noBreak(manner) : manner,

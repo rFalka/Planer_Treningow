@@ -14,6 +14,7 @@ class ReserveChips extends StatelessWidget {
     this.target,
     required this.value,
     required this.onChanged,
+    this.isOpenEnded = false,
   });
 
   final String label;
@@ -22,6 +23,12 @@ class ReserveChips extends StatelessWidget {
   final int? target;
   final int? value;
   final ValueChanged<int?> onChanged;
+
+  /// Czy dodać na końcu wartość „albo więcej”, np. „5+” w lekkiej serii, po
+  /// której zostaje dużo zapasu.
+  final bool isOpenEnded;
+
+  int get _last => max(4, (target ?? 0) + 1) + (isOpenEnded ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +45,7 @@ class ReserveChips extends StatelessWidget {
             ),
           ),
         ),
-        for (var option = 0; option <= max(4, (target ?? 0) + 1); option++)
+        for (var option = 0; option <= _last; option++)
           Expanded(child: _chip(theme, option)),
       ],
     );
@@ -46,11 +53,12 @@ class ReserveChips extends StatelessWidget {
 
   Widget _chip(ThemeData theme, int option) {
     final isSelected = option == value;
+    final text = isOpenEnded && option == _last ? '$option+' : '$option';
     return ChoiceBox(
-      label: '$option',
+      label: text,
       tooltip: option == target
           ? tr('$label $option (cel)', '$label $option (target)')
-          : '$label $option',
+          : '$label $text',
       isSelected: isSelected,
       isMarked: option == target,
       onTap: () => onChanged(isSelected ? null : option),

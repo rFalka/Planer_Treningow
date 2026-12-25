@@ -92,6 +92,9 @@ class SpecialExercise extends Exercise {
   bool get canBeGrouped => technique.canBeGrouped;
 
   @override
+  SpecialExercise get withHalfSet => copyWith(technique: technique.halved);
+
+  @override
   bool reachedTop(SetResult result) => technique.isFull(result);
 
   @override

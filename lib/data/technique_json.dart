@@ -1,7 +1,7 @@
-import '../domain/back_off.dart';
 import '../domain/errors.dart';
 import '../domain/int_range.dart';
 import '../domain/language.dart';
+import '../domain/set_pattern/set_pattern.dart';
 import '../domain/technique/technique.dart';
 import 'json_fields.dart';
 
@@ -75,16 +75,59 @@ Technique techniqueFrom(JsonFields fields) {
   };
 }
 
-Map<String, Object?> backOffToJson(BackOff backOff) => {
-  if (backOff.topSets > 1) 'topSets': backOff.topSets,
-  'reps': rangeToText(backOff.reps),
-  'reduction': backOff.reduction,
+/// Pole ćwiczenia albo zmiany tygodniowej z układem serii. Każdy układ ma
+/// swoją nazwę pola, tak jak w planach sprzed piramidy.
+Map<String, Object?> patternToJson(SetPattern? pattern) => switch (pattern) {
+  null => const {},
+  BackOff(:final topSets, :final reps, :final reduction) => {
+    'backOff': {
+      if (topSets > 1) 'topSets': topSets,
+      'reps': rangeToText(reps),
+      'reduction': reduction,
+    },
+  },
+  Pyramid(:final before, :final topReserve, :final isTopAmrap, :final after) =>
+    {
+      'pyramid': {
+        if (before.isNotEmpty) 'before': before.map(_patternSetToJson).toList(),
+        'topReserve': ?topReserve,
+        if (isTopAmrap) 'topAmrap': true,
+        if (after.isNotEmpty) 'after': after.map(_patternSetToJson).toList(),
+      },
+    },
 };
 
-BackOff backOffFrom(JsonFields fields) => BackOff(
-  topSets: fields.optionalNumber('topSets') ?? 1,
+Map<String, Object?> _patternSetToJson(PatternSet set) => {
+  'reps': rangeToText(set.reps),
+  'share': set.share,
+  'reserve': ?set.reserve,
+  if (set.isAmrap) 'amrap': true,
+};
+
+SetPattern? patternFrom(JsonFields fields) {
+  if (fields.optionalObject('backOff') case final backOff?) {
+    return BackOff(
+      topSets: backOff.optionalNumber('topSets') ?? 1,
+      reps: IntRange.parse(backOff.text('reps')),
+      reduction: backOff.decimal('reduction'),
+    );
+  }
+  if (fields.optionalObject('pyramid') case final pyramid?) {
+    return Pyramid(
+      before: pyramid.objects('before').map(_patternSetFrom).toList(),
+      topReserve: pyramid.optionalNumber('topReserve'),
+      isTopAmrap: pyramid.flag('topAmrap'),
+      after: pyramid.objects('after').map(_patternSetFrom).toList(),
+    );
+  }
+  return null;
+}
+
+PatternSet _patternSetFrom(JsonFields fields) => PatternSet(
   reps: IntRange.parse(fields.text('reps')),
-  reduction: fields.decimal('reduction'),
+  share: fields.decimal('share'),
+  reserve: fields.optionalNumber('reserve'),
+  isAmrap: fields.flag('amrap'),
 );
 
 /// Zakres w zapisie, który czyta [IntRange.parse], np. „8-10”.

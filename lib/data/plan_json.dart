@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import '../domain/back_off.dart';
 import '../domain/endurance_protocol.dart';
 import '../domain/errors.dart';
 import '../domain/exercise.dart';
@@ -10,6 +9,7 @@ import '../domain/language.dart';
 import '../domain/plan_block.dart';
 import '../domain/protocol_notation.dart';
 import '../domain/ramp_up.dart';
+import '../domain/set_pattern/set_pattern.dart';
 import '../domain/set_result.dart';
 import '../domain/side_sets.dart';
 import '../domain/tempo.dart';
@@ -57,8 +57,10 @@ int codeVersionOf(TrainingPlan plan) => [
 /// aplikacja prosi wtedy o aktualizację, zamiast po cichu coś pominąć.
 /// Różną liczbę serii na stronę i techniki dodała wersja 0.3.7, a przerwy
 /// między elementami, zmienne tempo, nowe miary intensywności i stały ciężar
-/// serii rozgrzewkowych 0.4.0.
+/// serii rozgrzewkowych 0.4.0. Piramidę i sumę powtórzeń dodała 0.5.0.
 int codeVersionFor(Exercise exercise) {
+  if (exercise is RepTotalExercise) return 5;
+  if (exercise is StrengthExercise && exercise.pattern is Pyramid) return 5;
   if (_isFrom040(exercise)) return 4;
   final hasSideSets =
       exercise.sideSets != null ||
@@ -123,7 +125,7 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
       :final tempo,
       :final rampUp,
       :final progression,
-      :final backOff,
+      :final pattern,
     ) =>
       {
         'type': 'strength',
@@ -133,8 +135,15 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
         'barKg': ?rampUp?.barKg,
         if (progression != ProgressionMode.auto)
           'progression': progression.name,
-        if (backOff != null) 'backOff': backOffToJson(backOff),
+        ...patternToJson(pattern),
       },
+    RepTotalExercise(:final total, :final tempo, :final rampUp) => {
+      'type': 'repTotal',
+      'total': total,
+      'tempo': ?tempo?.toString(),
+      'rampUp': ?rampUp?.toString(),
+      'barKg': ?rampUp?.barKg,
+    },
     TimedExercise(:final duration) => {
       'type': 'timed',
       'seconds': duration.inSeconds,
@@ -166,7 +175,8 @@ Map<String, Object?> exerciseToJson(Exercise exercise) => {
       exercise.weightStepKg != Exercise.defaultWeightStepKg)
     'weightStepKg': exercise.weightStepKg,
   if (exercise.reserveTargets.isNotEmpty) 'reserve': exercise.reserveTargets,
-  if (exercise.hasAmrap) 'amrap': exercise.amrapSets.toList()..sort(),
+  if (exercise.amrapSets.isNotEmpty)
+    'amrap': exercise.amrapSets.toList()..sort(),
   if (exercise.isIsolation) 'isolation': true,
   'group': ?exercise.group,
   if (exercise.notes.isNotEmpty) 'notes': exercise.notes,
@@ -186,7 +196,8 @@ Map<String, Object?> _changeToJson(WeekChange change) => {
     'main': partsToText(intervals, isMain: true),
   if (change.technique case final technique?)
     'technique': techniqueToJson(technique),
-  if (change.backOff case final backOff?) 'backOff': backOffToJson(backOff),
+  ...patternToJson(change.pattern),
+  'total': ?change.total,
 };
 
 Map<String, int>? _sideSetsToJson(SideSets? sets) => sets == null
@@ -224,14 +235,9 @@ WeekChange _changeFromFields(JsonFields fields) => WeekChange(
     final technique? => techniqueFrom(technique),
     null => null,
   },
-  backOff: _backOffFrom(fields),
+  pattern: patternFrom(fields),
+  total: fields.optionalNumber('total'),
 );
-
-BackOff? _backOffFrom(JsonFields fields) =>
-    switch (fields.optionalObject('backOff')) {
-      final backOff? => backOffFrom(backOff),
-      null => null,
-    };
 
 /// Strona zapisana nazwą; nieznana nazwa to uszkodzony plik.
 Side? sideFromJson(String? name) {
@@ -326,14 +332,17 @@ Exercise exerciseFromFields(JsonFields fields) {
     final text? => RampUp.parse(text, barKg: fields.optionalDecimal('barKg')),
     null => null,
   };
+  final tempo = switch (fields.optionalText('tempo')) {
+    final text? => Tempo.parse(text),
+    null => null,
+  };
 
   switch (fields.text('type')) {
     case 'strength':
-      final tempo = fields.optionalText('tempo');
       return StrengthExercise(
         name: name,
         reps: IntRange.parse(fields.text('reps')),
-        tempo: tempo == null ? null : Tempo.parse(tempo),
+        tempo: tempo,
         rampUp: rampUp,
         // Nieznany tryb z nowszej wersji aplikacji działa jak automatyczny.
         progression:
@@ -341,9 +350,30 @@ Exercise exerciseFromFields(JsonFields fields) {
               'progression',
             )] ??
             ProgressionMode.auto,
-        backOff: _backOffFrom(fields),
+        pattern: patternFrom(fields),
         sets: sets,
         sideSets: sideSets,
+        rest: rest,
+        sideRest: sideRest,
+        perSide: perSide,
+        startSide: startSide,
+        tracksWeight: tracksWeight,
+        usesBodyweight: usesBodyweight,
+        weightStepKg: weightStepKg,
+        reserveTargets: reserveTargets,
+        amrapSets: amrapSets,
+        isIsolation: isIsolation,
+        group: group,
+        notes: notes,
+        changes: changes,
+      );
+    case 'repTotal':
+      return RepTotalExercise(
+        name: name,
+        total: fields.number('total'),
+        tempo: tempo,
+        rampUp: rampUp,
+        sets: sets,
         rest: rest,
         sideRest: sideRest,
         perSide: perSide,

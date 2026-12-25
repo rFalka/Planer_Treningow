@@ -125,7 +125,8 @@ class SignalFinder {
     final signals = <AssistantSignal>[];
     for (final log in workout.logs) {
       final exercise = log.exercise;
-      if (exercise is! StrengthExercise ||
+      if (exercise == null ||
+          !exercise.countsForOneRepMax ||
           !exercise.tracksWeight ||
           exercise.isIsolation ||
           log.isRelieved) {
@@ -321,14 +322,15 @@ class SignalFinder {
   }
 
   /// Średnia różnica wpisanego RIR i RIR z planu w treningu; `null`, gdy
-  /// mniej niż 2 serie mają obie wartości.
+  /// mniej niż 2 serie mają obie wartości. Serie w drodze do najcięższej się
+  /// nie liczą, bo daleko od upadku RIR trudno ocenić.
   static double? _reserveShortfall(ExerciseEntry entry) {
     final log = entry.log;
     final exercise = log.exercise;
     if (exercise == null) return null;
     final differences = [
       for (final (index, result) in log.results.indexed)
-        if (!result.toFailure)
+        if (!result.toFailure && log.setNumber(index) > exercise.setsBeforeTop)
           if ((result.reserve, exercise.reserveForSet(log.setNumber(index) - 1))
               case (final reported?, final planned?))
             reported - planned,

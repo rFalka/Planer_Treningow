@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'exercise.dart';
 import 'lighter_week.dart';
 import 'strength_test.dart';
@@ -41,26 +43,20 @@ abstract final class Taper {
 
   /// Mniej serii, te same powtórzenia i RIR. Trening wytrzymałościowy też
   /// traci około połowy pracy, a zachowuje intensywność.
-  static Exercise taper(Exercise exercise) {
-    if (exercise is EnduranceExercise) return exercise.halved;
-    final sets = LighterWeek.setsFor(exercise.sets);
-    return LighterWeek.halveSingleSet(exercise).copyWith(
-      sets: sets,
-      sideSets: exercise.sideSets?.map(LighterWeek.setsFor),
-      reserveTargets: [
-        for (final target in LighterWeek.pick(exercise, sets))
-          target.amrap ? amrapReserve : target.reserve,
-      ],
-      amrapSets: const {},
-    );
-  }
+  static Exercise taper(Exercise exercise) => exercise is EnduranceExercise
+      ? exercise.halved
+      : LighterWeek.shorten(
+          exercise,
+          reserve: (reserve, wasAmrap) => wasAmrap ? amrapReserve : reserve,
+        );
 
   /// Najwyżej 2 serie z RIR o 2 wyższym, jak w lżejszym tygodniu.
   static Exercise light(Exercise exercise) {
     final lighter = LighterWeek.lighten(exercise);
-    if (lighter.sets <= 2) return lighter;
+    final sets = LighterWeek.resize(lighter, (sets) => math.min(sets, 2));
+    if (sets == lighter.sets) return lighter;
     return lighter.copyWith(
-      sets: 2,
+      sets: sets,
       reserveTargets: lighter.reserveTargets.length <= 1
           ? lighter.reserveTargets
           : [lighter.reserveTargets.first, lighter.reserveTargets.last],

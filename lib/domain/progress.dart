@@ -45,6 +45,9 @@ enum AdviceKind {
   /// Ten sam ciężar, o powtórzenie więcej w każdej serii.
   addReps,
 
+  /// Ten sam ciężar, bo poprzednio czegoś zabrakło.
+  keep,
+
   /// Ciężar w dół o skok.
   decrease,
 
@@ -104,6 +107,12 @@ class WeightAdvice {
                     'big a jump for this range',
               ),
       );
+
+  /// Ten sam ciężar z powodu [reason].
+  factory WeightAdvice.keep(String reason) => WeightAdvice._(
+    AdviceKind.keep,
+    note: tr('Ten sam ciężar: $reason', 'Same weight: $reason'),
+  );
 
   factory WeightAdvice.decrease(double kg) => WeightAdvice._(
     AdviceKind.decrease,
@@ -402,7 +411,7 @@ class ExerciseEntry {
   /// Czy z serii można szacować 1RM. Techniki specjalistyczne mają przerwy
   /// w serii, zrzuty albo limit czasu, więc liczba powtórzeń znaczy w nich co
   /// innego niż w zwykłej serii.
-  bool get countsForOneRepMax => log.exercise is! SpecialExercise;
+  bool get countsForOneRepMax => log.exercise?.countsForOneRepMax ?? true;
 
   /// Szacowany 1RM z najlepszej serii; `null`, gdy nie ma zwykłej serii
   /// powtórzeń z ciężarem.

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'exercise.dart';
 import 'formatting.dart';
 import 'language.dart';
+import 'set_pattern/set_pattern.dart';
 import 'set_result.dart';
 import 'strength_model.dart';
 
@@ -76,14 +77,15 @@ class SetCorrector {
     if (!exercise.tracksWeight || exercise.isAmrapSet(nextSetIndex)) {
       return null;
     }
-    // Pierwsza lżejsza seria liczy się z najcięższej, więc korekty nie
-    // potrzebuje.
-    if (exercise.isBackOffSet(nextSetIndex) != exercise.isBackOffSet(done)) {
+    // Seria z innym procentem liczy się z najcięższej, więc korekty nie
+    // potrzebuje. Tak samo serie w drodze do niej, bo są lekkie z założenia.
+    if (exercise.placeOf(nextSetIndex) == SetPlace.before ||
+        !exercise.repeatsSet(nextSetIndex)) {
       return null;
     }
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
     if (body == null) return null;
-    final set = _weakestOfLastSet(today, exercise, nextSetIndex);
+    final set = _weakestOfLastSet(today, exercise);
     if (set == null) return null;
     final weight = set.weightKg;
     if (weight == null || set.value < 1) return null;
@@ -142,11 +144,10 @@ class SetCorrector {
   static SetResult? _weakestOfLastSet(
     List<SetResult> today,
     StrengthExercise exercise,
-    int nextSetIndex,
   ) {
     if (!exercise.perSide) return today.last;
-    if (exercise.isHalfDone(today.length)) return null;
-    if (exercise.soloSideIn(nextSetIndex) case final side?) {
+    if (exercise.pendingSide(today) != null) return null;
+    if (exercise.soloSide(today) case final side?) {
       return today.where((result) => result.side == side).lastOrNull;
     }
     final pair = today.sublist(today.length - 2);

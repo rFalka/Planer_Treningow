@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'exercise.dart';
 import 'formatting.dart';
 import 'language.dart';
+import 'lighter_week.dart';
 import 'set_result.dart';
 import 'training_break.dart';
 import 'workout.dart';
@@ -93,7 +94,7 @@ class Comeback {
 
   /// Ćwiczenie bez ostatnich serii, bo to one są najcięższe.
   static Exercise trimExercise(Exercise exercise) {
-    final sets = setsFor(exercise.sets);
+    final sets = LighterWeek.resize(exercise, setsFor);
     if (sets == exercise.sets) return exercise;
     final targets = exercise.reserveTargets.take(sets).toList();
     return exercise.copyWith(

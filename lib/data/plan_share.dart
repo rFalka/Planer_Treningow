@@ -15,10 +15,11 @@ class PlanCode extends ShareCode<SharedPlan> {
   String get marker => 'PLANER';
 
   /// Wersja 2 z aplikacji 0.3.4 dodała tygodnie i trening wytrzymałościowy,
-  /// 3 z 0.3.7 techniki specjalistyczne i różną liczbę serii na stronę, a 4
-  /// z 0.4.0 nowe elementy protokołu i stały ciężar serii rozgrzewkowych.
+  /// 3 z 0.3.7 techniki specjalistyczne i różną liczbę serii na stronę, 4
+  /// z 0.4.0 nowe elementy protokołu i stały ciężar serii rozgrzewkowych, a 5
+  /// z 0.5.0 piramidę i sumę powtórzeń.
   @override
-  int get version => 4;
+  int get version => 5;
 
   @override
   int versionFor(SharedPlan content) => codeVersionOf(content.plan);

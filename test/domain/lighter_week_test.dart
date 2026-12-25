@@ -28,11 +28,19 @@ void main() {
   });
 
   test('RIR: pierwsza wartość i ostatnie, każda o 2 wyżej', () {
-    expect(LighterWeek.reserveFor([2, 2, 2, 1, 1], 3), [4, 3, 3]);
-    expect(LighterWeek.reserveFor([2, 2, 1, 1], 2), [4, 3]);
-    expect(LighterWeek.reserveFor([1, 1, 0], 2), [3, 2]);
-    expect(LighterWeek.reserveFor([2], 2), [4]);
-    expect(LighterWeek.reserveFor([], 2), isEmpty);
+    List<int> lighter(List<int> targets, int sets) => LighterWeek.lighten(
+      StrengthExercise(
+        name: 'Squat',
+        reps: IntRange(5, 8),
+        sets: sets,
+        reserveTargets: targets,
+      ),
+    ).reserveTargets;
+    expect(lighter([2, 2, 2, 1, 1], 5), [4, 3, 3]);
+    expect(lighter([2, 2, 1, 1], 4), [4, 3]);
+    expect(lighter([1, 1, 0], 3), [3, 2]);
+    expect(lighter([2], 3), [4]);
+    expect(lighter([], 3), isEmpty);
   });
 
   test('ćwiczenie traci serie do upadku, a powtórzenia zostają', () {

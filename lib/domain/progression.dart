@@ -11,9 +11,9 @@ import 'workout_variant.dart';
 /// Asystent ciężaru na kolejny trening: podwójna progresja albo ciężar
 /// dobierany do RIR z szacunku 1RM wybranego modelu.
 ///
-/// Ćwiczenia bez szacunku 1RM (na czas, na dystans i techniką
-/// specjalistyczną) dostają skok, gdy poprzednio wszystko wyszło w całości,
-/// a poza tym te same ulgi co pozostałe.
+/// Ćwiczenia bez zakresu powtórzeń w serii (na czas, na dystans, techniką
+/// specjalistyczną i na sumę powtórzeń) dostają skok, gdy poprzednio wszystko
+/// wyszło w całości, a poza tym te same ulgi co pozostałe.
 class ProgressionAdvisor {
   const ProgressionAdvisor(this.model);
 
@@ -42,11 +42,13 @@ class ProgressionAdvisor {
     if (!exercise.tracksWeight) return null;
     final body = exercise.usesBodyweight ? bodyWeightKg : 0.0;
     final strength = exercise is StrengthExercise ? exercise : null;
-    final state = body == null || strength == null
+    final range = exercise.loadReps;
+    final state = body == null || range == null
         ? null
         : model.stateAt(samples, today);
     final step = exercise.weightStepKg;
-    final reserve = exercise.reserveForSet(0);
+    // Ciężar dotyczy najcięższej serii, w piramidzie nie pierwszej.
+    final reserve = exercise.reserveForSet(exercise.setsBeforeTop);
     final reduction = comeback?.reductionAt(today) ?? 0;
     final reliefText = reduction > 0
         ? comeback!.describe(
@@ -74,11 +76,11 @@ class ProgressionAdvisor {
     if (variant != null) {
       if (!variant.isReduced) return null;
       final last = samples.lastOrNull;
-      if (last != null && state != null && body != null && strength != null) {
+      if (last != null && state != null && body != null && range != null) {
         final reps =
-            strength.effectiveProgression == ProgressionMode.loadToReserve
-            ? strength.reps.max
-            : last.reps.clamp(strength.reps.min, strength.reps.max);
+            strength?.effectiveProgression == ProgressionMode.loadToReserve
+            ? range.max
+            : last.reps.clamp(range.min, range.max);
         final suggestion = load(state.loadFor(reps, reserve ?? 0));
         return WeightAdvice.reduced(
           variant,
@@ -145,7 +147,11 @@ class ProgressionAdvisor {
     }
     if (last.results.any((result) => result.weightKg == null)) return null;
     if (strength == null) {
-      return last.isFullyDone ? WeightAdvice.increase(step, exercise) : null;
+      if (last.isFullyDone) return WeightAdvice.increase(step, exercise);
+      return switch (last.exercise?.holdReason(last.results)) {
+        final reason? => WeightAdvice.keep(reason),
+        null => null,
+      };
     }
     if (last.isFullyDone) {
       if (state != null) {

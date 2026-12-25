@@ -136,7 +136,11 @@ void main() {
         () => decodePlanCode('Hej, jutro trening?'),
         _fails('nie ma kodu'),
       );
-      expect(() => decodePlanCode('PLANER5.abc.'), _fails('nowszej wersji'));
+      final newer = const PlanCode().version + 1;
+      expect(
+        () => decodePlanCode('PLANER$newer.abc.'),
+        _fails('nowszej wersji'),
+      );
     });
 
     test('ogromny numer wersji jest nowszą wersją, a nie awarią', () {

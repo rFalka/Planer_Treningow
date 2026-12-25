@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/back_off.dart';
+import '../../domain/errors.dart';
 import '../../domain/exercise.dart';
 import '../../domain/formatting.dart';
 import '../../domain/int_range.dart';
 import '../../domain/language.dart';
 import '../../domain/plan_notation.dart';
+import '../../domain/set_pattern/set_pattern.dart';
 import '../../domain/set_result.dart';
 import '../../domain/technique/technique.dart';
 import '../../domain/technique/technique_notation.dart';
@@ -19,10 +20,13 @@ typedef TechniqueField = ({String label, String hint, bool isNumber});
 /// i odczyt tych pól.
 ///
 /// Formularz ćwiczenia i okno zmiany tygodniowej pokazują pola po kolei
-/// i nie muszą wiedzieć, której techniki dotyczą.
+/// i nie muszą wiedzieć, której techniki dotyczą. Tylko [pyramid] nie ma pól:
+/// jej serie wpisuje się w wierszach.
 enum SpecialKind {
   cluster(Icons.more_horiz_rounded),
   topSet(Icons.vertical_align_top_rounded),
+  pyramid(Icons.filter_hdr_rounded),
+  repTotal(Icons.functions_rounded),
   restPause(Icons.pause_circle_outline_rounded),
   dropSet(Icons.trending_down_rounded),
   timedReps(Icons.hourglass_bottom_rounded),
@@ -33,6 +37,8 @@ enum SpecialKind {
 
   factory SpecialKind.of(SpecialGoal goal) => switch (goal) {
     TopSetGoal() => topSet,
+    PyramidGoal() => pyramid,
+    RepTotalGoal() => repTotal,
     TechniqueGoal(:final technique) => switch (technique) {
       Cluster() => cluster,
       RestPause() => restPause,
@@ -54,27 +60,42 @@ enum SpecialKind {
 
   String get label => switch (example) {
     TechniqueGoal(:final technique) => technique.name,
-    TopSetGoal() => BackOff.name,
+    TopSetGoal(:final backOff) => backOff.name,
+    PyramidGoal(:final pyramid) => pyramid.name,
+    RepTotalGoal() => RepTotalExercise.title,
   };
 
   /// Zasady do przeczytania nad polami.
   String get rules => switch (example) {
     TechniqueGoal(:final technique) => technique.rules,
-    TopSetGoal() => BackOff.rules,
+    TopSetGoal(:final backOff) => backOff.rules,
+    PyramidGoal(:final pyramid) => pyramid.rules,
+    RepTotalGoal() => RepTotalExercise.rules,
   };
 
   Measure get measure => switch (example) {
     TechniqueGoal(:final technique) => technique.measure,
-    TopSetGoal() => Measure.reps,
+    TopSetGoal() || PyramidGoal() || RepTotalGoal() => Measure.reps,
   };
 
+  /// Czy RIR ma swoje pole. W piramidzie podaje się go przy każdej serii.
   bool get hasReserve => switch (example) {
     TechniqueGoal(:final technique) => technique.hasReserve,
-    TopSetGoal() => true,
+    TopSetGoal() || RepTotalGoal() => true,
+    PyramidGoal() => false,
   };
 
-  /// Czy serie są wśród [fields], więc osobne pole byłoby zbędne.
-  bool get countsSets => this == topSet;
+  /// Czy liczba serii jest częścią celu, więc osobne pole byłoby zbędne.
+  bool get countsSets => switch (this) {
+    topSet || pyramid || repTotal => true,
+    _ => false,
+  };
+
+  /// Czy serie są zwykłym ciągiem powtórzeń: z tempem i AMRAP-em.
+  bool get hasPlainSets => countsSets;
+
+  /// Czy ciężar zawsze trzeba zapisywać, bo liczą się z niego inne serie.
+  bool get needsWeight => this == topSet || this == pyramid;
 
   /// Jedno zdanie do menu.
   String get description => switch (this) {
@@ -85,6 +106,18 @@ enum SpecialKind {
     topSet => tr(
       'Jedna ciężka seria, a po niej lżejsze, liczone z niej procentem',
       'One heavy set, then lighter ones as a percentage of it',
+    ),
+    pyramid => tr(
+      'Coraz cięższe serie do top setu, a po nim lżejsze, każda na swoją '
+          'liczbę powtórzeń',
+      'Heavier and heavier sets up to the top set, then lighter ones, each '
+          'with its own reps',
+    ),
+    repTotal => tr(
+      'Np. 30 powtórzeń w dowolnej liczbie serii, z limitem do podniesienia '
+          'ciężaru',
+      'E.g. 30 reps in any number of sets, with a limit for raising the '
+          'weight',
     ),
     restPause => tr(
       'Seria prawie do upadku, a po kilku oddechach krótkie mini-serie',
@@ -118,6 +151,22 @@ enum SpecialKind {
       reps: IntRange(3, 5),
       backOff: BackOff(reps: IntRange(6, 8), reduction: 0.12),
     ),
+    pyramid => PyramidGoal(
+      reps: IntRange(3, 5),
+      pyramid: Pyramid(
+        before: [
+          PatternSet(reps: IntRange.exactly(8), share: 0.6),
+          PatternSet(reps: IntRange.exactly(5), share: 0.75),
+          PatternSet(reps: IntRange.exactly(3), share: 0.9),
+        ],
+        topReserve: 1,
+        after: [
+          PatternSet(reps: IntRange(6, 8), share: 0.9, reserve: 2),
+          PatternSet(reps: IntRange(10, 12), share: 0.8, reserve: 2),
+        ],
+      ),
+    ),
+    repTotal => const RepTotalGoal(total: 30, sets: 4),
     restPause => TechniqueGoal(
       RestPause(
         reps: IntRange(12, 15),
@@ -143,13 +192,14 @@ enum SpecialKind {
   /// Serie i przerwa na początek nowego ćwiczenia.
   int get usualSets => switch (this) {
     cluster || dropSet || timedReps => 3,
-    topSet => 4,
+    topSet || repTotal => 4,
+    pyramid => 6,
     restPause => 2,
     timedAmrap || emom => 1,
   };
 
   Duration get usualRest => switch (this) {
-    cluster || topSet => const Duration(minutes: 3),
+    cluster || topSet || pyramid => const Duration(minutes: 3),
     emom => Duration.zero,
     _ => const Duration(minutes: 2),
   };
@@ -181,6 +231,11 @@ enum SpecialKind {
           tr('np. 6-8', 'e.g. 6-8'),
         ),
         number(tr('Lżejsze o (%)', 'Lighter by (%)'), tr('np. 12', 'e.g. 12')),
+      ],
+      pyramid => const [],
+      repTotal => [
+        number(tr('Suma powtórzeń', 'Total reps'), tr('np. 30', 'e.g. 30')),
+        number(tr('Najwyżej serii', 'At most (sets)'), tr('np. 4', 'e.g. 4')),
       ],
       restPause => [
         text(
@@ -232,6 +287,8 @@ enum SpecialKind {
       '${backOff.reps}',
       formatPercent(backOff.reduction),
     ],
+    PyramidGoal() => const [],
+    RepTotalGoal(:final total, :final sets) => ['$total', '$sets'],
   };
 
   static List<String> _writeTechnique(Technique technique) {
@@ -259,7 +316,7 @@ enum SpecialKind {
   }
 
   /// Cel z tekstów pól w kolejności [fields]. Zgłasza błąd, gdy któregoś nie
-  /// da się odczytać albo liczby są niemożliwe.
+  /// da się odczytać albo liczby są niemożliwe. Piramidę czyta się z wierszy.
   SpecialGoal read(List<String> texts) {
     // Pusta krótka przerwa znaczy „bez przerwy”, o ile technika na to pozwala.
     Duration pause(String text) =>
@@ -279,6 +336,13 @@ enum SpecialKind {
             reps: IntRange.parse(texts[3]),
             reduction: parsePercent(texts[4]),
           ),
+        );
+      case pyramid:
+        throw UnsupportedError('Piramida nie ma pól tekstowych.');
+      case repTotal:
+        return RepTotalGoal(
+          total: _parseTotal(texts[0]),
+          sets: parseCount(texts[1]),
         );
       case restPause:
         final (:count, :range) = parseRepeated(texts[1]);
@@ -314,6 +378,19 @@ enum SpecialKind {
           ),
         );
     }
+  }
+
+  static int _parseTotal(String text) {
+    final total = int.tryParse(text.trim());
+    if (total == null || total < 1 || total > RepTotalExercise.maxTotal) {
+      throw ValidationException(
+        tr(
+          'Podaj liczbę od 1 do ${RepTotalExercise.maxTotal}.',
+          'Enter a number from 1 to ${RepTotalExercise.maxTotal}.',
+        ),
+      );
+    }
+    return total;
   }
 
   /// Zgłasza błąd samego pola [index]: resztę bierze z [example].

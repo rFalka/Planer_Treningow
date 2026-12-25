@@ -54,51 +54,41 @@ abstract final class LighterWeek {
     return half > floor ? half : floor;
   }
 
-  /// RIR na lżejszy tydzień: pierwsza wartość z planu i ostatnie
-  /// z pozostałych, każda o 2 wyżej, np. 2-2-2-1-1 → 4-3-3.
-  static List<int> reserveFor(List<int> targets, int sets) {
-    if (targets.length <= 1) {
-      return [for (final reserve in targets) reserve + reserveIncrease];
-    }
-    return [
-      targets.first + reserveIncrease,
-      for (final reserve in targets.sublist(targets.length - (sets - 1)))
-        reserve + reserveIncrease,
-    ];
-  }
+  /// Liczba serii ćwiczenia, gdy [change] zmienia te robocze. Serie w drodze
+  /// do najcięższej zostają, tak jak rozgrzewkowe.
+  static int resize(Exercise exercise, int Function(int sets) change) =>
+      exercise.setsBeforeTop + change(exercise.sets - exercise.setsBeforeTop);
 
-  /// Technika z około połową pracy, gdy ćwiczenie ma jedną serię: wtedy nie
-  /// ma całych serii do ujęcia.
-  static Exercise halveSingleSet(Exercise exercise) =>
-      exercise is SpecialExercise && exercise.sets == 1
-      ? exercise.copyWith(technique: exercise.technique.halved)
-      : exercise;
-
-  /// Ćwiczenie na lżejszy tydzień. RIR podnosi się tylko w zwykłych
-  /// ćwiczeniach na powtórzenia, bo tylko dla nich da się policzyć lżejszy
-  /// ciężar; w ćwiczeniach na czas, na dystans i techniką specjalistyczną
-  /// zmienia się liczba serii, a trening wytrzymałościowy ma około połowy
-  /// odcinków albo czasu.
-  static Exercise lighten(Exercise exercise) {
-    if (exercise is EnduranceExercise) return exercise.halved;
-    final sets = setsFor(exercise.sets);
-    final targets = exercise.reserveTargets;
-    final List<int> reserve;
-    if (exercise is StrengthExercise) {
-      reserve = reserveFor(targets, sets);
-    } else if (targets.length <= 1) {
-      reserve = targets;
-    } else {
-      reserve = [
-        targets.first,
-        ...targets.sublist(targets.length - (sets - 1)),
-      ];
-    }
-    return halveSingleSet(exercise).copyWith(
+  /// Ćwiczenie z mniejszą liczbą serii roboczych, z RIR zmienionym przez
+  /// [reserve] i bez serii do upadku; [reserve] dostaje RIR z planu i to, czy
+  /// seria była do upadku. Gdy seria jest jedna, ma około połowy pracy.
+  static Exercise shorten(
+    Exercise exercise, {
+    required int Function(int reserve, bool wasAmrap) reserve,
+  }) {
+    final sets = resize(exercise, setsFor);
+    final base = exercise.sets == 1 ? exercise.withHalfSet : exercise;
+    final shorter = base.copyWith(
       sets: sets,
       sideSets: exercise.sideSets?.map(setsFor),
-      reserveTargets: reserve,
+      reserveTargets: [
+        for (final target in pick(exercise, sets))
+          reserve(target.reserve, target.amrap),
+      ],
       amrapSets: const {},
     );
+    return shorter is StrengthExercise
+        ? shorter.copyWith(pattern: shorter.pattern?.withReserve(reserve))
+        : shorter;
+  }
+
+  /// Ćwiczenie na lżejszy tydzień. RIR podnosi się tylko tam, gdzie z 1RM da
+  /// się policzyć lżejszy ciężar; w ćwiczeniach na czas, na dystans i techniką
+  /// specjalistyczną zmienia się liczba serii, a trening wytrzymałościowy ma
+  /// około połowy odcinków albo czasu.
+  static Exercise lighten(Exercise exercise) {
+    if (exercise is EnduranceExercise) return exercise.halved;
+    final increase = exercise.loadReps == null ? 0 : reserveIncrease;
+    return shorten(exercise, reserve: (reserve, _) => reserve + increase);
   }
 }

@@ -68,6 +68,14 @@ enum Side {
   Side get other => this == left ? right : left;
 }
 
+/// Numery serii w wynikach ćwiczenia.
+extension SetNumbers on List<SetResult> {
+  /// Seria (od zera), do której należy wynik [index]: tyle wyników tej samej
+  /// strony było przed nim.
+  int setOf(int index) =>
+      take(index).where((result) => result.side == this[index].side).length;
+}
+
 /// Wynik jednej wykonanej serii. Niezmienny: poprawka to nowy obiekt.
 ///
 /// W ćwiczeniu jednostronnym każda strona ma osobny wynik ze stroną w [side].

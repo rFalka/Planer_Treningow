@@ -84,10 +84,11 @@ abstract class SetEditorState<T extends StatefulWidget> extends State<T> {
   bool get hasReserveChips =>
       exercise.measure == Measure.reps && (targetReserve ?? 0) <= 5;
 
-  Widget reserveField(int target) => hasReserveChips
+  Widget reserveField(int? target) => hasReserveChips
       ? ReserveChips(
           label: exercise.measure.reserveLabel,
           target: target,
+          isOpenEnded: setIndex < exercise.setsBeforeTop,
           value: int.tryParse(reserve.text),
           onChanged: (value) =>
               setState(() => reserve.text = value?.toString() ?? ''),
@@ -98,7 +99,7 @@ abstract class SetEditorState<T extends StatefulWidget> extends State<T> {
             '${exercise.measure.reserveLabel} (target $target)',
           ),
           controller: reserve,
-          startValue: target.toDouble(),
+          startValue: target!.toDouble(),
         );
 
   /// Pola po kolei, z odstępami i błędem pod nimi.

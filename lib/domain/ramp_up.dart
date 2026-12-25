@@ -2,6 +2,28 @@ import 'errors.dart';
 import 'formatting.dart';
 import 'language.dart';
 
+/// Sprawdza ciężar docelowy. W ćwiczeniu z masą ciała ([usesBodyweight]) to
+/// obciążenie, więc 0 oznacza samą masę ciała.
+void checkTargetWeight(double targetKg, {required bool usesBodyweight}) {
+  // Zapis z zaprzeczeniem odrzuca też NaN.
+  if (usesBodyweight) {
+    if (targetKg >= 0 && targetKg <= 1000) return;
+    throw ValidationException(
+      tr(
+        'Obciążenie docelowe: podaj od 0 do 1000 kg.',
+        'Target added weight: enter 0 to 1000 kg.',
+      ),
+    );
+  }
+  if (targetKg > 0 && targetKg <= 1000) return;
+  throw ValidationException(
+    tr(
+      'Ciężar docelowy: podaj więcej niż 0 i najwyżej 1000 kg.',
+      'Target weight: enter more than 0 and at most 1000 kg.',
+    ),
+  );
+}
+
 /// Obciążenie serii rozgrzewkowej.
 ///
 /// Plany podają je na cztery sposoby: sama sztanga, masa ciała, procent
@@ -223,32 +245,15 @@ class RampUp {
 
   bool get usesBar => sets.any((set) => set.load is BarLoad);
 
-  /// Sprawdza ciężar docelowy. W ćwiczeniu z masą ciała
-  /// ([usesBodyweight]) to obciążenie, więc 0 oznacza samą masę ciała.
-  void checkTarget(double targetKg, {bool usesBodyweight = false}) {
-    if (!usesBodyweight) {
-      weightsFor(targetKg);
-    } else if (!(targetKg >= 0 && targetKg <= 1000)) {
-      throw ValidationException(
-        tr(
-          'Obciążenie docelowe: podaj od 0 do 1000 kg.',
-          'Target added weight: enter 0 to 1000 kg.',
-        ),
-      );
-    }
-  }
+  /// Zgłasza błąd, gdy z ciężaru docelowego nie da się wyliczyć serii.
+  void checkTarget(double targetKg, {bool usesBodyweight = false}) =>
+      usesBodyweight
+      ? checkTargetWeight(targetKg, usesBodyweight: true)
+      : weightsFor(targetKg);
 
   /// Sugerowane ciężary kolejnych serii; `null` to seria bez obciążenia.
   List<double?> weightsFor(double targetKg) {
-    // Zapis z zaprzeczeniem odrzuca też NaN.
-    if (!(targetKg > 0 && targetKg <= 1000)) {
-      throw ValidationException(
-        tr(
-          'Ciężar docelowy: podaj więcej niż 0 i najwyżej 1000 kg.',
-          'Target weight: enter more than 0 and at most 1000 kg.',
-        ),
-      );
-    }
+    checkTargetWeight(targetKg, usesBodyweight: false);
     if (targetKg < (barKg ?? 0)) {
       throw ValidationException(
         tr(
