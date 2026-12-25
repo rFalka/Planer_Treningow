@@ -48,6 +48,16 @@ void main() {
     for (final text in ['6', '1,5', '3 x 2 kg']) {
       expect(() => rir.convert(text), _throwsInvalid, reason: text);
     }
+    // Podpowiedź jest w tej mierze, którą się wpisuje.
+    Matcher says(String text) => throwsA(
+      isA<ValidationException>().having(
+        (error) => error.message,
+        'message',
+        contains(text),
+      ),
+    );
+    expect(() => rpe.convert('dużo'), says('7-8-9'));
+    expect(() => rir.convert('dużo'), says('3-2-1'));
   });
 
   test('skala zgadza się z przelicznikiem', () {

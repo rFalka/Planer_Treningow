@@ -5,6 +5,7 @@ import '../../domain/formatting.dart';
 import '../../domain/language.dart';
 import '../../domain/set_pattern/set_pattern.dart';
 import '../../domain/set_result.dart';
+import '../formatting.dart' show keepUnits;
 import '../protocol/value_cell.dart';
 import 'target_weight_field.dart';
 
@@ -229,7 +230,7 @@ class _Row extends StatelessWidget {
                 else ...[
                   Expanded(
                     child: Text(
-                      title,
+                      keepUnits(title),
                       style: theme.textTheme.bodyLarge?.copyWith(
                         fontWeight: state == _RowState.current
                             ? FontWeight.w700
@@ -243,7 +244,7 @@ class _Row extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 130),
                       child: Text(
-                        note,
+                        keepUnits(note),
                         textAlign: TextAlign.end,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurfaceVariant,

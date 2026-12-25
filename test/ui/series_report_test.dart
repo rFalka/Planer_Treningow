@@ -114,6 +114,14 @@ void main() {
     expect(report.parts, hasLength(1));
   });
 
+  test('wykresów tętna nie ma w wiadomości', () {
+    expect(SeriesSection.values.where((section) => section.isInMessage), [
+      SeriesSection.conclusion,
+      SeriesSection.changes,
+      SeriesSection.workouts,
+    ]);
+  });
+
   test('do wyboru są tylko części, na które są dane', () {
     List<SeriesSection> sectionsOf(WorkoutSeries series) =>
         SeriesReport.sectionsOf(series, metric: series.metrics.firstOrNull);
@@ -169,6 +177,13 @@ void main() {
       expect(report.fileName, 'seria-2025-12-28-2026-01-06');
     });
 
+    test('dwa dni pod rząd to jeden dzień', () {
+      final report = _report(
+        between(DateTime.utc(2026, 6, 1, 12), DateTime.utc(2026, 6, 2, 12)),
+      );
+      expect(report.facts.last, (label: 'Okres', value: '1 dzień'));
+    });
+
     test('jednego dnia to sama data', () {
       final report = _report(
         between(DateTime.utc(2026, 6, 1, 8), DateTime.utc(2026, 6, 1, 16)),
@@ -199,6 +214,9 @@ void main() {
         ),
     ]);
     expect(SeriesNumbers(series).pattern, '3');
+    // Wystarczy jeden taki trening w serii.
+    final mixed = WorkoutSeries([_workout(0, 170), ...series.workouts.take(1)]);
+    expect(SeriesNumbers(mixed).pattern, isNot(contains('×')));
   });
 
   test('niepewny pomiar tętna ma gwiazdkę i objaśnienie', () {

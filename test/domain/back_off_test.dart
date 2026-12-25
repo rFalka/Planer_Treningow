@@ -100,6 +100,18 @@ void main() {
       expect(_bench().explanations.single.text, _bench().pattern!.rules);
     });
 
+    test('układ ma tyle serii, ile ćwiczenie', () {
+      final pattern = _bench(topSets: 2).pattern!;
+      List<SetPlace> places(int sets) => [
+        for (final entry in pattern.layout(sets, IntRange(3, 5))) entry.place,
+      ];
+      const top = SetPlace.top, after = SetPlace.after;
+      expect(places(4), [top, top, after, after]);
+      // Z dwóch serii jedna zostaje lżejsza.
+      expect(places(2), [top, after]);
+      expect(places(1), [top]);
+    });
+
     test('każda seria zna swój cel', () {
       final bench = _bench();
       expect([0, 1, 3].map(bench.targetFor), [
@@ -116,6 +128,13 @@ void main() {
     test('odrzuca liczby bez sensu', () {
       expect(() => _bench(reduction: 0.01), _throwsInvalid);
       expect(() => _bench(reduction: 0.7), _throwsInvalid);
+      // Same granice są jeszcze w porządku.
+      for (final reduction in const [0.02, 0.6]) {
+        expect(
+          _bench(reduction: reduction).shareFor(1),
+          closeTo(1 - reduction, 1e-9),
+        );
+      }
       expect(() => _bench(topSets: 0), _throwsInvalid);
       expect(() => _bench(tracksWeight: false), _throwsInvalid);
       expect(

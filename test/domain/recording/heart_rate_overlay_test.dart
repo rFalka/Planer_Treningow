@@ -77,6 +77,18 @@ void main() {
       expect(overlay.whole, rangeOf(0, 330));
     });
 
+    test('liczy się początek pierwszego interwału, a nie ostatniego', () {
+      final overlay = WholeWorkouts([
+        _workout(List.filled(180, 150), [rangeOf(0, 60), rangeOf(120, 180)]),
+        _workout(List.filled(400, 160), [rangeOf(30, 90), rangeOf(200, 390)]),
+      ]);
+      expect(overlay.beatsAt(0, const Duration(seconds: 29)), isNull);
+      expect(overlay.beatsAt(0, const Duration(seconds: 30)), 150);
+      // Odcinki ostatniego nie kończą się tam, gdzie krótszy zapis.
+      expect(overlay.split.work, [rangeOf(30, 90), rangeOf(200, 390)]);
+      expect(overlay.whole, rangeOf(0, 400));
+    });
+
     test('bez interwałów zaczynają się od startu', () {
       final overlay = WholeWorkouts([
         _workout(List.filled(600, 140), [rangeOf(100, 600)]),
@@ -87,6 +99,13 @@ void main() {
       expect(overlay.note, contains('zaczynają się razem'));
       // Z jednego ciągłego wysiłku nie ma czego uśredniać.
       expect(HeartRateOverlay.of(overlay.workouts), hasLength(1));
+      // Wystarczy jeden taki trening, żeby nie było czego wyrównać.
+      final mixed = WholeWorkouts([
+        _pair(warmUp: 30),
+        _workout(List.filled(600, 140), const []),
+      ]);
+      expect(mixed.beatsAt(0, Duration.zero), 100);
+      expect(mixed.beatsAt(1, Duration.zero), 140);
     });
   });
 

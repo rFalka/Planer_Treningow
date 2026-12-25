@@ -193,6 +193,13 @@ void main() {
         () => _pyramid(before: [for (var i = 0; i < 18; i++) _row(5, 0.5)]),
         _throwsInvalid,
       );
+      // Same granice są jeszcze w porządku.
+      expect(_row(5, 0.1).share, 0.1);
+      expect(_row(5, 1, rir: 0).reserve, 0);
+      expect(
+        _pyramid(before: [for (var i = 0; i < 17; i++) _row(5, 0.5)]).setCount,
+        Pyramid.maxSets,
+      );
       expect(() => _squat(tracksWeight: false), _throwsInvalid);
       expect(() => _squat(reserve: const [1]), _throwsInvalid);
       expect(() => _squat(rampUp: RampUp.parse('6 @ 60%')), _throwsInvalid);
@@ -249,6 +256,25 @@ void main() {
       expect(equal.loadAfter([...done, _set(8, 75)], 6), 70);
     });
 
+    test('z jedną serią w drodze top set też ma ciężar z góry', () {
+      final short = _squat(pyramid: _pyramid(before: [_row(5, 0.8)]));
+      expect(short.usesTargetWeight, isTrue);
+      expect(short.loadAfter([], 0, targetKg: 100), 80);
+      expect(short.loadAfter([_set(5, 80)], 1, targetKg: 100), 100);
+      expect(short.loadAfter([_set(5, 80)], 1), 100);
+      // Bez serii w drodze najcięższa jest pierwsza, a jej ciężar wybiera
+      // ćwiczący.
+      final topFirst = _squat(pyramid: _pyramid(before: []));
+      expect(topFirst.usesTargetWeight, isFalse);
+      expect(topFirst.loadAfter([], 0, targetKg: 100), isNull);
+    });
+
+    test('po ostatniej serii nie ma już czego liczyć', () {
+      final squat = _squat();
+      expect(squat.loadAfter(_results(), 5), isNotNull);
+      expect(squat.loadAfter(_results(), 6, targetKg: 100), isNull);
+    });
+
     test('z masą ciała procent liczy się od całości', () {
       final pullUp = _squat(usesBodyweight: true);
       // 90% z 80 + 40 kg to 108, czyli 27,5 kg obciążenia.
@@ -273,8 +299,11 @@ void main() {
     });
 
     test('seria na 100% ma ten sam ciężar co top set', () {
-      final flat = _squat(pyramid: _pyramid(after: [_row(3, 1)]));
+      final flat = _squat(pyramid: _pyramid(after: [_row(3, 1), _row(5, 0.9)]));
       expect(flat.loadAfter(_results().take(4).toList(), 4), 100);
+      // „0% lżej” nic by nie mówiło.
+      expect(flat.derivedLoadNote(4, 100), isNull);
+      expect(flat.derivedLoadNote(5, 90), startsWith('10% lżej'));
     });
   });
 
@@ -516,6 +545,12 @@ void main() {
       );
       final read = _reread(squat);
       expect(read.pattern, squat.pattern);
+      // Równe są tylko takie same: różnica w jednej serii wystarcza.
+      expect(_pyramid(), _pyramid());
+      expect(
+        _pyramid(before: [_row(8, 0.6), _row(5, 0.75), _row(3, 0.85)]),
+        isNot(_pyramid()),
+      );
       expect(read.changes.single.pattern, harder.pattern);
       expect(read.sets, 3);
       expect(read.hasAmrap, squat.hasAmrap);
@@ -560,6 +595,9 @@ void main() {
       expect(() => PatternSetDraft.readShare('9'), _throwsInvalid);
       expect(() => PatternSetDraft.readShare('101'), _throwsInvalid);
       expect(PatternSetDraft.readShare('72,5'), 0.725);
+      expect(PatternSetDraft.readShare('10'), 0.1);
+      expect(PatternSetDraft.readShare('100'), 1);
+      expect(PatternSetDraft.readReps('99'), IntRange.exactly(99));
       final empty = PyramidDraft(
         before: [PatternSetDraft()],
         top: PatternSetDraft(reps: '5', reserve: 'A'),

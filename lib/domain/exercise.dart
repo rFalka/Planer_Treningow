@@ -771,9 +771,8 @@ class StrengthExercise extends Exercise {
   /// procentem powtarzają jej ciężar.
   @override
   String? derivedLoadNote(int index, double kilograms) {
-    if (placeOf(index) != SetPlace.after) return null;
-    if (placeOf(index - 1) == SetPlace.after &&
-        shareFor(index - 1) == shareFor(index)) {
+    if (placeOf(index) != SetPlace.after ||
+        shareFor(index) == shareFor(index - 1)) {
       return null;
     }
     final lighter = formatPercent(1 - shareFor(index));
@@ -819,7 +818,7 @@ class StrengthExercise extends Exercise {
         last?.entry.set.topFrom(last.kg, stepKg: weightStepKg, bodyKg: bodyKg);
     final topKg = switch (layout[index].place) {
       SetPlace.before => planned(),
-      SetPlace.top when index > 0 && index == setsBeforeTop => planned(),
+      SetPlace.top when setsBeforeTop > 0 => planned(),
       SetPlace.top => null,
       SetPlace.after =>
         [

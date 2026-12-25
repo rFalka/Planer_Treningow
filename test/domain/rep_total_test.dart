@@ -225,6 +225,15 @@ void main() {
       );
     });
 
+    test('jedno brakujące powtórzenie też trzeba zrobić', () {
+      final row = _row(total: 10, perSide: true);
+      final sets = _sides([(left, 5), (right, 9), (left, 5)]);
+      expect(row.remaining(sets, side: right), 1);
+      expect(row.pendingSide(sets), right);
+      expect(row.isComplete(sets), isFalse);
+      expect(row.isComplete([...sets, _set(1, side: right)]), isTrue);
+    });
+
     test('trening pilnuje strony, która jeszcze została', () {
       final session = _session([_row(total: 10, perSide: true)]);
       session

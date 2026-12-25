@@ -257,11 +257,19 @@ void main() {
       expect(inCard('Tętno: cały trening'), findsOneWidget);
       expect(inCard('Tętno: średni interwał'), findsOneWidget);
       expect(find.byType(TimeChart), findsNWidgets(2));
-      // Oba wykresy objaśnia jedna legenda: data stoi w niej i w tabeli.
+      // Oba wykresy objaśnia jedna legenda, nad pierwszym z nich.
+      List<OverlayLegend> legends() => [
+        for (final chart in tester.widgetList<HeartRateOverlayChart>(
+          find.byType(HeartRateOverlayChart),
+        ))
+          chart.legend,
+      ];
+      expect(legends(), [OverlayLegend.compact, OverlayLegend.hidden]);
+      // Data stoi w legendzie i w tabeli.
       expect(inCard('8 cze'), findsNWidgets(2));
       await tool.tap(find.widgetWithText(FilterChip, 'Tętno'));
       expect(inCard('Tętno: cały trening'), findsNothing);
-      expect(inCard('8 cze'), findsNWidgets(2));
+      expect(legends(), [OverlayLegend.compact]);
 
       await tool.tapText('Wiadomość');
       // Na wykresy wiadomość nie ma miejsca.
@@ -423,6 +431,7 @@ void main() {
     ]);
     await tool.tapText('Zaznacz wszystkie');
     await tool.tapText('Porównaj (3)');
+    expect(find.text('Bieg · 2 treningi · 1 cze – 22 cze'), findsOneWidget);
     expect(find.text('Za mało treningów'), findsOneWidget);
     expect(find.text('Od początku do końca'), findsNothing);
     // Same liczby i tak się przydają.

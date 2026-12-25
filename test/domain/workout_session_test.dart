@@ -52,6 +52,10 @@ void main() {
     expect(session.completedSets, 2);
     expect(session.isStepComplete(_squat), isTrue);
     expect(session.isStepComplete(_plank), isFalse);
+    // Rozgrzewka niczego nie zapisuje, więc na nią się nie czeka.
+    expect(session.isComplete, isFalse);
+    session.logSet(_plank, _seconds(20));
+    expect(session.isComplete, isTrue);
   });
 
   test('nie przyjmuje serii ponad plan', () {

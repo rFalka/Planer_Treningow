@@ -384,9 +384,10 @@ void main() {
     Future<void> save(WidgetTester tester, [String button = 'Zapisz serię']) =>
         _tap(tester, find.text(button));
 
+    /// Tekst z listy serii, w której liczba nie odrywa się od jednostki.
     Finder inCard(String text) => find.descendant(
       of: find.byType(PyramidCard),
-      matching: find.text(text),
+      matching: find.text(keepUnits(text)),
     );
 
     testWidgets('ciężar top setu wypełnia całą piramidę', (tester) async {
