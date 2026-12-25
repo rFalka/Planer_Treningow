@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/app_settings.dart';
@@ -108,6 +110,30 @@ Color readable(
     shade = shade.withLightness(lightness);
   }
   return shade.toColor();
+}
+
+/// Odcienie [color] dla [count] rzeczy, które mają swoją kolejność, np.
+/// kolejnych treningów: od ledwie widocznego na tle [on] do najmocniejszego.
+///
+/// Każdy następny ma kontrast z tłem większy tyle samo razy, więc sąsiednie
+/// różnią się równo także w ciemnym motywie.
+List<Color> shadesOf(Color color, {required Color on, required int count}) {
+  const least = 2.0;
+  final strongest = readable(color, backgrounds: [on], minimum: least * 4);
+  final growth = contrast(strongest, on) / least;
+  Color shadeWith(double minimum) {
+    for (var share = 0.0; share < 1; share += 0.01) {
+      final shade = Color.lerp(on, strongest, share)!;
+      if (contrast(shade, on) >= minimum) return shade;
+    }
+    return strongest;
+  }
+
+  return [
+    for (var index = 1; index < count; index++)
+      shadeWith(least * math.pow(growth, (index - 1) / (count - 1))),
+    strongest,
+  ];
 }
 
 /// Wszystkie kolory aplikacji dla wybranego wyglądu.

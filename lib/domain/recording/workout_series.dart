@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../trend.dart';
 import 'channel.dart';
+import 'heart_rate_overlay.dart';
 import 'recording.dart';
 import 'recording_analysis.dart';
 import 'recording_setup.dart';
@@ -163,6 +164,9 @@ class WorkoutSeries {
   static const least = 3;
 
   bool get isEnough => workouts.length >= least;
+
+  /// Tętno wszystkich treningów na jednej osi, na kilka sposobów.
+  late final List<HeartRateOverlay> overlays = HeartRateOverlay.of(workouts);
 
   /// Co mówi o pracy we wszystkich treningach; `null`, gdy nie ma czego
   /// zestawić, np. gdy tylko część ma pomiar mocy.

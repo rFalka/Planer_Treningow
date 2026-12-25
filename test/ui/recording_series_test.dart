@@ -9,9 +9,12 @@ import 'package:planer_treningow/domain/language.dart';
 import 'package:planer_treningow/domain/recording/activity.dart';
 import 'package:planer_treningow/domain/recording/channel.dart';
 import 'package:planer_treningow/domain/recording/recording.dart';
+import 'package:planer_treningow/ui/recording/heart_rate_overlay_chart.dart';
+import 'package:planer_treningow/ui/recording/report_card.dart';
 import 'package:planer_treningow/ui/widgets/large_title_bar.dart';
 import 'package:planer_treningow/ui/widgets/numbers_table.dart';
 import 'package:planer_treningow/ui/widgets/progress_chart.dart';
+import 'package:planer_treningow/ui/widgets/time_chart.dart';
 
 import '../recordings.dart';
 import 'recording_tool.dart';
@@ -40,11 +43,17 @@ void main() {
       _workout(index * 7, beats),
   ];
 
+  /// Podpis w tabeli, a nie w legendzie wykresu.
+  Finder labelOf(String label) => find.descendant(
+    of: find.byType(NumbersTable),
+    matching: find.text(label),
+  );
+
   /// Liczby z wiersza tabeli o podpisie [label].
   List<String> cellsOf(WidgetTester tester, String label) => [
     for (final text in tester.widgetList<Text>(
       find.descendant(
-        of: find.ancestor(of: find.text(label), matching: find.byType(Row)),
+        of: find.ancestor(of: labelOf(label), matching: find.byType(Row)),
         matching: find.byType(Text),
       ),
     ))
@@ -125,6 +134,152 @@ void main() {
     expect(find.text('Od 90% maks. w interwałach'), findsNWidgets(2));
   });
 
+  group('tętno na jednej osi', () {
+    TimeChart chart(WidgetTester tester) =>
+        tester.widget(find.byType(TimeChart));
+
+    /// Pozycja w legendzie, od lewej do prawej: nazwa i tętno.
+    List<String> legend(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(HeartRateOverlayChart),
+            matching: find.byType(InkWell),
+          ),
+          matching: find.byType(Text),
+        ),
+      ))
+        text.data!,
+    ];
+
+    Finder entry(String date) => find.descendant(
+      of: find.byType(HeartRateOverlayChart),
+      matching: find.text(date),
+    );
+
+    testWidgets('ma linię z każdego treningu, coraz mocniejszą', (
+      tester,
+    ) async {
+      final tool = await open(tester, june);
+      await tool.tapText('Zaznacz wszystkie');
+      await tool.tapText('Porównaj (4)');
+      expect(legend(tester), [
+        for (final (date, beats) in const [
+          ('1 cze', '180'),
+          ('8 cze', '176'),
+          ('15 cze', '172'),
+          ('22 cze', '168'),
+        ]) ...[date, beats],
+      ]);
+      expect(chart(tester).bands, hasLength(4));
+      final lines = chart(tester).lines;
+      expect(
+        [for (final line in lines) line.values.first.round()],
+        [180, 176, 172, 168],
+      );
+      // Na jasnym tle mocniejszy znaczy ciemniejszy.
+      for (var index = 1; index < lines.length; index++) {
+        expect(
+          lines[index].color.computeLuminance(),
+          lessThan(lines[index - 1].color.computeLuminance()),
+        );
+      }
+    });
+
+    testWidgets('wskazana chwila pokazuje w legendzie tętno z niej', (
+      tester,
+    ) async {
+      final tool = await open(tester, june);
+      await tool.tapText('Zaznacz wszystkie');
+      await tool.tapText('Porównaj (4)');
+      // W połowie pierwszej przerwy tętno jest o 40 niższe.
+      chart(tester).onPointed!(const Duration(seconds: 330));
+      await tester.pump();
+      expect(find.text('5:30'), findsOneWidget);
+      expect(legend(tester).where((text) => text.length == 3), [
+        '140',
+        '136',
+        '132',
+        '128',
+      ]);
+
+      await tool.tapText('Średni interwał');
+      // Cztery minuty wysiłku i trzy przerwy. Program sam znajduje granice,
+      // więc mogą się różnić o kilka sekund.
+      expect(chart(tester).window.to.inSeconds, closeTo(420, 15));
+      expect(chart(tester).bands.single.to.inSeconds, closeTo(240, 15));
+      // Po zmianie widoku nic nie jest wskazane.
+      expect(legend(tester), contains('180'));
+      chart(tester).onPointed!(const Duration(seconds: 330));
+      await tester.pump();
+      expect(find.text('5:30 od początku interwału'), findsOneWidget);
+      expect(legend(tester), contains('140'));
+    });
+
+    testWidgets('dotknięte treningi zostają w kolorze, reszta szarzeje', (
+      tester,
+    ) async {
+      final tool = await open(tester, june);
+      await tool.tapText('Zaznacz wszystkie');
+      await tool.tapText('Porównaj (4)');
+      final before = chart(tester).lines;
+      await tool.tap(entry('1 cze'));
+      await tool.tap(entry('22 cze'));
+      final after = chart(tester).lines;
+      // Wyróżnione są na wierzchu i nie zmieniają koloru.
+      expect(after[2].color, before.first.color);
+      expect(after[3].color, before.last.color);
+      expect(after[2].values, before.first.values);
+      expect(after[0].color, after[1].color);
+      expect(after[0].width, lessThan(after[2].width));
+
+      await tool.tap(entry('1 cze'));
+      await tool.tap(entry('22 cze'));
+      expect(
+        [for (final line in chart(tester).lines) line.color],
+        [for (final line in before) line.color],
+      );
+    });
+
+    testWidgets('raport ma to samo co ekran', (tester) async {
+      final tool = await open(tester, june);
+      await tool.tapText('Zaznacz wszystkie');
+      await tool.tapText('Porównaj (4)');
+      await tool.tapText('Tempo');
+      await tool.tapText('Raport z serii');
+      Finder inCard(String text) => find.descendant(
+        of: find.byType(ReportCard),
+        matching: find.text(text),
+      );
+      expect(inCard('1 cze – 22 cze 2026'), findsOneWidget);
+      // Wniosek jest z wybranego wskaźnika.
+      expect(inCard('Bez wyraźnej zmiany'), findsOneWidget);
+      expect(inCard('Tętno: cały trening'), findsOneWidget);
+      expect(inCard('Tętno: średni interwał'), findsOneWidget);
+      expect(find.byType(TimeChart), findsNWidgets(2));
+      // Oba wykresy objaśnia jedna legenda: data stoi w niej i w tabeli.
+      expect(inCard('8 cze'), findsNWidgets(2));
+      await tool.tap(find.widgetWithText(FilterChip, 'Tętno'));
+      expect(inCard('Tętno: cały trening'), findsNothing);
+      expect(inCard('8 cze'), findsNWidgets(2));
+
+      await tool.tapText('Wiadomość');
+      // Na wykresy wiadomość nie ma miejsca.
+      expect(find.widgetWithText(FilterChip, 'Średni interwał'), findsNothing);
+      await tool.tapText('Kopiuj wiadomość');
+      expect(tool.sharing.clipboard, startsWith('Bieg, 1 cze – 22 cze 2026'));
+
+      await tool.tapText('Obraz');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Wyślij obraz…'));
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      });
+      await tester.pumpAndSettle();
+      expect(tool.files.sentName, 'seria-2026-06-01-2026-06-22.png');
+      expect(tool.files.sentImage, isNotNull);
+    });
+  });
+
   testWidgets('trening z serii otwiera się obok bieżącego', (tester) async {
     final tool = await open(tester, june);
     await tool.tapText('Zaznacz wszystkie');
@@ -187,8 +342,8 @@ void main() {
     ]);
     await tool.tapText('Zaznacz wszystkie');
     await tool.tapText('Porównaj (5)');
-    expect(find.text('4 cze *'), findsOneWidget);
-    expect(find.text('8 cze'), findsOneWidget);
+    expect(labelOf('4 cze *'), findsOneWidget);
+    expect(labelOf('8 cze'), findsOneWidget);
     expect(find.textContaining('z gwiazdką'), findsOneWidget);
   });
 

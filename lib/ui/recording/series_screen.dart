@@ -1,37 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/heart_rate_zones.dart';
 import '../../domain/language.dart';
 import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/recording_comparison.dart';
 import '../../domain/recording/workout_series.dart';
 import '../formatting.dart';
+import '../text_sharing.dart';
 import '../theme.dart';
 import '../widgets/explanations_card.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/lighter_week_note.dart';
 import '../widgets/numbers_table.dart';
-import '../widgets/progress_chart.dart';
 import '../widgets/section_card.dart';
+import '../widgets/segmented_pills.dart';
 import 'comparison_screen.dart';
+import 'heart_rate_overlay_chart.dart';
+import 'report_screen.dart';
 import 'series_numbers.dart';
+import 'series_report.dart';
+import 'series_trend_chart.dart';
 
 /// Kilka treningów tego samego typu w czasie: co się zmienia, a co tylko
 /// waha się z dnia na dzień.
 class SeriesScreen extends StatefulWidget {
-  const SeriesScreen({super.key, required this.series, required this.opened});
+  const SeriesScreen({
+    super.key,
+    required this.series,
+    required this.opened,
+    required this.sharing,
+  });
 
   static Route<void> route({
     required WorkoutSeries series,
     required RecordingAnalysis opened,
+    required TextSharing sharing,
   }) => MaterialPageRoute(
-    builder: (_) => SeriesScreen(series: series, opened: opened),
+    builder: (_) =>
+        SeriesScreen(series: series, opened: opened, sharing: sharing),
   );
 
   final WorkoutSeries series;
 
   /// Trening otwarty w narzędziu; to z nim porównuje się każdy inny.
   final RecordingAnalysis opened;
+
+  /// Do wysyłania raportu.
+  final TextSharing sharing;
 
   @override
   State<SeriesScreen> createState() => _SeriesScreenState();
@@ -48,6 +64,26 @@ class _SeriesScreenState extends State<SeriesScreen> {
   void _compare(RecordingAnalysis workout) => Navigator.of(
     context,
   ).push(ComparisonScreen.route(RecordingComparison(workout, widget.opened)));
+
+  void _report() {
+    final metric = _metric;
+    final zones = widget.opened.zones;
+    Navigator.of(context).push(
+      ReportScreen.route(
+        sections: SeriesReport.sectionsOf(_series, metric: metric),
+        write: ({required sections, required comment, required author}) =>
+            SeriesReport(
+              _numbers,
+              metric: metric,
+              zones: zones,
+              sections: sections,
+              comment: comment,
+              author: author,
+            ),
+        sharing: widget.sharing,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +103,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
               tr('treningi', 'workouts'),
               tr('treningów', 'workouts'),
             ),
-            if (workouts.length > 1)
-              '${_numbers.nameOf(workouts.first)} – '
-                  '${_numbers.nameOf(workouts.last)}',
+            ?_numbers.period,
           ].join(' · '),
         ),
       ),
@@ -90,8 +124,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
             _ConclusionCard(_numbers.conclusionFrom(metric, trend)),
             gap,
           ],
+          if (workouts.length > 1) ...[
+            FilledButton.tonalIcon(
+              onPressed: _report,
+              icon: const Icon(Icons.ios_share_rounded),
+              label: Text(tr('Raport z serii', 'Series report')),
+            ),
+            gap,
+          ],
           if (metric != null && workouts.length > 1) ...[
-            _TrendChartCard(numbers: _numbers, metric: metric, trend: trend),
+            _TrendChartCard(_numbers, metric: metric),
+            gap,
+          ],
+          if (_series.overlays.isNotEmpty) ...[
+            _HeartRateCard(_numbers, zones: widget.opened.zones),
             gap,
           ],
           if (_series.isEnough) ...[
@@ -196,51 +242,68 @@ class _ConclusionCard extends StatelessWidget {
   }
 }
 
-/// Wskaźnik w kolejnych treningach, z pasmem zwykłych wahań.
+/// Wybrany wskaźnik w kolejnych treningach.
 class _TrendChartCard extends StatelessWidget {
-  const _TrendChartCard({
-    required this.numbers,
-    required this.metric,
-    required this.trend,
-  });
+  const _TrendChartCard(this.numbers, {required this.metric});
 
   final SeriesNumbers numbers;
   final SeriesMetric metric;
-  final SeriesTrend? trend;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: numbers.labelOf(metric),
+    note: numbers.series.trendOf(metric) == null
+        ? null
+        : tr(
+            'Pasmo to kierunek zmian i zwykłe wahania z dnia na dzień.',
+            'The band is the direction of change and the usual day-to-day '
+                'variation.',
+          ),
+    children: [
+      SeriesTrendChart(numbers, key: ValueKey(metric), metric: metric),
+    ],
+  );
+}
+
+/// Tętno wszystkich treningów na jednej osi: całe treningi albo średni
+/// interwał z każdego.
+class _HeartRateCard extends StatefulWidget {
+  const _HeartRateCard(this.numbers, {required this.zones});
+
+  final SeriesNumbers numbers;
+  final HeartRateZones? zones;
+
+  @override
+  State<_HeartRateCard> createState() => _HeartRateCardState();
+}
+
+class _HeartRateCardState extends State<_HeartRateCard> {
+  int _view = 0;
 
   @override
   Widget build(BuildContext context) {
-    final points = numbers.series.pointsOf(metric);
-    final trend = this.trend;
+    final overlays = widget.numbers.series.overlays;
+    final overlay = overlays[_view];
     return SectionCard(
-      title: numbers.labelOf(metric),
-      note: trend == null
-          ? null
-          : tr(
-              'Pasmo to kierunek zmian i zwykłe wahania z dnia na dzień.',
-              'The band is the direction of change and the usual day-to-day '
-                  'variation.',
-            ),
+      title: tr('Tętno na jednej osi', 'Heart rate on one axis'),
+      note: [
+        overlay.note,
+        tr(
+          'Dotknij treningu, żeby go wyróżnić.',
+          'Tap a workout to highlight it.',
+        ),
+      ].join(' '),
       children: [
-        ProgressChart(
-          key: ValueKey(metric),
-          points: [
-            for (final (:workout, :value) in points)
-              (date: workout.recording.start.toLocal(), value: value),
-          ],
-          describe: (value) => numbers.format(metric, value),
-          axisLabel: (value) => numbers.axisLabel(metric, value),
-          least: numbers.leastSpanOf(metric, trend),
-          ranges: trend == null
-              ? null
-              : [
-                  for (final (:workout, value: _) in points)
-                    (
-                      low: trend.levelAt(workout) - trend.usual,
-                      high: trend.levelAt(workout) + trend.usual,
-                    ),
-                ],
-          describeRange: null,
+        if (overlays.length > 1)
+          SegmentedPills(
+            labels: [for (final overlay in overlays) overlay.name],
+            selected: _view,
+            onSelected: (index) => setState(() => _view = index),
+          ),
+        HeartRateOverlayChart(
+          overlay,
+          numbers: widget.numbers,
+          zones: widget.zones,
         ),
       ],
     );
@@ -261,11 +324,7 @@ class _ChangesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      for (final metric in numbers.series.metrics)
-        if (numbers.series.trendOf(metric) case final trend?)
-          (metric: metric, trend: trend),
-    ];
+    final trends = numbers.trends;
     return SectionCard(
       title: tr('Od początku do końca', 'From start to end'),
       note: tr(
@@ -276,30 +335,19 @@ class _ChangesCard extends StatelessWidget {
       ),
       children: [
         NumbersTable(
-          headers: [
-            tr('Początek', 'Start'),
-            tr('Koniec', 'End'),
-            tr('Zmiana', 'Change'),
-          ],
+          headers: SeriesNumbers.changeHeaders,
           rows: [
-            for (final (:metric, :trend) in rows)
-              (
-                label: numbers.labelOf(metric),
-                cells: [
-                  numbers.format(metric, trend.from),
-                  numbers.format(metric, trend.to),
-                  numbers.formatDifference(metric, trend.from, trend.to),
-                ],
-              ),
+            for (final (:metric, :trend) in trends)
+              numbers.changeOf(metric, trend),
           ],
           toneOf: (row, column) => switch (column) {
             0 => NumberTone.quiet,
             1 => NumberTone.plain,
-            _ when rows[row].trend.isClear => NumberTone.strong,
+            _ when trends[row].trend.isClear => NumberTone.strong,
             _ => NumberTone.quiet,
           },
-          selected: rows.indexWhere((row) => row.metric == selected),
-          onSelected: (index) => onSelected(rows[index].metric),
+          selected: trends.indexWhere((entry) => entry.metric == selected),
+          onSelected: (index) => onSelected(trends[index].metric),
         ),
       ],
     );
@@ -323,19 +371,8 @@ class _WorkoutsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final series = numbers.series;
-    final workouts = series.workouts;
-    final metrics = [
-      for (final metric in const [
-        SeriesMetric.work,
-        SeriesMetric.effortBeats,
-        SeriesMetric.sameWorkBeats,
-      ])
-        if (series.metrics.contains(metric)) metric,
-      // Bez pracy zostaje samo tętno i to, ile kosztował trening.
-      if (series.channel == null && series.metrics.contains(SeriesMetric.trimp))
-        SeriesMetric.trimp,
-    ];
+    final workouts = numbers.series.workouts;
+    final metrics = numbers.listed;
     final hasDoubts = workouts.any((workout) => workout.doubts.isNotEmpty);
     return SectionCard(
       title: tr('Treningi', 'Workouts'),
@@ -357,22 +394,8 @@ class _WorkoutsCard extends StatelessWidget {
       ].join(' '),
       children: [
         NumbersTable(
-          headers: [for (final metric in metrics) _headerOf(metric)],
-          rows: [
-            for (final workout in workouts)
-              (
-                label:
-                    '${numbers.nameOf(workout)}'
-                    '${workout.doubts.isEmpty ? '' : ' *'}',
-                cells: [
-                  for (final metric in metrics)
-                    switch (series.valueOf(metric, workout)) {
-                      final value? => numbers.format(metric, value),
-                      null => '–',
-                    },
-                ],
-              ),
-          ],
+          headers: [for (final metric in metrics) numbers.headerOf(metric)],
+          rows: [for (final workout in workouts) numbers.rowOf(workout)],
           toneOf: (_, column) => switch (metrics[column]) {
             SeriesMetric.sameWorkBeats => NumberTone.strong,
             _ => NumberTone.plain,
@@ -385,13 +408,6 @@ class _WorkoutsCard extends StatelessWidget {
       ],
     );
   }
-
-  String _headerOf(SeriesMetric metric) => switch (metric) {
-    SeriesMetric.work => numbers.series.channel!.headerIn(numbers.activity),
-    SeriesMetric.effortBeats => tr('tętno', 'heart rate'),
-    SeriesMetric.sameWorkBeats => tr('ta sama praca', 'same work'),
-    _ => numbers.labelOf(metric),
-  };
 }
 
 /// Treningi, które nie pasują do serii, i dlaczego.

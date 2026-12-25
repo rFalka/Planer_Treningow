@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/language.dart';
+import '../../domain/recording/aligned_recordings.dart';
 import '../../domain/recording/channel.dart';
 import '../../domain/recording/recording.dart';
 import '../../domain/recording/recording_comparison.dart';
@@ -105,8 +106,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
           ],
           if (_comparison.channels.isNotEmpty) ...[
             ChannelChartsCard(
-              recording: _aligned.after,
-              compared: _aligned.before,
+              recording: _aligned.recordings.last,
+              compared: _aligned.recordings.first,
               channels: _comparison.channels,
               split: _aligned.split,
               zones: after.zones,

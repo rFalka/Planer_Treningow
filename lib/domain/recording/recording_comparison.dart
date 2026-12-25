@@ -1,18 +1,8 @@
 import 'dart:math' as math;
 
-import '../time_range.dart';
+import 'aligned_recordings.dart';
 import 'channel.dart';
-import 'recording.dart';
 import 'recording_analysis.dart';
-import 'workout_split.dart';
-
-/// Oba zapisy na wspólnej osi czasu; [split] to odcinki późniejszego.
-typedef AlignedRecordings = ({
-  Recording before,
-  Recording after,
-  WorkoutSplit split,
-  TimeRange whole,
-});
 
 /// Dwa treningi obok siebie, np. ten sam protokół sprzed miesiąca i z dziś.
 class RecordingComparison {
@@ -62,27 +52,9 @@ class RecordingComparison {
       ? math.min(before.split.work.length, after.split.work.length)
       : 0;
 
-  /// Zapisy nałożone na siebie od startu albo tak, żeby pierwsze interwały
-  /// zaczynały się razem. Ten z krótszą rozgrzewką dostaje wtedy z przodu
-  /// pusty czas.
-  AlignedRecordings aligned({required bool byIntervals}) {
-    var (delayBefore, delayAfter) = (Duration.zero, Duration.zero);
-    if (byIntervals && commonIntervals > 0) {
-      final gap = after.split.work.first.from - before.split.work.first.from;
-      gap.isNegative ? delayAfter = -gap : delayBefore = gap;
-    }
-    final (earlier, later) = (
-      before.recording.delayedBy(delayBefore),
-      after.recording.delayedBy(delayAfter),
-    );
-    return (
-      before: earlier,
-      after: later,
-      split: after.split.shifted(delayAfter, length: later.length),
-      whole: (
-        from: Duration.zero,
-        to: earlier.length > later.length ? earlier.length : later.length,
-      ),
-    );
-  }
+  /// Oba zapisy na wspólnej osi, najpierw starszy.
+  AlignedRecordings aligned({required bool byIntervals}) => AlignedRecordings([
+    before,
+    after,
+  ], byIntervals: byIntervals && commonIntervals > 0);
 }

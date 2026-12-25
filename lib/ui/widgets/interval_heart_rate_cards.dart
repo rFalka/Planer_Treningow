@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/heart_rate_analysis.dart';
 import '../../domain/heart_rate_track.dart';
 import '../../domain/language.dart';
 import '../formatting.dart';
+import '../palette.dart';
 import 'heart_rate_chart.dart';
 import 'heart_rate_columns.dart';
 import 'section_card.dart';
@@ -214,12 +213,10 @@ class IntervalOverlayCard extends StatelessWidget {
     final work = shown
         .map((interval) => interval.duration)
         .reduce((a, b) => a < b ? a : b);
-    // Od jasnego do ciemnego, bo interwały mają swoją kolejność.
-    Color colorOf(int index) => Color.alphaBlend(
-      colors.tertiary.withValues(
-        alpha: 0.3 + 0.7 * index / math.max(1, shown.length - 1),
-      ),
-      colors.surfaceContainer,
+    final shades = shadesOf(
+      colors.tertiary,
+      on: colors.surfaceContainer,
+      count: shown.length,
     );
     final lines = [
       for (final (index, interval) in shown.indexed)
@@ -228,7 +225,7 @@ class IntervalOverlayCard extends StatelessWidget {
             interval.start,
             interval.start + _lengthOf(interval),
           ),
-          color: colorOf(index),
+          color: shades[index],
           width: 2.0,
         ),
     ];
@@ -266,7 +263,7 @@ class IntervalOverlayCard extends StatelessWidget {
           runSpacing: 6,
           children: [
             for (final (index, interval) in shown.indexed)
-              ChartKey(color: colorOf(index), label: '${interval.number}'),
+              ChartKey(color: shades[index], label: '${interval.number}'),
           ],
         ),
       ],

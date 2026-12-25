@@ -155,8 +155,13 @@ class _RecordingScreenState extends State<RecordingScreen> {
     );
     if (!mounted) return;
     setState(() => _isReading = false);
-    await Navigator.of(context)
-        .push(SeriesScreen.route(series: series, opened: analysis));
+    await Navigator.of(context).push(
+      SeriesScreen.route(
+        series: series,
+        opened: analysis,
+        sharing: widget.sharing,
+      ),
+    );
   }
 
   void _report(RecordingAnalysis analysis) => Navigator.of(context).push(

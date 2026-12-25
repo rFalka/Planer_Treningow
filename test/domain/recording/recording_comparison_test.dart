@@ -68,12 +68,13 @@ void main() {
         expect(aligned.split.work.first.from, const Duration(seconds: 500));
         // Ten z krótszą rozgrzewką zaczyna 200 s później.
         final delays = [
-          for (final recording in [aligned.before, aligned.after])
+          for (final recording in aligned.recordings)
             recording.valuesOf(Channel.speed).indexWhere((v) => !v.isNaN),
         ];
         expect(delays..sort(), [0, 200]);
-        expect(aligned.whole.to, aligned.after.length);
-        expect(aligned.before.length, aligned.after.length);
+        final [before, after] = aligned.recordings;
+        expect(before.length, after.length);
+        expect(aligned.whole.to, after.length);
       }
     });
 
@@ -83,8 +84,10 @@ void main() {
         _workout(warmUp: 500, start: _july),
       );
       final aligned = comparison.aligned(byIntervals: false);
-      expect(aligned.before, comparison.before.recording);
-      expect(aligned.after, comparison.after.recording);
+      expect(aligned.recordings, [
+        comparison.before.recording,
+        comparison.after.recording,
+      ]);
       expect(aligned.whole.to, comparison.after.recording.length);
     });
 

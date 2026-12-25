@@ -1,10 +1,13 @@
 import '../../domain/language.dart';
 import '../../domain/recording/activity.dart';
 import '../../domain/recording/channel.dart';
+import '../../domain/recording/heart_rate_overlay.dart';
 import '../../domain/recording/recording_analysis.dart';
 import '../../domain/recording/workout_series.dart';
+import '../../domain/time_range.dart';
 import '../formatting.dart';
 import '../widgets/interval_response_card.dart';
+import '../widgets/numbers_table.dart';
 import 'comparison_numbers.dart';
 import 'efficiency_card.dart';
 
@@ -67,6 +70,12 @@ class SeriesNumbers {
     _ => '${value.round()}',
   };
 
+  /// Wartość, która sama mówi, czym jest, np. „4:15/km” albo „tętno 179”.
+  String describe(SeriesMetric metric, double value) => switch (metric) {
+    SeriesMetric.work => series.channel!.format(value, activity),
+    _ => '${headerOf(metric)} ${format(metric, value)}',
+  };
+
   /// Różnica ze znakiem. Liczy się z tego, co widać, żeby 195 i 206 zawsze
   /// dawało 11.
   String formatDifference(SeriesMetric metric, double from, double to) =>
@@ -107,6 +116,33 @@ class SeriesNumbers {
 
   static String _formatMinutes(double minutes) => formatClock(_timeOf(minutes));
 
+  /// Interwały w skrócie, np. „4 × 4:00”, a różnej długości sama ich liczba;
+  /// `null` w ciągłym wysiłku.
+  String? get pattern {
+    if (!_hasIntervals) return null;
+    final workouts = series.workouts;
+    final work = [for (final workout in workouts) ...workout.split.work];
+    final count = workouts.last.split.work.length;
+    if (!workouts.every(AverageIntervals.fits)) return '$count';
+    final seconds = work.meanOf((range) => range.length.inSeconds.toDouble())!;
+    // Interwały z zegarka są zwykle o sekundę albo dwie dłuższe lub krótsze.
+    final length = Duration(seconds: (seconds / 5).round() * 5);
+    return '$count × ${formatClock(length)}';
+  }
+
+  /// Czy wniosek o [metric] ma zastrzeżenie: zmiana mogła wyjść z samych
+  /// wahań albo z mocniejszego wysiłku, a nie z formy.
+  bool isUncertain(SeriesMetric metric, SeriesTrend trend) =>
+      !trend.isClear || _isFitter(metric, trend) && series.isNearLimit;
+
+  /// Czy zmiana znaczy lepszą formę.
+  static bool _isFitter(SeriesMetric metric, SeriesTrend trend) =>
+      switch (metric) {
+        SeriesMetric.sameWorkBeats => trend.change < 0,
+        SeriesMetric.capacity => trend.change > 0,
+        _ => false,
+      };
+
   SeriesConclusion conclusionFrom(SeriesMetric metric, SeriesTrend trend) {
     final change = formatDifference(metric, trend.from, trend.to);
     if (!trend.isClear) {
@@ -126,12 +162,7 @@ class SeriesNumbers {
       change: change,
       size: change.replaceFirst(RegExp('^[+−]'), ''),
     );
-    final isFitter = switch (metric) {
-      SeriesMetric.sameWorkBeats => trend.change < 0,
-      SeriesMetric.capacity => trend.change > 0,
-      _ => false,
-    };
-    return isFitter && series.isNearLimit
+    return isUncertain(metric, trend)
         ? (
             title: conclusion.title,
             note: tr(
@@ -313,6 +344,69 @@ class SeriesNumbers {
       ),
     ),
   };
+
+  /// Od pierwszego do ostatniego treningu, np. „1 cze – 22 cze”; `null`, gdy
+  /// jest jeden.
+  String? get period => series.workouts.length < 2
+      ? null
+      : '${nameOf(series.workouts.first)} – ${nameOf(series.workouts.last)}';
+
+  /// Wskaźniki z kierunkiem zmian, po kolei.
+  List<({SeriesMetric metric, SeriesTrend trend})> get trends => [
+    for (final metric in series.metrics)
+      if (series.trendOf(metric) case final trend?)
+        (metric: metric, trend: trend),
+  ];
+
+  /// Wartość na początku, na końcu i różnica.
+  NumbersRow changeOf(SeriesMetric metric, SeriesTrend trend) => (
+    label: labelOf(metric),
+    cells: [
+      format(metric, trend.from),
+      format(metric, trend.to),
+      formatDifference(metric, trend.from, trend.to),
+    ],
+  );
+
+  /// Nagłówki kolumn z [changeOf].
+  static List<String> get changeHeaders => [
+    tr('Początek', 'Start'),
+    tr('Koniec', 'End'),
+    tr('Zmiana', 'Change'),
+  ];
+
+  /// Co stoi przy każdym treningu na liście.
+  List<SeriesMetric> get listed => [
+    for (final metric in const [
+      SeriesMetric.work,
+      SeriesMetric.effortBeats,
+      SeriesMetric.sameWorkBeats,
+    ])
+      if (series.metrics.contains(metric)) metric,
+    // Bez pracy zostaje samo tętno i to, ile kosztował trening.
+    if (series.channel == null && series.metrics.contains(SeriesMetric.trimp))
+      SeriesMetric.trimp,
+  ];
+
+  /// Podpis kolumny z [listed]; krótszy niż [labelOf].
+  String headerOf(SeriesMetric metric) => switch (metric) {
+    SeriesMetric.work => series.channel!.headerIn(activity),
+    SeriesMetric.effortBeats => tr('tętno', 'heart rate'),
+    SeriesMetric.sameWorkBeats => tr('ta sama praca', 'same work'),
+    _ => labelOf(metric),
+  };
+
+  /// Trening z wartościami z [listed]. Gwiazdka znaczy niepewny pomiar.
+  NumbersRow rowOf(RecordingAnalysis workout) => (
+    label: '${nameOf(workout)}${workout.doubts.isEmpty ? '' : ' *'}',
+    cells: [
+      for (final metric in listed)
+        switch (series.valueOf(metric, workout)) {
+          final value? => format(metric, value),
+          null => '–',
+        },
+    ],
+  );
 
   /// Data treningu, a gdy tego dnia był jeszcze jeden, także godzina.
   String nameOf(RecordingAnalysis workout) {

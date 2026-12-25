@@ -69,6 +69,36 @@ void main() {
     }
   });
 
+  test('kolejne odcienie widać na karcie i różnią się równo', () {
+    for (final style in AppStyle.values) {
+      for (final accent in AccentColor.values) {
+        final colors = buildColors(style, actions: accent);
+        final card = colors.surfaceContainer;
+        final contrasts = [
+          for (final shade in shadesOf(colors.tertiary, on: card, count: 5))
+            contrast(shade, card),
+        ];
+        final reason = '${style.label}: ${accent.label}';
+        expect(contrasts, hasLength(5));
+        expect(contrasts.first, greaterThanOrEqualTo(2), reason: reason);
+        expect(contrasts.last, greaterThanOrEqualTo(8), reason: reason);
+        final growth = [
+          for (var index = 1; index < contrasts.length; index++)
+            contrasts[index] / contrasts[index - 1],
+        ];
+        // Odcienie idą co setną część drogi, więc nie są całkiem równe.
+        for (final one in growth) {
+          expect(
+            one,
+            closeTo(growth.reduce((a, b) => a + b) / 4, 0.1),
+            reason: reason,
+          );
+        }
+      }
+    }
+    expect(shadesOf(Colors.black, on: Colors.white, count: 1), [Colors.black]);
+  });
+
   test('czytelny kolor zostaje bez zmian', () {
     const blue = Color(0xFF0B63CE);
     expect(readable(blue, backgrounds: [Colors.white], minimum: 4.5), blue);

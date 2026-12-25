@@ -52,10 +52,17 @@ class NumbersTable extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _row(Text(title, style: header), [
-          // Długi nagłówek łamie się na dwa wiersze, bo zmniejszony byłby
-          // nieczytelny.
           for (final text in headers)
-            Text(text, style: header, textAlign: TextAlign.end),
+            // Długi nagłówek łamie się na dwa wiersze, bo zmniejszony byłby
+            // nieczytelny. Jednego słowa nie ma gdzie złamać.
+            if (text.contains(' '))
+              Text(text, style: header, textAlign: TextAlign.end)
+            else
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(text, style: header),
+              ),
         ]),
         for (final (index, row) in rows.indexed) ...[
           const Divider(indent: 0),
