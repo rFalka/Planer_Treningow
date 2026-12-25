@@ -124,15 +124,14 @@ class _SeriesScreenState extends State<SeriesScreen> {
             _ConclusionCard(_numbers.conclusionFrom(metric, trend)),
             gap,
           ],
-          if (workouts.length > 1) ...[
+          // Bez tętna w raporcie byłyby same daty.
+          if (metric != null && workouts.length > 1) ...[
             FilledButton.tonalIcon(
               onPressed: _report,
               icon: const Icon(Icons.ios_share_rounded),
               label: Text(tr('Raport z serii', 'Series report')),
             ),
             gap,
-          ],
-          if (metric != null && workouts.length > 1) ...[
             _TrendChartCard(_numbers, metric: metric),
             gap,
           ],

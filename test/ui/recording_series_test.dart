@@ -464,6 +464,22 @@ void main() {
     expect(cellsOf(tester, '1 cze').skip(1), ['180', '180']);
   });
 
+  testWidgets('bez tętna nie ma wykresu ani raportu', (tester) async {
+    final tool = await open(tester, [
+      for (var day = 1; day < 4; day++)
+        recordingOf(
+          const [(1500, 0.6)],
+          channels: const {Channel.speed},
+          start: DateTime.utc(2026, 6, day, 16),
+        ),
+    ]);
+    await tool.tapText('Zaznacz wszystkie');
+    await tool.tapText('Porównaj (3)');
+    expect(find.text('Bieg · 3 treningi · 1 cze – 3 cze'), findsOneWidget);
+    expect(find.text('Tętno na jednej osi'), findsNothing);
+    expect(find.text('Raport z serii'), findsNothing);
+  });
+
   testWidgets('otwarty trening bez daty zostaje poza serią', (tester) async {
     final undated = evenIntervals(
       start: DateTime.utc(1990),

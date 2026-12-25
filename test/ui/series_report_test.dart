@@ -86,7 +86,10 @@ void main() {
       final report = _report(_weekly([171, 169, 172, 170]));
       expect(report.conclusion!.title, 'Bez wyraźnej zmiany');
       expect(report.caution, startsWith('Między początkiem a końcem wyszło '));
-      expect(_paragraphs(report)[2], endsWith('\n${report.caution}'));
+      expect(
+        _paragraphs(report)[2],
+        'Tętno przy tej samej pracy: bez wyraźnej zmiany\n${report.caution}',
+      );
     });
 
     test('gdy przy tętnie maksymalnym rosła też praca', () {
@@ -157,6 +160,11 @@ void main() {
     ]);
     expect(sectionsOf(unmeasured), isNot(contains(SeriesSection.heartRate)));
     expect(sectionsOf(unmeasured), contains(SeriesSection.workouts));
+    // Bez tętna nie ma czego podać przy dacie.
+    expect(
+      _paragraphs(_report(unmeasured)).last,
+      'Treningi\n1 cze\n2 cze\n3 cze',
+    );
   });
 
   group('okres', () {

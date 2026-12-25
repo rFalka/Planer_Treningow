@@ -126,6 +126,19 @@ class SeriesReport extends Report {
     _ => null,
   };
 
+  /// Wniosek w wiadomości. „Bez wyraźnej zmiany” samo nie mówi, czego dotyczy,
+  /// a na obrazie stoi nad wykresem z podpisem.
+  String? get _headline => switch ((conclusion, metric)) {
+    (final conclusion?, final metric?) =>
+      _series.trendOf(metric)!.isClear
+          ? conclusion.title
+          : tr(
+              '${numbers.labelOf(metric)}: bez wyraźnej zmiany',
+              '${numbers.labelOf(metric)}: no clear change',
+            ),
+    _ => null,
+  };
+
   List<({SeriesMetric metric, SeriesTrend trend})> get _trends =>
       sections.contains(SeriesSection.changes) ? numbers.trends : const [];
 
@@ -187,8 +200,7 @@ class SeriesReport extends Report {
   @override
   List<String> get paragraphs => [
     [for (final (:label, :value) in facts) '$label: $value'].join('\n'),
-    if (conclusion case final conclusion?)
-      [conclusion.title, ?caution].join('\n'),
+    if (_headline case final headline?) [headline, ?caution].join('\n'),
     if (_trends case final trends when trends.isNotEmpty)
       [
         SeriesSection.changes.label,
@@ -210,13 +222,17 @@ class SeriesReport extends Report {
   /// Np. „5 paź: 81 kroków/min · tętno 179”. Tętno przeliczone na tę samą
   /// pracę jest już wśród wskaźników.
   String _line(RecordingAnalysis workout) {
-    final name = numbers.rowOf(workout).label;
     final values = [
       for (final metric in numbers.listed)
         if (metric != SeriesMetric.sameWorkBeats)
           if (_series.valueOf(metric, workout) case final value?)
             numbers.describe(metric, value),
     ];
-    return keepItems('$name: ${values.join(' · ')}');
+    return keepItems(
+      [
+        numbers.rowOf(workout).label,
+        if (values.isNotEmpty) values.join(' · '),
+      ].join(': '),
+    );
   }
 }
